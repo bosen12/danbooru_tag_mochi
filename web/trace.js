@@ -35,6 +35,8 @@ export const REASONS = Object.freeze({
   reconcile: "reconcile",
   repair_remove: "repair_remove",
   replaced: "replaced",
+  // 附帶的字只管規則、不寫進提示詞（詞庫 quiet 欄）。
+  quiet: "quiet",
 });
 
 export const STAGES = Object.freeze({

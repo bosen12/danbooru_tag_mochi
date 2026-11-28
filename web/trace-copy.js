@@ -54,6 +54,8 @@ export function formatTraceReason(event, { labelOf, mode } = {}) {
       return `${label}已移除：收尾對帳刪除。`;
     case "repair_remove":
       return `${label}已移除：收尾修復刪除。`;
+    case "quiet":
+      return `${label}沒寫進提示詞：${rel || "附帶它的牌"}照樣算它的規則，只是 Danbooru 很少一起標。`;
     default:
       return event.status === "rejected" ? `${label}未採用。` : `${label}：${sourceLabel(event.source)}`;
   }

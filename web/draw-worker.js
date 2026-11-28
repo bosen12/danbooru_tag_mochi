@@ -42,7 +42,7 @@ self.onmessage = async (e) => {
     const banned = new Set(m.banned || []);
     const out = (m.seeds || []).map((seed) => {
       const d = drawWithSeed(lex, m.settings, pins, banned, seed, m.trace ? { trace: true } : {});
-      const r = { positive: d.positive, era: d.era, heat: d.heat, sections: d.sections, eraClash: d.eraClash || [] };
+      const r = { positive: d.positive, era: d.era, heat: d.heat, sections: d.sections, eraClash: d.eraClash || [], quiet: d.quiet || [] };
       // 墨池的成品要知道每張牌是誰補進來的（trace.kept 的 source）。
       if (m.trace) r.trace = { kept: ((d.trace && d.trace.kept) || []).map((k) => ({ tag: k.tag, source: k.source })) };
       return r;

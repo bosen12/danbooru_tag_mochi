@@ -6360,6 +6360,57 @@ def extra_focus_tags() -> list[dict]:
 ALT_NAMES = Path(__file__).with_name("alt_names.json")
 
 
+IMPLIES_REVIEW = Path(__file__).with_name("implies_review.json")
+
+
+def apply_implies_review(unique: list[dict]) -> None:
+    """照 Danbooru 全站共現逐條審過的附帶（implies_review.json，2026-11-29 專案主）。
+
+    量法：有 A 的圖裡也標了 B 的比例（1174 萬張圖，scripts/related_from_dataset.py 那份資料集）。
+    ≥ 95% 的是 Danbooru 自己的 implication，沒審；審的是 < 50% 的那些：
+    - wrong：意思錯（多半是後綴規則：分離領 → 項圈、匕首 → 劍、溫泉 → 室內）。這條附帶拿掉；
+      instead 有寫的換成意思對的父項。
+    - quiet：意思對，但 Danbooru 上很少一起標（口交 → 性交 20%、騎乘位 → 坐著 4%）。
+      附帶照留（互斥、佔格、室內外照算），寫進 quiet 欄，引擎抽完不寫進提示詞（engine.js quietTags）。
+    - keep：照舊。
+    每一筆都要對得上現在的附帶：詞庫改過、那條附帶已經不在，就停下來重審，不要默默略過。"""
+    if not IMPLIES_REVIEW.exists():
+        return
+    rows = json.loads(IMPLIES_REVIEW.read_text(encoding="utf-8"))
+    by = {t["tag"]: t for t in unique}
+    stale = []
+    for r in rows:
+        label = r["label"]
+        if label == "keep":
+            continue
+        a, b = r["child"], r["parent"]
+        item = by.get(a)
+        field = r.get("kind", "implies")
+        if not item or b not in (item.get(field) or []):
+            stale.append(f"{a} -> {b}（{label}）")
+            continue
+        if label == "wrong":
+            item[field] = [x for x in item[field] if x != b]
+            # instead：意思對的父項。insteadQuiet 是共現 < 50% 的那幾個（溫泉 → 室外 30%）：接上、但不出字。
+            hush = set(r.get("insteadQuiet") or [])
+            for x in r.get("instead") or []:
+                if x not in by:
+                    stale.append(f"{a} instead {x} 不在詞庫")
+                    continue
+                if x != a and x not in item.get("implies", []):
+                    item.setdefault("implies", []).append(x)
+                if x in hush and x not in item.get("quiet", []):
+                    item.setdefault("quiet", []).append(x)
+        elif label == "quiet":
+            q = item.setdefault("quiet", [])
+            if b not in q:
+                q.append(b)
+        else:
+            stale.append(f"{a} -> {b} 的 label 不認得：{label}")
+    if stale:
+        raise SystemExit("implies_review.json 對不上現在的附帶（重審這幾條）：\n  " + "\n  ".join(stale))
+
+
 def add_alt_names(unique: list[dict]) -> list[dict]:
     """同一個概念的另一個名字（scripts/alt_names.json）：照原卡複製一份、只換字，擺在原卡後面。
 
@@ -7099,6 +7150,7 @@ def main() -> None:
         unique[i] = out
 
     unique = add_alt_names(unique)
+    apply_implies_review(unique)
 
     by_sec: dict[str, int] = {}
     for t in unique:

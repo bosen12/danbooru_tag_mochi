@@ -146,6 +146,10 @@ function eraReadable(have, era) {
 function tagsOf(drawn) {
   return new Set(drawn.positive.split(", ").map((t) => t.trim()));
 }
+/** 寫進提示詞的字，加上只管規則、不出字的附帶（drawn.quiet，2026-11-29）：問「規則上有沒有」時用。 */
+function ruleTagsOf(drawn) {
+  return new Set([...tagsOf(drawn), ...(drawn.quiet || [])]);
+}
 
 function drawN(pinned, banned, n, seed0 = 1000) {
   const s = settings();
@@ -567,7 +571,8 @@ function eraDraws(era, n = 60, seed0 = 9000) {
   let clash = 0;
   let rest = 0;
   for (let i = 0; i < 80; i++) {
-    const h = tagsOf(drawOne(lex, s, new Set(), new Set(), mulberry32(41000 + i), 41000 + i));
+    // 2026-11-29：騎乘位 → 坐著這類只管規則、不出字，問的是規則上身體姿勢對不對。
+    const h = ruleTagsOf(drawOne(lex, s, new Set(), new Set(), mulberry32(41000 + i), 41000 + i));
     const present = Object.keys(BODY).filter((act) => h.has(act));
     const primary = present.filter(
       (act) => !present.some((o) => o !== act && (lex.byTag.get(o)?.implies || []).includes(act))
@@ -1951,7 +1956,8 @@ function indoorOutdoorClash(have) {
   for (let i = 0; i < 50; i++) {
     const d = drawOne(lex, s, new Set(), new Set(), mulberry32(31000 + i), 31000 + i);
     const h = tagsOf(d);
-    const cloth = [...h].filter((t) => lex.byTag.get(t)?.section === "clothing");
+    // 2026-11-29：褲子褪到一腿 → 褲子這類只管規則、不出字（Danbooru 44%），身上有沒有穿要連 quiet 一起看。
+    const cloth = [...ruleTagsOf(d)].filter((t) => lex.byTag.get(t)?.section === "clothing");
     const acts = [...h].filter((t) => {
       const it = lex.byTag.get(t);
       return it && (it.mutex === "clothes_action" || it.group === "flash");
@@ -5295,7 +5301,8 @@ function indoorOutdoorClash(have) {
   const pinCookStand = applyPin(lex, new Set(), new Set(), "cooking").pinned;
   let cookStand = 0;
   for (let i = 0; i < 40; i++) {
-    const h = tagsOf(drawOne(lex, s, pinCookStand, new Set(), mulberry32(440720 + i), 440720 + i));
+    // 2026-11-29：問的是規則上能不能站；踮腳 → 站著這類只管規則、不出字，要連 quiet 一起看。
+    const h = ruleTagsOf(drawOne(lex, s, pinCookStand, new Set(), mulberry32(440720 + i), 440720 + i));
     if (h.has("standing")) cookStand += 1;
   }
   ok("pinned cooking can stand", cookStand > 0, `stand=${cookStand}/40`);
@@ -9384,8 +9391,11 @@ function indoorOutdoorClash(have) {
   eq("standing split and tiptoes stay off a bed", uprightOnBed, 0);
 
   const pinToe = applyPin(lex, new Set(), new Set(), "tiptoes").pinned;
-  const toe = tagsOf(drawOne(lex, teaseOnly, pinToe, new Set(), mulberry32(156850), 156850));
+  // 2026-11-29：踮腳 → 站著只管規則、不出字（Danbooru 29%）。
+  const toeD = drawOne(lex, teaseOnly, pinToe, new Set(), mulberry32(156850), 156850);
+  const toe = ruleTagsOf(toeD);
   ok("pinned tiptoes brings standing", toe.has("tiptoes") && toe.has("standing"));
+  ok("pinned tiptoes：站著不寫進提示詞", !tagsOf(toeD).has("standing"));
   const pinSplit = applyPin(lex, new Set(), new Set(), "standing split").pinned;
   const split = tagsOf(drawOne(lex, girl, pinSplit, new Set(), mulberry32(156860), 156860));
   ok("pinned standing split stays in sex", split.has("standing split"));

@@ -1,0 +1,5391 @@
+[
+ {
+  "child": "stained sheets",
+  "parent": "after sex",
+  "kind": "implies",
+  "pct": 23,
+  "label": "keep",
+  "reason": "污漬床單多半是事後，寫出來沒壞處"
+ },
+ {
+  "child": "side ahoge",
+  "parent": "ahoge",
+  "kind": "implies",
+  "pct": 18.4,
+  "label": "quiet",
+  "reason": "側呆毛是呆毛，寫呆毛會跑到頭頂"
+ },
+ {
+  "child": "jack-o' challenge",
+  "parent": "all fours",
+  "kind": "implies",
+  "pct": 3.6,
+  "label": "quiet",
+  "reason": "刪了會失去姿勢格；照留規則、不出字（Opus 驗收改判）"
+ },
+ {
+  "child": "doggystyle",
+  "parent": "all fours",
+  "kind": "implies",
+  "pct": 30,
+  "label": "quiet",
+  "reason": "背後位多是趴跪，寫趴跪會變成爬行"
+ },
+ {
+  "child": "roller coaster",
+  "parent": "amusement park",
+  "kind": "implies",
+  "pct": 43.9,
+  "label": "keep",
+  "reason": "雲霄飛車多在遊樂園，寫出來有用"
+ },
+ {
+  "child": "toga",
+  "parent": "ancient greek clothes",
+  "kind": "bind",
+  "pct": 44.2,
+  "label": "wrong",
+  "reason": "托加是羅馬服，不是古希臘服",
+  "instead": [
+   "roman clothes"
+  ],
+  "insteadQuiet": [
+   "roman clothes"
+  ]
+ },
+ {
+  "child": "fallen angel",
+  "parent": "angel",
+  "kind": "implies",
+  "pct": 20.8,
+  "label": "quiet",
+  "reason": "墮天使是天使，寫天使會畫成聖潔款"
+ },
+ {
+  "child": "seraph",
+  "parent": "angel",
+  "kind": "implies",
+  "pct": 46.2,
+  "label": "keep",
+  "reason": "熾天使是天使，寫出來補種族"
+ },
+ {
+  "child": "felyne",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 19.3,
+  "label": "quiet",
+  "reason": "艾路貓有獸耳，寫獸耳會變成人類獸耳"
+ },
+ {
+  "child": "owl ears",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 26,
+  "label": "quiet",
+  "reason": "貓頭鷹羽角寫成獸耳會變貓耳"
+ },
+ {
+  "child": "tied ears",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 27.6,
+  "label": "keep",
+  "reason": "綁的是獸耳，寫出來才保得住耳朵"
+ },
+ {
+  "child": "hirschgeweih antennas",
+  "parent": "antennae",
+  "kind": "implies",
+  "pct": 8.8,
+  "label": "quiet",
+  "reason": "鹿角天線是觸角，寫觸角會變昆蟲觸角"
+ },
+ {
+  "child": "musket",
+  "parent": "antique firearm",
+  "kind": "implies",
+  "pct": 30,
+  "label": "keep",
+  "reason": "滑膛槍是古董火器，寫出來有用"
+ },
+ {
+  "child": "hirschgeweih antennas",
+  "parent": "antlers",
+  "kind": "implies",
+  "pct": 0.2,
+  "label": "wrong",
+  "reason": "鹿角天線不是真的鹿角"
+ },
+ {
+  "child": "covered anus",
+  "parent": "anus",
+  "kind": "implies",
+  "pct": 33.8,
+  "label": "wrong",
+  "reason": "遮住表示沒露出，寫出來會畫出來"
+ },
+ {
+  "child": "waitress",
+  "parent": "apron",
+  "kind": "implies",
+  "pct": 48.6,
+  "label": "keep",
+  "reason": "女侍多半繫圍裙，寫出來沒壞處"
+ },
+ {
+  "child": "body armor",
+  "parent": "armor",
+  "kind": "implies",
+  "pct": 36.2,
+  "label": "wrong",
+  "reason": "防彈衣不是鎧甲"
+ },
+ {
+  "child": "maple leaf",
+  "parent": "autumn leaves",
+  "kind": "implies",
+  "pct": 36.5,
+  "label": "wrong",
+  "reason": "一片楓葉不是滿地秋葉"
+ },
+ {
+  "child": "pouch",
+  "parent": "bag",
+  "kind": "implies",
+  "pct": 8.6,
+  "label": "quiet",
+  "reason": "小袋是包，寫包會變成手提包"
+ },
+ {
+  "child": "trash bag",
+  "parent": "bag",
+  "kind": "implies",
+  "pct": 19.1,
+  "label": "wrong",
+  "reason": "垃圾袋不是身上背的包"
+ },
+ {
+  "child": "weapon bag",
+  "parent": "bag",
+  "kind": "implies",
+  "pct": 27.2,
+  "label": "keep",
+  "reason": "武器包是包，寫出來沒壞處"
+ },
+ {
+  "child": "gift bag",
+  "parent": "bag",
+  "kind": "implies",
+  "pct": 33.8,
+  "label": "keep",
+  "reason": "禮物袋是袋子，寫出來沒壞處"
+ },
+ {
+  "child": "chocolate banana",
+  "parent": "banana",
+  "kind": "implies",
+  "pct": 14.9,
+  "label": "quiet",
+  "reason": "巧克力香蕉寫單項會少掉另一半"
+ },
+ {
+  "child": "bandages over clothes",
+  "parent": "bandages",
+  "kind": "implies",
+  "pct": 40.8,
+  "label": "keep",
+  "reason": "衣外纏的仍是繃帶，寫出來沒壞處"
+ },
+ {
+  "child": "laundry basket",
+  "parent": "basket",
+  "kind": "implies",
+  "pct": 23,
+  "label": "keep",
+  "reason": "洗衣籃是籃子，寫出來沒壞處"
+ },
+ {
+  "child": "bathhouse",
+  "parent": "bath",
+  "kind": "implies",
+  "pct": 20.7,
+  "label": "keep",
+  "reason": "錢湯是浴場的一種，寫出來沒壞處"
+ },
+ {
+  "child": "mixed-sex bathing",
+  "parent": "bathing",
+  "kind": "implies",
+  "pct": 20.4,
+  "label": "keep",
+  "reason": "男女混浴就是在泡澡"
+ },
+ {
+  "child": "shared bathing",
+  "parent": "bathing",
+  "kind": "implies",
+  "pct": 27.5,
+  "label": "keep",
+  "reason": "共浴就是泡澡，寫出來沒壞處"
+ },
+ {
+  "child": "under covers",
+  "parent": "bed",
+  "kind": "implies",
+  "pct": 23.5,
+  "label": "keep",
+  "reason": "蓋被底下多半在床上，寫出來沒壞處"
+ },
+ {
+  "child": "beer can",
+  "parent": "beer",
+  "kind": "implies",
+  "pct": 20.2,
+  "label": "keep",
+  "reason": "啤酒罐裡是啤酒，寫出來有用"
+ },
+ {
+  "child": "beer bottle",
+  "parent": "beer",
+  "kind": "implies",
+  "pct": 28.6,
+  "label": "keep",
+  "reason": "啤酒瓶裡是啤酒，寫出來有用"
+ },
+ {
+  "child": "condom belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 4.8,
+  "label": "quiet",
+  "reason": "保險套腰帶是皮帶，寫皮帶會變普通皮帶"
+ },
+ {
+  "child": "rope belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 16.1,
+  "label": "quiet",
+  "reason": "繩腰帶是皮帶，寫皮帶會變皮製腰帶"
+ },
+ {
+  "child": "ammunition belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 20.9,
+  "label": "quiet",
+  "reason": "彈鏈寫成皮帶會變成腰間皮帶"
+ },
+ {
+  "child": "rider belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 36.9,
+  "label": "keep",
+  "reason": "騎士腰帶就是皮帶，寫出來沒壞處"
+ },
+ {
+  "child": "driver (kamen rider)",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 36.9,
+  "label": "keep",
+  "reason": "騎士腰帶就是皮帶，寫出來沒壞處"
+ },
+ {
+  "child": "sports bikini",
+  "parent": "bikini",
+  "kind": "implies",
+  "pct": 45.1,
+  "label": "keep",
+  "reason": "運動比基尼是比基尼，寫出來沒壞處"
+ },
+ {
+  "child": "birthday party",
+  "parent": "birthday",
+  "kind": "implies",
+  "pct": 44.5,
+  "label": "keep",
+  "reason": "生日派對就是在過生日"
+ },
+ {
+  "child": "covering with blanket",
+  "parent": "blanket",
+  "kind": "implies",
+  "pct": 46.3,
+  "label": "keep",
+  "reason": "用毯蓋著，毯子在畫面裡"
+ },
+ {
+  "child": "shared blanket",
+  "parent": "blanket",
+  "kind": "implies",
+  "pct": 48,
+  "label": "keep",
+  "reason": "共蓋的就是毯子，寫出來沒壞處"
+ },
+ {
+  "child": "teacher",
+  "parent": "blazer",
+  "kind": "implies",
+  "pct": 4.1,
+  "label": "keep",
+  "reason": "職業帶出的服裝是刻意設計的組合（Opus 驗收改判）"
+ },
+ {
+  "child": "light blush",
+  "parent": "blush",
+  "kind": "implies",
+  "pct": 12.1,
+  "label": "quiet",
+  "reason": "淡紅暈寫成臉紅會紅得太過"
+ },
+ {
+  "child": "pink fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 21.4,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "purple fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 22.6,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "striped fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 26.5,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "orange fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 27.6,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "black fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 32.5,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "grey fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 34.3,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "brown fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 34.6,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "green fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 34.7,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "white fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 34.8,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "blue fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 35.6,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "red fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 47.1,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "yellow fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 48.2,
+  "label": "keep",
+  "reason": "有色毛皮就是獸體毛，寫出來有用"
+ },
+ {
+  "child": "fishnet bodysuit",
+  "parent": "bodysuit",
+  "kind": "implies",
+  "pct": 6.5,
+  "label": "quiet",
+  "reason": "漁網連身衣是緊身衣，寫出來會變不透明"
+ },
+ {
+  "child": "spacesuit",
+  "parent": "bodysuit",
+  "kind": "implies",
+  "pct": 11,
+  "label": "wrong",
+  "reason": "太空服不是緊身衣"
+ },
+ {
+  "child": "lotion bottle",
+  "parent": "bottle",
+  "kind": "implies",
+  "pct": 27.2,
+  "label": "keep",
+  "reason": "瓶子還是瓶子，寫出來沒壞處"
+ },
+ {
+  "child": "ketchup bottle",
+  "parent": "bottle",
+  "kind": "implies",
+  "pct": 35.6,
+  "label": "keep",
+  "reason": "瓶子還是瓶子，寫出來沒壞處"
+ },
+ {
+  "child": "champagne bottle",
+  "parent": "bottle",
+  "kind": "implies",
+  "pct": 38.1,
+  "label": "keep",
+  "reason": "瓶子還是瓶子，寫出來沒壞處"
+ },
+ {
+  "child": "bikini top only",
+  "parent": "bottomless",
+  "kind": "implies",
+  "pct": 11.2,
+  "label": "quiet",
+  "reason": "只穿比基尼上衣就是下身裸，寫出來會偏全裸"
+ },
+ {
+  "child": "bust cup",
+  "parent": "bra",
+  "kind": "implies",
+  "pct": 3.9,
+  "label": "wrong",
+  "reason": "罩杯不是整件胸罩"
+ },
+ {
+  "child": "belt bra",
+  "parent": "bra",
+  "kind": "implies",
+  "pct": 4.5,
+  "label": "quiet",
+  "reason": "皮帶胸衣是胸罩，寫胸罩會變普通胸罩"
+ },
+ {
+  "child": "fishnet bra",
+  "parent": "bra",
+  "kind": "implies",
+  "pct": 36.6,
+  "label": "keep",
+  "reason": "網狀胸罩是胸罩，寫出來沒壞處"
+ },
+ {
+  "child": "twig",
+  "parent": "branch",
+  "kind": "implies",
+  "pct": 10.1,
+  "label": "quiet",
+  "reason": "小樹枝是樹枝，寫出來會變粗枝"
+ },
+ {
+  "child": "butterfly brooch",
+  "parent": "brooch",
+  "kind": "implies",
+  "pct": 36.6,
+  "label": "keep",
+  "reason": "蝴蝶胸針是胸針，寫出來沒壞處"
+ },
+ {
+  "child": "cupboard",
+  "parent": "cabinet",
+  "kind": "implies",
+  "pct": 5.5,
+  "label": "quiet",
+  "reason": "碗櫃是櫃子的一種，很少另標"
+ },
+ {
+  "child": "maid cafe",
+  "parent": "cafe",
+  "kind": "implies",
+  "pct": 13.3,
+  "label": "quiet",
+  "reason": "女僕咖啡廳寫出來會變普通咖啡廳"
+ },
+ {
+  "child": "cupcake",
+  "parent": "cake",
+  "kind": "implies",
+  "pct": 29.8,
+  "label": "quiet",
+  "reason": "杯子蛋糕寫成蛋糕會變成整顆蛋糕"
+ },
+ {
+  "child": "waist cape",
+  "parent": "cape",
+  "kind": "implies",
+  "pct": 32.4,
+  "label": "quiet",
+  "reason": "腰間披風寫成斗篷會變成肩上斗篷"
+ },
+ {
+  "child": "craft essence (fate)",
+  "parent": "card",
+  "kind": "implies",
+  "pct": 0.4,
+  "label": "quiet",
+  "reason": "概念禮裝是卡片，寫卡片會變撲克牌"
+ },
+ {
+  "child": "hanafuda",
+  "parent": "card",
+  "kind": "implies",
+  "pct": 21.9,
+  "label": "quiet",
+  "reason": "花札是卡片，寫卡片會變撲克牌"
+ },
+ {
+  "child": "red carpet",
+  "parent": "carpet",
+  "kind": "implies",
+  "pct": 12.9,
+  "label": "quiet",
+  "reason": "紅地毯是地毯，寫出來會變房間地毯"
+ },
+ {
+  "child": "cave interior",
+  "parent": "cave",
+  "kind": "implies",
+  "pct": 36.4,
+  "label": "keep",
+  "reason": "洞穴內部就是洞穴，寫出來沒壞處"
+ },
+ {
+  "child": "bar stool",
+  "parent": "chair",
+  "kind": "implies",
+  "pct": 8.9,
+  "label": "quiet",
+  "reason": "吧台椅寫成椅子會變成普通椅"
+ },
+ {
+  "child": "beach chair",
+  "parent": "chair",
+  "kind": "implies",
+  "pct": 13.7,
+  "label": "quiet",
+  "reason": "沙灘椅寫成椅子會變成室內椅"
+ },
+ {
+  "child": "champagne bottle",
+  "parent": "champagne",
+  "kind": "implies",
+  "pct": 38.4,
+  "label": "keep",
+  "reason": "香檳瓶裡是香檳，寫出來有用"
+ },
+ {
+  "child": "chessboard",
+  "parent": "chess",
+  "kind": "implies",
+  "pct": 38,
+  "label": "keep",
+  "reason": "棋盤就是西洋棋，寫出來沒壞處"
+ },
+ {
+  "child": "chibikemo",
+  "parent": "chibi",
+  "kind": "implies",
+  "pct": 32.3,
+  "label": "keep",
+  "reason": "Q版獸人就是Q版，寫出來沒壞處"
+ },
+ {
+  "child": "chick",
+  "parent": "chicken",
+  "kind": "implies",
+  "pct": 8.6,
+  "label": "quiet",
+  "reason": "雛鳥是雞，寫雞會畫成成鳥"
+ },
+ {
+  "child": "chocolate banana",
+  "parent": "chocolate",
+  "kind": "implies",
+  "pct": 8.2,
+  "label": "quiet",
+  "reason": "巧克力香蕉寫單項會少掉另一半"
+ },
+ {
+  "child": "gold choker",
+  "parent": "choker",
+  "kind": "implies",
+  "pct": 19.8,
+  "label": "quiet",
+  "reason": "金色頸飾是頸環，比例偏低不另寫"
+ },
+ {
+  "child": "fur choker",
+  "parent": "choker",
+  "kind": "implies",
+  "pct": 32.2,
+  "label": "keep",
+  "reason": "這是頸環的一種，寫出來沒壞處"
+ },
+ {
+  "child": "anchor choker",
+  "parent": "choker",
+  "kind": "implies",
+  "pct": 43.9,
+  "label": "keep",
+  "reason": "這是頸環的一種，寫出來沒壞處"
+ },
+ {
+  "child": "tokyo (city)",
+  "parent": "city",
+  "kind": "implies",
+  "pct": 34.1,
+  "label": "keep",
+  "reason": "這就是那座城市，寫出來沒壞處"
+ },
+ {
+  "child": "new york city",
+  "parent": "city",
+  "kind": "implies",
+  "pct": 34.1,
+  "label": "keep",
+  "reason": "這就是那座城市，寫出來沒壞處"
+ },
+ {
+  "child": "clenched hands",
+  "parent": "clenched hand",
+  "kind": "implies",
+  "pct": 3.1,
+  "label": "quiet",
+  "reason": "雙手握拳寫成握拳可能變成單手"
+ },
+ {
+  "child": "covered clitoris",
+  "parent": "clitoris",
+  "kind": "implies",
+  "pct": 6.6,
+  "label": "wrong",
+  "reason": "遮住表示沒露出，寫出來會畫出來"
+ },
+ {
+  "child": "raincoat",
+  "parent": "coat",
+  "kind": "implies",
+  "pct": 19.3,
+  "label": "wrong",
+  "reason": "雨衣不是大衣"
+ },
+ {
+  "child": "lab coat",
+  "parent": "coat",
+  "kind": "implies",
+  "pct": 35.1,
+  "label": "wrong",
+  "reason": "實驗衣不是大衣"
+ },
+ {
+  "child": "canned coffee",
+  "parent": "coffee",
+  "kind": "implies",
+  "pct": 13,
+  "label": "quiet",
+  "reason": "罐裝咖啡是咖啡，很少另標"
+ },
+ {
+  "child": "coffee mug",
+  "parent": "coffee",
+  "kind": "implies",
+  "pct": 35.9,
+  "label": "keep",
+  "reason": "咖啡杯多半盛著咖啡，寫出來有用"
+ },
+ {
+  "child": "coffee pot",
+  "parent": "coffee",
+  "kind": "implies",
+  "pct": 37.6,
+  "label": "keep",
+  "reason": "咖啡壺裡是咖啡，寫出來有用"
+ },
+ {
+  "child": "popped collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 2.7,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "usekh collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 2.7,
+  "label": "wrong",
+  "reason": "埃及寬領是頸飾，不是項圈",
+  "instead": [
+   "necklace"
+  ],
+  "insteadQuiet": [
+   "necklace"
+  ]
+ },
+ {
+  "child": "open collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 2.8,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "mandarin collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 3,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "wing collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 4.8,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "frilled shirt collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 6,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "ribbon-trimmed collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 9,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "fur-trimmed collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 12.2,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "detached collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 12.2,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "lace-trimmed collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 23.9,
+  "label": "wrong",
+  "reason": "這是衣領，不是脖子上的項圈"
+ },
+ {
+  "child": "brown pubic hair",
+  "parent": "colored pubic hair",
+  "kind": "implies",
+  "pct": 5.5,
+  "label": "wrong",
+  "reason": "天然陰毛色不是染色陰毛"
+ },
+ {
+  "child": "white pubic hair",
+  "parent": "colored pubic hair",
+  "kind": "implies",
+  "pct": 14.3,
+  "label": "wrong",
+  "reason": "天然陰毛色不是染色陰毛"
+ },
+ {
+  "child": "red pubic hair",
+  "parent": "colored pubic hair",
+  "kind": "implies",
+  "pct": 30.7,
+  "label": "wrong",
+  "reason": "天然陰毛色不是染色陰毛"
+ },
+ {
+  "child": "golden arms",
+  "parent": "colored skin",
+  "kind": "implies",
+  "pct": 20.2,
+  "label": "quiet",
+  "reason": "金色手臂寫成有色皮膚會抹掉金屬感"
+ },
+ {
+  "child": "metal skin",
+  "parent": "colored skin",
+  "kind": "implies",
+  "pct": 22.9,
+  "label": "quiet",
+  "reason": "金屬皮膚寫成有色皮膚會變平塗"
+ },
+ {
+  "child": "monitor",
+  "parent": "computer",
+  "kind": "implies",
+  "pct": 26.9,
+  "label": "wrong",
+  "reason": "螢幕不是電腦"
+ },
+ {
+  "child": "baking",
+  "parent": "cooking",
+  "kind": "implies",
+  "pct": 15.5,
+  "label": "quiet",
+  "reason": "烘焙是料理的一種，很少另標"
+ },
+ {
+  "child": "chocolate making",
+  "parent": "cooking",
+  "kind": "implies",
+  "pct": 16.7,
+  "label": "quiet",
+  "reason": "做巧克力是料理，很少另標"
+ },
+ {
+  "child": "special feeling (meme)",
+  "parent": "couple",
+  "kind": "implies",
+  "pct": 25.4,
+  "label": "wrong",
+  "reason": "這個梗不一定是情侶"
+ },
+ {
+  "child": "dating",
+  "parent": "couple",
+  "kind": "implies",
+  "pct": 29.7,
+  "label": "keep",
+  "reason": "約會的雙方就是情侶"
+ },
+ {
+  "child": "squatting cowgirl position",
+  "parent": "cowgirl position",
+  "kind": "implies",
+  "pct": 42.9,
+  "label": "quiet",
+  "reason": "蹲姿騎乘寫成一般騎乘會失去下蹲"
+ },
+ {
+  "child": "creature and personification",
+  "parent": "creature",
+  "kind": "implies",
+  "pct": 1.7,
+  "label": "quiet",
+  "reason": "畫面裡有本體生物，但很少另標"
+ },
+ {
+  "child": "frilled cuffs",
+  "parent": "cuffs",
+  "kind": "implies",
+  "pct": 1.7,
+  "label": "wrong",
+  "reason": "荷葉邊袖口是衣袖，不是銬"
+ },
+ {
+  "child": "arm cuffs",
+  "parent": "cuffs",
+  "kind": "implies",
+  "pct": 2.1,
+  "label": "wrong",
+  "reason": "臂鐲不是手銬"
+ },
+ {
+  "child": "ankle cuffs",
+  "parent": "cuffs",
+  "kind": "implies",
+  "pct": 25.2,
+  "label": "wrong",
+  "reason": "腳踝束環不是手銬",
+  "instead": [
+   "shackles"
+  ],
+  "insteadQuiet": [
+   "shackles"
+  ]
+ },
+ {
+  "child": "cumdrip from penis",
+  "parent": "cumdrip",
+  "kind": "implies",
+  "pct": 32.1,
+  "label": "keep",
+  "reason": "從陰莖滴下就是精液滴落"
+ },
+ {
+  "child": "masu",
+  "parent": "cup",
+  "kind": "implies",
+  "pct": 11.4,
+  "label": "quiet",
+  "reason": "升斗是酒杯，寫杯子會變玻璃杯"
+ },
+ {
+  "child": "darkness",
+  "parent": "dark",
+  "kind": "implies",
+  "pct": 5,
+  "label": "quiet",
+  "reason": "黑暗就是昏暗，很少另標"
+ },
+ {
+  "child": "dark room",
+  "parent": "dark",
+  "kind": "implies",
+  "pct": 5.8,
+  "label": "quiet",
+  "reason": "暗房就是昏暗，很少另標"
+ },
+ {
+  "child": "black skin",
+  "parent": "dark skin",
+  "kind": "implies",
+  "pct": 9.8,
+  "label": "wrong",
+  "reason": "黑膚不是小麥深膚"
+ },
+ {
+  "child": "freediving",
+  "parent": "diving",
+  "kind": "implies",
+  "pct": 16.6,
+  "label": "quiet",
+  "reason": "自由潛水是潛水，很少另標"
+ },
+ {
+  "child": "hugging doll",
+  "parent": "doll",
+  "kind": "implies",
+  "pct": 37.3,
+  "label": "keep",
+  "reason": "抱著的是人偶，寫出來有用"
+ },
+ {
+  "child": "glass door",
+  "parent": "door",
+  "kind": "implies",
+  "pct": 17.9,
+  "label": "quiet",
+  "reason": "玻璃門是門，很少另標"
+ },
+ {
+  "child": "trying on clothes",
+  "parent": "dressing",
+  "kind": "implies",
+  "pct": 4.8,
+  "label": "quiet",
+  "reason": "試衣服就是在穿衣服，很少另標"
+ },
+ {
+  "child": "tea",
+  "parent": "drink",
+  "kind": "implies",
+  "pct": 5.5,
+  "label": "quiet",
+  "reason": "茶是飲料，寫飲料會變泛用飲品"
+ },
+ {
+  "child": "alcohol",
+  "parent": "drink",
+  "kind": "implies",
+  "pct": 5.6,
+  "label": "quiet",
+  "reason": "酒是飲料，寫飲料會變泛用飲品"
+ },
+ {
+  "child": "dust cloud",
+  "parent": "dust",
+  "kind": "implies",
+  "pct": 12.3,
+  "label": "quiet",
+  "reason": "揚塵是塵埃，很少另標"
+ },
+ {
+  "child": "animal ear piercing",
+  "parent": "ear piercing",
+  "kind": "implies",
+  "pct": 4.8,
+  "label": "quiet",
+  "reason": "獸耳上的穿孔仍是耳洞，寫出來可能移位"
+ },
+ {
+  "child": "shared earphones",
+  "parent": "earbuds",
+  "kind": "implies",
+  "pct": 19.3,
+  "label": "quiet",
+  "reason": "共聽的多半是耳機，很少另標"
+ },
+ {
+  "child": "mami mogu mogu",
+  "parent": "eating",
+  "kind": "implies",
+  "pct": 6,
+  "label": "quiet",
+  "reason": "麻美大吃就是在吃，很少另標"
+ },
+ {
+  "child": "picnic",
+  "parent": "eating",
+  "kind": "implies",
+  "pct": 17.9,
+  "label": "quiet",
+  "reason": "野餐多半在吃，很少另標"
+ },
+ {
+  "child": "egg implantation",
+  "parent": "egg laying",
+  "kind": "implies",
+  "pct": 10.7,
+  "label": "wrong",
+  "reason": "植卵不是產卵"
+ },
+ {
+  "child": "ejaculation under clothes",
+  "parent": "ejaculation",
+  "kind": "implies",
+  "pct": 49.8,
+  "label": "keep",
+  "reason": "衣服裡射精仍是射精，寫出來沒壞處"
+ },
+ {
+  "child": "lightning",
+  "parent": "electricity",
+  "kind": "implies",
+  "pct": 14.6,
+  "label": "quiet",
+  "reason": "閃電是電光，寫電光會多出別的電效"
+ },
+ {
+  "child": "implied extra ears",
+  "parent": "extra ears",
+  "kind": "implies",
+  "pct": 3.5,
+  "label": "wrong",
+  "reason": "暗示多耳表示沒畫，寫出來會畫上"
+ },
+ {
+  "child": "colored eyelashes",
+  "parent": "eyelashes",
+  "kind": "implies",
+  "pct": 10.1,
+  "label": "quiet",
+  "reason": "彩色睫毛就是睫毛，寫出來會過度強調"
+ },
+ {
+  "child": "face in pillow",
+  "parent": "face down",
+  "kind": "implies",
+  "pct": 7.8,
+  "label": "quiet",
+  "reason": "臉埋枕頭多半臉朝下，很少另標"
+ },
+ {
+  "child": "face-to-face",
+  "parent": "facing another",
+  "kind": "implies",
+  "pct": 7.6,
+  "label": "quiet",
+  "reason": "面對面就是面向對方，很少另標"
+ },
+ {
+  "child": "bird wings",
+  "parent": "feathered wings",
+  "kind": "implies",
+  "pct": 34.6,
+  "label": "keep",
+  "reason": "鳥翼是羽毛翅膀，寫出來有用"
+ },
+ {
+  "child": "peacock feathers",
+  "parent": "feathers",
+  "kind": "implies",
+  "pct": 24.2,
+  "label": "keep",
+  "reason": "孔雀羽是羽毛，寫出來沒壞處"
+ },
+ {
+  "child": "partially fingerless gloves",
+  "parent": "fingerless gloves",
+  "kind": "implies",
+  "pct": 5.9,
+  "label": "quiet",
+  "reason": "半露指是露指手套，很少另標"
+ },
+ {
+  "child": "fake nails",
+  "parent": "fingernails",
+  "kind": "implies",
+  "pct": 11.3,
+  "label": "quiet",
+  "reason": "假指甲是指甲，很少另標"
+ },
+ {
+  "child": "zora",
+  "parent": "fins",
+  "kind": "implies",
+  "pct": 42.2,
+  "label": "keep",
+  "reason": "卓拉族有鰭，寫出來有用"
+ },
+ {
+  "child": "dorsal fin",
+  "parent": "fins",
+  "kind": "implies",
+  "pct": 49.6,
+  "label": "keep",
+  "reason": "這就是鰭，寫出來沒壞處"
+ },
+ {
+  "child": "shark fin",
+  "parent": "fins",
+  "kind": "implies",
+  "pct": 49.6,
+  "label": "keep",
+  "reason": "這就是鰭，寫出來沒壞處"
+ },
+ {
+  "child": "fireball",
+  "parent": "fire",
+  "kind": "implies",
+  "pct": 43.2,
+  "label": "keep",
+  "reason": "火球是火，寫出來沒壞處"
+ },
+ {
+  "child": "eel",
+  "parent": "fish",
+  "kind": "implies",
+  "pct": 34,
+  "label": "quiet",
+  "reason": "鰻魚是魚，寫魚會變成普通魚"
+ },
+ {
+  "child": "manta ray",
+  "parent": "fish",
+  "kind": "implies",
+  "pct": 42,
+  "label": "quiet",
+  "reason": "蝠魟是魚類，但寫魚會畫成普通魚"
+ },
+ {
+  "child": "fishnet fabric",
+  "parent": "fishnets",
+  "kind": "implies",
+  "pct": 31.1,
+  "label": "wrong",
+  "reason": "網紗布料不是網襪"
+ },
+ {
+  "child": "fishnet cutout",
+  "parent": "fishnets",
+  "kind": "implies",
+  "pct": 44.2,
+  "label": "wrong",
+  "reason": "網紗挖空不是網襪"
+ },
+ {
+  "child": "jolly roger",
+  "parent": "flag",
+  "kind": "implies",
+  "pct": 10,
+  "label": "quiet",
+  "reason": "海盜旗是旗子，很少另標"
+ },
+ {
+  "child": "loli",
+  "parent": "flat chest",
+  "kind": "implies",
+  "pct": 37.8,
+  "label": "keep",
+  "reason": "hardban 不動"
+ },
+ {
+  "child": "wet floor",
+  "parent": "floor",
+  "kind": "implies",
+  "pct": 1.8,
+  "label": "quiet",
+  "reason": "濕地板就是地板，寫出來多餘"
+ },
+ {
+  "child": "paper fan",
+  "parent": "folding fan",
+  "kind": "implies",
+  "pct": 13.1,
+  "label": "wrong",
+  "reason": "紙扇多是團扇，不是摺扇（替代父項的時代對不上，Opus 拿掉替代）"
+ },
+ {
+  "child": "mushroom",
+  "parent": "food",
+  "kind": "implies",
+  "pct": 23.1,
+  "label": "wrong",
+  "reason": "蘑菇常是生物，不總是食物"
+ },
+ {
+  "child": "carrot",
+  "parent": "food",
+  "kind": "implies",
+  "pct": 28.5,
+  "label": "keep",
+  "reason": "紅蘿蔔多當食物，寫出來沒壞處"
+ },
+ {
+  "child": "pumpkin",
+  "parent": "food",
+  "kind": "implies",
+  "pct": 31.8,
+  "label": "wrong",
+  "reason": "南瓜多作裝飾，不總是食物"
+ },
+ {
+  "child": "nyotaimori",
+  "parent": "food on body",
+  "kind": "implies",
+  "pct": 44.5,
+  "label": "keep",
+  "reason": "女體盛就是身上放食物"
+ },
+ {
+  "child": "bindi",
+  "parent": "forehead mark",
+  "kind": "implies",
+  "pct": 27.9,
+  "label": "keep",
+  "reason": "眉心點是額頭印記，寫出來沒壞處"
+ },
+ {
+  "child": "fur collar",
+  "parent": "fur trim",
+  "kind": "implies",
+  "pct": 31,
+  "label": "keep",
+  "reason": "毛皮領是毛邊，寫出來沒壞處"
+ },
+ {
+  "child": "clawed gauntlets",
+  "parent": "gauntlets",
+  "kind": "implies",
+  "pct": 22.9,
+  "label": "keep",
+  "reason": "爪形護手是臂鎧，寫出來沒壞處"
+ },
+ {
+  "child": "okobo",
+  "parent": "geta",
+  "kind": "implies",
+  "pct": 2.1,
+  "label": "quiet",
+  "reason": "高齒木屐是木屐，寫出來會變一般木屐"
+ },
+ {
+  "child": "sheet ghost",
+  "parent": "ghost",
+  "kind": "implies",
+  "pct": 21.1,
+  "label": "quiet",
+  "reason": "白布幽靈寫成幽靈會變成飄浮靈體"
+ },
+ {
+  "child": "eyewear on head",
+  "parent": "glasses",
+  "kind": "implies",
+  "pct": 8.5,
+  "label": "quiet",
+  "reason": "眼鏡在額頭上，寫眼鏡會戴回眼前"
+ },
+ {
+  "child": "safety glasses",
+  "parent": "glasses",
+  "kind": "implies",
+  "pct": 14.6,
+  "label": "quiet",
+  "reason": "護目鏡寫成眼鏡會變度數眼鏡"
+ },
+ {
+  "child": "glory wall",
+  "parent": "glory hole",
+  "kind": "implies",
+  "pct": 1.4,
+  "label": "quiet",
+  "reason": "穿牆的牆包含牆洞，寫出來會變成單洞"
+ },
+ {
+  "child": "no gloves",
+  "parent": "gloves",
+  "kind": "implies",
+  "pct": 10.1,
+  "label": "wrong",
+  "reason": "沒戴手套不是戴著手套"
+ },
+ {
+  "child": "brown mittens",
+  "parent": "gloves",
+  "kind": "implies",
+  "pct": 12.7,
+  "label": "quiet",
+  "reason": "連指手套寫成手套會變五指手套"
+ },
+ {
+  "child": "mittens",
+  "parent": "gloves",
+  "kind": "implies",
+  "pct": 14.9,
+  "label": "quiet",
+  "reason": "連指手套寫成手套會變五指手套"
+ },
+ {
+  "child": "bridal gauntlets",
+  "parent": "gloves",
+  "kind": "implies",
+  "pct": 25.9,
+  "label": "keep",
+  "reason": "新娘手套是手套，寫出來沒壞處"
+ },
+ {
+  "child": "boxing gloves",
+  "parent": "gloves",
+  "kind": "implies",
+  "pct": 34.6,
+  "label": "keep",
+  "reason": "拳擊手套是手套，寫出來沒壞處"
+ },
+ {
+  "child": "bass guitar",
+  "parent": "guitar",
+  "kind": "implies",
+  "pct": 28.4,
+  "label": "quiet",
+  "reason": "貝斯寫成吉他會變六弦吉他"
+ },
+ {
+  "child": "electric bass guitar",
+  "parent": "guitar",
+  "kind": "implies",
+  "pct": 28.4,
+  "label": "quiet",
+  "reason": "貝斯寫成吉他會變六弦吉他"
+ },
+ {
+  "child": "crescent rose",
+  "parent": "gun",
+  "kind": "implies",
+  "pct": 8.5,
+  "label": "quiet",
+  "reason": "新月玫瑰也是鐮刀，寫槍會變普通槍"
+ },
+ {
+  "child": "anti-aircraft gun",
+  "parent": "gun",
+  "kind": "implies",
+  "pct": 14.3,
+  "label": "quiet",
+  "reason": "高射砲寫成槍會變成手持槍"
+ },
+ {
+  "child": "brain",
+  "parent": "guro",
+  "kind": "implies",
+  "pct": 15.4,
+  "label": "wrong",
+  "reason": "露出大腦不總是獵奇"
+ },
+ {
+  "child": "severed head",
+  "parent": "guro",
+  "kind": "implies",
+  "pct": 20.2,
+  "label": "keep",
+  "reason": "斷肢斬首屬於獵奇，寫出來有用"
+ },
+ {
+  "child": "severed limb",
+  "parent": "guro",
+  "kind": "implies",
+  "pct": 22.2,
+  "label": "keep",
+  "reason": "斷肢斬首屬於獵奇，寫出來有用"
+ },
+ {
+  "child": "decapitation",
+  "parent": "guro",
+  "kind": "implies",
+  "pct": 41.6,
+  "label": "keep",
+  "reason": "斷肢斬首屬於獵奇，寫出來有用"
+ },
+ {
+  "child": "topknot",
+  "parent": "hair bun",
+  "kind": "implies",
+  "pct": 4.6,
+  "label": "quiet",
+  "reason": "頭頂髻寫成髮髻會變丸子頭"
+ },
+ {
+  "child": "single hair intake",
+  "parent": "hair intakes",
+  "kind": "implies",
+  "pct": 4.3,
+  "label": "quiet",
+  "reason": "單根翹髮寫成鬢髮會變一對"
+ },
+ {
+  "child": "smokestack hair ornament",
+  "parent": "hair ornament",
+  "kind": "implies",
+  "pct": 13.5,
+  "label": "quiet",
+  "reason": "煙囪髮飾是髮飾，很少另標"
+ },
+ {
+  "child": "winged hair ornament",
+  "parent": "hair ornament",
+  "kind": "implies",
+  "pct": 37.5,
+  "label": "keep",
+  "reason": "翼形髮飾是髮飾，寫出來沒壞處"
+ },
+ {
+  "child": "diamond hairband",
+  "parent": "hairband",
+  "kind": "implies",
+  "pct": 14.5,
+  "label": "quiet",
+  "reason": "菱形髮箍是髮箍，很少另標"
+ },
+ {
+  "child": "chinese hairpin",
+  "parent": "hairpin",
+  "kind": "implies",
+  "pct": 26.3,
+  "label": "keep",
+  "reason": "中式髮簪是髮釵，寫出來沒壞處"
+ },
+ {
+  "child": "mizu happi",
+  "parent": "happi",
+  "kind": "implies",
+  "pct": 9.8,
+  "label": "quiet",
+  "reason": "水法被是法被，寫出來會變普通法被"
+ },
+ {
+  "child": "load bearing equipment",
+  "parent": "harness",
+  "kind": "implies",
+  "pct": 2.2,
+  "label": "wrong",
+  "reason": "戰術負重帶不是馬具"
+ },
+ {
+  "child": "hard hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 23.7,
+  "label": "wrong",
+  "reason": "安全帽是頭盔，不是帽子",
+  "instead": [
+   "helmet"
+  ]
+ },
+ {
+  "child": "visor cap",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 30.4,
+  "label": "keep",
+  "reason": "這是帽子的一種，寫出來沒壞處"
+ },
+ {
+  "child": "fascinator",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 41.9,
+  "label": "keep",
+  "reason": "這是帽子的一種，寫出來沒壞處"
+ },
+ {
+  "child": "aviator cap",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 43.4,
+  "label": "keep",
+  "reason": "這是帽子的一種，寫出來沒壞處"
+ },
+ {
+  "child": "pumpkin hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 49.9,
+  "label": "keep",
+  "reason": "這是帽子的一種，寫出來沒壞處"
+ },
+ {
+  "child": "peach hat ornament",
+  "parent": "hat ornament",
+  "kind": "implies",
+  "pct": 46.9,
+  "label": "keep",
+  "reason": "桃飾是帽飾，寫出來沒壞處"
+ },
+ {
+  "child": "chain headband",
+  "parent": "headband",
+  "kind": "implies",
+  "pct": 32.4,
+  "label": "keep",
+  "reason": "鏈條頭帶是頭帶，寫出來沒壞處"
+ },
+ {
+  "child": "nun headdress",
+  "parent": "headdress",
+  "kind": "implies",
+  "pct": 1,
+  "label": "quiet",
+  "reason": "這是頭飾的一種，寫出來會變泛用頭飾"
+ },
+ {
+  "child": "white headdress",
+  "parent": "headdress",
+  "kind": "implies",
+  "pct": 15.2,
+  "label": "quiet",
+  "reason": "這是頭飾的一種，寫出來會變泛用頭飾"
+ },
+ {
+  "child": "headset",
+  "parent": "headphones",
+  "kind": "implies",
+  "pct": 24.6,
+  "label": "keep",
+  "reason": "耳麥是頭戴耳機加麥克風，寫出來沒壞處"
+ },
+ {
+  "child": "triangular headpiece",
+  "parent": "headpiece",
+  "kind": "implies",
+  "pct": 0,
+  "label": "quiet",
+  "reason": "這是頭飾的一種，寫出來會變泛用頭飾"
+ },
+ {
+  "child": "kerchief",
+  "parent": "headscarf",
+  "kind": "implies",
+  "pct": 0.2,
+  "label": "wrong",
+  "reason": "方巾常繫在頸上，不是包頭巾"
+ },
+ {
+  "child": "speaking tube headset",
+  "parent": "headset",
+  "kind": "implies",
+  "pct": 5.5,
+  "label": "quiet",
+  "reason": "傳聲管耳機是耳麥，很少另標"
+ },
+ {
+  "child": "boxing headgear",
+  "parent": "helmet",
+  "kind": "implies",
+  "pct": 13.4,
+  "label": "wrong",
+  "reason": "拳擊護具不是硬殼頭盔"
+ },
+ {
+  "child": "broom riding",
+  "parent": "holding broom",
+  "kind": "implies",
+  "pct": 3.8,
+  "label": "quiet",
+  "reason": "騎掃帚時多半握著，寫拿著會變成站姿"
+ },
+ {
+  "child": "holding riding crop",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 1.2,
+  "label": "wrong",
+  "reason": "馬鞭不是武器"
+ },
+ {
+  "child": "holding staff",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 11.2,
+  "label": "wrong",
+  "reason": "杖不一定是武器"
+ },
+ {
+  "child": "holding whip",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 15.4,
+  "label": "wrong",
+  "reason": "鞭子多當道具，不是武器"
+ },
+ {
+  "child": "holding scythe",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 34.6,
+  "label": "keep",
+  "reason": "鐮刀、刀、斧是武器，寫出來有用"
+ },
+ {
+  "child": "holding knife",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 36.2,
+  "label": "keep",
+  "reason": "鐮刀、刀、斧是武器，寫出來有用"
+ },
+ {
+  "child": "holding axe",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 40.9,
+  "label": "keep",
+  "reason": "鐮刀、刀、斧是武器，寫出來有用"
+ },
+ {
+  "child": "holographic interface",
+  "parent": "hologram",
+  "kind": "implies",
+  "pct": 6.5,
+  "label": "quiet",
+  "reason": "全息畫面是全息投影，很少另標"
+ },
+ {
+  "child": "holographic monitor",
+  "parent": "hologram",
+  "kind": "implies",
+  "pct": 8.8,
+  "label": "quiet",
+  "reason": "全息畫面是全息投影，很少另標"
+ },
+ {
+  "child": "idol",
+  "parent": "idol clothes",
+  "kind": "implies",
+  "pct": 33.2,
+  "label": "keep",
+  "reason": "職業帶出的服裝是刻意設計的組合（Opus 驗收改判）"
+ },
+ {
+  "child": "selfcest",
+  "parent": "incest",
+  "kind": "implies",
+  "pct": 0.7,
+  "label": "wrong",
+  "reason": "自我配對不是親屬亂倫"
+ },
+ {
+  "child": "tentacle pit",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 0.3,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：觸手坑不是房間）"
+ },
+ {
+  "child": "carriage",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 2.2,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：馬車多在室外）"
+ },
+ {
+  "child": "car interior",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 2.5,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "onsen",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 2.6,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：溫泉多在戶外，不是室內）"
+ },
+ {
+  "child": "cockpit",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 2.7,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "train",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 2.8,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：列車常畫車外，不該一律室內）"
+ },
+ {
+  "child": "vehicle interior",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 4.2,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "wrestling ring",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 4.6,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "comiket",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 6.4,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "concert",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 6.7,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：演唱會不一定在室內）"
+ },
+ {
+  "child": "bus interior",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 7,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "scarlet devil mansion",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 7.1,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：紅魔館外觀很多，不該一律室內）"
+ },
+ {
+  "child": "train interior",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 8.3,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "stage",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 8.7,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：舞台不一定在室內）"
+ },
+ {
+  "child": "airplane interior",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 8.7,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "stripper pole",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 8.8,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "sewer",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 9.8,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "boxing ring",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 10.1,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "glory hole",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 10.3,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "skating rink",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 11.4,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：溜冰場室內外都有）"
+ },
+ {
+  "child": "throne",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 11.5,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "mansion",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 12.6,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：宅邸常畫外觀，不該一律室內）"
+ },
+ {
+  "child": "palace",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 12.7,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：宮殿常畫外觀，不該一律室內）"
+ },
+ {
+  "child": "subway",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 13.5,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "kindergarten",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 14.1,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "hangar",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 15.1,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "ofuro",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 17.5,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "factory",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 17.6,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "apartment",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 19,
+  "label": "quiet",
+  "reason": "算室內，規則留著，但很少一起標"
+ },
+ {
+  "child": "prison",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 20.9,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "showering",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 21,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "aquarium",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 22,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "bathhouse",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 22.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "barn",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 22.4,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：穀倉常畫外觀，不該一律室內）"
+ },
+ {
+  "child": "bath",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 22.6,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "sauna",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 22.9,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "planetarium",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 23.3,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "backstage",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 24,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "prison cell",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 24.5,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "izakaya",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 25.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "flower shop",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 25.5,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "garage",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 27,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "dungeon",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 27.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "movie theater",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 27.4,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "bowling alley",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 27.7,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "convenience store",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 29.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "futon",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 30.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "subway station",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 30.5,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "shower (place)",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 31.4,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "conveyor belt sushi",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 31.7,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "bed",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 31.9,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "shop",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 32.3,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "cathedral",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 32.9,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：大教堂常畫外觀，不該一律室內）"
+ },
+ {
+  "child": "theater",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 32.9,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：劇院常畫建築外觀，不該一律室內）"
+ },
+ {
+  "child": "nightclub",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 34.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "elevator",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 34.3,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "arcade",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 35,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "bakery",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 36.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "bathtub",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 36.7,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "bubble bath",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 36.9,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "couch",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 38.3,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "canopy bed",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 38.9,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "church",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 39,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：教堂常畫外觀，不該一律室內）"
+ },
+ {
+  "child": "warehouse",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 39.1,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "casino",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 39.6,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "dojo",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 40.3,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "maid cafe",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 41.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "throne room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 41.7,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "bookstore",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 43.5,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "fitness gym",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 44.4,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "altar",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 44.6,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：祭壇在神社室外也很常見）"
+ },
+ {
+  "child": "hospital",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 45.3,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "changing room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 46,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "bar (place)",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 46.3,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "cafeteria",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 46.4,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "cafe",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 46.6,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "public restroom",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 46.6,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "restroom",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 46.6,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "ryokan",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 47,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：旅館含庭園外觀，不該一律室內）"
+ },
+ {
+  "child": "locker room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 47.5,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "toilet stall",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 48.1,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "greenhouse",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 48.2,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "fitting room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 48.4,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "laundromat",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 48.5,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "laboratory",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 48.5,
+  "label": "keep",
+  "reason": "這地方多在室內，寫室內有用"
+ },
+ {
+  "child": "photo inset",
+  "parent": "inset",
+  "kind": "implies",
+  "pct": 0.2,
+  "label": "quiet",
+  "reason": "這是插圖小框，幾乎不另標"
+ },
+ {
+  "child": "projected inset",
+  "parent": "inset",
+  "kind": "implies",
+  "pct": 1.1,
+  "label": "quiet",
+  "reason": "這是插圖小框，幾乎不另標"
+ },
+ {
+  "child": "floating island",
+  "parent": "island",
+  "kind": "implies",
+  "pct": 2,
+  "label": "quiet",
+  "reason": "浮空島是島，寫島會把它固定在海面"
+ },
+ {
+  "child": "no jacket",
+  "parent": "jacket",
+  "kind": "implies",
+  "pct": 9.6,
+  "label": "wrong",
+  "reason": "沒穿外套不是穿著夾克"
+ },
+ {
+  "child": "samurai",
+  "parent": "japanese armor",
+  "kind": "implies",
+  "pct": 43.6,
+  "label": "keep",
+  "reason": "職業帶出的裝束是刻意設計的組合（Opus 驗收改判）"
+ },
+ {
+  "child": "basketball jersey",
+  "parent": "jersey",
+  "kind": "implies",
+  "pct": 13.4,
+  "label": "quiet",
+  "reason": "籃球球衣是球衣，寫出來會變一般球衣"
+ },
+ {
+  "child": "hat bell",
+  "parent": "jingle bell",
+  "kind": "implies",
+  "pct": 13.8,
+  "label": "quiet",
+  "reason": "帽上鈴是響鈴，很少另標"
+ },
+ {
+  "child": "tantou",
+  "parent": "katana",
+  "kind": "implies",
+  "pct": 15.8,
+  "label": "wrong",
+  "reason": "短刀不是日本刀",
+  "instead": [
+   "dagger"
+  ],
+  "insteadQuiet": [
+   "dagger"
+  ]
+ },
+ {
+  "child": "ootachi",
+  "parent": "katana",
+  "kind": "implies",
+  "pct": 30.2,
+  "label": "wrong",
+  "reason": "大太刀不是日本刀",
+  "instead": [
+   "sword"
+  ]
+ },
+ {
+  "child": "ketchup bottle",
+  "parent": "ketchup",
+  "kind": "implies",
+  "pct": 49.3,
+  "label": "keep",
+  "reason": "番茄醬瓶裡是番茄醬"
+ },
+ {
+  "child": "over-kneehighs",
+  "parent": "kneehighs",
+  "kind": "implies",
+  "pct": 6.8,
+  "label": "wrong",
+  "reason": "過膝襪比及膝襪更長",
+  "instead": [
+   "thighhighs"
+  ]
+ },
+ {
+  "child": "doctor",
+  "parent": "lab coat",
+  "kind": "implies",
+  "pct": 48.6,
+  "label": "keep",
+  "reason": "醫生多穿實驗衣，寫出來有用"
+ },
+ {
+  "child": "nipple suction cups",
+  "parent": "lactation",
+  "kind": "implies",
+  "pct": 20.9,
+  "label": "wrong",
+  "reason": "吸盤不代表正在泌乳"
+ },
+ {
+  "child": "fluorescent lamp",
+  "parent": "lamp",
+  "kind": "implies",
+  "pct": 5.4,
+  "label": "quiet",
+  "reason": "日光燈是燈，很少另標"
+ },
+ {
+  "child": "breast expansion",
+  "parent": "large breasts",
+  "kind": "implies",
+  "pct": 43.5,
+  "label": "keep",
+  "reason": "乳房膨脹多半到大胸，寫出來沒壞處"
+ },
+ {
+  "child": "detached leggings",
+  "parent": "leggings",
+  "kind": "implies",
+  "pct": 35.1,
+  "label": "quiet",
+  "reason": "分離式緊身褲寫成內搭褲會變一般款"
+ },
+ {
+  "child": "cat lingerie",
+  "parent": "lingerie",
+  "kind": "implies",
+  "pct": 5.7,
+  "label": "quiet",
+  "reason": "貓咪內衣是內衣套裝，寫出來會變一般內衣"
+ },
+ {
+  "child": "pink lips",
+  "parent": "lipstick",
+  "kind": "implies",
+  "pct": 18.3,
+  "label": "wrong",
+  "reason": "粉唇多是本色，不是口紅"
+ },
+ {
+  "child": "black lips",
+  "parent": "lipstick",
+  "kind": "implies",
+  "pct": 29.3,
+  "label": "keep",
+  "reason": "這種唇色多半是塗的口紅，寫出來沒壞處"
+ },
+ {
+  "child": "red lips",
+  "parent": "lipstick",
+  "kind": "implies",
+  "pct": 35.2,
+  "label": "quiet",
+  "reason": "紅唇常是口紅，但寫出來會強制上妝"
+ },
+ {
+  "child": "blue lips",
+  "parent": "lipstick",
+  "kind": "implies",
+  "pct": 35.4,
+  "label": "keep",
+  "reason": "這種唇色多半是塗的口紅，寫出來沒壞處"
+ },
+ {
+  "child": "purple lips",
+  "parent": "lipstick",
+  "kind": "implies",
+  "pct": 41.3,
+  "label": "keep",
+  "reason": "這種唇色多半是塗的口紅，寫出來沒壞處"
+ },
+ {
+  "child": "green lips",
+  "parent": "lipstick",
+  "kind": "implies",
+  "pct": 41.5,
+  "label": "keep",
+  "reason": "這種唇色多半是塗的口紅，寫出來沒壞處"
+ },
+ {
+  "child": "shaft look",
+  "parent": "looking at penis",
+  "kind": "implies",
+  "pct": 0,
+  "label": "quiet",
+  "reason": "沿莖看仍是在看陰莖，幾乎不另標"
+ },
+ {
+  "child": "69",
+  "parent": "lying",
+  "kind": "implies",
+  "pct": 26.7,
+  "label": "keep",
+  "reason": "69式多半躺著進行，寫出來沒壞處"
+ },
+ {
+  "child": "fetal position",
+  "parent": "lying",
+  "kind": "implies",
+  "pct": 48.5,
+  "label": "keep",
+  "reason": "胎兒式蜷縮是躺著，寫出來沒壞處"
+ },
+ {
+  "child": "numbers (nanoha)",
+  "parent": "magic circle",
+  "kind": "implies",
+  "pct": 2.2,
+  "label": "quiet",
+  "reason": "奈葉的數字陣是魔法陣，很少另標"
+ },
+ {
+  "child": "miracle mallet",
+  "parent": "mallet",
+  "kind": "implies",
+  "pct": 30.7,
+  "label": "keep",
+  "reason": "萬寶槌是木槌，寫出來沒壞處"
+ },
+ {
+  "child": "diving mask",
+  "parent": "mask",
+  "kind": "implies",
+  "pct": 2.9,
+  "label": "wrong",
+  "reason": "潛水面鏡不是面具"
+ },
+ {
+  "child": "no mask",
+  "parent": "mask",
+  "kind": "implies",
+  "pct": 13.3,
+  "label": "wrong",
+  "reason": "沒戴面具不是戴著面具"
+ },
+ {
+  "child": "sleep mask",
+  "parent": "mask",
+  "kind": "implies",
+  "pct": 41.7,
+  "label": "quiet",
+  "reason": "睡眠眼罩是遮眼面具，寫出來會變裝扮面具"
+ },
+ {
+  "child": "diving mask on head",
+  "parent": "mask on head",
+  "kind": "implies",
+  "pct": 0.4,
+  "label": "wrong",
+  "reason": "推到頭上的潛水鏡不是面具"
+ },
+ {
+  "child": "shoujo kitou-chuu",
+  "parent": "masturbation",
+  "kind": "implies",
+  "pct": 0,
+  "label": "wrong",
+  "reason": "少女祈禱中不是自慰"
+ },
+ {
+  "child": "implied masturbation",
+  "parent": "masturbation",
+  "kind": "implies",
+  "pct": 19.6,
+  "label": "wrong",
+  "reason": "暗示自慰表示沒畫出來"
+ },
+ {
+  "child": "after masturbation",
+  "parent": "masturbation",
+  "kind": "implies",
+  "pct": 28,
+  "label": "wrong",
+  "reason": "自慰之後不是正在自慰"
+ },
+ {
+  "child": "throat microphone",
+  "parent": "microphone",
+  "kind": "implies",
+  "pct": 2.4,
+  "label": "quiet",
+  "reason": "喉頭麥是麥克風，很少另標"
+ },
+ {
+  "child": "nontraditional miko",
+  "parent": "miko",
+  "kind": "implies",
+  "pct": 0.5,
+  "label": "quiet",
+  "reason": "改良巫女服寫成巫女會變傳統款"
+ },
+ {
+  "child": "military operator",
+  "parent": "military",
+  "kind": "implies",
+  "pct": 36,
+  "label": "keep",
+  "reason": "軍方操作員是軍人，寫出來沒壞處"
+ },
+ {
+  "child": "paradis military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 9.4,
+  "label": "quiet",
+  "reason": "特定軍服寫成一般軍服會走樣"
+ },
+ {
+  "child": "keizoku military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 9.9,
+  "label": "quiet",
+  "reason": "特定軍服寫成一般軍服會走樣"
+ },
+ {
+  "child": "griffin & kryuger military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 17.6,
+  "label": "quiet",
+  "reason": "特定軍服寫成一般軍服會走樣"
+ },
+ {
+  "child": "holographic monitor",
+  "parent": "monitor",
+  "kind": "implies",
+  "pct": 7.1,
+  "label": "quiet",
+  "reason": "全息螢幕是螢幕，很少另標"
+ },
+ {
+  "child": "lamia",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 0.2,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "oni",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 0.3,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "alien",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 0.5,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "zombie",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 0.6,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "goblin",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 0.7,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "skeleton",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 1,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "demon",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 1.1,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "kobold",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 1.1,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "minotaur",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 2.1,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "werewolf",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 3.1,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "lizardman",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 4.2,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "troll",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 5.1,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "demon boy",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 5.4,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "ogre",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 12.3,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "centaur",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 14.3,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "orc",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 16,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "satyr",
+  "parent": "monster boy",
+  "kind": "implies",
+  "pct": 19.8,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "demon girl",
+  "parent": "monster girl",
+  "kind": "implies",
+  "pct": 1.7,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "female goblin",
+  "parent": "monster girl",
+  "kind": "implies",
+  "pct": 6.7,
+  "label": "quiet",
+  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+ },
+ {
+  "child": "moon phases",
+  "parent": "moon",
+  "kind": "implies",
+  "pct": 34.5,
+  "label": "keep",
+  "reason": "月相圖裡就是月亮"
+ },
+ {
+  "child": "mount fuji",
+  "parent": "mountain",
+  "kind": "implies",
+  "pct": 31.4,
+  "label": "keep",
+  "reason": "富士山是山，寫出來沒壞處"
+ },
+ {
+  "child": "scars all over",
+  "parent": "multiple scars",
+  "kind": "implies",
+  "pct": 27.7,
+  "label": "keep",
+  "reason": "全身疤就是身上多疤"
+ },
+ {
+  "child": "bone necklace",
+  "parent": "necklace",
+  "kind": "implies",
+  "pct": 24.8,
+  "label": "keep",
+  "reason": "這是項鍊，寫出來沒壞處"
+ },
+ {
+  "child": "pendant",
+  "parent": "necklace",
+  "kind": "implies",
+  "pct": 38.1,
+  "label": "keep",
+  "reason": "墜飾多半掛在項鍊上，寫出來有用"
+ },
+ {
+  "child": "flower necklace",
+  "parent": "necklace",
+  "kind": "implies",
+  "pct": 41.7,
+  "label": "keep",
+  "reason": "這是項鍊，寫出來沒壞處"
+ },
+ {
+  "child": "nipple bar",
+  "parent": "nipple rings",
+  "kind": "implies",
+  "pct": 3.3,
+  "label": "wrong",
+  "reason": "乳頭頂棒不是乳環"
+ },
+ {
+  "child": "newhalf",
+  "parent": "no pussy",
+  "kind": "implies",
+  "pct": 0,
+  "label": "quiet",
+  "reason": "無陰扶他就是沒畫外陰，不必再寫一次"
+ },
+ {
+  "child": "futa without pussy",
+  "parent": "no pussy",
+  "kind": "implies",
+  "pct": 0,
+  "label": "quiet",
+  "reason": "無陰扶他就是沒畫外陰，不必再寫一次"
+ },
+ {
+  "child": "yakisoba",
+  "parent": "noodles",
+  "kind": "implies",
+  "pct": 48.9,
+  "label": "keep",
+  "reason": "炒麵是麵，寫出來沒壞處"
+ },
+ {
+  "child": "naked bandage",
+  "parent": "nude",
+  "kind": "implies",
+  "pct": 7,
+  "label": "quiet",
+  "reason": "裸身纏繃帶算裸體，寫出來可能把繃帶畫掉"
+ },
+ {
+  "child": "naked ribbon",
+  "parent": "nude",
+  "kind": "implies",
+  "pct": 25.8,
+  "label": "quiet",
+  "reason": "裸身緞帶算裸體，寫出來可能把緞帶畫掉"
+ },
+ {
+  "child": "large insertion",
+  "parent": "object insertion",
+  "kind": "implies",
+  "pct": 32.2,
+  "label": "keep",
+  "reason": "巨大插入就是異物插入"
+ },
+ {
+  "child": "living fleshlight",
+  "parent": "objectification",
+  "kind": "implies",
+  "pct": 0,
+  "label": "quiet",
+  "reason": "活人飛機杯是物化，幾乎不另標"
+ },
+ {
+  "child": "single off shoulder",
+  "parent": "off shoulder",
+  "kind": "implies",
+  "pct": 10.5,
+  "label": "quiet",
+  "reason": "單邊露肩是露肩，寫出來可能變兩邊"
+ },
+ {
+  "child": "piledriver (sex)",
+  "parent": "on back",
+  "kind": "implies",
+  "pct": 20.4,
+  "label": "quiet",
+  "reason": "打樁機雖仰著，寫仰躺會拉成平躺"
+ },
+ {
+  "child": "mating press",
+  "parent": "on back",
+  "kind": "implies",
+  "pct": 39.4,
+  "label": "quiet",
+  "reason": "交配壓制是仰躺，寫仰躺會失去折疊"
+ },
+ {
+  "child": "face down",
+  "parent": "on stomach",
+  "kind": "implies",
+  "pct": 30.1,
+  "label": "keep",
+  "reason": "臉朝下多半是趴著，寫出來有用"
+ },
+ {
+  "child": "face in pillow",
+  "parent": "on stomach",
+  "kind": "implies",
+  "pct": 44.8,
+  "label": "keep",
+  "reason": "臉埋枕頭多半趴著，寫出來有用"
+ },
+ {
+  "child": "blood from mouth",
+  "parent": "open mouth",
+  "kind": "implies",
+  "pct": 30.3,
+  "label": "quiet",
+  "reason": "嘴角流血不總張嘴，寫張嘴會強制開口"
+ },
+ {
+  "child": "ring gag",
+  "parent": "open mouth",
+  "kind": "implies",
+  "pct": 44.3,
+  "label": "keep",
+  "reason": "開口器就是把嘴撐開"
+ },
+ {
+  "child": "anchor ornament",
+  "parent": "ornament",
+  "kind": "implies",
+  "pct": 0,
+  "label": "quiet",
+  "reason": "錨形飾是飾品，幾乎不另標"
+ },
+ {
+  "child": "out-of-frame censoring",
+  "parent": "out of frame",
+  "kind": "implies",
+  "pct": 1.4,
+  "label": "quiet",
+  "reason": "出框遮用的就是出框，很少另標"
+ },
+ {
+  "child": "underwater",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 4.2,
+  "label": "quiet",
+  "reason": "海裡算室外，但寫室外會多出天空"
+ },
+ {
+  "child": "sphinx",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 8.5,
+  "label": "quiet",
+  "reason": "多在室外，規則留著，但很少一起標"
+ },
+ {
+  "child": "yatai",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 11.7,
+  "label": "quiet",
+  "reason": "多在室外，規則留著，但很少一起標"
+ },
+ {
+  "child": "basketball court",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 14.2,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：籃球場室內外都有）"
+ },
+ {
+  "child": "lava",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 14.9,
+  "label": "quiet",
+  "reason": "多在室外，規則留著，但很少一起標"
+ },
+ {
+  "child": "statue of liberty",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 17.9,
+  "label": "quiet",
+  "reason": "多在室外，規則留著，但很少一起標"
+ },
+ {
+  "child": "airport",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 18,
+  "label": "quiet",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：機場航廈在室內，不該一律室外）"
+ },
+ {
+  "child": "zoo",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 20.2,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "airplane",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 20.7,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "on motorcycle",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 22.4,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "carousel",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 24,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "column",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 24.5,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：柱子室內外都有）"
+ },
+ {
+  "child": "steam locomotive",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 26.8,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "wading pool",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 29,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "eiffel tower",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 29.7,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "mount fuji",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 31,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "shipwreck",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 31.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "pyramid (structure)",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 31.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "ship",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 31.5,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "tokyo tower",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 32.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "gothic architecture",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 32.5,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：哥德建築室內外都常見）"
+ },
+ {
+  "child": "graveyard",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 32.7,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "car",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 32.7,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "pool",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 33,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "convertible",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 33.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "colosseum",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 33.4,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "poolside",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 33.5,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "festival",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 33.6,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "battlefield",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 34.4,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "on car",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 35.9,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "stadium",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 36.7,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "soccer field",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 37,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "igloo",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 37.3,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "pirate ship",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 38,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "elizabeth tower",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 38.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "clock tower",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 38.4,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "new york city",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 38.4,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "middle eastern architecture",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 38.6,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：中東建築室內外都常見）"
+ },
+ {
+  "child": "airship",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 38.9,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "porch",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 39.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "volcano",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 39.4,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "skiing",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 39.6,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "castle",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 40.2,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：城堡室內場景很多，不該一律室外）"
+ },
+ {
+  "child": "east asian architecture",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 41.5,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：東亞建築室內外都常見）"
+ },
+ {
+  "child": "jogging",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 42,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "balcony",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 42.2,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "water slide",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 42.3,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "torii",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 42.6,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "fishing",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 43.2,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "industrial",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 43.3,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "ferris wheel",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 43.8,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "roller coaster",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 44.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "tokyo skytree",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 44.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "cityscape",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 44.2,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "temple",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 44.3,
+  "label": "keep",
+  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：寺廟室內外都常見，不該一律室外）"
+ },
+ {
+  "child": "sunbathing",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 44.3,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "bus",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 45.7,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "skyline",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 45.7,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "construction site",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 45.9,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "tent",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 46.3,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "alley",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 47,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "ruins",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 47,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "boat",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 47.1,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "amusement park",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 48.7,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "market stall",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 48.8,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "sand dune",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 48.8,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "golf course",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 49.3,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "desert",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 49.5,
+  "label": "keep",
+  "reason": "這場景多在室外，寫室外有用"
+ },
+ {
+  "child": "detached pants",
+  "parent": "pants",
+  "kind": "implies",
+  "pct": 42,
+  "label": "quiet",
+  "reason": "分離式長褲寫成長褲會變成一般長褲"
+ },
+ {
+  "child": "pants around one leg",
+  "parent": "pants",
+  "kind": "implies",
+  "pct": 44.1,
+  "label": "quiet",
+  "reason": "褲褪到腿上仍是長褲，寫出來會被拉回去穿好"
+ },
+ {
+  "child": "office lady",
+  "parent": "pantyhose",
+  "kind": "implies",
+  "pct": 41.3,
+  "label": "keep",
+  "reason": "OL常見穿褲襪，符合刻板造型"
+ },
+ {
+  "child": "note",
+  "parent": "paper",
+  "kind": "implies",
+  "pct": 23.7,
+  "label": "keep",
+  "reason": "小紙條是紙，寫出來沒壞處"
+ },
+ {
+  "child": "birthday party",
+  "parent": "party",
+  "kind": "implies",
+  "pct": 8.4,
+  "label": "quiet",
+  "reason": "生日派對是派對，很少另標"
+ },
+ {
+  "child": "pee stain",
+  "parent": "pee",
+  "kind": "implies",
+  "pct": 46.5,
+  "label": "keep",
+  "reason": "尿漬就是有尿，寫出來沒壞處"
+ },
+ {
+  "child": "peeking out",
+  "parent": "peeking",
+  "kind": "implies",
+  "pct": 6.2,
+  "label": "quiet",
+  "reason": "探頭偷看是偷看，很少另標"
+ },
+ {
+  "child": "office lady",
+  "parent": "pencil skirt",
+  "kind": "implies",
+  "pct": 48,
+  "label": "keep",
+  "reason": "OL刻板是窄裙，寫出來有用"
+ },
+ {
+  "child": "pendant watch",
+  "parent": "pendant",
+  "kind": "implies",
+  "pct": 2.5,
+  "label": "quiet",
+  "reason": "懷錶墜是墜飾，很少另標"
+ },
+ {
+  "child": "heart pendant",
+  "parent": "pendant",
+  "kind": "implies",
+  "pct": 20.7,
+  "label": "keep",
+  "reason": "愛心墜飾是墜飾，寫出來沒壞處"
+ },
+ {
+  "child": "penis shadow",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 38.9,
+  "label": "quiet",
+  "reason": "只有影子，寫陰莖會把本體畫出來"
+ },
+ {
+  "child": "invisible penis",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 44.1,
+  "label": "wrong",
+  "reason": "沒畫出的陰莖，寫陰莖會畫出來"
+ },
+ {
+  "child": "penis measuring",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 49.5,
+  "label": "keep",
+  "reason": "量的對象就是陰莖，寫出來有用"
+ },
+ {
+  "child": "flower on liquid",
+  "parent": "petals",
+  "kind": "implies",
+  "pct": 38.6,
+  "label": "wrong",
+  "reason": "液面上是整朵花，不是花瓣"
+ },
+ {
+  "child": "loli",
+  "parent": "petite",
+  "kind": "implies",
+  "pct": 0.2,
+  "label": "keep",
+  "reason": "hardban 不動"
+ },
+ {
+  "child": "kittysuit",
+  "parent": "playboy bunny",
+  "kind": "implies",
+  "pct": 25.2,
+  "label": "quiet",
+  "reason": "貓耳兔裝寫成兔女郎會丟掉貓耳"
+ },
+ {
+  "child": "nontraditional playboy bunny",
+  "parent": "playboy bunny",
+  "kind": "implies",
+  "pct": 36.5,
+  "label": "quiet",
+  "reason": "非傳統兔女郎寫成一般款會被蓋掉"
+ },
+ {
+  "child": "male playboy bunny",
+  "parent": "playboy bunny",
+  "kind": "implies",
+  "pct": 47.3,
+  "label": "quiet",
+  "reason": "男性兔裝寫女性兔女郎會拉偏性別"
+ },
+ {
+  "child": "volleyball",
+  "parent": "playing sports",
+  "kind": "implies",
+  "pct": 23.7,
+  "label": "keep",
+  "reason": "打排球就是在做運動"
+ },
+ {
+  "child": "exposed pocket",
+  "parent": "pocket",
+  "kind": "implies",
+  "pct": 2.6,
+  "label": "quiet",
+  "reason": "露出的口袋布仍是口袋，很少另標"
+ },
+ {
+  "child": "front ponytail",
+  "parent": "ponytail",
+  "kind": "implies",
+  "pct": 1.9,
+  "label": "quiet",
+  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+ },
+ {
+  "child": "braided ponytail",
+  "parent": "ponytail",
+  "kind": "implies",
+  "pct": 8.4,
+  "label": "quiet",
+  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+ },
+ {
+  "child": "side ponytail",
+  "parent": "ponytail",
+  "kind": "implies",
+  "pct": 10,
+  "label": "quiet",
+  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+ },
+ {
+  "child": "folded ponytail",
+  "parent": "ponytail",
+  "kind": "implies",
+  "pct": 10.7,
+  "label": "quiet",
+  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+ },
+ {
+  "child": "high side ponytail",
+  "parent": "ponytail",
+  "kind": "implies",
+  "pct": 16.1,
+  "label": "quiet",
+  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+ },
+ {
+  "child": "drill ponytail",
+  "parent": "ponytail",
+  "kind": "implies",
+  "pct": 33,
+  "label": "quiet",
+  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+ },
+ {
+  "child": "split ponytail",
+  "parent": "ponytail",
+  "kind": "implies",
+  "pct": 46.3,
+  "label": "quiet",
+  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+ },
+ {
+  "child": "water slide",
+  "parent": "pool",
+  "kind": "implies",
+  "pct": 38.3,
+  "label": "wrong",
+  "reason": "滑水道不是泳池"
+ },
+ {
+  "child": "pov across bed",
+  "parent": "pov",
+  "kind": "implies",
+  "pct": 17.6,
+  "label": "quiet",
+  "reason": "床對側看是第一人稱，很少另標"
+ },
+ {
+  "child": "pov doorway",
+  "parent": "pov",
+  "kind": "implies",
+  "pct": 22.4,
+  "label": "keep",
+  "reason": "從門口看入是第一人稱，寫出來沒壞處"
+ },
+ {
+  "child": "jack-o'-lantern",
+  "parent": "pumpkin",
+  "kind": "implies",
+  "pct": 42.5,
+  "label": "keep",
+  "reason": "南瓜燈是南瓜做的，寫出來有用"
+ },
+ {
+  "child": "pushing away",
+  "parent": "pushing",
+  "kind": "implies",
+  "pct": 7.6,
+  "label": "quiet",
+  "reason": "把人推開是推，很少另標"
+ },
+ {
+  "child": "penis on pussy",
+  "parent": "pussy",
+  "kind": "implies",
+  "pct": 31.8,
+  "label": "keep",
+  "reason": "抵著的就是陰部，寫出來有用"
+ },
+ {
+  "child": "railroad crossing",
+  "parent": "railroad tracks",
+  "kind": "implies",
+  "pct": 38.5,
+  "label": "keep",
+  "reason": "平交道上有鐵軌，寫出來有用"
+ },
+ {
+  "child": "public bondage",
+  "parent": "restrained",
+  "kind": "implies",
+  "pct": 49.8,
+  "label": "keep",
+  "reason": "公開綁縛就是被拘束"
+ },
+ {
+  "child": "faux retro artstyle",
+  "parent": "retro artstyle",
+  "kind": "implies",
+  "pct": 47.9,
+  "label": "keep",
+  "reason": "仿復古仍是復古畫風，寫出來沒壞處"
+ },
+ {
+  "child": "reverse squatting cowgirl position",
+  "parent": "reverse cowgirl position",
+  "kind": "implies",
+  "pct": 30.5,
+  "label": "quiet",
+  "reason": "蹲姿反向騎乘寫成一般反向會失去下蹲"
+ },
+ {
+  "child": "ear ribbon",
+  "parent": "ribbon",
+  "kind": "implies",
+  "pct": 45.1,
+  "label": "keep",
+  "reason": "耳朵上的緞帶就是緞帶"
+ },
+ {
+  "child": "fried rice",
+  "parent": "rice",
+  "kind": "implies",
+  "pct": 16.5,
+  "label": "quiet",
+  "reason": "炒飯是米飯，很少另標"
+ },
+ {
+  "child": "broom riding",
+  "parent": "riding",
+  "kind": "implies",
+  "pct": 1.7,
+  "label": "quiet",
+  "reason": "騎掃帚不是騎馬，寫騎乘會變騎動物"
+ },
+ {
+  "child": "lane line",
+  "parent": "road",
+  "kind": "implies",
+  "pct": 0.2,
+  "label": "quiet",
+  "reason": "車道線在路上，但很少這樣標"
+ },
+ {
+  "child": "floating rock",
+  "parent": "rock",
+  "kind": "implies",
+  "pct": 26.3,
+  "label": "quiet",
+  "reason": "浮空岩石寫成岩石會落回地面"
+ },
+ {
+  "child": "boulder",
+  "parent": "rock",
+  "kind": "implies",
+  "pct": 36.3,
+  "label": "keep",
+  "reason": "巨石是岩石，寫出來沒壞處"
+ },
+ {
+  "child": "toga",
+  "parent": "roman clothes",
+  "kind": "implies",
+  "pct": 2.2,
+  "label": "quiet",
+  "reason": "托加是羅馬服裝，很少一起標"
+ },
+ {
+  "child": "sake bottle",
+  "parent": "sake",
+  "kind": "implies",
+  "pct": 25.8,
+  "label": "keep",
+  "reason": "清酒瓶裡是清酒，寫出來有用"
+ },
+ {
+  "child": "reptile girl",
+  "parent": "scales",
+  "kind": "implies",
+  "pct": 18.3,
+  "label": "quiet",
+  "reason": "爬蟲娘有鱗片，很少另標"
+ },
+ {
+  "child": "fur scarf",
+  "parent": "scarf",
+  "kind": "implies",
+  "pct": 42.3,
+  "label": "keep",
+  "reason": "毛皮圍巾是圍巾，寫出來沒壞處"
+ },
+ {
+  "child": "poop",
+  "parent": "scat",
+  "kind": "implies",
+  "pct": 0,
+  "label": "quiet",
+  "reason": "糞便就是排泄物，但幾乎不並用"
+ },
+ {
+  "child": "competition school swimsuit",
+  "parent": "school uniform",
+  "kind": "implies",
+  "pct": 4.6,
+  "label": "wrong",
+  "reason": "學校泳衣不是學生制服",
+  "instead": [
+   "one-piece swimsuit"
+  ]
+ },
+ {
+  "child": "new school swimsuit",
+  "parent": "school uniform",
+  "kind": "implies",
+  "pct": 6,
+  "label": "wrong",
+  "reason": "學校泳衣不是學生制服",
+  "instead": [
+   "one-piece swimsuit"
+  ]
+ },
+ {
+  "child": "old school swimsuit",
+  "parent": "school uniform",
+  "kind": "implies",
+  "pct": 7.5,
+  "label": "wrong",
+  "reason": "學校泳衣不是學生制服",
+  "instead": [
+   "one-piece swimsuit"
+  ]
+ },
+ {
+  "child": "meiji schoolgirl uniform",
+  "parent": "school uniform",
+  "kind": "implies",
+  "pct": 9.2,
+  "label": "quiet",
+  "reason": "特定學生服寫成一般學生服會走樣"
+ },
+ {
+  "child": "duel academy uniform (yu-gi-oh! gx)",
+  "parent": "school uniform",
+  "kind": "implies",
+  "pct": 17.4,
+  "label": "quiet",
+  "reason": "特定學生服寫成一般學生服會走樣"
+ },
+ {
+  "child": "sewing",
+  "parent": "sewing needle",
+  "kind": "implies",
+  "pct": 40,
+  "label": "keep",
+  "reason": "縫衣服多半拿著針，寫出來有用"
+ },
+ {
+  "child": "glansjob",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 3.3,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "paizuri",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 4.9,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "frottage",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 6.8,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "69",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 9.3,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "object insertion",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 9.5,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "thigh sex",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 11.3,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "testicle sucking",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 11.4,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "cunnilingus",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 13.1,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "public indecency",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 14.2,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "public sex",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 14.2,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "sitting on face",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 16.2,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "oral",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 18.5,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "fellatio",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 19.6,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "handjob",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 24.7,
+  "label": "quiet",
+  "reason": "不是插入式性交，寫sex會被畫成插入"
+ },
+ {
+  "child": "ffm threesome",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 33,
+  "label": "keep",
+  "reason": "3P多半包含性交，寫出來沒壞處"
+ },
+ {
+  "child": "threesome",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 46.7,
+  "label": "keep",
+  "reason": "3P多半包含性交，寫出來沒壞處"
+ },
+ {
+  "child": "ball and chain restraint",
+  "parent": "shackles",
+  "kind": "implies",
+  "pct": 26.3,
+  "label": "keep",
+  "reason": "腳鐐鐵球包含鐐銬，寫出來沒壞處"
+ },
+ {
+  "child": "tree shade",
+  "parent": "shade",
+  "kind": "implies",
+  "pct": 20.1,
+  "label": "keep",
+  "reason": "樹蔭就是蔭影，寫出來沒壞處"
+ },
+ {
+  "child": "pirate ship",
+  "parent": "ship",
+  "kind": "implies",
+  "pct": 25.8,
+  "label": "keep",
+  "reason": "海盜船是船，寫出來沒壞處"
+ },
+ {
+  "child": "shipwreck",
+  "parent": "ship",
+  "kind": "implies",
+  "pct": 29.1,
+  "label": "quiet",
+  "reason": "沉船寫成船會變成完好的船"
+ },
+ {
+  "child": "sideless shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 49.2,
+  "label": "keep",
+  "reason": "露側身上衣仍是襯衫，寫出來沒壞處"
+ },
+ {
+  "child": "uneven footwear",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 12.5,
+  "label": "quiet",
+  "reason": "不對稱鞋款多半是鞋，很少另標"
+ },
+ {
+  "child": "asymmetrical footwear",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 33,
+  "label": "keep",
+  "reason": "這是鞋子的一種，寫出來沒壞處"
+ },
+ {
+  "child": "mismatched footwear",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 40.4,
+  "label": "keep",
+  "reason": "這是鞋子的一種，寫出來沒壞處"
+ },
+ {
+  "child": "paw shoes",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 44.2,
+  "label": "keep",
+  "reason": "這是鞋子的一種，寫出來沒壞處"
+ },
+ {
+  "child": "clothes shop",
+  "parent": "shop",
+  "kind": "implies",
+  "pct": 28.2,
+  "label": "keep",
+  "reason": "服飾店是商店，寫出來沒壞處"
+ },
+ {
+  "child": "short hair with long locks",
+  "parent": "short hair",
+  "kind": "implies",
+  "pct": 29.7,
+  "label": "keep",
+  "reason": "這髮型的底是短髮，寫出來有用"
+ },
+ {
+  "child": "shota",
+  "parent": "short male",
+  "kind": "implies",
+  "pct": 0.1,
+  "label": "keep",
+  "reason": "hardban 不動"
+ },
+ {
+  "child": "overall shorts",
+  "parent": "shorts",
+  "kind": "implies",
+  "pct": 27.2,
+  "label": "keep",
+  "reason": "這是短褲的一種，寫出來沒壞處"
+ },
+ {
+  "child": "torn bike shorts",
+  "parent": "shorts",
+  "kind": "implies",
+  "pct": 39.9,
+  "label": "keep",
+  "reason": "這是短褲的一種，寫出來沒壞處"
+ },
+ {
+  "child": "bike shorts",
+  "parent": "shorts",
+  "kind": "implies",
+  "pct": 49.6,
+  "label": "keep",
+  "reason": "這是短褲的一種，寫出來沒壞處"
+ },
+ {
+  "child": "bike shorts under skirt",
+  "parent": "shorts under skirt",
+  "kind": "implies",
+  "pct": 15.1,
+  "label": "quiet",
+  "reason": "裙下單車褲寫出來可能變成外穿短褲"
+ },
+ {
+  "child": "shoulder guard",
+  "parent": "shoulder armor",
+  "kind": "implies",
+  "pct": 12.2,
+  "label": "quiet",
+  "reason": "這是肩甲，寫出來可能變厚重肩鎧"
+ },
+ {
+  "child": "shoulder plates",
+  "parent": "shoulder armor",
+  "kind": "implies",
+  "pct": 12.8,
+  "label": "quiet",
+  "reason": "這是肩甲，寫出來可能變厚重肩鎧"
+ },
+ {
+  "child": "shower head",
+  "parent": "shower (place)",
+  "kind": "implies",
+  "pct": 21.3,
+  "label": "quiet",
+  "reason": "有蓮蓬頭就是在淋浴間，但很少一起標（Opus 驗收改判）"
+ },
+ {
+  "child": "showering",
+  "parent": "shower (place)",
+  "kind": "implies",
+  "pct": 25.4,
+  "label": "quiet",
+  "reason": "淋浴不總在淋浴間，寫地點會拉進浴室"
+ },
+ {
+  "child": "komainu",
+  "parent": "shrine",
+  "kind": "implies",
+  "pct": 25,
+  "label": "quiet",
+  "reason": "狛犬多在神社，寫神社會把特寫拉成全景"
+ },
+ {
+  "child": "hakurei shrine",
+  "parent": "shrine",
+  "kind": "implies",
+  "pct": 38,
+  "label": "keep",
+  "reason": "博麗神社是神社，寫出來沒壞處"
+ },
+ {
+  "child": "single sidelock",
+  "parent": "sidelocks",
+  "kind": "implies",
+  "pct": 10.6,
+  "label": "quiet",
+  "reason": "單側鬢髮寫成鬢髮會補上另一側"
+ },
+ {
+  "child": "short hair with long locks",
+  "parent": "sidelocks",
+  "kind": "implies",
+  "pct": 38.7,
+  "label": "keep",
+  "reason": "短髮長鬢多半就是鬢髮"
+ },
+ {
+  "child": "photo background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 0.8,
+  "label": "wrong",
+  "reason": "照片背景不是素色平塗"
+ },
+ {
+  "child": "argyle background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 8.2,
+  "label": "wrong",
+  "reason": "這是圖案背景，不是純色平塗"
+ },
+ {
+  "child": "checkered background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 9.6,
+  "label": "wrong",
+  "reason": "這是圖案背景，不是純色平塗"
+ },
+ {
+  "child": "patterned background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 11.7,
+  "label": "wrong",
+  "reason": "這是圖案背景，不是純色平塗"
+ },
+ {
+  "child": "star symbol background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 12.3,
+  "label": "wrong",
+  "reason": "這是圖案背景，不是純色平塗"
+ },
+ {
+  "child": "heart background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 14.4,
+  "label": "wrong",
+  "reason": "這是圖案背景，不是純色平塗"
+ },
+ {
+  "child": "grid background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 14.8,
+  "label": "wrong",
+  "reason": "這是圖案背景，不是純色平塗"
+ },
+ {
+  "child": "dark background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 18.3,
+  "label": "quiet",
+  "reason": "深色底有時是素色，寫出來會抹掉暗景"
+ },
+ {
+  "child": "gradient background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 21.5,
+  "label": "quiet",
+  "reason": "Danbooru 把漸層背景算在素色背景底下，但很少一起標（Opus 驗收改判）"
+ },
+ {
+  "child": "two-tone background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 27.2,
+  "label": "quiet",
+  "reason": "Danbooru 把雙色背景算在素色背景底下，但很少一起標（Opus 驗收改判）"
+ },
+ {
+  "child": "greyscale with colored background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 33.3,
+  "label": "keep",
+  "reason": "灰彩的彩底多半是平塗素色"
+ },
+ {
+  "child": "purple background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 34.4,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "blue background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 36.9,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "orange background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 38.2,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "pink background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 38.2,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "green background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 38.6,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "red background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 39.2,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "aqua background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 43.1,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "black background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 43.4,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "yellow background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 44,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "brown background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 46.5,
+  "label": "keep",
+  "reason": "純色底就是素色背景，寫出來有用"
+ },
+ {
+  "child": "karaoke",
+  "parent": "singing",
+  "kind": "implies",
+  "pct": 47.1,
+  "label": "keep",
+  "reason": "卡拉OK就是在唱歌"
+ },
+ {
+  "child": "cowgirl position",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 3.6,
+  "label": "quiet",
+  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+ },
+ {
+  "child": "reverse cowgirl position",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 5.8,
+  "label": "quiet",
+  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+ },
+ {
+  "child": "girl on top",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 8.3,
+  "label": "quiet",
+  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+ },
+ {
+  "child": "straddling",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 9.6,
+  "label": "quiet",
+  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+ },
+ {
+  "child": "sitting on shoulder",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 23.6,
+  "label": "quiet",
+  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+ },
+ {
+  "child": "reverse upright straddle",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 30.9,
+  "label": "quiet",
+  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+ },
+ {
+  "child": "upright straddle",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 33.2,
+  "label": "quiet",
+  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+ },
+ {
+  "child": "belt skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 13.3,
+  "label": "quiet",
+  "reason": "這是裙子的變體，寫裙子會變成布裙"
+ },
+ {
+  "child": "swimsuit skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 20.4,
+  "label": "quiet",
+  "reason": "這是裙子的變體，寫裙子會變成布裙"
+ },
+ {
+  "child": "bikini skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 26.4,
+  "label": "quiet",
+  "reason": "這是裙子的變體，寫裙子會變成布裙"
+ },
+ {
+  "child": "armored skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 31.2,
+  "label": "quiet",
+  "reason": "這是裙子的變體，寫裙子會變成布裙"
+ },
+ {
+  "child": "kimono skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 38.8,
+  "label": "quiet",
+  "reason": "這是裙子的變體，寫裙子會變成布裙"
+ },
+ {
+  "child": "overall skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 42.7,
+  "label": "keep",
+  "reason": "背帶裙、裙撐、歌舞裙都是裙子"
+ },
+ {
+  "child": "hoop skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 44.5,
+  "label": "keep",
+  "reason": "背帶裙、裙撐、歌舞裙都是裙子"
+ },
+ {
+  "child": "showgirl skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 47.5,
+  "label": "keep",
+  "reason": "背帶裙、裙撐、歌舞裙都是裙子"
+ },
+ {
+  "child": "skull on head",
+  "parent": "skull",
+  "kind": "implies",
+  "pct": 21.4,
+  "label": "quiet",
+  "reason": "骷髏在頭頂，寫頭骨會變成拿在手上"
+ },
+ {
+  "child": "light smile",
+  "parent": "smile",
+  "kind": "implies",
+  "pct": 24.2,
+  "label": "quiet",
+  "reason": "淺笑寫成微笑會變得比較明顯"
+ },
+ {
+  "child": "snowflakes",
+  "parent": "snow",
+  "kind": "implies",
+  "pct": 13.8,
+  "label": "quiet",
+  "reason": "雪花是雪，寫雪會變成積雪場景"
+ },
+ {
+  "child": "snowing",
+  "parent": "snow",
+  "kind": "implies",
+  "pct": 44.4,
+  "label": "keep",
+  "reason": "下雪就是有雪，寫出來沒壞處"
+ },
+ {
+  "child": "igloo",
+  "parent": "snow",
+  "kind": "implies",
+  "pct": 47.1,
+  "label": "keep",
+  "reason": "冰屋周圍有雪，寫出來沒壞處"
+ },
+ {
+  "child": "no socks",
+  "parent": "socks",
+  "kind": "implies",
+  "pct": 5.5,
+  "label": "wrong",
+  "reason": "不穿襪子不是穿著襪子"
+ },
+ {
+  "child": "spacecraft interior",
+  "parent": "space",
+  "kind": "implies",
+  "pct": 32.3,
+  "label": "quiet",
+  "reason": "船艙在太空，寫太空會變成艙外景色"
+ },
+ {
+  "child": "spacecraft",
+  "parent": "space",
+  "kind": "implies",
+  "pct": 36.2,
+  "label": "keep",
+  "reason": "太空船多在太空中，寫出來有用"
+ },
+ {
+  "child": "spacecraft interior",
+  "parent": "spacecraft",
+  "kind": "implies",
+  "pct": 22.1,
+  "label": "keep",
+  "reason": "船艙屬於太空船，寫出來沒壞處"
+ },
+ {
+  "child": "spanked",
+  "parent": "spanking",
+  "kind": "implies",
+  "pct": 31.8,
+  "label": "keep",
+  "reason": "被打屁股就是打屁股這件事"
+ },
+ {
+  "child": "spiked jacket",
+  "parent": "spikes",
+  "kind": "implies",
+  "pct": 42.2,
+  "label": "keep",
+  "reason": "帶刺夾克上有尖刺，寫出來沒壞處"
+ },
+ {
+  "child": "wrestling outfit",
+  "parent": "sportswear",
+  "kind": "implies",
+  "pct": 0.8,
+  "label": "quiet",
+  "reason": "摔角服算運動服，寫出來會變一般運動裝"
+ },
+ {
+  "child": "singlet",
+  "parent": "sportswear",
+  "kind": "implies",
+  "pct": 1.7,
+  "label": "quiet",
+  "reason": "摔角服算運動服，寫出來會變一般運動裝"
+ },
+ {
+  "child": "track uniform",
+  "parent": "sportswear",
+  "kind": "implies",
+  "pct": 24.1,
+  "label": "keep",
+  "reason": "田徑服是運動服，寫出來沒壞處"
+ },
+ {
+  "child": "concert",
+  "parent": "stage",
+  "kind": "implies",
+  "pct": 40.7,
+  "label": "keep",
+  "reason": "演唱會多在舞台上，寫出來有用"
+ },
+ {
+  "child": "full nelson",
+  "parent": "standing",
+  "kind": "implies",
+  "pct": 5.5,
+  "label": "quiet",
+  "reason": "不是普通站立，寫站著會把姿勢拉直"
+ },
+ {
+  "child": "reverse suspended congress",
+  "parent": "standing",
+  "kind": "implies",
+  "pct": 8.6,
+  "label": "quiet",
+  "reason": "不是普通站立，寫站著會把姿勢拉直"
+ },
+ {
+  "child": "bowing",
+  "parent": "standing",
+  "kind": "implies",
+  "pct": 19.5,
+  "label": "quiet",
+  "reason": "不是普通站立，寫站著會把姿勢拉直"
+ },
+ {
+  "child": "curtsey",
+  "parent": "standing",
+  "kind": "implies",
+  "pct": 25.7,
+  "label": "quiet",
+  "reason": "不是普通站立，寫站著會把姿勢拉直"
+ },
+ {
+  "child": "tiptoes",
+  "parent": "standing",
+  "kind": "implies",
+  "pct": 29.1,
+  "label": "quiet",
+  "reason": "不是普通站立，寫站著會把姿勢拉直"
+ },
+ {
+  "child": "suspended congress",
+  "parent": "standing",
+  "kind": "implies",
+  "pct": 30.5,
+  "label": "quiet",
+  "reason": "不是普通站立，寫站著會把姿勢拉直"
+ },
+ {
+  "child": "starry sky background",
+  "parent": "starry sky",
+  "kind": "implies",
+  "pct": 19.8,
+  "label": "quiet",
+  "reason": "星空背景就是星空，比例偏低不另寫"
+ },
+ {
+  "child": "shooting star",
+  "parent": "starry sky",
+  "kind": "implies",
+  "pct": 46.5,
+  "label": "keep",
+  "reason": "流星多半配著星空，寫出來沒壞處"
+ },
+ {
+  "child": "doctor",
+  "parent": "stethoscope",
+  "kind": "implies",
+  "pct": 31.5,
+  "label": "keep",
+  "reason": "醫生常配聽診器，寫出來沒壞處"
+ },
+ {
+  "child": "straddling paizuri",
+  "parent": "straddling",
+  "kind": "implies",
+  "pct": 16.4,
+  "label": "quiet",
+  "reason": "跨坐乳交包含跨坐，很少另標"
+ },
+ {
+  "child": "holding strap",
+  "parent": "strap",
+  "kind": "implies",
+  "pct": 1.6,
+  "label": "quiet",
+  "reason": "抓的是背帶，寫肩帶會多畫一條普通帶"
+ },
+ {
+  "child": "striped neckerchief",
+  "parent": "striped clothes",
+  "kind": "implies",
+  "pct": 24.2,
+  "label": "quiet",
+  "reason": "只有領巾有條紋，寫條紋衣會全身條紋"
+ },
+ {
+  "child": "stuffed whale",
+  "parent": "stuffed animal",
+  "kind": "implies",
+  "pct": 42.6,
+  "label": "keep",
+  "reason": "鯨魚玩偶是動物玩偶，寫出來沒壞處"
+ },
+ {
+  "child": "subway station",
+  "parent": "subway",
+  "kind": "implies",
+  "pct": 26.5,
+  "label": "keep",
+  "reason": "地鐵站是地鐵的一部分"
+ },
+ {
+  "child": "taimanin suit",
+  "parent": "suit",
+  "kind": "implies",
+  "pct": 0.3,
+  "label": "wrong",
+  "reason": "對魔忍緊身衣不是西裝（替代父項的時代對不上，Opus 拿掉替代）"
+ },
+ {
+  "child": "zero suit",
+  "parent": "suit",
+  "kind": "implies",
+  "pct": 0.4,
+  "label": "wrong",
+  "reason": "零式裝是緊身衣，不是西裝（替代父項的時代對不上，Opus 拿掉替代）"
+ },
+ {
+  "child": "diving suit",
+  "parent": "suit",
+  "kind": "implies",
+  "pct": 0.5,
+  "label": "wrong",
+  "reason": "潛水裝不是西裝（替代父項的時代對不上，Opus 拿掉替代）"
+ },
+ {
+  "child": "power suit (metroid)",
+  "parent": "suit",
+  "kind": "implies",
+  "pct": 0.6,
+  "label": "wrong",
+  "reason": "動力服是裝甲，不是西裝"
+ },
+ {
+  "child": "varia suit",
+  "parent": "suit",
+  "kind": "implies",
+  "pct": 0.7,
+  "label": "wrong",
+  "reason": "動力服是裝甲，不是西裝"
+ },
+ {
+  "child": "power suit",
+  "parent": "suit",
+  "kind": "implies",
+  "pct": 1,
+  "label": "wrong",
+  "reason": "動力服是裝甲，不是西裝"
+ },
+ {
+  "child": "track suit",
+  "parent": "suit",
+  "kind": "implies",
+  "pct": 1.7,
+  "label": "wrong",
+  "reason": "運動套裝不是西裝",
+  "instead": [
+   "sportswear"
+  ],
+  "insteadQuiet": [
+   "sportswear"
+  ]
+ },
+ {
+  "child": "salaryman",
+  "parent": "suit",
+  "kind": "implies",
+  "pct": 36.2,
+  "label": "keep",
+  "reason": "上班族刻板就是穿西裝"
+ },
+ {
+  "child": "kamina shades",
+  "parent": "sunglasses",
+  "kind": "implies",
+  "pct": 31.3,
+  "label": "keep",
+  "reason": "尖框墨鏡是太陽眼鏡，寫出來沒壞處"
+ },
+ {
+  "child": "brown sweater vest",
+  "parent": "sweater",
+  "kind": "implies",
+  "pct": 6.4,
+  "label": "wrong",
+  "reason": "毛衣背心沒有袖子，不是毛衣",
+  "instead": [
+   "vest"
+  ],
+  "insteadQuiet": [
+   "vest"
+  ]
+ },
+ {
+  "child": "black sweater vest",
+  "parent": "sweater",
+  "kind": "implies",
+  "pct": 8.3,
+  "label": "wrong",
+  "reason": "毛衣背心沒有袖子，不是毛衣",
+  "instead": [
+   "vest"
+  ],
+  "insteadQuiet": [
+   "vest"
+  ]
+ },
+ {
+  "child": "yellow sweater vest",
+  "parent": "sweater",
+  "kind": "implies",
+  "pct": 14.6,
+  "label": "wrong",
+  "reason": "毛衣背心沒有袖子，不是毛衣",
+  "instead": [
+   "vest"
+  ],
+  "insteadQuiet": [
+   "vest"
+  ]
+ },
+ {
+  "child": "keyblade",
+  "parent": "sword",
+  "kind": "implies",
+  "pct": 12.7,
+  "label": "wrong",
+  "reason": "鑰匙劍不是劍"
+ },
+ {
+  "child": "dagger",
+  "parent": "sword",
+  "kind": "implies",
+  "pct": 15,
+  "label": "wrong",
+  "reason": "匕首不是劍",
+  "instead": [
+   "knife"
+  ]
+ },
+ {
+  "child": "energy blade",
+  "parent": "sword",
+  "kind": "implies",
+  "pct": 36.5,
+  "label": "quiet",
+  "reason": "能量刃寫成劍會變成金屬劍"
+ },
+ {
+  "child": "sitting on table",
+  "parent": "table",
+  "kind": "implies",
+  "pct": 49.5,
+  "label": "keep",
+  "reason": "人坐在桌上，桌子在畫面裡"
+ },
+ {
+  "child": "ghost tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 13,
+  "label": "quiet",
+  "reason": "幽靈尾巴是尾巴，寫尾巴會變動物尾"
+ },
+ {
+  "child": "talking on phone",
+  "parent": "talking",
+  "kind": "implies",
+  "pct": 3.6,
+  "label": "quiet",
+  "reason": "講電話是說話，寫說話會變成面對面"
+ },
+ {
+  "child": "ganguro",
+  "parent": "tan",
+  "kind": "implies",
+  "pct": 28.6,
+  "label": "keep",
+  "reason": "黑辣妹的造型包含曬黑"
+ },
+ {
+  "child": "duct tape",
+  "parent": "tape",
+  "kind": "implies",
+  "pct": 39.1,
+  "label": "keep",
+  "reason": "銀色膠帶是膠帶，寫出來沒壞處"
+ },
+ {
+  "child": "single tear",
+  "parent": "tears",
+  "kind": "implies",
+  "pct": 15.4,
+  "label": "quiet",
+  "reason": "單滴淚寫成眼淚會變大哭"
+ },
+ {
+  "child": "tearing up",
+  "parent": "tears",
+  "kind": "implies",
+  "pct": 22.5,
+  "label": "quiet",
+  "reason": "含淚寫成眼淚會變成流淚"
+ },
+ {
+  "child": "missing tooth",
+  "parent": "teeth",
+  "kind": "implies",
+  "pct": 25.7,
+  "label": "quiet",
+  "reason": "缺牙寫成牙齒會把缺口補上"
+ },
+ {
+  "child": "braces",
+  "parent": "teeth",
+  "kind": "implies",
+  "pct": 30.5,
+  "label": "keep",
+  "reason": "牙套長在牙齒上，寫出來有用"
+ },
+ {
+  "child": "pearl thong",
+  "parent": "thong",
+  "kind": "implies",
+  "pct": 9.8,
+  "label": "quiet",
+  "reason": "珍珠丁褲是丁字褲，寫出來會變普通款"
+ },
+ {
+  "child": "squat toilet",
+  "parent": "toilet",
+  "kind": "implies",
+  "pct": 49,
+  "label": "keep",
+  "reason": "蹲式馬桶是馬桶，寫出來沒壞處"
+ },
+ {
+  "child": "colored tongue",
+  "parent": "tongue",
+  "kind": "implies",
+  "pct": 41.6,
+  "label": "keep",
+  "reason": "有色舌頭就是舌頭，寫出來沒壞處"
+ },
+ {
+  "child": "blue tongue",
+  "parent": "tongue",
+  "kind": "implies",
+  "pct": 41.8,
+  "label": "keep",
+  "reason": "有色舌頭就是舌頭，寫出來沒壞處"
+ },
+ {
+  "child": "purple tongue",
+  "parent": "tongue",
+  "kind": "implies",
+  "pct": 46.3,
+  "label": "keep",
+  "reason": "有色舌頭就是舌頭，寫出來沒壞處"
+ },
+ {
+  "child": "stepped on",
+  "parent": "trampling",
+  "kind": "implies",
+  "pct": 12.6,
+  "label": "quiet",
+  "reason": "被踩就是踩踏，很少另標"
+ },
+ {
+  "child": "ginkgo tree",
+  "parent": "tree",
+  "kind": "implies",
+  "pct": 32,
+  "label": "keep",
+  "reason": "銀杏是樹，寫出來沒壞處"
+ },
+ {
+  "child": "ai ai gasa",
+  "parent": "umbrella",
+  "kind": "implies",
+  "pct": 4.3,
+  "label": "quiet",
+  "reason": "同撐傘一定有傘，很少另標"
+ },
+ {
+  "child": "submarine",
+  "parent": "underwater",
+  "kind": "implies",
+  "pct": 24,
+  "label": "wrong",
+  "reason": "潛艇常畫在水面，不總在水下"
+ },
+ {
+  "child": "underwater sex",
+  "parent": "underwater",
+  "kind": "implies",
+  "pct": 39.6,
+  "label": "keep",
+  "reason": "水中性愛就在水下，寫出來有用"
+ },
+ {
+  "child": "urethral fingering",
+  "parent": "urethral insertion",
+  "kind": "implies",
+  "pct": 31.4,
+  "label": "keep",
+  "reason": "手指插尿道就是尿道插入"
+ },
+ {
+  "child": "nico nico nii",
+  "parent": "v",
+  "kind": "implies",
+  "pct": 3,
+  "label": "wrong",
+  "reason": "妮可手勢不是比V"
+ },
+ {
+  "child": "broccoli",
+  "parent": "vegetable",
+  "kind": "implies",
+  "pct": 16.8,
+  "label": "quiet",
+  "reason": "青花菜是蔬菜，很少另標"
+ },
+ {
+  "child": "cabbage",
+  "parent": "vegetable",
+  "kind": "implies",
+  "pct": 21.8,
+  "label": "keep",
+  "reason": "高麗菜是蔬菜，寫出來沒壞處"
+ },
+ {
+  "child": "sweater vest",
+  "parent": "vest",
+  "kind": "implies",
+  "pct": 9.9,
+  "label": "quiet",
+  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+ },
+ {
+  "child": "load-bearing vest",
+  "parent": "vest",
+  "kind": "implies",
+  "pct": 10.1,
+  "label": "quiet",
+  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+ },
+ {
+  "child": "bulletproof vest",
+  "parent": "vest",
+  "kind": "implies",
+  "pct": 11.1,
+  "label": "quiet",
+  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+ },
+ {
+  "child": "plate carrier",
+  "parent": "vest",
+  "kind": "implies",
+  "pct": 11.1,
+  "label": "quiet",
+  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+ },
+ {
+  "child": "cardigan vest",
+  "parent": "vest",
+  "kind": "implies",
+  "pct": 17.7,
+  "label": "quiet",
+  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+ },
+ {
+  "child": "ao dai",
+  "parent": "vietnamese clothes",
+  "kind": "implies",
+  "pct": 26.1,
+  "label": "keep",
+  "reason": "奧黛是越南服裝，寫出來有用"
+ },
+ {
+  "child": "vietnamese dress",
+  "parent": "vietnamese clothes",
+  "kind": "implies",
+  "pct": 26.1,
+  "label": "keep",
+  "reason": "奧黛是越南服裝，寫出來有用"
+ },
+ {
+  "child": "walking away",
+  "parent": "walking",
+  "kind": "implies",
+  "pct": 21.9,
+  "label": "quiet",
+  "reason": "背對走遠是走路，寫走路會轉成正面"
+ },
+ {
+  "child": "dripping",
+  "parent": "water drop",
+  "kind": "implies",
+  "pct": 5,
+  "label": "wrong",
+  "reason": "滴落不一定是水珠"
+ },
+ {
+  "child": "waving arms",
+  "parent": "waving",
+  "kind": "implies",
+  "pct": 4.7,
+  "label": "quiet",
+  "reason": "揮雙臂寫成揮手會變單手揮"
+ },
+ {
+  "child": "washing hair",
+  "parent": "wet hair",
+  "kind": "implies",
+  "pct": 19,
+  "label": "quiet",
+  "reason": "洗頭時頭髮是濕的，很少另標"
+ },
+ {
+  "child": "whipping",
+  "parent": "whip marks",
+  "kind": "implies",
+  "pct": 29.2,
+  "label": "quiet",
+  "reason": "鞭打常留痕，但寫鞭痕會變成事後特寫"
+ },
+ {
+  "child": "pegasus",
+  "parent": "wings",
+  "kind": "implies",
+  "pct": 40.7,
+  "label": "keep",
+  "reason": "飛馬有翅膀，寫出來有用"
+ },
+ {
+  "child": "z-ring",
+  "parent": "wristband",
+  "kind": "implies",
+  "pct": 2.9,
+  "label": "quiet",
+  "reason": "Z環是腕帶，寫出來會變普通腕帶"
+ },
+ {
+  "child": "yandere trance",
+  "parent": "yandere",
+  "kind": "implies",
+  "pct": 36.3,
+  "label": "keep",
+  "reason": "病嬌恍神就是病嬌狀態"
+ },
+ {
+  "child": "pokephilia",
+  "parent": "zoophilia",
+  "kind": "implies",
+  "pct": 38.1,
+  "label": "quiet",
+  "reason": "寶可夢獸交寫成獸交會變成現實動物"
+ }
+]

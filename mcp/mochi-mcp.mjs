@@ -520,7 +520,8 @@ async function checkCards(spec) {
   const p = await prepare({ ...spec, pins: tags, counts: { subject: 0, feature: 0, pose: 0, clothing: 0, env: 0 } });
   const r = E.drawOne(lex, p.settings, p.pinned, p.banned, E.mulberry32(1), 1, { trace: true });
   const { removed, tags: traced } = traceOf(r, p);
-  const out = new Set(r.positive.split(",").map((t) => t.trim()));
+  // 只管規則、不出字的附帶（r.quiet）也算有進去；removedByRules 會說它沒寫進提示詞。
+  const out = new Set([...r.positive.split(",").map((t) => t.trim()), ...(r.quiet || [])]);
   const ok = p.pinsIn.filter((t) => out.has(t));
   return {
     allFit: !p.displaced.length && ok.length === p.pinsIn.length,

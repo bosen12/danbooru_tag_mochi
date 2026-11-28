@@ -674,7 +674,12 @@ export function cardFacts(card, lex, data) {
   }
   // implies 跟 bind 可能列同一張（漢服兩邊都有中式服裝）：去掉重複，不然寫成「中式服裝、中式服裝」。
   const rel = [...new Set([...(item.implies || []), ...(item.bind || [])])];
-  if (rel.length) facts.push(["附帶", rel.map((t) => lex.byTag.get(t)?.zh || t).join("、")]);
+  // quiet：只管規則、不寫進提示詞的附帶（Danbooru 很少一起標）。
+  const quiet = new Set(item.quiet || []);
+  const loud = rel.filter((t) => !quiet.has(t));
+  const hush = rel.filter((t) => quiet.has(t));
+  if (loud.length) facts.push(["附帶", loud.map((t) => lex.byTag.get(t)?.zh || t).join("、")]);
+  if (hush.length) facts.push(["只管規則", hush.map((t) => lex.byTag.get(t)?.zh || t).join("、")]);
   void data;
   return facts;
 }

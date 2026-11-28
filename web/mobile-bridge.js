@@ -429,7 +429,7 @@ function shotOf(drawn, seed, pool, weights, extras, trigger, settings) {
     width: settings.width,
     height: settings.height,
     cards: cardsOut,
-    missing: [...pool].filter((x) => !inPos.has(x)).map((x) => ({ tag: x, zh: t(zh(x)) })),
+    missing: [...pool].filter((x) => !inPos.has(x) && !(drawn.quiet || []).includes(x)).map((x) => ({ tag: x, zh: t(zh(x)) })),
     removed,
   };
 }

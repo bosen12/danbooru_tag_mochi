@@ -5169,6 +5169,47 @@ const NEVER_DRAW = new Set(HARD_BAN);
 export const neverDraw = (tag) => NEVER_DRAW.has(tag);
 
 /**
+ * 只管規則、不寫進提示詞的附帶（詞庫的 quiet 欄，2026-11-29 專案主）。
+ *
+ * A 附帶 B、意思也對，但 Danbooru 上很少兩個一起標：口交 → 性交（20%）、騎乘位 → 坐著（4%）、
+ * 側馬尾 → 馬尾（10%）、車內 → 室內（2%）。模型是照 Danbooru 學的，B 寫出來會把畫面拉向一般版
+ * （性交畫成插入、側馬尾畫成馬尾）。B 照樣在 used 裡管互斥、佔格、室內不下雨，只是最後不出字。
+ *
+ * 照寫的情況：B 也被別張牌照常附帶（陰道插入 → 性交 87%）；或使用者自己釘了 B、
+ * 而不是被一張會靜音它的釘選帶進來的（釘了坐著，引擎才抽到騎乘位）。
+ * 回傳要拿掉的字。
+ */
+export function quietTags(lex, tags, pinned) {
+  const out = new Set();
+  const list = [...tags];
+  let any = false;
+  for (const c of list) if (lex.byTag.get(c)?.quiet?.length) { any = true; break; }
+  if (!any) return out;
+  const have = new Set(list);
+  const cands = new Set();
+  for (const c of list) for (const b of lex.byTag.get(c)?.quiet || []) if (b !== c && have.has(b)) cands.add(b);
+  for (const b of cands) {
+    let loud = false;
+    let pinnedQuietly = false;
+    for (const c of list) {
+      if (c === b) continue;
+      const it = lex.byTag.get(c);
+      if (!it) continue;
+      if (it.quiet?.includes(b)) {
+        if (pinned?.has(c)) pinnedQuietly = true;
+      } else if (it.implies?.includes(b) || it.bind?.includes(b)) {
+        loud = true;
+        break;
+      }
+    }
+    if (loud) continue;
+    if (pinned?.has(b) && !pinnedQuietly) continue;
+    out.add(b);
+  }
+  return out;
+}
+
+/**
  * 抽一張。時代「混合」（settings.eraMix）時，這一張抽的期間 eraOk 一律放行（不同時代的字可以一起出現），
  * 抽完一定恢復（巢狀的 drawNoHumans 也照樣）；回傳的 era 標成 "mixed"。
  */
@@ -9209,6 +9250,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (!outer) kept.delete("swimsuit under clothes");
   }
 
+  // 只管規則、不寫進提示詞的附帶（詞庫 quiet 欄）：互斥、佔格、室內外都算過了，到這裡才拿掉。
+  const silent = quietTags(lex, kept, pinned);
+
   const quality = lex.data.quality.slice();
   const style = [];
   const subject = [];
@@ -9219,11 +9263,12 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const bucket = { subject, feature, pose, clothing, env };
 
   for (const t of cast) {
-    if (kept.has(t) && !subject.includes(t)) subject.push(t);
+    if (kept.has(t) && !silent.has(t) && !subject.includes(t)) subject.push(t);
   }
   if (people === 1 && !subject.includes("solo") && (pinned.has("solo") || (!pinned.has("solo focus") && !subject.includes("solo focus")))) subject.push("solo");
 
   for (const tag of kept) {
+    if (silent.has(tag)) continue;
     const item = lex.byTag.get(tag);
     if (!item) continue;
     if (item.section === "subject") {
@@ -9302,12 +9347,21 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   let trace = null;
   if (tracer.enabled) {
     const final = new Set(positive);
-    const { removed } = diffKept(enteredUsed, final);
+    const { removed } = diffKept(enteredUsed, new Set([...positive, ...silent]));
     rejectRemoved(tracer, removed, {
       sourceOf: (t) => tagSources.get(t) || SOURCES.random,
       reason: REASONS.reconcile,
       stage: STAGES.reconcile,
     });
+    for (const t of silent) {
+      tracer.reject({
+        tag: t,
+        source: tagSources.get(t) || SOURCES.implies,
+        stage: STAGES.tail,
+        reason: REASONS.quiet,
+        related: [...kept].filter((c) => lex.byTag.get(c)?.quiet?.includes(t)),
+      });
+    }
     const qualitySet = new Set(lex.data.quality || []);
     const envSet = new Set(lex.data.alwaysEnv || []);
     const nsfwSet = new Set(nsfw);
@@ -9346,8 +9400,11 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     mustReport,
     sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
+    // 算進規則、但沒寫進提示詞的附帶。成品的「沒收到」要扣掉這些（它們有在，只是不出字）。
+    quiet: [...silent],
     shadowViolations,
-    conflicts: contradictions(lex, positive),
+    // 衝突照抽到的全部算（室內、室外沒出字也還是成立）。
+    conflicts: contradictions(lex, silent.size ? [...positive, ...silent] : positive),
     eraClash: eraMismatches(lex, pinned, era),
     heatClash: heatMismatches(lex, pinned, settings.heats),
     trace,

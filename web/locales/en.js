@@ -496,6 +496,7 @@ Comfy 未連|Comfy offline
 引擎抽的|Drawn by the engine
 抽到的|Drawn
 附帶|Included
+只管規則|Rules only (not written)
 補位|Fallback
 必抽|Required
 組合|Preset
@@ -1766,6 +1767,7 @@ ComfyUI 裡的模型。底模決定畫風；LoRA 加角色、服裝、風格。�
 缺前提|Missing prerequisite
 收尾整理|Final cleanup
 修補拿掉|Removed by repair
+只管規則、不出字|Rules only, not written
 被換掉|Replaced
 一張圖只會有一種髮色、一種瞳色、一種髮長：同一格的牌「互斥」，新放的會把舊的換下來。有些牌放進來會「附帶」別張：夏日洋裝一定是洋裝。這兩件事都可以在墨池的規則裡關掉。|A picture has one hair color, one eye color, one hair length: cards in the same slot are exclusive, and a new one replaces the old. Some cards include others: a sundress is always a dress. Both can be switched off in the Ink Pool's rules.
 互斥：點一個髮色放進池子|Exclusive: put a hair color in the pool

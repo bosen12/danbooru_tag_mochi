@@ -6913,7 +6913,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "側馬尾"
+      "zh": "側馬尾",
+      "quiet": [
+        "ponytail"
+      ]
     },
     {
       "tag": "twintails",
@@ -10148,7 +10151,10 @@
       ],
       "group": "flash",
       "sub": "flash_pose",
-      "zh": "傑克O挑戰姿勢"
+      "zh": "傑克O挑戰姿勢",
+      "quiet": [
+        "all fours"
+      ]
     },
     {
       "tag": "legs up",
@@ -10211,7 +10217,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "跨坐"
+      "zh": "跨坐",
+      "quiet": [
+        "sitting"
+      ]
     },
     {
       "tag": "hug from behind",
@@ -12219,7 +12228,10 @@
         "female",
         "pair"
       ],
-      "zh": "乳交"
+      "zh": "乳交",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "paizuri under clothes",
@@ -12267,7 +12279,10 @@
         "male",
         "pair"
       ],
-      "zh": "口交"
+      "zh": "口交",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "deepthroat",
@@ -12314,7 +12329,10 @@
         "female",
         "pair"
       ],
-      "zh": "舔陰"
+      "zh": "舔陰",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "handjob",
@@ -12338,7 +12356,10 @@
         "male",
         "pair"
       ],
-      "zh": "手交"
+      "zh": "手交",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "footjob",
@@ -12476,7 +12497,10 @@
         "female",
         "pair"
       ],
-      "zh": "騎乘位"
+      "zh": "騎乘位",
+      "quiet": [
+        "sitting"
+      ]
     },
     {
       "tag": "reverse cowgirl position",
@@ -12502,7 +12526,10 @@
         "female",
         "pair"
       ],
-      "zh": "反向騎乘"
+      "zh": "反向騎乘",
+      "quiet": [
+        "sitting"
+      ]
     },
     {
       "tag": "doggystyle",
@@ -12527,7 +12554,10 @@
         "male",
         "pair"
       ],
-      "zh": "背後位"
+      "zh": "背後位",
+      "quiet": [
+        "all fours"
+      ]
     },
     {
       "tag": "standing doggystyle",
@@ -12604,7 +12634,10 @@
         "female",
         "pair"
       ],
-      "zh": "交配壓制"
+      "zh": "交配壓制",
+      "quiet": [
+        "on back"
+      ]
     },
     {
       "tag": "standing sex",
@@ -12748,7 +12781,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "坐臉"
+      "zh": "坐臉",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "cum",
@@ -12925,7 +12961,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "69式"
+      "zh": "69式",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "spitroast",
@@ -13078,7 +13117,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "公開場合性交"
+      "zh": "公開場合性交",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "public sex",
@@ -13103,7 +13145,10 @@
         "pair"
       ],
       "zh": "公開場合性交",
-      "altOf": "public indecency"
+      "altOf": "public indecency",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "cum in pussy",
@@ -13517,7 +13562,10 @@
         "male",
         "pair"
       ],
-      "zh": "鎖頸體位"
+      "zh": "鎖頸體位",
+      "quiet": [
+        "standing"
+      ]
     },
     {
       "tag": "suspended congress",
@@ -13541,7 +13589,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "懸空體位"
+      "zh": "懸空體位",
+      "quiet": [
+        "standing"
+      ]
     },
     {
       "tag": "nude",
@@ -14349,9 +14400,7 @@
       ],
       "mutex": "outer",
       "bind": [],
-      "implies": [
-        "coat"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern"
@@ -15927,7 +15976,10 @@
       ],
       "group": "place",
       "sub": "pl_bath",
-      "zh": "溫泉"
+      "zh": "溫泉",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "bath",
@@ -16195,7 +16247,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "列車"
+      "zh": "列車",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "train interior",
@@ -16217,7 +16272,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "車廂內部"
+      "zh": "車廂內部",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "car interior",
@@ -16239,7 +16297,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "車內"
+      "zh": "車內",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "elevator",
@@ -16750,7 +16811,10 @@
       ],
       "group": "place",
       "sub": "pl_water",
-      "zh": "水下"
+      "zh": "水下",
+      "quiet": [
+        "outdoors"
+      ]
     },
     {
       "tag": "cherry blossoms",
@@ -17900,7 +17964,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "馬車"
+      "zh": "馬車",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "greenhouse",
@@ -18288,7 +18355,10 @@
       ],
       "group": "place",
       "sub": "pl_history",
-      "zh": "宮殿"
+      "zh": "宮殿",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "pagoda",
@@ -18343,9 +18413,7 @@
         "sex"
       ],
       "mutex": "onepiece",
-      "bind": [
-        "ancient greek clothes"
-      ],
+      "bind": [],
       "implies": [
         "roman clothes"
       ],
@@ -18355,7 +18423,10 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "托加"
+      "zh": "托加",
+      "quiet": [
+        "roman clothes"
+      ]
     },
     {
       "tag": "laurel crown",
@@ -18595,7 +18666,10 @@
       ],
       "group": "place",
       "sub": "pl_history",
-      "zh": "王座"
+      "zh": "王座",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "gothic architecture",
@@ -18972,7 +19046,10 @@
       ],
       "group": "place",
       "sub": "pl_history",
-      "zh": "宅邸"
+      "zh": "宅邸",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "petticoat",
@@ -19277,9 +19354,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "collar"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "ancient_china"
@@ -20928,7 +21003,10 @@
         "pair",
         "female"
       ],
-      "zh": "女上"
+      "zh": "女上",
+      "quiet": [
+        "sitting"
+      ]
     },
     {
       "tag": "tongue",
@@ -21270,7 +21348,10 @@
       "mutexExtra": [
         "sex_act"
       ],
-      "zh": "口部愛撫"
+      "zh": "口部愛撫",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "parted bangs",
@@ -21512,7 +21593,10 @@
         "male",
         "female"
       ],
-      "zh": "蹲姿騎乘"
+      "zh": "蹲姿騎乘",
+      "quiet": [
+        "cowgirl position"
+      ]
     },
     {
       "tag": "grabbing another's breast",
@@ -23723,9 +23807,7 @@
       ],
       "mutex": "neckwear",
       "bind": [],
-      "implies": [
-        "collar"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "modern",
@@ -23865,7 +23947,7 @@
       "mutex": "headwear",
       "bind": [],
       "implies": [
-        "hat"
+        "helmet"
       ],
       "layer": "accessory",
       "era": [
@@ -27048,7 +27130,10 @@
       "needs": [
         "male"
       ],
-      "zh": "哥布林"
+      "zh": "哥布林",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "orc",
@@ -27073,7 +27158,10 @@
       "needs": [
         "male"
       ],
-      "zh": "獸人"
+      "zh": "獸人",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "oni",
@@ -27098,7 +27186,10 @@
       "needs": [
         "male"
       ],
-      "zh": "鬼"
+      "zh": "鬼",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "ogre",
@@ -27123,7 +27214,10 @@
       "needs": [
         "male"
       ],
-      "zh": "食人魔"
+      "zh": "食人魔",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "troll",
@@ -27148,7 +27242,10 @@
       "needs": [
         "male"
       ],
-      "zh": "巨魔"
+      "zh": "巨魔",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "kobold",
@@ -27173,7 +27270,10 @@
       "needs": [
         "male"
       ],
-      "zh": "狗頭人"
+      "zh": "狗頭人",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "lizardman",
@@ -27198,7 +27298,10 @@
       "needs": [
         "male"
       ],
-      "zh": "蜥蜴人"
+      "zh": "蜥蜴人",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "minotaur",
@@ -27223,7 +27326,10 @@
       "needs": [
         "male"
       ],
-      "zh": "牛頭人"
+      "zh": "牛頭人",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "centaur",
@@ -27249,7 +27355,10 @@
         "male"
       ],
       "kind": "horse",
-      "zh": "半人馬"
+      "zh": "半人馬",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "satyr",
@@ -27274,7 +27383,10 @@
       "needs": [
         "male"
       ],
-      "zh": "羊人"
+      "zh": "羊人",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "demon boy",
@@ -27300,7 +27412,10 @@
         "male"
       ],
       "kind": "demon",
-      "zh": "男夢魔"
+      "zh": "男夢魔",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "demon",
@@ -27326,7 +27441,10 @@
         "male"
       ],
       "kind": "demon",
-      "zh": "惡魔"
+      "zh": "惡魔",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "werewolf",
@@ -27352,7 +27470,10 @@
         "male"
       ],
       "kind": "wolf",
-      "zh": "狼人"
+      "zh": "狼人",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "lamia",
@@ -27377,7 +27498,10 @@
       "needs": [
         "male"
       ],
-      "zh": "蛇人"
+      "zh": "蛇人",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "slime boy",
@@ -27427,7 +27551,10 @@
       "needs": [
         "male"
       ],
-      "zh": "殭屍"
+      "zh": "殭屍",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "skeleton",
@@ -27452,7 +27579,10 @@
       "needs": [
         "male"
       ],
-      "zh": "骷髏"
+      "zh": "骷髏",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "alien",
@@ -27477,7 +27607,10 @@
       "needs": [
         "male"
       ],
-      "zh": "外星人"
+      "zh": "外星人",
+      "quiet": [
+        "monster boy"
+      ]
     },
     {
       "tag": "elf",
@@ -28425,7 +28558,10 @@
       ],
       "group": "face",
       "sub": "face_mood",
-      "zh": "淺笑"
+      "zh": "淺笑",
+      "quiet": [
+        "smile"
+      ]
     },
     {
       "tag": "expressionless",
@@ -28812,7 +28948,10 @@
         "male",
         "female"
       ],
-      "zh": "對面坐位"
+      "zh": "對面坐位",
+      "quiet": [
+        "sitting"
+      ]
     },
     {
       "tag": "reverse upright straddle",
@@ -28838,7 +28977,10 @@
         "male",
         "female"
       ],
-      "zh": "背面坐位"
+      "zh": "背面坐位",
+      "quiet": [
+        "sitting"
+      ]
     },
     {
       "tag": "reverse suspended congress",
@@ -28863,7 +29005,10 @@
         "pair",
         "male"
       ],
-      "zh": "背面懸空"
+      "zh": "背面懸空",
+      "quiet": [
+        "standing"
+      ]
     },
     {
       "tag": "piledriver (sex)",
@@ -28889,7 +29034,10 @@
         "male",
         "female"
       ],
-      "zh": "打樁機體位"
+      "zh": "打樁機體位",
+      "quiet": [
+        "on back"
+      ]
     },
     {
       "tag": "boy on top",
@@ -28938,7 +29086,10 @@
         "male",
         "female"
       ],
-      "zh": "股交"
+      "zh": "股交",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "frottage",
@@ -28961,7 +29112,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "互相摩擦"
+      "zh": "互相摩擦",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "reverse spitroast",
@@ -29030,7 +29184,10 @@
       ],
       "group": "activity",
       "sub": "act_water",
-      "zh": "淋浴"
+      "zh": "淋浴",
+      "quiet": [
+        "shower (place)"
+      ]
     },
     {
       "tag": "swimming",
@@ -29132,7 +29289,10 @@
       ],
       "group": "tease",
       "sub": "pose_act",
-      "zh": "洗頭"
+      "zh": "洗頭",
+      "quiet": [
+        "wet hair"
+      ]
     },
     {
       "tag": "washing back",
@@ -29266,7 +29426,10 @@
       ],
       "group": "place",
       "sub": "pl_bath",
-      "zh": "日式浴桶"
+      "zh": "日式浴桶",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "bubble bath",
@@ -29311,7 +29474,10 @@
       ],
       "group": "other",
       "sub": "obj_furn",
-      "zh": "蓮蓬頭"
+      "zh": "蓮蓬頭",
+      "quiet": [
+        "shower (place)"
+      ]
     },
     {
       "tag": "soap bubbles",
@@ -29846,7 +30012,10 @@
       ],
       "group": "activity",
       "sub": "act_fun",
-      "zh": "野餐"
+      "zh": "野餐",
+      "quiet": [
+        "eating"
+      ]
     },
     {
       "tag": "hiking",
@@ -29954,7 +30123,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "講電話"
+      "zh": "講電話",
+      "quiet": [
+        "talking"
+      ]
     },
     {
       "tag": "selfie",
@@ -30913,7 +31085,10 @@
       "needs": [
         "female"
       ],
-      "zh": "異物插入"
+      "zh": "異物插入",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "breastfeeding",
@@ -31320,7 +31495,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "機艙"
+      "zh": "機艙",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "airport",
@@ -31342,7 +31520,10 @@
       ],
       "group": "place",
       "sub": "pl_public",
-      "zh": "機場"
+      "zh": "機場",
+      "quiet": [
+        "outdoors"
+      ]
     },
     {
       "tag": "cockpit",
@@ -31364,7 +31545,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "駕駛艙"
+      "zh": "駕駛艙",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "bus interior",
@@ -31386,7 +31570,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "公車內"
+      "zh": "公車內",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "movie theater",
@@ -31983,7 +32170,10 @@
       ],
       "group": "place",
       "sub": "pl_home",
-      "zh": "公寓"
+      "zh": "公寓",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "basketball court",
@@ -32005,7 +32195,10 @@
       ],
       "group": "place",
       "sub": "pl_sport",
-      "zh": "籃球場"
+      "zh": "籃球場",
+      "quiet": [
+        "outdoors"
+      ]
     },
     {
       "tag": "tennis court",
@@ -32115,7 +32308,10 @@
       ],
       "group": "place",
       "sub": "pl_sport",
-      "zh": "拳擊台"
+      "zh": "拳擊台",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "running track",
@@ -34700,7 +34896,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "辮子馬尾"
+      "zh": "辮子馬尾",
+      "quiet": [
+        "ponytail"
+      ]
     },
     {
       "tag": "folded ponytail",
@@ -34722,7 +34921,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "折疊馬尾"
+      "zh": "折疊馬尾",
+      "quiet": [
+        "ponytail"
+      ]
     },
     {
       "tag": "grin",
@@ -34764,7 +34966,10 @@
       ],
       "group": "face",
       "sub": "face_mood",
-      "zh": "含淚"
+      "zh": "含淚",
+      "quiet": [
+        "tears"
+      ]
     },
     {
       "tag": "standing split",
@@ -34806,7 +35011,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "踮腳"
+      "zh": "踮腳",
+      "quiet": [
+        "standing"
+      ]
     },
     {
       "tag": "leg up",
@@ -37739,7 +37947,10 @@
         "male",
         "pair"
       ],
-      "zh": "吸睪丸"
+      "zh": "吸睪丸",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "testicle grab",
@@ -38510,7 +38721,10 @@
         "female",
         "pair"
       ],
-      "zh": "跨坐乳交"
+      "zh": "跨坐乳交",
+      "quiet": [
+        "straddling"
+      ]
     },
     {
       "tag": "mutual masturbation",
@@ -39218,7 +39432,10 @@
         "female"
       ],
       "kind": "demon",
-      "zh": "惡魔娘"
+      "zh": "惡魔娘",
+      "quiet": [
+        "monster girl"
+      ]
     },
     {
       "tag": "slime girl",
@@ -40258,7 +40475,10 @@
       ],
       "group": "place",
       "sub": "pl_public",
-      "zh": "牆洞"
+      "zh": "牆洞",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "wooden horse",
@@ -41059,7 +41279,10 @@
       "mutexExtra": [
         "lip_color"
       ],
-      "zh": "紅唇"
+      "zh": "紅唇",
+      "quiet": [
+        "lipstick"
+      ]
     },
     {
       "tag": "animal ears",
@@ -41911,7 +42134,7 @@
       "mutex": "legs",
       "bind": [],
       "implies": [
-        "kneehighs"
+        "thighhighs"
       ],
       "layer": "garment",
       "era": [
@@ -42410,7 +42633,10 @@
       ],
       "group": "place",
       "sub": "pl_fun",
-      "zh": "舞台"
+      "zh": "舞台",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "school",
@@ -42470,7 +42696,10 @@
       ],
       "group": "place",
       "sub": "pl_landmark",
-      "zh": "觸手坑"
+      "zh": "觸手坑",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "vacuum bed",
@@ -42814,7 +43043,10 @@
       ],
       "group": "sex",
       "sub": "sex_bdsm",
-      "zh": "鞭打"
+      "zh": "鞭打",
+      "quiet": [
+        "whip marks"
+      ]
     },
     {
       "tag": "lactation through clothes",
@@ -43430,9 +43662,7 @@
       ],
       "mutex": "sex_act",
       "bind": [],
-      "implies": [
-        "egg laying"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -43614,9 +43844,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "nipple rings"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -44884,7 +45112,10 @@
       "needs": [
         "female"
       ],
-      "zh": "裸身綁緞帶"
+      "zh": "裸身綁緞帶",
+      "quiet": [
+        "nude"
+      ]
     },
     {
       "tag": "naked bandage",
@@ -44905,7 +45136,10 @@
       ],
       "group": "nude",
       "sub": "nude",
-      "zh": "裸身纏繃帶"
+      "zh": "裸身纏繃帶",
+      "quiet": [
+        "nude"
+      ]
     },
     {
       "tag": "painted clothes",
@@ -45628,9 +45862,7 @@
       ],
       "mutex": "outer",
       "bind": [],
-      "implies": [
-        "coat"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern"
@@ -46408,7 +46640,10 @@
       ],
       "group": "top",
       "sub": "top_knit",
-      "zh": "毛衣背心"
+      "zh": "毛衣背心",
+      "quiet": [
+        "vest"
+      ]
     },
     {
       "tag": "bikini top only",
@@ -46432,7 +46667,10 @@
       "needs": [
         "female"
       ],
-      "zh": "只穿比基尼上衣"
+      "zh": "只穿比基尼上衣",
+      "quiet": [
+        "bottomless"
+      ]
     },
     {
       "tag": "breastplate",
@@ -46850,7 +47088,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "眼鏡推上額頭"
+      "zh": "眼鏡推上額頭",
+      "quiet": [
+        "glasses"
+      ]
     },
     {
       "tag": "headphones around neck",
@@ -47284,7 +47525,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "鞠躬"
+      "zh": "鞠躬",
+      "quiet": [
+        "standing"
+      ]
     },
     {
       "tag": "curtsey",
@@ -47309,7 +47553,10 @@
       "needs": [
         "female"
       ],
-      "zh": "屈膝禮"
+      "zh": "屈膝禮",
+      "quiet": [
+        "standing"
+      ]
     },
     {
       "tag": "between legs",
@@ -47524,7 +47771,10 @@
       ],
       "group": "tease",
       "sub": "pose_act",
-      "zh": "臉埋枕頭"
+      "zh": "臉埋枕頭",
+      "quiet": [
+        "face down"
+      ]
     },
     {
       "tag": "clinging",
@@ -47675,9 +47925,7 @@
       ],
       "mutex": "effect",
       "bind": [],
-      "implies": [
-        "water drop"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -47868,7 +48116,10 @@
       ],
       "group": "skin",
       "sub": "skin_mark",
-      "zh": "嘴角流血"
+      "zh": "嘴角流血",
+      "quiet": [
+        "open mouth"
+      ]
     },
     {
       "tag": "finger gun",
@@ -48024,9 +48275,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "computer"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
@@ -48137,7 +48386,10 @@
       ],
       "group": "gaze",
       "sub": "gaze",
-      "zh": "探頭偷看"
+      "zh": "探頭偷看",
+      "quiet": [
+        "peeking"
+      ]
     },
     {
       "tag": "antenna hair",
@@ -48628,7 +48880,10 @@
       ],
       "group": "place",
       "sub": "pl_passage",
-      "zh": "工廠"
+      "zh": "工廠",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "cathedral",
@@ -49584,9 +49839,7 @@
       ],
       "mutex": "weather",
       "bind": [],
-      "implies": [
-        "autumn leaves"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -49919,7 +50172,10 @@
       "needs": [
         "female"
       ],
-      "zh": "女用木屐"
+      "zh": "女用木屐",
+      "quiet": [
+        "geta"
+      ]
     },
     {
       "tag": "cornrows",
@@ -50168,7 +50424,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "地鐵"
+      "zh": "地鐵",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "native american clothes",
@@ -50548,7 +50807,10 @@
       ],
       "group": "place",
       "sub": "pl_landmark",
-      "zh": "獅身人面"
+      "zh": "獅身人面",
+      "quiet": [
+        "outdoors"
+      ]
     },
     {
       "tag": "savannah",
@@ -50656,7 +50918,10 @@
       ],
       "group": "place",
       "sub": "pl_landmark",
-      "zh": "自由女神"
+      "zh": "自由女神",
+      "quiet": [
+        "outdoors"
+      ]
     },
     {
       "tag": "igloo",
@@ -50715,9 +50980,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "dark skin"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -50866,7 +51129,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "背對走遠"
+      "zh": "背對走遠",
+      "quiet": [
+        "walking"
+      ]
     },
     {
       "tag": "horizon",
@@ -51971,7 +52237,10 @@
       ],
       "group": "place",
       "sub": "pl_nature",
-      "zh": "熔岩"
+      "zh": "熔岩",
+      "quiet": [
+        "outdoors"
+      ]
     },
     {
       "tag": "island",
@@ -52187,7 +52456,10 @@
       ],
       "group": "sky",
       "sub": "sky",
-      "zh": "星空背景"
+      "zh": "星空背景",
+      "quiet": [
+        "starry sky"
+      ]
     },
     {
       "tag": "comic",
@@ -52420,7 +52692,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "載具內部"
+      "zh": "載具內部",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "closet",
@@ -52465,7 +52740,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "太空船內部"
+      "zh": "太空船內部",
+      "quiet": [
+        "space"
+      ]
     },
     {
       "tag": "washitsu",
@@ -52735,7 +53013,10 @@
       ],
       "group": "place",
       "sub": "pl_fun",
-      "zh": "演唱會"
+      "zh": "演唱會",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "theater",
@@ -52891,7 +53172,10 @@
       ],
       "group": "place",
       "sub": "pl_shop",
-      "zh": "女僕咖啡廳"
+      "zh": "女僕咖啡廳",
+      "quiet": [
+        "cafe"
+      ]
     },
     {
       "tag": "clothes shop",
@@ -53004,7 +53288,10 @@
       ],
       "group": "place",
       "sub": "pl_fun",
-      "zh": "溜冰場"
+      "zh": "溜冰場",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "sewer",
@@ -53026,7 +53313,10 @@
       ],
       "group": "place",
       "sub": "pl_public",
-      "zh": "下水道"
+      "zh": "下水道",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "water slide",
@@ -53040,8 +53330,7 @@
       "mutex": "place",
       "bind": [],
       "implies": [
-        "outdoors",
-        "pool"
+        "outdoors"
       ],
       "layer": "normal",
       "era": [
@@ -53118,7 +53407,10 @@
       ],
       "group": "place",
       "sub": "pl_shop",
-      "zh": "屋台"
+      "zh": "屋台",
+      "quiet": [
+        "outdoors"
+      ]
     },
     {
       "tag": "gas station",
@@ -53452,7 +53744,10 @@
       ],
       "group": "place",
       "sub": "pl_landmark",
-      "zh": "浮空島"
+      "zh": "浮空島",
+      "quiet": [
+        "island"
+      ]
     },
     {
       "tag": "riverbank",
@@ -53821,9 +54116,7 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "underwater"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
@@ -53901,7 +54194,10 @@
       ],
       "group": "place",
       "sub": "pl_water",
-      "zh": "沉船"
+      "zh": "沉船",
+      "quiet": [
+        "ship"
+      ]
     },
     {
       "tag": "subway station",
@@ -54877,7 +55173,10 @@
       ],
       "group": "other",
       "sub": "obj_classic",
-      "zh": "狛犬"
+      "zh": "狛犬",
+      "quiet": [
+        "shrine"
+      ]
     },
     {
       "tag": "jizou",
@@ -55203,8 +55502,7 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "staff",
-        "holding weapon"
+        "staff"
       ],
       "layer": "normal",
       "era": [
@@ -55958,7 +56256,10 @@
       ],
       "group": "eyes",
       "sub": "eye_shape",
-      "zh": "彩色睫毛"
+      "zh": "彩色睫毛",
+      "quiet": [
+        "eyelashes"
+      ]
     },
     {
       "tag": "star-shaped pupils",
@@ -56477,7 +56778,10 @@
       ],
       "group": "acc",
       "sub": "acc_carry",
-      "zh": "小袋"
+      "zh": "小袋",
+      "quiet": [
+        "bag"
+      ]
     },
     {
       "tag": "suitcase",
@@ -57310,7 +57614,10 @@
       ],
       "group": "effect",
       "sub": "fx_glow",
-      "zh": "閃電"
+      "zh": "閃電",
+      "quiet": [
+        "electricity"
+      ]
     },
     {
       "tag": "aura",
@@ -57352,7 +57659,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "雪花"
+      "zh": "雪花",
+      "quiet": [
+        "snow"
+      ]
     },
     {
       "tag": "ripples",
@@ -58122,7 +58432,10 @@
       ],
       "group": "skin",
       "sub": "skin_flush",
-      "zh": "淡紅暈"
+      "zh": "淡紅暈",
+      "quiet": [
+        "blush"
+      ]
     },
     {
       "tag": "skin fang",
@@ -62079,7 +62392,7 @@
       "mutex": "onepiece",
       "bind": [],
       "implies": [
-        "suit"
+        "sportswear"
       ],
       "layer": "garment",
       "era": [
@@ -62087,7 +62400,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "運動套裝"
+      "zh": "運動套裝",
+      "quiet": [
+        "sportswear"
+      ]
     },
     {
       "tag": "skirt suit",
@@ -62436,9 +62752,7 @@
       ],
       "mutex": "background",
       "bind": [],
-      "implies": [
-        "simple background"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -62479,7 +62793,10 @@
         "day_night",
         "bg_blur"
       ],
-      "zh": "深色背景"
+      "zh": "深色背景",
+      "quiet": [
+        "simple background"
+      ]
     },
     {
       "tag": "photo background",
@@ -62492,9 +62809,7 @@
       ],
       "mutex": "background",
       "bind": [],
-      "implies": [
-        "simple background"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
@@ -62520,9 +62835,7 @@
       ],
       "mutex": "background",
       "bind": [],
-      "implies": [
-        "simple background"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -62576,9 +62889,7 @@
       ],
       "mutex": "background",
       "bind": [],
-      "implies": [
-        "simple background"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -62604,9 +62915,7 @@
       ],
       "mutex": "background",
       "bind": [],
-      "implies": [
-        "simple background"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -62632,9 +62941,7 @@
       ],
       "mutex": "background",
       "bind": [],
-      "implies": [
-        "simple background"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -62660,9 +62967,7 @@
       ],
       "mutex": "background",
       "bind": [],
-      "implies": [
-        "simple background"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -63716,7 +64021,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "頭頂髻"
+      "zh": "頭頂髻",
+      "quiet": [
+        "hair bun"
+      ]
     },
     {
       "tag": "multi-tied hair",
@@ -63802,7 +64110,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_detail",
-      "zh": "單側鬢髮"
+      "zh": "單側鬢髮",
+      "quiet": [
+        "sidelocks"
+      ]
     },
     {
       "tag": "single hair intake",
@@ -63824,7 +64135,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_detail",
-      "zh": "單根翹髮"
+      "zh": "單根翹髮",
+      "quiet": [
+        "hair intakes"
+      ]
     },
     {
       "tag": "alternate hairstyle",
@@ -65716,7 +66030,10 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "酒類"
+      "zh": "酒類",
+      "quiet": [
+        "drink"
+      ]
     },
     {
       "tag": "plate",
@@ -65933,9 +66250,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "food"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -65964,7 +66279,10 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "茶飲"
+      "zh": "茶飲",
+      "quiet": [
+        "drink"
+      ]
     },
     {
       "tag": "burger",
@@ -65999,9 +66317,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "food"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -66274,7 +66590,10 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "杯子蛋糕"
+      "zh": "杯子蛋糕",
+      "quiet": [
+        "cake"
+      ]
     },
     {
       "tag": "wagashi",
@@ -66732,7 +67051,10 @@
       ],
       "group": "place",
       "sub": "pl_landmark",
-      "zh": "紅魔館"
+      "zh": "紅魔館",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "cable",
@@ -67106,7 +67428,10 @@
       ],
       "group": "light",
       "sub": "light",
-      "zh": "黑暗"
+      "zh": "黑暗",
+      "quiet": [
+        "dark"
+      ]
     },
     {
       "tag": "tree shade",
@@ -67520,7 +67845,10 @@
       "mutexExtra": [
         "skin_tone"
       ],
-      "zh": "金屬皮膚"
+      "zh": "金屬皮膚",
+      "quiet": [
+        "colored skin"
+      ]
     },
     {
       "tag": "multicolored skin",
@@ -68876,9 +69204,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "lipstick"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -69270,9 +69596,7 @@
       ],
       "mutex": "onepiece",
       "bind": [],
-      "implies": [
-        "bodysuit"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern"
@@ -69521,7 +69845,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "連指手套"
+      "zh": "連指手套",
+      "quiet": [
+        "gloves"
+      ]
     },
     {
       "tag": "partially fingerless gloves",
@@ -69544,7 +69871,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "半露指手套"
+      "zh": "半露指手套",
+      "quiet": [
+        "fingerless gloves"
+      ]
     },
     {
       "tag": "black choker",
@@ -71431,7 +71761,10 @@
       "mutexExtra": [
         "hand_g"
       ],
-      "zh": "雙手握拳"
+      "zh": "雙手握拳",
+      "quiet": [
+        "clenched hand"
+      ]
     },
     {
       "tag": "open hand",
@@ -71804,7 +72137,11 @@
       ],
       "group": "activity",
       "sub": "act_sport",
-      "zh": "騎掃帚"
+      "zh": "騎掃帚",
+      "quiet": [
+        "holding broom",
+        "riding"
+      ]
     },
     {
       "tag": "applying makeup",
@@ -76091,9 +76428,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "lactation"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -77006,7 +77341,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "面對面"
+      "zh": "面對面",
+      "quiet": [
+        "facing another"
+      ]
     },
     {
       "tag": "facing another",
@@ -77494,7 +77832,10 @@
         "pair"
       ],
       "zh": "同撐傘",
-      "altOf": "shared umbrella"
+      "altOf": "shared umbrella",
+      "quiet": [
+        "umbrella"
+      ]
     },
     {
       "tag": "shared scarf",
@@ -77544,7 +77885,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "共聽耳機"
+      "zh": "共聽耳機",
+      "quiet": [
+        "earbuds"
+      ]
     },
     {
       "tag": "matching outfits",
@@ -78594,7 +78938,10 @@
         "day_night",
         "bg_blur"
       ],
-      "zh": "漸層背景"
+      "zh": "漸層背景",
+      "quiet": [
+        "simple background"
+      ]
     },
     {
       "tag": "two-tone background",
@@ -78622,7 +78969,10 @@
         "day_night",
         "bg_blur"
       ],
-      "zh": "雙色背景"
+      "zh": "雙色背景",
+      "quiet": [
+        "simple background"
+      ]
     },
     {
       "tag": "polka dot background",
@@ -79611,7 +79961,10 @@
       ],
       "group": "place",
       "sub": "pl_sport",
-      "zh": "摔角擂台"
+      "zh": "摔角擂台",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "arena",
@@ -80219,7 +80572,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "摔角服"
+      "zh": "摔角服",
+      "quiet": [
+        "sportswear"
+      ]
     },
     {
       "tag": "singlet",
@@ -80241,7 +80597,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "摔角緊身衣"
+      "zh": "摔角緊身衣",
+      "quiet": [
+        "sportswear"
+      ]
     },
     {
       "tag": "wrestler",
@@ -80378,9 +80737,7 @@
       ],
       "mutex": "headwear",
       "bind": [],
-      "implies": [
-        "helmet"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "modern"
@@ -86420,9 +86777,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "collar"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern",
@@ -88304,7 +88659,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "前綁馬尾（垂在胸前）"
+      "zh": "前綁馬尾（垂在胸前）",
+      "quiet": [
+        "ponytail"
+      ]
     },
     {
       "tag": "high side ponytail",
@@ -88326,7 +88684,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "高位側馬尾"
+      "zh": "高位側馬尾",
+      "quiet": [
+        "ponytail"
+      ]
     },
     {
       "tag": "wide ponytail",
@@ -90101,7 +90462,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "改良式巫女服"
+      "zh": "改良式巫女服",
+      "quiet": [
+        "miko"
+      ]
     },
     {
       "tag": "nontraditional playboy bunny",
@@ -90123,7 +90487,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "非傳統兔女郎"
+      "zh": "非傳統兔女郎",
+      "quiet": [
+        "playboy bunny"
+      ]
     },
     {
       "tag": "wa maid",
@@ -97575,7 +97942,10 @@
       ],
       "group": "other",
       "sub": "obj_furn",
-      "zh": "吧台高腳椅"
+      "zh": "吧台高腳椅",
+      "quiet": [
+        "chair"
+      ]
     },
     {
       "tag": "stove",
@@ -98941,9 +99311,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "collar"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "any"
@@ -99148,9 +99516,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "collar"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "any"
@@ -99190,9 +99556,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "collar"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "any"
@@ -99533,7 +99897,10 @@
       "group": "feet",
       "sub": "feet",
       "zh": "不對稱鞋款",
-      "altOf": "asymmetrical footwear"
+      "altOf": "asymmetrical footwear",
+      "quiet": [
+        "shoes"
+      ]
     },
     {
       "tag": "shoe soles",
@@ -101555,7 +101922,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "分岔馬尾"
+      "zh": "分岔馬尾",
+      "quiet": [
+        "ponytail"
+      ]
     },
     {
       "tag": "prehensile hair",
@@ -101950,7 +102320,10 @@
       ],
       "group": "other",
       "sub": "nonhuman",
-      "zh": "幽靈尾巴"
+      "zh": "幽靈尾巴",
+      "quiet": [
+        "tail"
+      ]
     },
     {
       "tag": "snake tail",
@@ -135789,7 +136162,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "三角頭巾"
+      "zh": "三角頭巾",
+      "quiet": [
+        "headpiece"
+      ]
     },
     {
       "tag": "pink hat",
@@ -136197,7 +136573,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "修女頭巾"
+      "zh": "修女頭巾",
+      "quiet": [
+        "headdress"
+      ]
     },
     {
       "tag": "sack",
@@ -136496,7 +136875,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "動物耳穿孔"
+      "zh": "動物耳穿孔",
+      "quiet": [
+        "ear piercing"
+      ]
     },
     {
       "tag": "yellow halo",
@@ -141929,7 +142311,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "菱形髮箍"
+      "zh": "菱形髮箍",
+      "quiet": [
+        "hairband"
+      ]
     },
     {
       "tag": "aqua ribbon",
@@ -142602,7 +142987,7 @@
       "mutex": "hands",
       "bind": [],
       "implies": [
-        "cuffs"
+        "shackles"
       ],
       "layer": "accessory",
       "era": [
@@ -142610,7 +142995,10 @@
       ],
       "group": "acc",
       "sub": "acc_bind",
-      "zh": "腳踝束環"
+      "zh": "腳踝束環",
+      "quiet": [
+        "shackles"
+      ]
     },
     {
       "tag": "purple gem",
@@ -143201,9 +143589,7 @@
       ],
       "mutex": "headwear",
       "bind": [],
-      "implies": [
-        "mask"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -144453,9 +144839,7 @@
       ],
       "mutex": "neckwear",
       "bind": [],
-      "implies": [
-        "collar"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -144497,9 +144881,7 @@
       ],
       "mutex": "hands",
       "bind": [],
-      "implies": [
-        "cuffs"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -144654,7 +145036,10 @@
       ],
       "group": "acc",
       "sub": "acc_neck",
-      "zh": "金色項圈式頸飾"
+      "zh": "金色項圈式頸飾",
+      "quiet": [
+        "choker"
+      ]
     },
     {
       "tag": "bow earrings",
@@ -144855,9 +145240,7 @@
       ],
       "mutex": "neckwear",
       "bind": [],
-      "implies": [
-        "collar"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -145222,7 +145605,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "睡眠眼罩"
+      "zh": "睡眠眼罩",
+      "quiet": [
+        "mask"
+      ]
     },
     {
       "tag": "gold crown",
@@ -145623,7 +146009,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "白色頭飾"
+      "zh": "白色頭飾",
+      "quiet": [
+        "headdress"
+      ]
     },
     {
       "tag": "sunflower hair ornament",
@@ -146325,9 +146714,7 @@
       ],
       "mutex": "hands",
       "bind": [],
-      "implies": [
-        "gloves"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -146655,7 +147042,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "保險套腰帶"
+      "zh": "保險套腰帶",
+      "quiet": [
+        "belt"
+      ]
     },
     {
       "tag": "coif",
@@ -146798,9 +147188,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "bag"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -147039,9 +147427,7 @@
       ],
       "mutex": "headwear",
       "bind": [],
-      "implies": [
-        "mask on head"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -147282,7 +147668,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "彈鏈"
+      "zh": "彈鏈",
+      "quiet": [
+        "belt"
+      ]
     },
     {
       "tag": "bird mask",
@@ -147550,9 +147939,7 @@
       ],
       "mutex": "headwear",
       "bind": [],
-      "implies": [
-        "mask"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -147819,7 +148206,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "煙囪髮飾"
+      "zh": "煙囪髮飾",
+      "quiet": [
+        "hair ornament"
+      ]
     },
     {
       "tag": "egg hair ornament",
@@ -147921,7 +148311,7 @@
       "mutex": "neckwear",
       "bind": [],
       "implies": [
-        "collar"
+        "necklace"
       ],
       "layer": "accessory",
       "era": [
@@ -147929,7 +148319,10 @@
       ],
       "group": "acc",
       "sub": "acc_neck",
-      "zh": "古埃及寬項圈"
+      "zh": "古埃及寬項圈",
+      "quiet": [
+        "necklace"
+      ]
     },
     {
       "tag": "flower choker",
@@ -149056,7 +149449,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "繩腰帶"
+      "zh": "繩腰帶",
+      "quiet": [
+        "belt"
+      ]
     },
     {
       "tag": "medallion",
@@ -149310,9 +149706,7 @@
       ],
       "mutex": "hands",
       "bind": [],
-      "implies": [
-        "cuffs"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -150433,7 +150827,10 @@
       ],
       "group": "bottom",
       "sub": "bot_skirt",
-      "zh": "裙式比基尼"
+      "zh": "裙式比基尼",
+      "quiet": [
+        "skirt"
+      ]
     },
     {
       "tag": "sarong",
@@ -150673,7 +151070,10 @@
       ],
       "group": "bottom",
       "sub": "bot_skirt",
-      "zh": "裙下穿單車短褲"
+      "zh": "裙下穿單車短褲",
+      "quiet": [
+        "shorts under skirt"
+      ]
     },
     {
       "tag": "gym shorts",
@@ -151304,7 +151704,10 @@
       ],
       "group": "bottom",
       "sub": "bot_skirt",
-      "zh": "和服裙"
+      "zh": "和服裙",
+      "quiet": [
+        "skirt"
+      ]
     },
     {
       "tag": "vertical-striped pants",
@@ -152107,9 +152510,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "armor"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "medieval",
@@ -153711,7 +154112,10 @@
       ],
       "group": "top",
       "sub": "top_tank",
-      "zh": "單邊露肩"
+      "zh": "單邊露肩",
+      "quiet": [
+        "off shoulder"
+      ]
     },
     {
       "tag": "ribbed sleeves",
@@ -154855,7 +155259,10 @@
       ],
       "group": "fabric",
       "sub": "fab_detail",
-      "zh": "露出口袋布"
+      "zh": "露出口袋布",
+      "quiet": [
+        "pocket"
+      ]
     },
     {
       "tag": "unworn shoes",
@@ -155930,9 +156337,7 @@
       ],
       "mutex": "legs",
       "bind": [],
-      "implies": [
-        "socks"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern"
@@ -156842,7 +157247,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "分離式緊身褲"
+      "zh": "分離式緊身褲",
+      "quiet": [
+        "leggings"
+      ]
     },
     {
       "tag": "cross-laced legwear",
@@ -157355,9 +157763,9 @@
       "mutex": "onepiece",
       "bind": [],
       "implies": [
-        "school uniform",
         "school swimsuit",
-        "swimsuit"
+        "swimsuit",
+        "one-piece swimsuit"
       ],
       "layer": "garment",
       "era": [
@@ -157443,9 +157851,9 @@
       "mutex": "onepiece",
       "bind": [],
       "implies": [
-        "school uniform",
         "school swimsuit",
-        "swimsuit"
+        "swimsuit",
+        "one-piece swimsuit"
       ],
       "layer": "garment",
       "era": [
@@ -158216,7 +158624,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "帕拉迪島軍服"
+      "zh": "帕拉迪島軍服",
+      "quiet": [
+        "military uniform"
+      ]
     },
     {
       "tag": "nanamori school uniform",
@@ -158543,7 +158954,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "明治女學生制服"
+      "zh": "明治女學生制服",
+      "quiet": [
+        "school uniform"
+      ]
     },
     {
       "tag": "bow bikini",
@@ -158795,9 +159209,7 @@
       ],
       "mutex": "onepiece",
       "bind": [],
-      "implies": [
-        "suit"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern",
@@ -159566,7 +159978,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "男性兔女郎"
+      "zh": "男性兔女郎",
+      "quiet": [
+        "playboy bunny"
+      ]
     },
     {
       "tag": "kibito high school uniform",
@@ -159750,9 +160165,7 @@
       ],
       "mutex": "onepiece",
       "bind": [],
-      "implies": [
-        "suit"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern",
@@ -160512,9 +160925,7 @@
       ],
       "mutex": "onepiece",
       "bind": [],
-      "implies": [
-        "suit"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern",
@@ -160624,9 +161035,9 @@
       "mutex": "onepiece",
       "bind": [],
       "implies": [
-        "school uniform",
         "school swimsuit",
-        "swimsuit"
+        "swimsuit",
+        "one-piece swimsuit"
       ],
       "layer": "garment",
       "era": [
@@ -161127,9 +161538,7 @@
       ],
       "mutex": "onepiece",
       "bind": [],
-      "implies": [
-        "suit"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern",
@@ -161313,7 +161722,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "格里芬&克魯格軍服"
+      "zh": "格里芬&克魯格軍服",
+      "quiet": [
+        "military uniform"
+      ]
     },
     {
       "tag": "pravda school uniform",
@@ -161402,7 +161814,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "繼續高中軍服"
+      "zh": "繼續高中軍服",
+      "quiet": [
+        "military uniform"
+      ]
     },
     {
       "tag": "duel academy uniform (yu-gi-oh! gx)",
@@ -161424,7 +161839,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "決鬥學院制服（遊戲王GX）"
+      "zh": "決鬥學院制服（遊戲王GX）",
+      "quiet": [
+        "school uniform"
+      ]
     },
     {
       "tag": "alice (alice in wonderland) (cosplay)",
@@ -161585,9 +162003,7 @@
       ],
       "mutex": "onepiece",
       "bind": [],
-      "implies": [
-        "suit"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern",
@@ -162195,9 +162611,7 @@
       ],
       "mutex": "onepiece",
       "bind": [],
-      "implies": [
-        "suit"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern",
@@ -162520,7 +162934,10 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "腰間披風"
+      "zh": "腰間披風",
+      "quiet": [
+        "cape"
+      ]
     },
     {
       "tag": "two-tone jacket",
@@ -163320,9 +163737,7 @@
       ],
       "mutex": "outer",
       "bind": [],
-      "implies": [
-        "jacket"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern"
@@ -164464,7 +164879,7 @@
       "bind": [],
       "implies": [
         "sweater vest",
-        "sweater"
+        "vest"
       ],
       "layer": "garment",
       "era": [
@@ -164472,7 +164887,10 @@
       ],
       "group": "top",
       "sub": "top_knit",
-      "zh": "棕色毛衣背心"
+      "zh": "棕色毛衣背心",
+      "quiet": [
+        "vest"
+      ]
     },
     {
       "tag": "purple sweater",
@@ -164538,7 +164956,10 @@
       ],
       "group": "top",
       "sub": "top_tank",
-      "zh": "防彈背心"
+      "zh": "防彈背心",
+      "quiet": [
+        "vest"
+      ]
     },
     {
       "tag": "plate carrier",
@@ -164561,7 +164982,10 @@
       "group": "top",
       "sub": "top_tank",
       "zh": "防彈背心",
-      "altOf": "bulletproof vest"
+      "altOf": "bulletproof vest",
+      "quiet": [
+        "vest"
+      ]
     },
     {
       "tag": "open-chest sweater",
@@ -164771,7 +165195,7 @@
       "bind": [],
       "implies": [
         "sweater vest",
-        "sweater"
+        "vest"
       ],
       "layer": "garment",
       "era": [
@@ -164779,7 +165203,10 @@
       ],
       "group": "top",
       "sub": "top_knit",
-      "zh": "黃色毛衣背心"
+      "zh": "黃色毛衣背心",
+      "quiet": [
+        "vest"
+      ]
     },
     {
       "tag": "cropped sweater",
@@ -164816,7 +165243,7 @@
       "bind": [],
       "implies": [
         "sweater vest",
-        "sweater"
+        "vest"
       ],
       "layer": "garment",
       "era": [
@@ -164824,7 +165251,10 @@
       ],
       "group": "top",
       "sub": "top_knit",
-      "zh": "黑色毛衣背心"
+      "zh": "黑色毛衣背心",
+      "quiet": [
+        "vest"
+      ]
     },
     {
       "tag": "multi-strapped bikini top",
@@ -164866,7 +165296,10 @@
       ],
       "group": "top",
       "sub": "top_tank",
-      "zh": "戰術背心"
+      "zh": "戰術背心",
+      "quiet": [
+        "vest"
+      ]
     },
     {
       "tag": "collared vest",
@@ -165428,7 +165861,10 @@
       ],
       "group": "onepiece",
       "sub": "op_night",
-      "zh": "貓咪內衣"
+      "zh": "貓咪內衣",
+      "quiet": [
+        "lingerie"
+      ]
     },
     {
       "tag": "breastless clothes",
@@ -165575,7 +166011,10 @@
       ],
       "group": "underwear",
       "sub": "uw_top",
-      "zh": "皮帶胸衣"
+      "zh": "皮帶胸衣",
+      "quiet": [
+        "bra"
+      ]
     },
     {
       "tag": "grey sports bra",
@@ -166400,7 +166839,10 @@
       ],
       "group": "other",
       "sub": "obj_plant",
-      "zh": "雛鳥"
+      "zh": "雛鳥",
+      "quiet": [
+        "chicken"
+      ]
     },
     {
       "tag": "crow",
@@ -169683,9 +170125,7 @@
       ],
       "mutex": "effect",
       "bind": [],
-      "implies": [
-        "petals"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -174040,7 +174480,10 @@
       ],
       "group": "other",
       "sub": "obj_music",
-      "zh": "電貝斯"
+      "zh": "電貝斯",
+      "quiet": [
+        "guitar"
+      ]
     },
     {
       "tag": "electric bass guitar",
@@ -174063,7 +174506,10 @@
       "group": "other",
       "sub": "obj_music",
       "zh": "電貝斯",
-      "altOf": "bass guitar"
+      "altOf": "bass guitar",
+      "quiet": [
+        "guitar"
+      ]
     },
     {
       "tag": "speaker",
@@ -175372,9 +175818,7 @@
       ],
       "mutex": "held_prop",
       "bind": [],
-      "implies": [
-        "folding fan"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "edo",
@@ -180847,7 +181291,10 @@
       ],
       "group": "place",
       "sub": "pl_fun",
-      "zh": "鋼管"
+      "zh": "鋼管",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "on person",
@@ -181522,7 +181969,7 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "sword"
+        "knife"
       ],
       "layer": "normal",
       "era": [
@@ -183008,7 +183455,7 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "katana"
+        "sword"
       ],
       "layer": "normal",
       "era": [
@@ -183418,7 +183865,7 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "katana"
+        "dagger"
       ],
       "layer": "normal",
       "era": [
@@ -183427,7 +183874,10 @@
       ],
       "group": "other",
       "sub": "obj_weapon",
-      "zh": "短刀(短刀 tantō)"
+      "zh": "短刀(短刀 tantō)",
+      "quiet": [
+        "dagger"
+      ]
     },
     {
       "tag": "lightsaber",
@@ -187458,7 +187908,10 @@
       ],
       "group": "other",
       "sub": "nonhuman",
-      "zh": "貓頭鷹羽角"
+      "zh": "貓頭鷹羽角",
+      "quiet": [
+        "animal ears"
+      ]
     },
     {
       "tag": "gills",
@@ -192500,7 +192953,10 @@
       ],
       "group": "tease",
       "sub": "pose_hold",
-      "zh": "抓著背帶"
+      "zh": "抓著背帶",
+      "quiet": [
+        "strap"
+      ]
     },
     {
       "tag": "holding lollipop",
@@ -193838,8 +194294,7 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "whip",
-        "holding weapon"
+        "whip"
       ],
       "layer": "normal",
       "era": [
@@ -194692,8 +195147,7 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "riding crop",
-        "holding weapon"
+        "riding crop"
       ],
       "layer": "normal",
       "era": [
@@ -198633,9 +199087,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "incest"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -199005,7 +199457,10 @@
       ],
       "group": "sex",
       "sub": "sex_alien",
-      "zh": "寶可夢獸交"
+      "zh": "寶可夢獸交",
+      "quiet": [
+        "zoophilia"
+      ]
     },
     {
       "tag": "spanked",
@@ -199063,7 +199518,10 @@
       ],
       "group": "sex",
       "sub": "sex_bdsm",
-      "zh": "被踩踏"
+      "zh": "被踩踏",
+      "quiet": [
+        "trampling"
+      ]
     },
     {
       "tag": "ryona",
@@ -200327,7 +200785,10 @@
       ],
       "group": "sex",
       "sub": "sex_fetish",
-      "zh": "穿牆卡住（性）"
+      "zh": "穿牆卡住（性）",
+      "quiet": [
+        "glory hole"
+      ]
     },
     {
       "tag": "wheelbarrow",
@@ -200692,9 +201153,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "colored pubic hair"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -200928,7 +201387,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_detail",
-      "zh": "側呆毛"
+      "zh": "側呆毛",
+      "quiet": [
+        "ahoge"
+      ]
     },
     {
       "tag": "hand on table",
@@ -203096,9 +203558,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "masturbation"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -204382,7 +204842,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "棕色連指手套"
+      "zh": "棕色連指手套",
+      "quiet": [
+        "gloves"
+      ]
     },
     {
       "tag": "pumpkin hair ornament",
@@ -206006,7 +206469,10 @@
       ],
       "group": "bottom",
       "sub": "bot_skirt",
-      "zh": "皮帶裙"
+      "zh": "皮帶裙",
+      "quiet": [
+        "skirt"
+      ]
     },
     {
       "tag": "black undershirt",
@@ -206119,7 +206585,10 @@
       ],
       "group": "top",
       "sub": "top_knit",
-      "zh": "開襟背心"
+      "zh": "開襟背心",
+      "quiet": [
+        "vest"
+      ]
     },
     {
       "tag": "checkered legwear",
@@ -208759,9 +209228,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "fishnets"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern"
@@ -208781,9 +209248,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "fishnets"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern"
@@ -210465,7 +210930,10 @@
       ],
       "group": "camera",
       "sub": "cam_frame",
-      "zh": "出框遮重點"
+      "zh": "出框遮重點",
+      "quiet": [
+        "out of frame"
+      ]
     },
     {
       "tag": "cropped arms",
@@ -210539,9 +211007,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "penis"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -210650,9 +211116,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "clitoris"
-      ],
+      "implies": [],
       "layer": "skin",
       "era": [
         "any"
@@ -210789,9 +211253,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "colored pubic hair"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -210809,9 +211271,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "colored pubic hair"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -211152,7 +211612,10 @@
       "needs": [
         "male"
       ],
-      "zh": "陰莖的影子"
+      "zh": "陰莖的影子",
+      "quiet": [
+        "penis"
+      ]
     },
     {
       "tag": "clothed masturbation",
@@ -211230,9 +211693,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "masturbation"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -211501,9 +211962,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "anus"
-      ],
+      "implies": [],
       "layer": "skin",
       "era": [
         "any"
@@ -212888,7 +213347,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "坐在別人肩上"
+      "zh": "坐在別人肩上",
+      "quiet": [
+        "sitting"
+      ]
     },
     {
       "tag": "sitting on table",
@@ -213939,7 +214401,10 @@
       ],
       "group": "other",
       "sub": "obj_furn",
-      "zh": "沙灘椅"
+      "zh": "沙灘椅",
+      "quiet": [
+        "chair"
+      ]
     },
     {
       "tag": "blood from eyes",
@@ -214946,9 +215411,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "extra ears"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -216792,7 +217255,10 @@
       ],
       "group": "light",
       "sub": "light",
-      "zh": "昏暗的房間"
+      "zh": "昏暗的房間",
+      "quiet": [
+        "dark"
+      ]
     },
     {
       "tag": "diadem",
@@ -216920,7 +217386,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "鑽捲馬尾"
+      "zh": "鑽捲馬尾",
+      "quiet": [
+        "ponytail"
+      ]
     },
     {
       "tag": "ear chain",
@@ -217094,7 +217563,10 @@
       ],
       "group": "makeup",
       "sub": "makeup",
-      "zh": "假指甲"
+      "zh": "假指甲",
+      "quiet": [
+        "fingernails"
+      ]
     },
     {
       "tag": "fanning face",
@@ -217427,7 +217899,10 @@
       ],
       "group": "other",
       "sub": "obj_build",
-      "zh": "玻璃門"
+      "zh": "玻璃門",
+      "quiet": [
+        "door"
+      ]
     },
     {
       "tag": "glass table",
@@ -217537,7 +218012,10 @@
       ],
       "group": "skin",
       "sub": "skin_tone",
-      "zh": "金色手臂"
+      "zh": "金色手臂",
+      "quiet": [
+        "colored skin"
+      ]
     },
     {
       "tag": "gradient skin",
@@ -217971,7 +218449,10 @@
       ],
       "group": "other",
       "sub": "obj_tech",
-      "zh": "全息介面"
+      "zh": "全息介面",
+      "quiet": [
+        "hologram"
+      ]
     },
     {
       "tag": "huge moon",
@@ -218590,7 +219071,10 @@
       ],
       "group": "flash",
       "sub": "flash_expose",
-      "zh": "褲褪到一腿"
+      "zh": "褲褪到一腿",
+      "quiet": [
+        "pants"
+      ]
     },
     {
       "tag": "party",
@@ -219393,7 +219877,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "護肩"
+      "zh": "護肩",
+      "quiet": [
+        "shoulder armor"
+      ]
     },
     {
       "tag": "shoulder plates",
@@ -219415,7 +219902,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "肩甲片"
+      "zh": "肩甲片",
+      "quiet": [
+        "shoulder armor"
+      ]
     },
     {
       "tag": "side drill",
@@ -219540,7 +220030,10 @@
       ],
       "group": "tease",
       "sub": "pose_act",
-      "zh": "頭頂骷髏"
+      "zh": "頭頂骷髏",
+      "quiet": [
+        "skull"
+      ]
     },
     {
       "tag": "sky print",
@@ -220262,7 +220755,10 @@
       ],
       "group": "tease",
       "sub": "pose_hand",
-      "zh": "揮雙臂"
+      "zh": "揮雙臂",
+      "quiet": [
+        "waving"
+      ]
     },
     {
       "tag": "weapon bag",
@@ -220351,7 +220847,10 @@
       ],
       "group": "other",
       "sub": "obj_build",
-      "zh": "濕地板"
+      "zh": "濕地板",
+      "quiet": [
+        "floor"
+      ]
     },
     {
       "tag": "white flag",
@@ -220964,7 +221463,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "傳聲管耳機"
+      "zh": "傳聲管耳機",
+      "quiet": [
+        "headset"
+      ]
     },
     {
       "tag": "bralines",
@@ -221051,7 +221553,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "懷錶墜飾"
+      "zh": "懷錶墜飾",
+      "quiet": [
+        "pendant"
+      ]
     },
     {
       "tag": "tengu mask",
@@ -221117,7 +221622,10 @@
       ],
       "group": "outer",
       "sub": "outer",
-      "zh": "水法被"
+      "zh": "水法被",
+      "quiet": [
+        "happi"
+      ]
     },
     {
       "tag": "converse",
@@ -221152,9 +221660,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "headscarf"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "any"
@@ -221259,9 +221765,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "bra"
-      ],
+      "implies": [],
       "layer": "garment",
       "era": [
         "modern"
@@ -221443,7 +221947,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "安全眼鏡"
+      "zh": "安全眼鏡",
+      "quiet": [
+        "glasses"
+      ]
     },
     {
       "tag": "flippers",
@@ -221749,7 +222256,10 @@
       ],
       "group": "acc",
       "sub": "acc_carry",
-      "zh": "喉頭麥"
+      "zh": "喉頭麥",
+      "quiet": [
+        "microphone"
+      ]
     },
     {
       "tag": "ski goggles",
@@ -221954,7 +222464,10 @@
       "needs": [
         "female"
       ],
-      "zh": "漁網連身衣"
+      "zh": "漁網連身衣",
+      "quiet": [
+        "bodysuit"
+      ]
     },
     {
       "tag": "translucent",
@@ -222517,7 +223030,10 @@
       "needs": [
         "female"
       ],
-      "zh": "貓耳兔女郎裝"
+      "zh": "貓耳兔女郎裝",
+      "quiet": [
+        "playboy bunny"
+      ]
     },
     {
       "tag": "prehensile ribbon",
@@ -222997,9 +223513,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "harness"
-      ],
+      "implies": [],
       "layer": "accessory",
       "era": [
         "modern"
@@ -223386,7 +223900,10 @@
       "needs": [
         "female"
       ],
-      "zh": "珍珠丁褲"
+      "zh": "珍珠丁褲",
+      "quiet": [
+        "thong"
+      ]
     },
     {
       "tag": "blue male swimwear",
@@ -223528,7 +224045,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "錨形飾"
+      "zh": "錨形飾",
+      "quiet": [
+        "ornament"
+      ]
     },
     {
       "tag": "polka dot pajamas",
@@ -223574,7 +224094,10 @@
       ],
       "group": "acc",
       "sub": "acc_neck",
-      "zh": "條紋領巾"
+      "zh": "條紋領巾",
+      "quiet": [
+        "striped clothes"
+      ]
     },
     {
       "tag": "red shawl",
@@ -223746,7 +224269,10 @@
       ],
       "group": "top",
       "sub": "top_shirt",
-      "zh": "籃球球衣"
+      "zh": "籃球球衣",
+      "quiet": [
+        "jersey"
+      ]
     },
     {
       "tag": "red camisole",
@@ -224617,7 +225143,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "帽上鈴"
+      "zh": "帽上鈴",
+      "quiet": [
+        "jingle bell"
+      ]
     },
     {
       "tag": "armored gloves",
@@ -225746,7 +226275,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "寶可夢Z環"
+      "zh": "寶可夢Z環",
+      "quiet": [
+        "wristband"
+      ]
     },
     {
       "tag": "hook",
@@ -225789,7 +226321,10 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "升斗"
+      "zh": "升斗",
+      "quiet": [
+        "cup"
+      ]
     },
     {
       "tag": "vacuum cleaner",
@@ -226318,7 +226853,10 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "青花菜"
+      "zh": "青花菜",
+      "quiet": [
+        "vegetable"
+      ]
     },
     {
       "tag": "through screen",
@@ -226382,7 +226920,10 @@
       ],
       "group": "other",
       "sub": "obj_land",
-      "zh": "浮空岩石"
+      "zh": "浮空岩石",
+      "quiet": [
+        "rock"
+      ]
     },
     {
       "tag": "cabbage",
@@ -226427,7 +226968,10 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "罐裝咖啡"
+      "zh": "罐裝咖啡",
+      "quiet": [
+        "coffee"
+      ]
     },
     {
       "tag": "chess",
@@ -226471,7 +227015,10 @@
       ],
       "group": "other",
       "sub": "obj_plant",
-      "zh": "鰻魚"
+      "zh": "鰻魚",
+      "quiet": [
+        "fish"
+      ]
     },
     {
       "tag": "materia",
@@ -226513,7 +227060,10 @@
       ],
       "group": "other",
       "sub": "obj_flag",
-      "zh": "海盜旗"
+      "zh": "海盜旗",
+      "quiet": [
+        "flag"
+      ]
     },
     {
       "tag": "firelock",
@@ -226911,7 +227461,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "概念禮裝"
+      "zh": "概念禮裝",
+      "quiet": [
+        "card"
+      ]
     },
     {
       "tag": "sprinkles",
@@ -227080,7 +227633,10 @@
       ],
       "group": "other",
       "sub": "obj_furn",
-      "zh": "碗櫃"
+      "zh": "碗櫃",
+      "quiet": [
+        "cabinet"
+      ]
     },
     {
       "tag": "orca",
@@ -227594,7 +228150,10 @@
       ],
       "group": "other",
       "sub": "obj_weapon",
-      "zh": "新月玫瑰"
+      "zh": "新月玫瑰",
+      "quiet": [
+        "gun"
+      ]
     },
     {
       "tag": "stuffed panda",
@@ -227639,7 +228198,11 @@
       ],
       "group": "other",
       "sub": "obj_tech",
-      "zh": "全息螢幕"
+      "zh": "全息螢幕",
+      "quiet": [
+        "hologram",
+        "monitor"
+      ]
     },
     {
       "tag": "cello",
@@ -227842,9 +228405,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "sword"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
@@ -228129,7 +228690,10 @@
       ],
       "group": "other",
       "sub": "obj_weapon",
-      "zh": "高射砲"
+      "zh": "高射砲",
+      "quiet": [
+        "gun"
+      ]
     },
     {
       "tag": "drum magazine",
@@ -228173,7 +228737,10 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "炒飯"
+      "zh": "炒飯",
+      "quiet": [
+        "rice"
+      ]
     },
     {
       "tag": "mg42",
@@ -228217,7 +228784,10 @@
       ],
       "group": "other",
       "sub": "obj_furn",
-      "zh": "紅地毯"
+      "zh": "紅地毯",
+      "quiet": [
+        "carpet"
+      ]
     },
     {
       "tag": "bacon",
@@ -229143,7 +229713,11 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "巧克力香蕉"
+      "zh": "巧克力香蕉",
+      "quiet": [
+        "banana",
+        "chocolate"
+      ]
     },
     {
       "tag": "tuanshan",
@@ -229297,7 +229871,10 @@
       ],
       "group": "light",
       "sub": "light",
-      "zh": "日光燈"
+      "zh": "日光燈",
+      "quiet": [
+        "lamp"
+      ]
     },
     {
       "tag": "flintlock",
@@ -230124,7 +230701,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "花札"
+      "zh": "花札",
+      "quiet": [
+        "card"
+      ]
     },
     {
       "tag": "plastic bottle",
@@ -230269,7 +230849,10 @@
       ],
       "group": "other",
       "sub": "obj_plant",
-      "zh": "小樹枝"
+      "zh": "小樹枝",
+      "quiet": [
+        "branch"
+      ]
     },
     {
       "tag": "madoka runes",
@@ -230696,7 +231279,10 @@
       ],
       "group": "other",
       "sub": "obj_plant",
-      "zh": "蝠魟"
+      "zh": "蝠魟",
+      "quiet": [
+        "fish"
+      ]
     },
     {
       "tag": "hoshi no tsue",
@@ -231566,7 +232152,10 @@
       ],
       "group": "other",
       "sub": "obj_weapon",
-      "zh": "能量刃"
+      "zh": "能量刃",
+      "quiet": [
+        "sword"
+      ]
     },
     {
       "tag": "rubber band",
@@ -232089,7 +232678,10 @@
       ],
       "group": "activity",
       "sub": "act_water",
-      "zh": "自由潛水"
+      "zh": "自由潛水",
+      "quiet": [
+        "diving"
+      ]
     },
     {
       "tag": "impaled",
@@ -232922,7 +233514,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "麻美大吃"
+      "zh": "麻美大吃",
+      "quiet": [
+        "eating"
+      ]
     },
     {
       "tag": "hunched over",
@@ -233274,7 +233869,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "製作巧克力"
+      "zh": "製作巧克力",
+      "quiet": [
+        "cooking"
+      ]
     },
     {
       "tag": "mtu virus",
@@ -233342,7 +233940,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "把人推開"
+      "zh": "把人推開",
+      "quiet": [
+        "pushing"
+      ]
     },
     {
       "tag": "fist pump",
@@ -233407,7 +234008,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "在烘焙"
+      "zh": "在烘焙",
+      "quiet": [
+        "cooking"
+      ]
     },
     {
       "tag": "holding key",
@@ -233830,7 +234434,10 @@
       ],
       "group": "camera",
       "sub": "cam_angle",
-      "zh": "床對側看"
+      "zh": "床對側看",
+      "quiet": [
+        "pov"
+      ]
     },
     {
       "tag": "cat on lap",
@@ -234227,7 +234834,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "在試衣服"
+      "zh": "在試衣服",
+      "quiet": [
+        "dressing"
+      ]
     },
     {
       "tag": "special feeling (meme)",
@@ -234240,9 +234850,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "couple"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
@@ -234310,9 +234918,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "v"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
@@ -235021,7 +235627,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "揚起塵土"
+      "zh": "揚起塵土",
+      "quiet": [
+        "dust"
+      ]
     },
     {
       "tag": "brick floor",
@@ -235416,7 +236025,10 @@
       ],
       "group": "other",
       "sub": "obj_street",
-      "zh": "車道線"
+      "zh": "車道線",
+      "quiet": [
+        "road"
+      ]
     },
     {
       "tag": "urinal",
@@ -235458,7 +236070,10 @@
       ],
       "group": "effect",
       "sub": "fx_glow",
-      "zh": "奈葉魔陣"
+      "zh": "奈葉魔陣",
+      "quiet": [
+        "magic circle"
+      ]
     },
     {
       "tag": "graduation",
@@ -235808,7 +236423,10 @@
       ],
       "group": "place",
       "sub": "pl_fun",
-      "zh": "同人誌展"
+      "zh": "同人誌展",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "comet",
@@ -236073,7 +236691,10 @@
       ],
       "group": "place",
       "sub": "pl_passage",
-      "zh": "機庫"
+      "zh": "機庫",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "iridescent",
@@ -236551,7 +237172,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "生物與擬人"
+      "zh": "生物與擬人",
+      "quiet": [
+        "creature"
+      ]
     },
     {
       "tag": "monsterification",
@@ -237108,7 +237732,10 @@
       "needs": [
         "female"
       ],
-      "zh": "爬蟲娘"
+      "zh": "爬蟲娘",
+      "quiet": [
+        "scales"
+      ]
     },
     {
       "tag": "standard bearer",
@@ -237323,7 +237950,10 @@
       "needs": [
         "female"
       ],
-      "zh": "女哥布林"
+      "zh": "女哥布林",
+      "quiet": [
+        "monster girl"
+      ]
     },
     {
       "tag": "travel attendant",
@@ -237429,7 +238059,10 @@
       ],
       "group": "race",
       "sub": "race_kemono",
-      "zh": "艾路貓"
+      "zh": "艾路貓",
+      "quiet": [
+        "animal ears"
+      ]
     },
     {
       "tag": "ainu",
@@ -237727,7 +238360,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "白布幽靈"
+      "zh": "白布幽靈",
+      "quiet": [
+        "ghost"
+      ]
     },
     {
       "tag": "fallen angel",
@@ -237749,7 +238385,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "墮天使"
+      "zh": "墮天使",
+      "quiet": [
+        "angel"
+      ]
     },
     {
       "tag": "shinigami",
@@ -237915,8 +238554,7 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "antennae",
-        "antlers"
+        "antennae"
       ],
       "layer": "normal",
       "era": [
@@ -237924,7 +238562,10 @@
       ],
       "group": "race",
       "sub": "nonhuman",
-      "zh": "鹿角天線"
+      "zh": "鹿角天線",
+      "quiet": [
+        "antennae"
+      ]
     },
     {
       "tag": "familiar",
@@ -238518,9 +239159,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "guro"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -238858,7 +239497,10 @@
       ],
       "group": "other",
       "sub": "mouth_bits",
-      "zh": "缺了一顆牙"
+      "zh": "缺了一顆牙",
+      "quiet": [
+        "teeth"
+      ]
     },
     {
       "tag": "huge pectorals",
@@ -239093,7 +239735,10 @@
       ],
       "group": "sex",
       "sub": "sex_fetish",
-      "zh": "糞便"
+      "zh": "糞便",
+      "quiet": [
+        "scat"
+      ]
     },
     {
       "tag": "braces",
@@ -239200,7 +239845,10 @@
       "needs": [
         "female"
       ],
-      "zh": "無陰扶他"
+      "zh": "無陰扶他",
+      "quiet": [
+        "no pussy"
+      ]
     },
     {
       "tag": "futa without pussy",
@@ -239225,7 +239873,10 @@
         "female"
       ],
       "zh": "無陰扶他",
-      "altOf": "newhalf"
+      "altOf": "newhalf",
+      "quiet": [
+        "no pussy"
+      ]
     },
     {
       "tag": "tented shirt",
@@ -239522,9 +240173,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "masturbation"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -239577,7 +240226,10 @@
         "male",
         "pair"
       ],
-      "zh": "龜頭奉仕"
+      "zh": "龜頭奉仕",
+      "quiet": [
+        "sex"
+      ]
     },
     {
       "tag": "stained sheets",
@@ -239810,7 +240462,10 @@
       "needs": [
         "male"
       ],
-      "zh": "看向莖身"
+      "zh": "看向莖身",
+      "quiet": [
+        "looking at penis"
+      ]
     },
     {
       "tag": "fine art parody",
@@ -240759,7 +241414,10 @@
       ],
       "group": "other",
       "sub": "eye_shape",
-      "zh": "單滴淚"
+      "zh": "單滴淚",
+      "quiet": [
+        "tears"
+      ]
     },
     {
       "tag": "curious",
@@ -241593,7 +242251,10 @@
       ],
       "group": "style",
       "sub": "style_tech",
-      "zh": "照片小框"
+      "zh": "照片小框",
+      "quiet": [
+        "inset"
+      ]
     },
     {
       "tag": "projected inset",
@@ -241615,7 +242276,10 @@
       ],
       "group": "style",
       "sub": "style_tech",
-      "zh": "投影小框"
+      "zh": "投影小框",
+      "quiet": [
+        "inset"
+      ]
     },
     {
       "tag": "round image",
@@ -241917,7 +242581,10 @@
       ],
       "group": "place",
       "sub": "pl_school",
-      "zh": "幼稚園"
+      "zh": "幼稚園",
+      "quiet": [
+        "indoors"
+      ]
     },
     {
       "tag": "if they mated",
@@ -242212,7 +242879,10 @@
         "pair",
         "male"
       ],
-      "zh": "活人飛機杯"
+      "zh": "活人飛機杯",
+      "quiet": [
+        "objectification"
+      ]
     },
     {
       "tag": "twister (game)",
@@ -242537,7 +243207,10 @@
         "male",
         "female"
       ],
-      "zh": "蹲姿反向騎乘"
+      "zh": "蹲姿反向騎乘",
+      "quiet": [
+        "reverse cowgirl position"
+      ]
     },
     {
       "tag": "over the knee",
@@ -242782,7 +243455,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "生日派對"
+      "zh": "生日派對",
+      "quiet": [
+        "party"
+      ]
     },
     {
       "tag": "water fight",
@@ -245241,8 +245917,7 @@
       "mutex": "neckwear",
       "bind": [],
       "implies": [
-        "lace trim",
-        "collar"
+        "lace trim"
       ],
       "layer": "accessory",
       "era": [
@@ -247684,7 +248359,10 @@
       ],
       "group": "bottom",
       "sub": "bot_skirt",
-      "zh": "泳裝裙"
+      "zh": "泳裝裙",
+      "quiet": [
+        "skirt"
+      ]
     },
     {
       "tag": "green camisole",
@@ -248385,7 +249063,10 @@
       ],
       "group": "bottom",
       "sub": "bot_skirt",
-      "zh": "裝甲裙"
+      "zh": "裝甲裙",
+      "quiet": [
+        "skirt"
+      ]
     },
     {
       "tag": "wool",
@@ -250251,7 +250932,10 @@
       ],
       "group": "bottom",
       "sub": "bot_pants",
-      "zh": "分離式長褲"
+      "zh": "分離式長褲",
+      "quiet": [
+        "pants"
+      ]
     },
     {
       "tag": "latex boots",

@@ -4146,7 +4146,9 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
       else got.push({ tag: t, src: source.get(t) || "random" });
     }
   }
-  const missing = [...poolAtDraw].filter((t) => !inPos.has(t));
+  // 只管規則、不出字的附帶（drawn.quiet）有算進這張，不是沒收到。
+  const quiet = new Set(drawn.quiet || []);
+  const missing = [...poolAtDraw].filter((t) => !inPos.has(t) && !quiet.has(t));
   const trigger = snapshot?.trigger ?? currentTriggerText();
   return {
     id: "s" + shotSeq++,
