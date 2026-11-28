@@ -150,6 +150,19 @@ function tagsOf(drawn) {
 function ruleTagsOf(drawn) {
   return new Set([...tagsOf(drawn), ...(drawn.quiet || [])]);
 }
+/**
+ * 釘選在規則上帶了哪些字：合成池裡的牌，加上順著 implies／bind 走得到的（2026-11-29：只管規則、不出字的附帶
+ * 不再跟進合成池，抽的時候引擎照樣順著附帶放進規則）。問「釘 X 有沒有帶 Y」用這個；問「池子裡有沒有」用 pinned.has。
+ */
+function ruleHas(pinned, tag) {
+  const seen = new Set(pinned);
+  const q = [...pinned];
+  while (q.length) {
+    const it = lex.byTag.get(q.pop());
+    for (const d of [...(it?.implies || []), ...(it?.bind || [])]) if (!seen.has(d)) { seen.add(d); q.push(d); }
+  }
+  return seen.has(tag);
+}
 
 function drawN(pinned, banned, n, seed0 = 1000) {
   const s = settings();
@@ -560,7 +573,7 @@ function eraDraws(era, n = 60, seed0 = 9000) {
 
   const pinDs = applyPin(lex, new Set(["standing"]), new Set(), "doggystyle");
   ok("pin doggystyle drops standing", !pinDs.pinned.has("standing"));
-  ok("pin doggystyle pins all fours", pinDs.pinned.has("all fours"));
+  ok("pin doggystyle pins all fours", ruleHas(pinDs.pinned, "all fours")); // 2026-11-29：不出字的附帶不進池，規則照帶
 
   const s = settings();
   s.girl = true;
@@ -1206,7 +1219,7 @@ function indoorOutdoorClash(have) {
   ok("goblin mutexes orc", mutexSiblings(lex, "goblin").includes("orc"));
   ok("goblin does not mutex monster boy", !mutexSiblings(lex, "goblin").includes("monster boy"));
   const pin = applyPin(lex, new Set(), new Set(), "goblin");
-  ok("pin goblin also pins monster boy", pin.pinned.has("goblin") && pin.pinned.has("monster boy"));
+  ok("pin goblin also pins monster boy", pin.pinned.has("goblin") && ruleHas(pin.pinned, "monster boy")); // 2026-11-29：不出字的附帶不進池，規則照帶
   const s = settings();
   s.girl = false;
   s.boy = true;
@@ -1304,7 +1317,7 @@ function indoorOutdoorClash(have) {
   ok("smile mutexes frown", mutexSiblings(lex, "smile").includes("frown"));
   ok("smile does not mutex one eye closed", !mutexSiblings(lex, "smile").includes("one eye closed"));
   const pinSmile = applyPin(lex, new Set(), new Set(), "light smile");
-  ok("light smile keeps smile", pinSmile.pinned.has("light smile") && pinSmile.pinned.has("smile"));
+  ok("light smile keeps smile", pinSmile.pinned.has("light smile") && ruleHas(pinSmile.pinned, "smile")); // 2026-11-29：不出字的附帶不進池，規則照帶
   // 原本驗的是 extreme close-up -> close-up。extreme close-up 是自創字（Danbooru
   // 查無，close-up 才是真的，63,844 篇），已移除；這條要守的「釘子標籤會一起釘上
   // implies 的父標籤」仍然成立，改用一對還活著的來驗，覆蓋沒有減少。
@@ -1753,7 +1766,7 @@ function indoorOutdoorClash(have) {
   const pinSide = applyPin(lex, new Set(), new Set(), "side ponytail");
   ok(
     "pin side ponytail also pins ponytail",
-    pinSide.pinned.has("side ponytail") && pinSide.pinned.has("ponytail")
+    pinSide.pinned.has("side ponytail") && ruleHas(pinSide.pinned, "ponytail") // 2026-11-29：不出字的附帶不進池，規則照帶
   );
   ok("swept bangs is in the lexicon", !!lex.byTag.get("swept bangs"));
   ok("swept bangs is not a hair_style mutex", !lex.byTag.get("swept bangs")?.mutex);
@@ -2384,7 +2397,7 @@ function indoorOutdoorClash(have) {
   ok("sitting on lap implies sitting", (lex.byTag.get("sitting on lap")?.implies || []).includes("sitting"));
   const pinStr = applyPin(lex, new Set(["all fours"]), new Set(), "straddling");
   ok("pin straddling drops all fours", !pinStr.pinned.has("all fours"));
-  ok("pin straddling pins sitting", pinStr.pinned.has("sitting") && pinStr.pinned.has("straddling"));
+  ok("pin straddling pins sitting", ruleHas(pinStr.pinned, "sitting") && pinStr.pinned.has("straddling")); // 2026-11-29：不出字的附帶不進池，規則照帶
 }
 
 {
@@ -2871,7 +2884,8 @@ function indoorOutdoorClash(have) {
   ok("standing on one leg implies standing", (lex.byTag.get("standing on one leg")?.implies || []).includes("standing"));
   const pinJack = applyPin(lex, new Set(["sitting"]), new Set(), "jack-o' challenge");
   ok("pin jack-o' challenge drops sitting", !pinJack.pinned.has("sitting"));
-  ok("pin jack-o' challenge pins all fours", pinJack.pinned.has("all fours"));
+  // 2026-11-29：只管規則、不出字，不跟進合成池（規則上照樣帶）。
+  ok("pin jack-o' challenge pins all fours", ruleHas(pinJack.pinned, "all fours") && !pinJack.pinned.has("all fours"));
 }
 
 {
@@ -2895,7 +2909,7 @@ function indoorOutdoorClash(have) {
   eq("bathhouse is env", lex.byTag.get("bathhouse")?.section, "env");
   ok("ofuro implies bath", (lex.byTag.get("ofuro")?.implies || []).includes("bath"));
   const pinShower = applyPin(lex, new Set(), new Set(), "showering");
-  ok("pin showering pins shower (place)", pinShower.pinned.has("showering") && pinShower.pinned.has("shower (place)"));
+  ok("pin showering pins shower (place)", pinShower.pinned.has("showering") && ruleHas(pinShower.pinned, "shower (place)")); // 2026-11-29：不出字的附帶不進池，規則照帶
   const pinBath = applyPin(lex, new Set(["swimming"]), new Set(), "bathing");
   ok("pin bathing drops swimming", !pinBath.pinned.has("swimming") && pinBath.pinned.has("bathing"));
   const greeceHits = [];
@@ -2965,7 +2979,7 @@ function indoorOutdoorClash(have) {
   ok("pin karaoke drops swimming", !pinKara.pinned.has("swimming"));
   ok("pin karaoke pins singing", pinKara.pinned.has("karaoke") && pinKara.pinned.has("singing"));
   const pinPic = applyPin(lex, new Set(), new Set(), "picnic");
-  ok("pin picnic pins outdoors and eating", pinPic.pinned.has("outdoors") && pinPic.pinned.has("eating"));
+  ok("pin picnic pins outdoors and eating", pinPic.pinned.has("outdoors") && ruleHas(pinPic.pinned, "eating")); // 2026-11-29：野餐 → 吃東西不出字，不進池
   const MODERN_ACT = [
     "shopping",
     "karaoke",
@@ -3341,7 +3355,7 @@ function indoorOutdoorClash(have) {
 
 {
   const pinHead = applyPin(lex, new Set(), new Set(), "shower head");
-  ok("shower head pin walks to shower place", pinHead.pinned.has("shower (place)"));
+  ok("shower head pin walks to shower place", ruleHas(pinHead.pinned, "shower (place)")); // 2026-11-29：不出字的附帶不進池，規則照帶
   ok("shower head pin walks to indoors", pinHead.pinned.has("indoors"));
   const s = settings();
   s.girl = true;
@@ -4892,7 +4906,7 @@ function indoorOutdoorClash(have) {
   // 這條 implies 會害使用者從必進 POS 移掉球之後又被自動加回來。
   const bb = applyPin(lex, new Set(), new Set(), "basketball court").pinned;
   ok("basketball court does not imply the ball", !bb.has("basketball (object)"));
-  ok("basketball court still implies outdoors", bb.has("outdoors"));
+  ok("basketball court still implies outdoors", ruleHas(bb, "outdoors")); // 2026-11-29：不出字的附帶不進池，規則照帶
   const sN = settings();
   sN.girl = true;
   sN.boy = true;
@@ -7880,7 +7894,8 @@ function indoorOutdoorClash(have) {
   pin = applyPin(lex, pin, new Set(), "onsen").pinned;
   ok("先釘室外再釘溫泉，室外留著", pin.has("outdoors") && pin.has("onsen") && !pin.has("indoors"));
   const onsenFirst = applyPin(lex, new Set(), new Set(), "onsen").pinned;
-  ok("沒釘過室內外時，溫泉仍帶室內", onsenFirst.has("onsen") && onsenFirst.has("indoors"));
+  // 2026-11-29：溫泉 → 室內只有 2.6% 一起標，只管規則、不出字，不跟進合成池；規則上照樣帶室內。
+  ok("沒釘過室內外時，溫泉仍帶室內", onsenFirst.has("onsen") && ruleHas(onsenFirst, "indoors") && !onsenFirst.has("indoors"));
   let pinIn = applyPin(lex, new Set(), new Set(), "indoors").pinned;
   pinIn = applyPin(lex, pinIn, new Set(), "castle").pinned;
   ok("先釘室內再釘城堡，室內留著", pinIn.has("indoors") && pinIn.has("castle") && !pinIn.has("outdoors"));

@@ -3051,7 +3051,17 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
       nextPin.add(b);
       nextBan.delete(b);
     }
-    for (const i of implyChain(lex, tag)) {
+    // 只管規則、不寫進提示詞的附帶（口交帶的性交、騎乘位帶的坐著）不跟進合成池（2026-11-29 專案主：
+    // 「性交可以不跟」）。抽的時候引擎照樣順著 implies 把它放進規則裡（佔格、互斥、室內外），
+    // 池子只放會寫出去的牌。它的互斥兄弟照樣拿下來（釘了站著再釘騎乘位，站著還是要讓位）。
+    const chain = implyChain(lex, tag);
+    const hush = quietTags(lex, [tag, ...chain], new Set([tag, ...chain]));
+    for (const i of chain) {
+      if (hush.has(i) && !nextPin.has(i)) {
+        if (keepPlaceSide(tag, i, (other) => nextPin.has(other))) continue;
+        if (!keepMutex) for (const sib of mutexSiblings(lex, i)) if (sib !== tag && !chain.includes(sib)) nextPin.delete(sib);
+        continue;
+      }
       // 先釘了室外再釘溫泉，不該把室外換掉。沒有釘過室內外時，溫泉仍會帶進室內。
       if (keepPlaceSide(tag, i, (other) => nextPin.has(other))) continue;
       const depItem = lex.byTag.get(i);

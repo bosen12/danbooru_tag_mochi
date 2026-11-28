@@ -138,7 +138,9 @@ export function summarizeTrace(events, { finalTags, pinned, presetOwned, mustTag
       event.reason === REASONS.reconcile ||
       event.reason === REASONS.repair_remove ||
       event.reason === REASONS.rating_mismatch ||
-      event.reason === REASONS.user_ban;
+      event.reason === REASONS.user_ban ||
+      // 只管規則、不出字的附帶：不在池子裡了（2026-11-29），trace 是唯一說明它有算進規則的地方。
+      event.reason === REASONS.quiet;
     if (!important) continue;
     if (final.has(event.tag)) continue;
     const key = event.tag + "\0" + event.reason;
