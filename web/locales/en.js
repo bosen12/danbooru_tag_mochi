@@ -2670,6 +2670,8 @@ LoRA 觸發詞|LoRA trigger
 卡盒 {0}/{1}|Card box {0}/{1}
 回到卡池（{0} 張）|Back to layers ({0} cards)
 跟著「{0}」進來的|Included with “{0}”
+跟著「{0}」進來的：只管規則（照樣佔格、算互斥），不寫進提示詞|Included with “{0}”: rules only (still takes its slot and stays exclusive), not written into the prompt
+不出字|Not written
 {0}（滾輪或 +／− 調份量）|{0} (scroll or + / − to change weight)
 {0}不會出現{1}|{1} is unavailable at the {0} rating.
 {0}用不了|Unavailable at {0} rating
