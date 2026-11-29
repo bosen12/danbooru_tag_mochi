@@ -2874,8 +2874,20 @@ function parentChild(lex, a, b) {
   const B = lex.byTag.get(b);
   if (A && relOf(A).has(b)) return true;
   if (B && relOf(B).has(a)) return true;
-  // 親戚（詞庫 kin 欄，2026-11-29）：附帶照 Danbooru 共現拿掉了（側馬尾不再帶馬尾、哥布林不再帶怪物男），
-  // 但兩張照舊不互斥 —— 使用者自己兩張都釘，兩張都留、都寫。kin 只放過互斥，不會把牌帶進來。
+  return false;
+}
+
+/**
+ * 使用者可以兩張一起釘（不互相擠掉）：父子，或親戚（詞庫 kin 欄，2026-11-29）。
+ * 親戚＝附帶照 Danbooru 共現拿掉了，但兩張講的是同一個東西（側馬尾是一種馬尾）或畫面上可以同時有
+ * （泳池和滑水道）。只用在「使用者釘的牌」這一層：合成池互斥（mutexSiblings）、附帶讓路、
+ * 釘選擠牌、衝突提示。引擎自己抽、驗附帶、收尾都用 parentChild（不含親戚），
+ * 不會因為親戚就隨機補出兩張同格的牌（2026-11-29 GPT Sol 第二輪審查）。
+ */
+function pinCompatible(lex, a, b) {
+  if (parentChild(lex, a, b)) return true;
+  const A = lex.byTag.get(a);
+  const B = lex.byTag.get(b);
   if (A && A.kin && A.kin.includes(b)) return true;
   if (B && B.kin && B.kin.includes(a)) return true;
   return false;
@@ -2927,7 +2939,7 @@ export function indexLexicon(data) {
     const out = new Set();
     for (const g of extraMutex(item)) {
       for (const t of mutexOf.get(g) || []) {
-        if (related.has(t) || parentChild(lexStub, item.tag, t)) continue;
+        if (related.has(t) || pinCompatible(lexStub, item.tag, t)) continue;
         out.add(t);
       }
     }
@@ -3021,7 +3033,7 @@ export function mutexSiblings(lex, tag) {
   const out = new Set();
   for (const g of extraMutex(item)) {
     for (const t of lex.mutexOf.get(g) || []) {
-      if (related.has(t) || parentChild(lex, tag, t)) continue;
+      if (related.has(t) || pinCompatible(lex, tag, t)) continue;
       out.add(t);
     }
   }
@@ -3076,7 +3088,7 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
       // 附帶讓路：池子裡已經有一張跟根牌是一家（父子、親戚）的同格牌，就不帶這張進來，
       // 不拿掉那張。先釘馬尾再釘鑽捲馬尾：鑽捲馬尾帶的鑽頭捲讓路，馬尾留著（跟改附帶之前一樣）。
       // 抽牌時 forcePin 也照這條（yieldsToPinnedKin），合成池跟抽出來的一致。
-      if (yieldsToPinnedKin(lex, tag, i, nextPin)) continue;
+      if (!keepMutex && yieldsToPinnedKin(lex, tag, i, nextPin)) continue;
       nextPin.add(i);
       nextBan.delete(i);
       if (!keepMutex) for (const sib of mutexSiblings(lex, i)) nextPin.delete(sib);
@@ -3088,7 +3100,7 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
 /** 附帶 dep（由 root 帶進來）的同格牌裡，有一張已經在 pins、而且跟 root 是一家：dep 讓路。 */
 function yieldsToPinnedKin(lex, root, dep, pins) {
   for (const sib of mutexSiblings(lex, dep)) {
-    if (sib !== root && pins.has(sib) && parentChild(lex, root, sib)) return true;
+    if (sib !== root && pins.has(sib) && pinCompatible(lex, root, sib)) return true;
   }
   return false;
 }
@@ -4099,26 +4111,24 @@ function blocksOf(item) {
  * - tag 要保留的格已經有別的牌（先抽到躺著 → 不抽跨坐）。
  * 不記狀態：每次直接看場上（used）還有沒有那張牌，拿掉就不再保留（2026-11-29 GPT Sol 審查：
  * 以前把保留寫進 mutexTaken，持有者被拿掉後保留還在，或被同格的牌蓋掉提早失效）。
- * 只用在引擎隨機抽（makeCommit）；使用者釘的（forcePin、applyPin）完全不看。
+ * 只用在引擎隨機抽（makeCommit）；使用者釘的（forcePin、applyPin）完全不看，必抽和補相關牌也不看
+ * （那是使用者明講要的，比照釘選；makeCommit 的 userAsked）。
+ * 只放過真的附帶關係（parentChild，不含親戚）：親戚是「使用者兩張都釘時不互相擠掉」，不是「引擎可以隨機補」。
+ * 第二個方向看那一格所有還在場的牌，不是 mutexTaken 記的最後一張（GPT Sol 第二輪：互斥關掉、兩張都釘時，
+ * 結果跟釘的順序有關）。
  */
 function reserveBlocked(lex, used, mutexTaken, tag) {
   const item = lex.byTag.get(tag);
   if (!item) return false;
-  // 只放過真的附帶關係（implies／bind），不放過親戚（kin）：親戚是「使用者兩張都釘時不互相擠掉」，
-  // 不是「引擎可以隨機補」。不然水下（親戚：室外）照樣被隨機補上室外、珍珠丁褲被補上丁字褲。
-  const linked = (a, b) => {
-    const A = lex.byTag.get(a);
-    const B = lex.byTag.get(b);
-    return !!((A && relOf(A).has(b)) || (B && relOf(B).has(a)));
-  };
   for (const g of extraMutex(item)) {
     for (const h of (lex.blockers && lex.blockers.get(g)) || []) {
-      if (h !== tag && used.has(h) && !linked(tag, h)) return true;
+      if (h !== tag && used.has(h) && !parentChild(lex, tag, h)) return true;
     }
   }
   for (const g of blocksOf(item)) {
-    const old = mutexTaken.get(g);
-    if (old && old !== tag && used.has(old) && !linked(tag, old)) return true;
+    for (const t of (lex.mutexOf && lex.mutexOf.get(g)) || []) {
+      if (t !== tag && used.has(t) && !parentChild(lex, tag, t)) return true;
+    }
   }
   return false;
 }
@@ -4147,7 +4157,14 @@ function depAllowed(lex, tag, era) {
   return true;
 }
 
-function makeCommit(lex, used, mutexTaken, banned, era, allowDep) {
+// 室內這一側：indoors 和 interior（室內空間）同一個室內外格、意思相同。場地帶的 indoors 遇到已經在場的
+// interior 不算衝突，照樣進得來（2026-11-29 GPT Sol 第二輪：補相關牌要的室內空間保住了，廚房帶的 indoors
+// 卻撞同一格，整筆失敗、留在旅館）。
+const INDOOR_SIDE = new Set(["indoors", "interior"]);
+const sameSide = (a, b) => INDOOR_SIDE.has(a) && INDOOR_SIDE.has(b);
+
+// userAsked()：這一筆是使用者明講要的（必抽、補相關牌），保留格不擋（比照釘選）。
+function makeCommit(lex, used, mutexTaken, banned, era, allowDep, userAsked) {
   const occupy = (tag) => {
     const item = lex.byTag.get(tag);
     if (item) {
@@ -4162,7 +4179,8 @@ function makeCommit(lex, used, mutexTaken, banned, era, allowDep) {
   return function commit(tag) {
     if (!tag || used.has(tag) || banned.has(tag)) return false;
     if (mutexBusy(lex, mutexTaken, tag)) return false;
-    if (reserveBlocked(lex, used, mutexTaken, tag)) return false;
+    const reserveOn = !(userAsked && userAsked());
+    if (reserveOn && reserveBlocked(lex, used, mutexTaken, tag)) return false;
     const deps = implyChain(lex, tag);
     // Validate dependencies in the context they will actually enter. A nurse makes nurse cap valid,
     // a doctor makes stethoscope valid, etc.; validating the dependent before its source existed made
@@ -4174,8 +4192,11 @@ function makeCommit(lex, used, mutexTaken, banned, era, allowDep) {
         if (keepPlaceSide(tag, d, (other) => used.has(other) || mutexTaken.get("in_out") === other)) continue;
         if (used.has(d) || !depAllowed(lex, d, era)) continue;
         if (banned.has(d)) return false;
-        if (mutexOccupants(lex, mutexTaken, d).some((occ) => !parentChild(lex, occ, d))) return false;
-        if (reserveBlocked(lex, used, mutexTaken, d)) return false;
+        const occ = mutexOccupants(lex, mutexTaken, d);
+        // 同一側已經有人（場地帶 indoors、場上已有 interior）：這個附帶等於已經滿足，不必再驗、也不會再寫一次。
+        if (occ.length && occ.every((o) => sameSide(o, d))) continue;
+        if (occ.some((o) => !parentChild(lex, o, d))) return false;
+        if (reserveOn && reserveBlocked(lex, used, mutexTaken, d)) return false;
         const di = lex.byTag.get(d);
         if (di?.mutex === "body_pose") {
           for (const a of usedActs(used, lex)) {
@@ -4202,6 +4223,8 @@ function makeCommit(lex, used, mutexTaken, banned, era, allowDep) {
       if (keepPlaceSide(tag, d, (other) => used.has(other) || mutexTaken.get("in_out") === other)) continue;
       if (banned.has(d) || used.has(d) || !depAllowed(lex, d, era)) continue;
       if (mutexBusy(lex, mutexTaken, d) && !parentChild(lex, tag, d)) continue;
+      const occ = mutexOccupants(lex, mutexTaken, d);
+      if (occ.length && occ.every((o) => sameSide(o, d))) continue; // 同一側已經有人，不換掉它
       occupy(d);
     }
     return true;
@@ -5033,7 +5056,7 @@ export function contradictions(lex, tags, opts = {}) {
       }
       if (prev.includes(item.tag)) continue;
       for (const p of prev) {
-        if (!parentChild(lex, p, item.tag)) found.push([g, p, item.tag]);
+        if (!pinCompatible(lex, p, item.tag)) found.push([g, p, item.tag]);
       }
       prev.push(item.tag);
     }
@@ -5108,6 +5131,8 @@ export function contradictions(lex, tags, opts = {}) {
     if (BOTH_IO.has(t)) continue;
     if (impl.includes("indoors") && names.has("outdoors")) found.push(["in_out", t, "outdoors"]);
     if (impl.includes("outdoors") && names.has("indoors")) found.push(["in_out", t, "indoors"]);
+    // interior（室內空間）跟 indoors 一樣算室內（2026-11-29 GPT Sol 第二輪：抽牌擋了，衝突提示卻沒報）。
+    if (impl.includes("outdoors") && names.has("interior")) found.push(["in_out", t, "interior"]);
   }
   // 純色背景配天空、天氣、景物、場景光（跟 allow() 同一條 bgClash），落葉配室內。
   // 疊印台的校樣靠這裡畫「相剋」線：釘了白背景又釘星空，要看得出來哪裡打架。
@@ -5118,6 +5143,7 @@ export function contradictions(lex, tags, opts = {}) {
     for (const u of tags) if (u !== t && bgClash(lex.byTag.get(u))) found.push(["background", t, u]);
   }
   if (names.has("falling leaves") && names.has("indoors")) found.push(["in_out", "falling leaves", "indoors"]);
+  if (names.has("falling leaves") && names.has("interior")) found.push(["in_out", "falling leaves", "interior"]);
   // 沒有人物，又有在說人的牌（卡司、長相、衣服、姿勢、人群…）。
   if (names.has(NO_HUMANS)) {
     for (const t of tags) if (isPersonTag(lex, t)) found.push(["no_humans", NO_HUMANS, t]);
@@ -5330,7 +5356,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const heat = chooseHeat(groupHeatSettings(lex, settings), pinned, lex, rand, ctx);
   const era = chooseEra(settings, pinned, lex, rand, ctx);
   let allow = () => true;
-  const rawCommit = makeCommit(lex, used, mutexTaken, banned, era, (item) => allow(item));
+  const rawCommit = makeCommit(lex, used, mutexTaken, banned, era, (item) => allow(item),
+    () => commitMeta.source === SOURCES.must_draw || commitMeta.source === SOURCES.related);
   // 「不補」＝那一段整段不補（2026-09-25 專案主決定，見 討論區.md）。
   // 以前 counts 只管 fill() 的通用補牌；髮長、瞳色、鏡頭、表情、場地、室內外、晝夜、光源、
   // 最低限度的衣服這些骨架格走 fillSlot／時代錨／修復，完全不看 counts —— 四段都設 0，
@@ -5504,7 +5531,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (item) {
       for (const g of extraMutex(item)) {
         const old = mutexTaken.get(g);
-        if (old && old !== tag && !pinned.has(old) && !parentChild(lex, tag, old)) {
+        if (old && old !== tag && !pinned.has(old) && !pinCompatible(lex, tag, old)) {
           if (tracer.enabled) {
             tracer.reject({
               tag: old,
@@ -5536,7 +5563,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         // 「附帶」關掉：附帶的牌只認池子裡還在的。使用者拿掉的（例如釘夏日洋裝、拿掉洋裝）不抽回來。
         if (settings.pinCompanions === false && !pinned.has(d)) continue;
         // 附帶讓路（跟 applyPin 同一條）：使用者釘了一張跟根牌是一家的同格牌，這張附帶就不帶。
-        if (!pinned.has(d) && yieldsToPinnedKin(lex, origin, d, pinned)) continue;
+        if (!pinned.has(d) && settings.pinMutex !== false && yieldsToPinnedKin(lex, origin, d, pinned)) continue;
         // 兩邊都行的場地：使用者已經釘了另一側，就不要把詞庫的室內／室外再補進來。
         if (keepPlaceSide(tag, d, (other) => pinned.has(other) || used.has(other))) continue;
         if (banned.has(d) && !pinned.has(d)) continue;
@@ -8348,8 +8375,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 室內室外都行的場地（2026-11-29 專案主：溫泉、城堡這類不綁室內外，讓引擎自由抽）：沒人指定室內外時
   // 照 Danbooru 上那個場地的比例擲（詞庫 outShare＝有標室內外的圖裡標室外的比例，scripts/implies_review.json）。
   // 不擲的話是照室內外那一格的字平均抽：溫泉 72% 室內，Danbooru 上卻是 92% 室外。
-  // 用種子派生的獨立亂數，主亂數吃的次數不變（同 breastRand）。擲到的那邊放不進去（天氣、場景規則擋）
-  // 就照舊交給 fillSlot，室內判定也認 interior，不會擲到室內被擋、回退成「室內空間＋下雨」。
+  // 擲骰用種子派生的獨立亂數（同 breastRand），但擲成功時 fillSlot 就不必再洗室內外那一格，
+  // 之後的主亂數會跟著位移（GPT Sol 第二輪：同一 seed 主亂數呼叫 3408 → 3382），這是預期的，不是「次數不變」。
+  // 擲到的那邊放不進去（天氣、場景規則擋）就照舊交給 fillSlot，室內判定也認 interior，不會回退成「室內空間＋下雨」。
   if (!mutexTaken.has("in_out")) {
     const place = [...usedPlaces(used, lex)].find((p) => lex.byTag.get(p)?.outShare != null);
     if (place) {

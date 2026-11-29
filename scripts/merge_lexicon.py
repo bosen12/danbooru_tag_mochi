@@ -6380,21 +6380,51 @@ def apply_implies_review(unique: list[dict]) -> None:
     - keep：照舊。包括很少一起標、但 A 本身就是 B、引擎規則也看那個字的（車內 → 室內）。
     拿掉的邊都記成 kin（照舊不互斥）；occupy 寫成 blocks（保留格，只擋引擎隨機補）。
     每一筆都要對得上現在的附帶：詞庫改過、那條附帶已經不在，就停下來重審，不要默默略過。"""
+    # 審查檔是詞庫原料（sync_mochi.py LEXICON_FILES 也帶著它），不見了就停：默默跳過會產出沒審過的詞庫。
     if not IMPLIES_REVIEW.exists():
-        return
+        raise SystemExit(f"找不到 {IMPLIES_REVIEW.name}：附帶審查是詞庫原料，不能略過。")
     rows = json.loads(IMPLIES_REVIEW.read_text(encoding="utf-8"))
     by = {t["tag"]: t for t in unique}
+    # 先整份驗過再動任何一張牌（GPT Sol 第二輪：以前 keep 不查原邊、outShare 不查範圍，失效的審查會被放過）。
     stale = []
+    labels = {"wrong", "free", "drop", "keep"}
+    for r in rows:
+        label = r.get("label")
+        a, b = r.get("child"), r.get("parent")
+        field = r.get("kind", "implies")
+        item = by.get(a)
+        where = f"{a} -> {b}（{label}）"
+        if label not in labels:
+            stale.append(f"{where}：label 不認得")
+        if field not in ("implies", "bind"):
+            stale.append(f"{where}：kind 只能是 implies／bind")
+        if not item or b not in (item.get(field) or []):
+            stale.append(f"{where}：詞庫裡已經沒有這條附帶")
+        share = r.get("outShare")
+        if label == "free":
+            if not isinstance(share, (int, float)) or not 0 <= share <= 1:
+                stale.append(f"{where}：free 要有 0～1 的 outShare")
+        elif share is not None:
+            stale.append(f"{where}：只有 free 可以寫 outShare")
+        if r.get("coexist") and label != "wrong":
+            stale.append(f"{where}：coexist 只給 wrong（drop 本來就記親戚）")
+        if label == "keep" and (r.get("instead") or r.get("occupy")):
+            stale.append(f"{where}：keep 不能有 instead／occupy")
+        for x in r.get("instead") or []:
+            if x not in by:
+                stale.append(f"{where}：instead 的 {x} 不在詞庫")
+        for g in r.get("occupy") or []:
+            if not isinstance(g, str) or not g:
+                stale.append(f"{where}：occupy 要是互斥格名稱")
+    if stale:
+        raise SystemExit("implies_review.json 對不上現在的詞庫（重審這幾條）：\n  " + "\n  ".join(stale))
     for r in rows:
         label = r["label"]
         if label == "keep":
             continue
         a, b = r["child"], r["parent"]
-        item = by.get(a)
+        item = by[a]
         field = r.get("kind", "implies")
-        if not item or b not in (item.get(field) or []):
-            stale.append(f"{a} -> {b}（{label}）")
-            continue
         if label in ("wrong", "drop", "free"):
             item[field] = [x for x in item[field] if x != b]
             # free：室內室外都行的場地（溫泉、城堡、教堂）。不綁室內外，沒人指定時照 Danbooru 比例擲：
@@ -6412,9 +6442,7 @@ def apply_implies_review(unique: list[dict]) -> None:
                     kin.append(b)
             # instead：意思對的父項（匕首 → 刀、騎乘位 → 跨坐）。
             for x in r.get("instead") or []:
-                if x not in by:
-                    stale.append(f"{a} instead {x} 不在詞庫")
-                elif x != a and x not in item.get("implies", []):
+                if x != a and x not in item.get("implies", []):
                     item.setdefault("implies", []).append(x)
             # occupy：拿掉之後這張牌自己「保留」那一格（blocks 欄，engine.js blocksOf）：引擎不再隨機補那一格，
             # 但不是互斥 —— 使用者自己釘的同格牌照常並存、照常寫（鎖頸體位＋自己釘的站著）。
@@ -6423,10 +6451,6 @@ def apply_implies_review(unique: list[dict]) -> None:
                 bl = item.setdefault("blocks", [])
                 if g != item.get("mutex") and g not in bl:
                     bl.append(g)
-        else:
-            stale.append(f"{a} -> {b} 的 label 不認得：{label}")
-    if stale:
-        raise SystemExit("implies_review.json 對不上現在的附帶（重審這幾條）：\n  " + "\n  ".join(stale))
 
 
 def add_alt_names(unique: list[dict]) -> list[dict]:

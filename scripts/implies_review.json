@@ -3335,8 +3335,9 @@
   "parent": "outdoors",
   "kind": "implies",
   "pct": 33,
-  "label": "keep",
-  "reason": "這場景多在室外，寫室外有用"
+  "label": "free",
+  "reason": "室內室外都行的場地：室內泳池、帳篷裡、冰屋裡都常見，不綁室內外，照 Danbooru 比例擲（有標室內外的圖裡 75% 是室外）（GPT Sol 第二輪：先釘室內再釘泳池，室內會被泳池帶的室外換掉）",
+  "outShare": 0.75
  },
  {
   "child": "convertible",
@@ -3407,8 +3408,9 @@
   "parent": "outdoors",
   "kind": "implies",
   "pct": 37.3,
-  "label": "keep",
-  "reason": "這場景多在室外，寫室外有用"
+  "label": "free",
+  "reason": "室內室外都行的場地：室內泳池、帳篷裡、冰屋裡都常見，不綁室內外，照 Danbooru 比例擲（有標室內外的圖裡 88% 是室外）（GPT Sol 第二輪：先釘室內再釘泳池，室內會被泳池帶的室外換掉）",
+  "outShare": 0.88
  },
  {
   "child": "pirate ship",
@@ -3627,8 +3629,9 @@
   "parent": "outdoors",
   "kind": "implies",
   "pct": 46.3,
-  "label": "keep",
-  "reason": "這場景多在室外，寫室外有用"
+  "label": "free",
+  "reason": "室內室外都行的場地：室內泳池、帳篷裡、冰屋裡都常見，不綁室內外，照 Danbooru 比例擲（有標室內外的圖裡 90% 是室外）（GPT Sol 第二輪：先釘室內再釘泳池，室內會被泳池帶的室外換掉）",
+  "outShare": 0.9
  },
  {
   "child": "alley",
@@ -4846,8 +4849,8 @@
   "parent": "spacecraft",
   "kind": "implies",
   "pct": 22.1,
-  "label": "keep",
-  "reason": "船艙屬於太空船，寫出來沒壞處"
+  "label": "drop",
+  "reason": "不相關（Danbooru 22.3%）：太空船內部的畫面重點在艙內，不帶太空船；也不會再經由太空船 → 太空繞回太空（GPT Sol 第二輪）"
  },
  {
   "child": "spanked",

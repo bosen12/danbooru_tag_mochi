@@ -16742,16 +16742,15 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
       ],
       "group": "place",
       "sub": "pl_bath",
-      "zh": "泳池"
+      "zh": "泳池",
+      "outShare": 0.75
     },
     {
       "tag": "underwater",
@@ -31925,9 +31924,7 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern",
@@ -31938,7 +31935,8 @@
       ],
       "group": "place",
       "sub": "pl_nature",
-      "zh": "帳篷"
+      "zh": "帳篷",
+      "outShare": 0.9
     },
     {
       "tag": "campfire",
@@ -50726,7 +50724,6 @@
       "mutex": "place",
       "bind": [],
       "implies": [
-        "outdoors",
         "snow"
       ],
       "layer": "normal",
@@ -50735,7 +50732,8 @@
       ],
       "group": "place",
       "sub": "pl_nature",
-      "zh": "冰屋"
+      "zh": "冰屋",
+      "outShare": 0.88
     },
     {
       "tag": "oasis",
@@ -52511,9 +52509,7 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "spacecraft"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
@@ -52522,7 +52518,8 @@
       "sub": "pl_ride",
       "zh": "太空船內部",
       "kin": [
-        "space"
+        "space",
+        "spacecraft"
       ]
     },
     {
