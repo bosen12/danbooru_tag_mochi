@@ -30,7 +30,6 @@ import {
   skeletonLit,
   stepSkeleton,
   supplementKindKeys,
-  quietTags,
 } from "./engine.js";
 import { skeletonPicker } from "./skeleton-picker.js";
 import { compareThumb } from "./compare.js";
@@ -2429,9 +2428,6 @@ function renderPool(fresh) {
       if (d !== t && inPool.has(d) && !carriedBy[d]) carriedBy[d] = t;
     }
   }
-  // 只管規則、不寫進提示詞的附帶（口交帶的性交）：照樣佔格、算互斥，抽出來的提示詞不寫它。
-  // 跟引擎同一個判斷（quietTags），池子裡的牌都算釘的。
-  const hushed = quietTags(lex, inPool, inPool);
   const rels = relationsOf({ pins: allTags, carried: carriedBy }, { lex, contradictions, actPlace: ACT_PLACE });
   const related = new Map();
   const clashing = new Set();
@@ -2455,13 +2451,9 @@ function renderPool(fresh) {
       if (isCustomTag(t)) return customSlot(t, owner, clashing, fresh);
       const card = lib.byTag.get(t);
       const blocked = ratingBlocked(card.item, ratingOf(settings));
-      const quiet = hushed.has(t);
-      const node = eagerArt(cardNode(card, assets, { flag: blocked ? { kind: "ban", text: "分級擋掉" } : null, src: quiet ? "不出字" : carriedBy[t] ? "附帶" : null }));
+      const node = eagerArt(cardNode(card, assets, { flag: blocked ? { kind: "ban", text: "分級擋掉" } : null, src: carriedBy[t] ? "附帶" : null }));
       if (t === fresh) node.classList.add("dropped");
-      if (quiet) {
-        node.classList.add("is-quiet");
-        node.title = `跟著「${zh(carriedBy[t] || "")}」進來的：只管規則（照樣佔格、算互斥），不寫進提示詞`;
-      } else if (carriedBy[t]) node.title = `跟著「${zh(carriedBy[t])}」進來的`;
+      if (carriedBy[t]) node.title = `跟著「${zh(carriedBy[t])}」進來的`;
       if (clashing.has(t)) {
         node.classList.add("is-clash");
         // 剛變成相剋的那一刻抖一下；之後重畫池子（加別的牌）不再抖。
@@ -4154,9 +4146,7 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
       else got.push({ tag: t, src: source.get(t) || "random" });
     }
   }
-  // 只管規則、不出字的附帶（drawn.quiet）有算進這張，不是沒收到。
-  const quiet = new Set(drawn.quiet || []);
-  const missing = [...poolAtDraw].filter((t) => !inPos.has(t) && !quiet.has(t));
+  const missing = [...poolAtDraw].filter((t) => !inPos.has(t));
   const trigger = snapshot?.trigger ?? currentTriggerText();
   return {
     id: "s" + shotSeq++,

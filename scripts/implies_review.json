@@ -12,24 +12,27 @@
   "parent": "ahoge",
   "kind": "implies",
   "pct": 18.4,
-  "label": "quiet",
-  "reason": "側呆毛是呆毛，寫呆毛會跑到頭頂"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：側呆毛是呆毛，寫呆毛會跑到頭頂）"
  },
  {
   "child": "jack-o' challenge",
   "parent": "all fours",
   "kind": "implies",
   "pct": 3.6,
-  "label": "quiet",
-  "reason": "刪了會失去姿勢格；照留規則、不出字（Opus 驗收改判）"
+  "label": "drop",
+  "reason": "不相關（Danbooru 3.6%）：拿掉，這張牌自己佔「body_pose」那一格（不寫 all fours，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "body_pose"
+  ]
  },
  {
   "child": "doggystyle",
   "parent": "all fours",
   "kind": "implies",
   "pct": 30,
-  "label": "quiet",
-  "reason": "背後位多是趴跪，寫趴跪會變成爬行"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 30%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "roller coaster",
@@ -45,21 +48,15 @@
   "kind": "bind",
   "pct": 44.2,
   "label": "wrong",
-  "reason": "托加是羅馬服，不是古希臘服",
-  "instead": [
-   "roman clothes"
-  ],
-  "insteadQuiet": [
-   "roman clothes"
-  ]
+  "reason": "托加是羅馬服，不是古希臘服"
  },
  {
   "child": "fallen angel",
   "parent": "angel",
   "kind": "implies",
   "pct": 20.8,
-  "label": "quiet",
-  "reason": "墮天使是天使，寫天使會畫成聖潔款"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 20.8%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "seraph",
@@ -74,16 +71,16 @@
   "parent": "animal ears",
   "kind": "implies",
   "pct": 19.3,
-  "label": "quiet",
-  "reason": "艾路貓有獸耳，寫獸耳會變成人類獸耳"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：艾路貓有獸耳，寫獸耳會變成人類獸耳）"
  },
  {
   "child": "owl ears",
   "parent": "animal ears",
   "kind": "implies",
   "pct": 26,
-  "label": "quiet",
-  "reason": "貓頭鷹羽角寫成獸耳會變貓耳"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：貓頭鷹羽角寫成獸耳會變貓耳）"
  },
  {
   "child": "tied ears",
@@ -98,8 +95,8 @@
   "parent": "antennae",
   "kind": "implies",
   "pct": 8.8,
-  "label": "quiet",
-  "reason": "鹿角天線是觸角，寫觸角會變昆蟲觸角"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：鹿角天線是觸角，寫觸角會變昆蟲觸角）"
  },
  {
   "child": "musket",
@@ -147,15 +144,16 @@
   "kind": "implies",
   "pct": 36.5,
   "label": "wrong",
-  "reason": "一片楓葉不是滿地秋葉"
+  "reason": "一片楓葉不是滿地秋葉；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "pouch",
   "parent": "bag",
   "kind": "implies",
   "pct": 8.6,
-  "label": "quiet",
-  "reason": "小袋是包，寫包會變成手提包"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：小袋是包，寫包會變成手提包）"
  },
  {
   "child": "trash bag",
@@ -186,8 +184,8 @@
   "parent": "banana",
   "kind": "implies",
   "pct": 14.9,
-  "label": "quiet",
-  "reason": "巧克力香蕉寫單項會少掉另一半"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：巧克力香蕉寫單項會少掉另一半）"
  },
  {
   "child": "bandages over clothes",
@@ -258,24 +256,24 @@
   "parent": "belt",
   "kind": "implies",
   "pct": 4.8,
-  "label": "quiet",
-  "reason": "保險套腰帶是皮帶，寫皮帶會變普通皮帶"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：保險套腰帶是皮帶，寫皮帶會變普通皮帶）"
  },
  {
   "child": "rope belt",
   "parent": "belt",
   "kind": "implies",
   "pct": 16.1,
-  "label": "quiet",
-  "reason": "繩腰帶是皮帶，寫皮帶會變皮製腰帶"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：繩腰帶是皮帶，寫皮帶會變皮製腰帶）"
  },
  {
   "child": "ammunition belt",
   "parent": "belt",
   "kind": "implies",
   "pct": 20.9,
-  "label": "quiet",
-  "reason": "彈鏈寫成皮帶會變成腰間皮帶"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：彈鏈寫成皮帶會變成腰間皮帶）"
  },
  {
   "child": "rider belt",
@@ -338,8 +336,8 @@
   "parent": "blush",
   "kind": "implies",
   "pct": 12.1,
-  "label": "quiet",
-  "reason": "淡紅暈寫成臉紅會紅得太過"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：淡紅暈寫成臉紅會紅得太過）"
  },
  {
   "child": "pink fur",
@@ -442,8 +440,11 @@
   "parent": "bodysuit",
   "kind": "implies",
   "pct": 6.5,
-  "label": "quiet",
-  "reason": "漁網連身衣是緊身衣，寫出來會變不透明"
+  "label": "drop",
+  "reason": "不相關（Danbooru 6.5%）：拿掉，這張牌自己佔「onepiece」那一格（不寫 bodysuit，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "onepiece"
+  ]
  },
  {
   "child": "spacesuit",
@@ -482,8 +483,8 @@
   "parent": "bottomless",
   "kind": "implies",
   "pct": 11.2,
-  "label": "quiet",
-  "reason": "只穿比基尼上衣就是下身裸，寫出來會偏全裸"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 11.2%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "bust cup",
@@ -498,8 +499,8 @@
   "parent": "bra",
   "kind": "implies",
   "pct": 4.5,
-  "label": "quiet",
-  "reason": "皮帶胸衣是胸罩，寫胸罩會變普通胸罩"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：皮帶胸衣是胸罩，寫胸罩會變普通胸罩）"
  },
  {
   "child": "fishnet bra",
@@ -514,8 +515,8 @@
   "parent": "branch",
   "kind": "implies",
   "pct": 10.1,
-  "label": "quiet",
-  "reason": "小樹枝是樹枝，寫出來會變粗枝"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：小樹枝是樹枝，寫出來會變粗枝）"
  },
  {
   "child": "butterfly brooch",
@@ -530,56 +531,59 @@
   "parent": "cabinet",
   "kind": "implies",
   "pct": 5.5,
-  "label": "quiet",
-  "reason": "碗櫃是櫃子的一種，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：碗櫃是櫃子的一種，很少另標）"
  },
  {
   "child": "maid cafe",
   "parent": "cafe",
   "kind": "implies",
   "pct": 13.3,
-  "label": "quiet",
-  "reason": "女僕咖啡廳寫出來會變普通咖啡廳"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：女僕咖啡廳寫出來會變普通咖啡廳）"
  },
  {
   "child": "cupcake",
   "parent": "cake",
   "kind": "implies",
   "pct": 29.8,
-  "label": "quiet",
-  "reason": "杯子蛋糕寫成蛋糕會變成整顆蛋糕"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：杯子蛋糕寫成蛋糕會變成整顆蛋糕）"
  },
  {
   "child": "waist cape",
   "parent": "cape",
   "kind": "implies",
   "pct": 32.4,
-  "label": "quiet",
-  "reason": "腰間披風寫成斗篷會變成肩上斗篷"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：腰間披風寫成斗篷會變成肩上斗篷）"
  },
  {
   "child": "craft essence (fate)",
   "parent": "card",
   "kind": "implies",
   "pct": 0.4,
-  "label": "quiet",
-  "reason": "概念禮裝是卡片，寫卡片會變撲克牌"
+  "label": "drop",
+  "reason": "不相關（Danbooru 0.4%）：拿掉，這張牌自己佔「held_prop」那一格（不寫 card，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "held_prop"
+  ]
  },
  {
   "child": "hanafuda",
   "parent": "card",
   "kind": "implies",
   "pct": 21.9,
-  "label": "quiet",
-  "reason": "花札是卡片，寫卡片會變撲克牌"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 21.9%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "red carpet",
   "parent": "carpet",
   "kind": "implies",
   "pct": 12.9,
-  "label": "quiet",
-  "reason": "紅地毯是地毯，寫出來會變房間地毯"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：紅地毯是地毯，寫出來會變房間地毯）"
  },
  {
   "child": "cave interior",
@@ -594,16 +598,16 @@
   "parent": "chair",
   "kind": "implies",
   "pct": 8.9,
-  "label": "quiet",
-  "reason": "吧台椅寫成椅子會變成普通椅"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：吧台椅寫成椅子會變成普通椅）"
  },
  {
   "child": "beach chair",
   "parent": "chair",
   "kind": "implies",
   "pct": 13.7,
-  "label": "quiet",
-  "reason": "沙灘椅寫成椅子會變成室內椅"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：沙灘椅寫成椅子會變成室內椅）"
  },
  {
   "child": "champagne bottle",
@@ -634,24 +638,24 @@
   "parent": "chicken",
   "kind": "implies",
   "pct": 8.6,
-  "label": "quiet",
-  "reason": "雛鳥是雞，寫雞會畫成成鳥"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：雛鳥是雞，寫雞會畫成成鳥）"
  },
  {
   "child": "chocolate banana",
   "parent": "chocolate",
   "kind": "implies",
   "pct": 8.2,
-  "label": "quiet",
-  "reason": "巧克力香蕉寫單項會少掉另一半"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：巧克力香蕉寫單項會少掉另一半）"
  },
  {
   "child": "gold choker",
   "parent": "choker",
   "kind": "implies",
   "pct": 19.8,
-  "label": "quiet",
-  "reason": "金色頸飾是頸環，比例偏低不另寫"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：金色頸飾是頸環，比例偏低不另寫）"
  },
  {
   "child": "fur choker",
@@ -690,8 +694,8 @@
   "parent": "clenched hand",
   "kind": "implies",
   "pct": 3.1,
-  "label": "quiet",
-  "reason": "雙手握拳寫成握拳可能變成單手"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：雙手握拳寫成握拳可能變成單手）"
  },
  {
   "child": "covered clitoris",
@@ -722,8 +726,8 @@
   "parent": "coffee",
   "kind": "implies",
   "pct": 13,
-  "label": "quiet",
-  "reason": "罐裝咖啡是咖啡，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：罐裝咖啡是咖啡，很少另標）"
  },
  {
   "child": "coffee mug",
@@ -755,12 +759,9 @@
   "kind": "implies",
   "pct": 2.7,
   "label": "wrong",
-  "reason": "埃及寬領是頸飾，不是項圈",
-  "instead": [
-   "necklace"
-  ],
-  "insteadQuiet": [
-   "necklace"
+  "reason": "意思錯：古埃及寬項圈是頸飾不是項圈；項鍊也只有 7% 一起標，不改綁，自己佔首飾格（Opus）",
+  "occupy": [
+   "jewelry"
   ]
  },
  {
@@ -801,7 +802,8 @@
   "kind": "implies",
   "pct": 9,
   "label": "wrong",
-  "reason": "這是衣領，不是脖子上的項圈"
+  "reason": "這是衣領，不是脖子上的項圈；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "fur-trimmed collar",
@@ -809,7 +811,8 @@
   "kind": "implies",
   "pct": 12.2,
   "label": "wrong",
-  "reason": "這是衣領，不是脖子上的項圈"
+  "reason": "這是衣領，不是脖子上的項圈；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "detached collar",
@@ -825,7 +828,8 @@
   "kind": "implies",
   "pct": 23.9,
   "label": "wrong",
-  "reason": "這是衣領，不是脖子上的項圈"
+  "reason": "這是衣領，不是脖子上的項圈；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "brown pubic hair",
@@ -856,16 +860,16 @@
   "parent": "colored skin",
   "kind": "implies",
   "pct": 20.2,
-  "label": "quiet",
-  "reason": "金色手臂寫成有色皮膚會抹掉金屬感"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：金色手臂寫成有色皮膚會抹掉金屬感）"
  },
  {
   "child": "metal skin",
   "parent": "colored skin",
   "kind": "implies",
   "pct": 22.9,
-  "label": "quiet",
-  "reason": "金屬皮膚寫成有色皮膚會變平塗"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：金屬皮膚寫成有色皮膚會變平塗）"
  },
  {
   "child": "monitor",
@@ -880,16 +884,16 @@
   "parent": "cooking",
   "kind": "implies",
   "pct": 15.5,
-  "label": "quiet",
-  "reason": "烘焙是料理的一種，很少另標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 15.5%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "chocolate making",
   "parent": "cooking",
   "kind": "implies",
   "pct": 16.7,
-  "label": "quiet",
-  "reason": "做巧克力是料理，很少另標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 16.7%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "special feeling (meme)",
@@ -912,16 +916,16 @@
   "parent": "cowgirl position",
   "kind": "implies",
   "pct": 42.9,
-  "label": "quiet",
-  "reason": "蹲姿騎乘寫成一般騎乘會失去下蹲"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：蹲姿騎乘寫成一般騎乘會失去下蹲）"
  },
  {
   "child": "creature and personification",
   "parent": "creature",
   "kind": "implies",
   "pct": 1.7,
-  "label": "quiet",
-  "reason": "畫面裡有本體生物，但很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 上 2% 一起標（Opus）"
  },
  {
   "child": "frilled cuffs",
@@ -929,7 +933,8 @@
   "kind": "implies",
   "pct": 1.7,
   "label": "wrong",
-  "reason": "荷葉邊袖口是衣袖，不是銬"
+  "reason": "荷葉邊袖口是衣袖，不是銬；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "arm cuffs",
@@ -937,7 +942,8 @@
   "kind": "implies",
   "pct": 2.1,
   "label": "wrong",
-  "reason": "臂鐲不是手銬"
+  "reason": "臂鐲不是手銬；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "ankle cuffs",
@@ -945,13 +951,8 @@
   "kind": "implies",
   "pct": 25.2,
   "label": "wrong",
-  "reason": "腳踝束環不是手銬",
-  "instead": [
-   "shackles"
-  ],
-  "insteadQuiet": [
-   "shackles"
-  ]
+  "reason": "腳踝束環不是手銬；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "cumdrip from penis",
@@ -966,24 +967,24 @@
   "parent": "cup",
   "kind": "implies",
   "pct": 11.4,
-  "label": "quiet",
-  "reason": "升斗是酒杯，寫杯子會變玻璃杯"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：升斗是酒杯，寫杯子會變玻璃杯）"
  },
  {
   "child": "darkness",
   "parent": "dark",
   "kind": "implies",
   "pct": 5,
-  "label": "quiet",
-  "reason": "黑暗就是昏暗，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：黑暗就是昏暗，很少另標）"
  },
  {
   "child": "dark room",
   "parent": "dark",
   "kind": "implies",
   "pct": 5.8,
-  "label": "quiet",
-  "reason": "暗房就是昏暗，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：暗房就是昏暗，很少另標）"
  },
  {
   "child": "black skin",
@@ -998,8 +999,8 @@
   "parent": "diving",
   "kind": "implies",
   "pct": 16.6,
-  "label": "quiet",
-  "reason": "自由潛水是潛水，很少另標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 16.6%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "hugging doll",
@@ -1014,72 +1015,72 @@
   "parent": "door",
   "kind": "implies",
   "pct": 17.9,
-  "label": "quiet",
-  "reason": "玻璃門是門，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：玻璃門是門，很少另標）"
  },
  {
   "child": "trying on clothes",
   "parent": "dressing",
   "kind": "implies",
   "pct": 4.8,
-  "label": "quiet",
-  "reason": "試衣服就是在穿衣服，很少另標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 4.8%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "tea",
   "parent": "drink",
   "kind": "implies",
   "pct": 5.5,
-  "label": "quiet",
-  "reason": "茶是飲料，寫飲料會變泛用飲品"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：茶是飲料，寫飲料會變泛用飲品）"
  },
  {
   "child": "alcohol",
   "parent": "drink",
   "kind": "implies",
   "pct": 5.6,
-  "label": "quiet",
-  "reason": "酒是飲料，寫飲料會變泛用飲品"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：酒是飲料，寫飲料會變泛用飲品）"
  },
  {
   "child": "dust cloud",
   "parent": "dust",
   "kind": "implies",
   "pct": 12.3,
-  "label": "quiet",
-  "reason": "揚塵是塵埃，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：揚塵是塵埃，很少另標）"
  },
  {
   "child": "animal ear piercing",
   "parent": "ear piercing",
   "kind": "implies",
   "pct": 4.8,
-  "label": "quiet",
-  "reason": "獸耳上的穿孔仍是耳洞，寫出來可能移位"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：獸耳上的穿孔仍是耳洞，寫出來可能移位）"
  },
  {
   "child": "shared earphones",
   "parent": "earbuds",
   "kind": "implies",
   "pct": 19.3,
-  "label": "quiet",
-  "reason": "共聽的多半是耳機，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：共聽的多半是耳機，很少另標）"
  },
  {
   "child": "mami mogu mogu",
   "parent": "eating",
   "kind": "implies",
   "pct": 6,
-  "label": "quiet",
-  "reason": "麻美大吃就是在吃，很少另標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 6%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "picnic",
   "parent": "eating",
   "kind": "implies",
   "pct": 17.9,
-  "label": "quiet",
-  "reason": "野餐多半在吃，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：野餐多半在吃，很少另標）"
  },
  {
   "child": "egg implantation",
@@ -1102,8 +1103,8 @@
   "parent": "electricity",
   "kind": "implies",
   "pct": 14.6,
-  "label": "quiet",
-  "reason": "閃電是電光，寫電光會多出別的電效"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：閃電是電光，寫電光會多出別的電效）"
  },
  {
   "child": "implied extra ears",
@@ -1118,24 +1119,27 @@
   "parent": "eyelashes",
   "kind": "implies",
   "pct": 10.1,
-  "label": "quiet",
-  "reason": "彩色睫毛就是睫毛，寫出來會過度強調"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：彩色睫毛就是睫毛，寫出來會過度強調）"
  },
  {
   "child": "face in pillow",
   "parent": "face down",
   "kind": "implies",
   "pct": 7.8,
-  "label": "quiet",
-  "reason": "臉埋枕頭多半臉朝下，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 7.8%）：拿掉，這張牌自己佔「body_pose」那一格（不寫 face down，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "body_pose"
+  ]
  },
  {
   "child": "face-to-face",
   "parent": "facing another",
   "kind": "implies",
   "pct": 7.6,
-  "label": "quiet",
-  "reason": "面對面就是面向對方，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：面對面就是面向對方，很少另標）"
  },
  {
   "child": "bird wings",
@@ -1158,16 +1162,16 @@
   "parent": "fingerless gloves",
   "kind": "implies",
   "pct": 5.9,
-  "label": "quiet",
-  "reason": "半露指是露指手套，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：半露指是露指手套，很少另標）"
  },
  {
   "child": "fake nails",
   "parent": "fingernails",
   "kind": "implies",
   "pct": 11.3,
-  "label": "quiet",
-  "reason": "假指甲是指甲，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：假指甲是指甲，很少另標）"
  },
  {
   "child": "zora",
@@ -1206,16 +1210,16 @@
   "parent": "fish",
   "kind": "implies",
   "pct": 34,
-  "label": "quiet",
-  "reason": "鰻魚是魚，寫魚會變成普通魚"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：鰻魚是魚，寫魚會變成普通魚）"
  },
  {
   "child": "manta ray",
   "parent": "fish",
   "kind": "implies",
   "pct": 42,
-  "label": "quiet",
-  "reason": "蝠魟是魚類，但寫魚會畫成普通魚"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：蝠魟是魚類，但寫魚會畫成普通魚）"
  },
  {
   "child": "fishnet fabric",
@@ -1238,8 +1242,8 @@
   "parent": "flag",
   "kind": "implies",
   "pct": 10,
-  "label": "quiet",
-  "reason": "海盜旗是旗子，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：海盜旗是旗子，很少另標）"
  },
  {
   "child": "loli",
@@ -1254,8 +1258,8 @@
   "parent": "floor",
   "kind": "implies",
   "pct": 1.8,
-  "label": "quiet",
-  "reason": "濕地板就是地板，寫出來多餘"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：濕地板就是地板，寫出來多餘）"
  },
  {
   "child": "paper fan",
@@ -1326,40 +1330,43 @@
   "parent": "geta",
   "kind": "implies",
   "pct": 2.1,
-  "label": "quiet",
-  "reason": "高齒木屐是木屐，寫出來會變一般木屐"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：高齒木屐是木屐，寫出來會變一般木屐）"
  },
  {
   "child": "sheet ghost",
   "parent": "ghost",
   "kind": "implies",
   "pct": 21.1,
-  "label": "quiet",
-  "reason": "白布幽靈寫成幽靈會變成飄浮靈體"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 21.1%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "eyewear on head",
   "parent": "glasses",
   "kind": "implies",
   "pct": 8.5,
-  "label": "quiet",
-  "reason": "眼鏡在額頭上，寫眼鏡會戴回眼前"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：眼鏡在額頭上，寫眼鏡會戴回眼前）"
  },
  {
   "child": "safety glasses",
   "parent": "glasses",
   "kind": "implies",
   "pct": 14.6,
-  "label": "quiet",
-  "reason": "護目鏡寫成眼鏡會變度數眼鏡"
+  "label": "drop",
+  "reason": "不相關（Danbooru 14.6%）：拿掉，這張牌自己佔「eyewear」那一格（不寫 glasses，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "eyewear"
+  ]
  },
  {
   "child": "glory wall",
   "parent": "glory hole",
   "kind": "implies",
   "pct": 1.4,
-  "label": "quiet",
-  "reason": "穿牆的牆包含牆洞，寫出來會變成單洞"
+  "label": "drop",
+  "reason": "不相關：Danbooru 上 1% 一起標，穿牆卡住不是牆洞（Opus）"
  },
  {
   "child": "no gloves",
@@ -1374,16 +1381,16 @@
   "parent": "gloves",
   "kind": "implies",
   "pct": 12.7,
-  "label": "quiet",
-  "reason": "連指手套寫成手套會變五指手套"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：連指手套寫成手套會變五指手套）"
  },
  {
   "child": "mittens",
   "parent": "gloves",
   "kind": "implies",
   "pct": 14.9,
-  "label": "quiet",
-  "reason": "連指手套寫成手套會變五指手套"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：連指手套寫成手套會變五指手套）"
  },
  {
   "child": "bridal gauntlets",
@@ -1406,32 +1413,32 @@
   "parent": "guitar",
   "kind": "implies",
   "pct": 28.4,
-  "label": "quiet",
-  "reason": "貝斯寫成吉他會變六弦吉他"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：貝斯寫成吉他會變六弦吉他）"
  },
  {
   "child": "electric bass guitar",
   "parent": "guitar",
   "kind": "implies",
   "pct": 28.4,
-  "label": "quiet",
-  "reason": "貝斯寫成吉他會變六弦吉他"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：貝斯寫成吉他會變六弦吉他）"
  },
  {
   "child": "crescent rose",
   "parent": "gun",
   "kind": "implies",
   "pct": 8.5,
-  "label": "quiet",
-  "reason": "新月玫瑰也是鐮刀，寫槍會變普通槍"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：新月玫瑰也是鐮刀，寫槍會變普通槍）"
  },
  {
   "child": "anti-aircraft gun",
   "parent": "gun",
   "kind": "implies",
   "pct": 14.3,
-  "label": "quiet",
-  "reason": "高射砲寫成槍會變成手持槍"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：高射砲寫成槍會變成手持槍）"
  },
  {
   "child": "brain",
@@ -1470,24 +1477,27 @@
   "parent": "hair bun",
   "kind": "implies",
   "pct": 4.6,
-  "label": "quiet",
-  "reason": "頭頂髻寫成髮髻會變丸子頭"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：頭頂髻寫成髮髻會變丸子頭）"
  },
  {
   "child": "single hair intake",
   "parent": "hair intakes",
   "kind": "implies",
   "pct": 4.3,
-  "label": "quiet",
-  "reason": "單根翹髮寫成鬢髮會變一對"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：單根翹髮寫成鬢髮會變一對）"
  },
  {
   "child": "smokestack hair ornament",
   "parent": "hair ornament",
   "kind": "implies",
   "pct": 13.5,
-  "label": "quiet",
-  "reason": "煙囪髮飾是髮飾，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 13.5%）：拿掉，這張牌自己佔「headwear」那一格（不寫 hair ornament，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "headwear"
+  ]
  },
  {
   "child": "winged hair ornament",
@@ -1502,8 +1512,11 @@
   "parent": "hairband",
   "kind": "implies",
   "pct": 14.5,
-  "label": "quiet",
-  "reason": "菱形髮箍是髮箍，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 14.5%）：拿掉，這張牌自己佔「hair_acc」那一格（不寫 hairband，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "hair_acc"
+  ]
  },
  {
   "child": "chinese hairpin",
@@ -1518,8 +1531,11 @@
   "parent": "happi",
   "kind": "implies",
   "pct": 9.8,
-  "label": "quiet",
-  "reason": "水法被是法被，寫出來會變普通法被"
+  "label": "drop",
+  "reason": "不相關（Danbooru 9.8%）：拿掉，這張牌自己佔「outer」那一格（不寫 happi，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "outer"
+  ]
  },
  {
   "child": "load bearing equipment",
@@ -1593,16 +1609,16 @@
   "parent": "headdress",
   "kind": "implies",
   "pct": 1,
-  "label": "quiet",
-  "reason": "這是頭飾的一種，寫出來會變泛用頭飾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是頭飾的一種，寫出來會變泛用頭飾）"
  },
  {
   "child": "white headdress",
   "parent": "headdress",
   "kind": "implies",
   "pct": 15.2,
-  "label": "quiet",
-  "reason": "這是頭飾的一種，寫出來會變泛用頭飾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是頭飾的一種，寫出來會變泛用頭飾）"
  },
  {
   "child": "headset",
@@ -1617,8 +1633,8 @@
   "parent": "headpiece",
   "kind": "implies",
   "pct": 0,
-  "label": "quiet",
-  "reason": "這是頭飾的一種，寫出來會變泛用頭飾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是頭飾的一種，寫出來會變泛用頭飾）"
  },
  {
   "child": "kerchief",
@@ -1633,8 +1649,11 @@
   "parent": "headset",
   "kind": "implies",
   "pct": 5.5,
-  "label": "quiet",
-  "reason": "傳聲管耳機是耳麥，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 5.5%）：拿掉，這張牌自己佔「headwear」那一格（不寫 headset，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "headwear"
+  ]
  },
  {
   "child": "boxing headgear",
@@ -1649,8 +1668,8 @@
   "parent": "holding broom",
   "kind": "implies",
   "pct": 3.8,
-  "label": "quiet",
-  "reason": "騎掃帚時多半握著，寫拿著會變成站姿"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：騎掃帚時多半握著，寫拿著會變成站姿）"
  },
  {
   "child": "holding riding crop",
@@ -1666,7 +1685,8 @@
   "kind": "implies",
   "pct": 11.2,
   "label": "wrong",
-  "reason": "杖不一定是武器"
+  "reason": "杖不一定是武器；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "holding whip",
@@ -1705,16 +1725,16 @@
   "parent": "hologram",
   "kind": "implies",
   "pct": 6.5,
-  "label": "quiet",
-  "reason": "全息畫面是全息投影，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：全息畫面是全息投影，很少另標）"
  },
  {
   "child": "holographic monitor",
   "parent": "hologram",
   "kind": "implies",
   "pct": 8.8,
-  "label": "quiet",
-  "reason": "全息畫面是全息投影，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：全息畫面是全息投影，很少另標）"
  },
  {
   "child": "idol",
@@ -1737,232 +1757,249 @@
   "parent": "indoors",
   "kind": "implies",
   "pct": 0.3,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：觸手坑不是房間）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 89% 是室外）",
+  "outShare": 0.89
  },
  {
   "child": "carriage",
   "parent": "indoors",
   "kind": "implies",
   "pct": 2.2,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：馬車多在室外）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 94% 是室外）",
+  "outShare": 0.94
  },
  {
   "child": "car interior",
   "parent": "indoors",
   "kind": "implies",
   "pct": 2.5,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 2.5%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "onsen",
   "parent": "indoors",
   "kind": "implies",
   "pct": 2.6,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：溫泉多在戶外，不是室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 92% 是室外）",
+  "outShare": 0.92
  },
  {
   "child": "cockpit",
   "parent": "indoors",
   "kind": "implies",
   "pct": 2.7,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 2.7%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "train",
   "parent": "indoors",
   "kind": "implies",
   "pct": 2.8,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：列車常畫車外，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 93% 是室外）",
+  "outShare": 0.93
  },
  {
   "child": "vehicle interior",
   "parent": "indoors",
   "kind": "implies",
   "pct": 4.2,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 4.2%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "wrestling ring",
   "parent": "indoors",
   "kind": "implies",
   "pct": 4.6,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 8% 是室外）（GPT Sol 審查：擂台、王座也可能在室外，比照舞台）",
+  "outShare": 0.08
  },
  {
   "child": "comiket",
   "parent": "indoors",
   "kind": "implies",
   "pct": 6.4,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 51% 是室外）",
+  "outShare": 0.51
  },
  {
   "child": "concert",
   "parent": "indoors",
   "kind": "implies",
   "pct": 6.7,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：演唱會不一定在室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 51% 是室外）",
+  "outShare": 0.51
  },
  {
   "child": "bus interior",
   "parent": "indoors",
   "kind": "implies",
   "pct": 7,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 7%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "scarlet devil mansion",
   "parent": "indoors",
   "kind": "implies",
   "pct": 7.1,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：紅魔館外觀很多，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 77% 是室外）",
+  "outShare": 0.77
  },
  {
   "child": "train interior",
   "parent": "indoors",
   "kind": "implies",
   "pct": 8.3,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 8.3%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "stage",
   "parent": "indoors",
   "kind": "implies",
   "pct": 8.7,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：舞台不一定在室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 42% 是室外）",
+  "outShare": 0.42
  },
  {
   "child": "airplane interior",
   "parent": "indoors",
   "kind": "implies",
   "pct": 8.7,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 8.7%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "stripper pole",
   "parent": "indoors",
   "kind": "implies",
   "pct": 8.8,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 8.8%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "sewer",
   "parent": "indoors",
   "kind": "implies",
   "pct": 9.8,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 9.8%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "boxing ring",
   "parent": "indoors",
   "kind": "implies",
   "pct": 10.1,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 6% 是室外）（GPT Sol 審查：擂台、王座也可能在室外，比照舞台）",
+  "outShare": 0.06
  },
  {
   "child": "glory hole",
   "parent": "indoors",
   "kind": "implies",
   "pct": 10.3,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 10.3%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "skating rink",
   "parent": "indoors",
   "kind": "implies",
   "pct": 11.4,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：溜冰場室內外都有）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 31% 是室外）",
+  "outShare": 0.31
  },
  {
   "child": "throne",
   "parent": "indoors",
   "kind": "implies",
   "pct": 11.5,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 11% 是室外）（GPT Sol 審查：擂台、王座也可能在室外，比照舞台）",
+  "outShare": 0.11
  },
  {
   "child": "mansion",
   "parent": "indoors",
   "kind": "implies",
   "pct": 12.6,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：宅邸常畫外觀，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 72% 是室外）",
+  "outShare": 0.72
  },
  {
   "child": "palace",
   "parent": "indoors",
   "kind": "implies",
   "pct": 12.7,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：宮殿常畫外觀，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 73% 是室外）",
+  "outShare": 0.73
  },
  {
   "child": "subway",
   "parent": "indoors",
   "kind": "implies",
   "pct": 13.5,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 13.5%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "kindergarten",
   "parent": "indoors",
   "kind": "implies",
   "pct": 14.1,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 22% 是室外）",
+  "outShare": 0.22
  },
  {
   "child": "hangar",
   "parent": "indoors",
   "kind": "implies",
   "pct": 15.1,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 15.1%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "ofuro",
   "parent": "indoors",
   "kind": "implies",
   "pct": 17.5,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 17.5%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "factory",
   "parent": "indoors",
   "kind": "implies",
   "pct": 17.6,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 62% 是室外）",
+  "outShare": 0.62
  },
  {
   "child": "apartment",
   "parent": "indoors",
   "kind": "implies",
   "pct": 19,
-  "label": "quiet",
-  "reason": "算室內，規則留著，但很少一起標"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 67% 是室外）",
+  "outShare": 0.67
  },
  {
   "child": "prison",
@@ -2001,8 +2038,9 @@
   "parent": "indoors",
   "kind": "implies",
   "pct": 22.4,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：穀倉常畫外觀，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 57% 是室外）",
+  "outShare": 0.57
  },
  {
   "child": "bath",
@@ -2153,16 +2191,18 @@
   "parent": "indoors",
   "kind": "implies",
   "pct": 32.9,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：大教堂常畫外觀，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 47% 是室外）",
+  "outShare": 0.47
  },
  {
   "child": "theater",
   "parent": "indoors",
   "kind": "implies",
   "pct": 32.9,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：劇院常畫建築外觀，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 8% 是室外）",
+  "outShare": 0.08
  },
  {
   "child": "nightclub",
@@ -2233,8 +2273,9 @@
   "parent": "indoors",
   "kind": "implies",
   "pct": 39,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：教堂常畫外觀，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 33% 是室外）",
+  "outShare": 0.33
  },
  {
   "child": "warehouse",
@@ -2297,8 +2338,9 @@
   "parent": "indoors",
   "kind": "implies",
   "pct": 44.6,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：祭壇在神社室外也很常見）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 14% 是室外）",
+  "outShare": 0.14
  },
  {
   "child": "hospital",
@@ -2361,8 +2403,9 @@
   "parent": "indoors",
   "kind": "implies",
   "pct": 47,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：旅館含庭園外觀，不該一律室內）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 6% 是室外）",
+  "outShare": 0.06
  },
  {
   "child": "locker room",
@@ -2417,24 +2460,24 @@
   "parent": "inset",
   "kind": "implies",
   "pct": 0.2,
-  "label": "quiet",
-  "reason": "這是插圖小框，幾乎不另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是插圖小框，幾乎不另標）"
  },
  {
   "child": "projected inset",
   "parent": "inset",
   "kind": "implies",
   "pct": 1.1,
-  "label": "quiet",
-  "reason": "這是插圖小框，幾乎不另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是插圖小框，幾乎不另標）"
  },
  {
   "child": "floating island",
   "parent": "island",
   "kind": "implies",
   "pct": 2,
-  "label": "quiet",
-  "reason": "浮空島是島，寫島會把它固定在海面"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：浮空島是島，寫島會把它固定在海面）"
  },
  {
   "child": "no jacket",
@@ -2457,16 +2500,16 @@
   "parent": "jersey",
   "kind": "implies",
   "pct": 13.4,
-  "label": "quiet",
-  "reason": "籃球球衣是球衣，寫出來會變一般球衣"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：籃球球衣是球衣，寫出來會變一般球衣）"
  },
  {
   "child": "hat bell",
   "parent": "jingle bell",
   "kind": "implies",
   "pct": 13.8,
-  "label": "quiet",
-  "reason": "帽上鈴是響鈴，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：帽上鈴是響鈴，很少另標）"
  },
  {
   "child": "tantou",
@@ -2474,13 +2517,7 @@
   "kind": "implies",
   "pct": 15.8,
   "label": "wrong",
-  "reason": "短刀不是日本刀",
-  "instead": [
-   "dagger"
-  ],
-  "insteadQuiet": [
-   "dagger"
-  ]
+  "reason": "短刀不是日本刀"
  },
  {
   "child": "ootachi",
@@ -2533,8 +2570,11 @@
   "parent": "lamp",
   "kind": "implies",
   "pct": 5.4,
-  "label": "quiet",
-  "reason": "日光燈是燈，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 5.4%）：拿掉，這張牌自己佔「lighting」那一格（不寫 lamp，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "lighting"
+  ]
  },
  {
   "child": "breast expansion",
@@ -2549,16 +2589,16 @@
   "parent": "leggings",
   "kind": "implies",
   "pct": 35.1,
-  "label": "quiet",
-  "reason": "分離式緊身褲寫成內搭褲會變一般款"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：分離式緊身褲寫成內搭褲會變一般款）"
  },
  {
   "child": "cat lingerie",
   "parent": "lingerie",
   "kind": "implies",
   "pct": 5.7,
-  "label": "quiet",
-  "reason": "貓咪內衣是內衣套裝，寫出來會變一般內衣"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：貓咪內衣是內衣套裝，寫出來會變一般內衣）"
  },
  {
   "child": "pink lips",
@@ -2581,8 +2621,8 @@
   "parent": "lipstick",
   "kind": "implies",
   "pct": 35.2,
-  "label": "quiet",
-  "reason": "紅唇常是口紅，但寫出來會強制上妝"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：紅唇常是口紅，但寫出來會強制上妝）"
  },
  {
   "child": "blue lips",
@@ -2613,8 +2653,8 @@
   "parent": "looking at penis",
   "kind": "implies",
   "pct": 0,
-  "label": "quiet",
-  "reason": "沿莖看仍是在看陰莖，幾乎不另標"
+  "label": "wrong",
+  "reason": "意思錯：Danbooru 的 shaft look 是回眸歪頭的姿勢（跟看向觀眾 66% 一起標），不是看著陰莖（Opus）"
  },
  {
   "child": "69",
@@ -2637,8 +2677,11 @@
   "parent": "magic circle",
   "kind": "implies",
   "pct": 2.2,
-  "label": "quiet",
-  "reason": "奈葉的數字陣是魔法陣，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 2.2%）：拿掉，這張牌自己佔「effect」那一格（不寫 magic circle，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "effect"
+  ]
  },
  {
   "child": "miracle mallet",
@@ -2669,8 +2712,8 @@
   "parent": "mask",
   "kind": "implies",
   "pct": 41.7,
-  "label": "quiet",
-  "reason": "睡眠眼罩是遮眼面具，寫出來會變裝扮面具"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：睡眠眼罩是遮眼面具，寫出來會變裝扮面具）"
  },
  {
   "child": "diving mask on head",
@@ -2709,16 +2752,16 @@
   "parent": "microphone",
   "kind": "implies",
   "pct": 2.4,
-  "label": "quiet",
-  "reason": "喉頭麥是麥克風，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：喉頭麥是麥克風，很少另標）"
  },
  {
   "child": "nontraditional miko",
   "parent": "miko",
   "kind": "implies",
   "pct": 0.5,
-  "label": "quiet",
-  "reason": "改良巫女服寫成巫女會變傳統款"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：改良巫女服寫成巫女會變傳統款）"
  },
  {
   "child": "military operator",
@@ -2733,184 +2776,184 @@
   "parent": "military uniform",
   "kind": "implies",
   "pct": 9.4,
-  "label": "quiet",
-  "reason": "特定軍服寫成一般軍服會走樣"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特定軍服寫成一般軍服會走樣）"
  },
  {
   "child": "keizoku military uniform",
   "parent": "military uniform",
   "kind": "implies",
   "pct": 9.9,
-  "label": "quiet",
-  "reason": "特定軍服寫成一般軍服會走樣"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特定軍服寫成一般軍服會走樣）"
  },
  {
   "child": "griffin & kryuger military uniform",
   "parent": "military uniform",
   "kind": "implies",
   "pct": 17.6,
-  "label": "quiet",
-  "reason": "特定軍服寫成一般軍服會走樣"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特定軍服寫成一般軍服會走樣）"
  },
  {
   "child": "holographic monitor",
   "parent": "monitor",
   "kind": "implies",
   "pct": 7.1,
-  "label": "quiet",
-  "reason": "全息螢幕是螢幕，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：全息螢幕是螢幕，很少另標）"
  },
  {
   "child": "lamia",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 0.2,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "oni",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 0.3,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "alien",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 0.5,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "zombie",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 0.6,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "goblin",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 0.7,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "skeleton",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 1,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "demon",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 1.1,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "kobold",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 1.1,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "minotaur",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 2.1,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "werewolf",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 3.1,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "lizardman",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 4.2,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "troll",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 5.1,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "demon boy",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 5.4,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "ogre",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 12.3,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "centaur",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 14.3,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "orc",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 16,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "satyr",
   "parent": "monster boy",
   "kind": "implies",
   "pct": 19.8,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "demon girl",
   "parent": "monster girl",
   "kind": "implies",
   "pct": 1.7,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "female goblin",
   "parent": "monster girl",
   "kind": "implies",
   "pct": 6.7,
-  "label": "quiet",
-  "reason": "是魔物總稱的一種，寫總稱會蓋過種族"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：是魔物總稱的一種，寫總稱會蓋過種族）"
  },
  {
   "child": "moon phases",
@@ -2973,16 +3016,16 @@
   "parent": "no pussy",
   "kind": "implies",
   "pct": 0,
-  "label": "quiet",
-  "reason": "無陰扶他就是沒畫外陰，不必再寫一次"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：無陰扶他就是沒畫外陰，不必再寫一次）"
  },
  {
   "child": "futa without pussy",
   "parent": "no pussy",
   "kind": "implies",
   "pct": 0,
-  "label": "quiet",
-  "reason": "無陰扶他就是沒畫外陰，不必再寫一次"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：無陰扶他就是沒畫外陰，不必再寫一次）"
  },
  {
   "child": "yakisoba",
@@ -2997,16 +3040,16 @@
   "parent": "nude",
   "kind": "implies",
   "pct": 7,
-  "label": "quiet",
-  "reason": "裸身纏繃帶算裸體，寫出來可能把繃帶畫掉"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：裸身纏繃帶算裸體，寫出來可能把繃帶畫掉）"
  },
  {
   "child": "naked ribbon",
   "parent": "nude",
   "kind": "implies",
   "pct": 25.8,
-  "label": "quiet",
-  "reason": "裸身緞帶算裸體，寫出來可能把緞帶畫掉"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：裸身緞帶算裸體，寫出來可能把緞帶畫掉）"
  },
  {
   "child": "large insertion",
@@ -3021,32 +3064,32 @@
   "parent": "objectification",
   "kind": "implies",
   "pct": 0,
-  "label": "quiet",
-  "reason": "活人飛機杯是物化，幾乎不另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：活人飛機杯是物化，幾乎不另標）"
  },
  {
   "child": "single off shoulder",
   "parent": "off shoulder",
   "kind": "implies",
   "pct": 10.5,
-  "label": "quiet",
-  "reason": "單邊露肩是露肩，寫出來可能變兩邊"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：單邊露肩是露肩，寫出來可能變兩邊）"
  },
  {
   "child": "piledriver (sex)",
   "parent": "on back",
   "kind": "implies",
   "pct": 20.4,
-  "label": "quiet",
-  "reason": "打樁機雖仰著，寫仰躺會拉成平躺"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 20.4%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "mating press",
   "parent": "on back",
   "kind": "implies",
   "pct": 39.4,
-  "label": "quiet",
-  "reason": "交配壓制是仰躺，寫仰躺會失去折疊"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 39.4%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "face down",
@@ -3069,8 +3112,8 @@
   "parent": "open mouth",
   "kind": "implies",
   "pct": 30.3,
-  "label": "quiet",
-  "reason": "嘴角流血不總張嘴，寫張嘴會強制開口"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：嘴角流血不總張嘴，寫張嘴會強制開口）"
  },
  {
   "child": "ring gag",
@@ -3085,72 +3128,77 @@
   "parent": "ornament",
   "kind": "implies",
   "pct": 0,
-  "label": "quiet",
-  "reason": "錨形飾是飾品，幾乎不另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：錨形飾是飾品，幾乎不另標）"
  },
  {
   "child": "out-of-frame censoring",
   "parent": "out of frame",
   "kind": "implies",
   "pct": 1.4,
-  "label": "quiet",
-  "reason": "出框遮用的就是出框，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：出框遮用的就是出框，很少另標）"
  },
  {
   "child": "underwater",
   "parent": "outdoors",
   "kind": "implies",
   "pct": 4.2,
-  "label": "quiet",
-  "reason": "海裡算室外，但寫室外會多出天空"
+  "label": "wrong",
+  "reason": "意思錯：水下不是室外。Danbooru 上水下的圖八成以上兩邊都沒標，所以保留室內外格、不寫 indoors／outdoors（Opus）",
+  "occupy": [
+   "in_out"
+  ]
  },
  {
   "child": "sphinx",
   "parent": "outdoors",
   "kind": "implies",
   "pct": 8.5,
-  "label": "quiet",
-  "reason": "多在室外，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 8.5%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "yatai",
   "parent": "outdoors",
   "kind": "implies",
   "pct": 11.7,
-  "label": "quiet",
-  "reason": "多在室外，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 11.7%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "basketball court",
   "parent": "outdoors",
   "kind": "implies",
   "pct": 14.2,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：籃球場室內外都有）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 29% 是室外）",
+  "outShare": 0.29
  },
  {
   "child": "lava",
   "parent": "outdoors",
   "kind": "implies",
   "pct": 14.9,
-  "label": "quiet",
-  "reason": "多在室外，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 14.9%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "statue of liberty",
   "parent": "outdoors",
   "kind": "implies",
   "pct": 17.9,
-  "label": "quiet",
-  "reason": "多在室外，規則留著，但很少一起標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 17.9%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "airport",
   "parent": "outdoors",
   "kind": "implies",
   "pct": 18,
-  "label": "quiet",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；很少一起標、不出字（Opus 驗收改判；Grok：機場航廈在室內，不該一律室外）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 38% 是室外）",
+  "outShare": 0.38
  },
  {
   "child": "zoo",
@@ -3189,8 +3237,9 @@
   "parent": "outdoors",
   "kind": "implies",
   "pct": 24.5,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：柱子室內外都有）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 59% 是室外）",
+  "outShare": 0.59
  },
  {
   "child": "steam locomotive",
@@ -3261,8 +3310,9 @@
   "parent": "outdoors",
   "kind": "implies",
   "pct": 32.5,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：哥德建築室內外都常見）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 60% 是室外）",
+  "outShare": 0.6
  },
  {
   "child": "graveyard",
@@ -3397,8 +3447,9 @@
   "parent": "outdoors",
   "kind": "implies",
   "pct": 38.6,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：中東建築室內外都常見）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 73% 是室外）",
+  "outShare": 0.73
  },
  {
   "child": "airship",
@@ -3437,16 +3488,18 @@
   "parent": "outdoors",
   "kind": "implies",
   "pct": 40.2,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：城堡室內場景很多，不該一律室外）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 95% 是室外）",
+  "outShare": 0.95
  },
  {
   "child": "east asian architecture",
   "parent": "outdoors",
   "kind": "implies",
   "pct": 41.5,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：東亞建築室內外都常見）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 73% 是室外）",
+  "outShare": 0.73
  },
  {
   "child": "jogging",
@@ -3533,8 +3586,9 @@
   "parent": "outdoors",
   "kind": "implies",
   "pct": 44.3,
-  "label": "keep",
-  "reason": "場地的室內外照舊管規則（兩邊都算的場地有既有設計）；照常寫（Opus 驗收改判；Grok：寺廟室內外都常見，不該一律室外）"
+  "label": "free",
+  "reason": "室內室外都行的場地：不綁室內外，沒人指定時照 Danbooru 比例擲（有標室內外的圖裡 87% 是室外）",
+  "outShare": 0.87
  },
  {
   "child": "sunbathing",
@@ -3645,16 +3699,16 @@
   "parent": "pants",
   "kind": "implies",
   "pct": 42,
-  "label": "quiet",
-  "reason": "分離式長褲寫成長褲會變成一般長褲"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：分離式長褲寫成長褲會變成一般長褲）"
  },
  {
   "child": "pants around one leg",
   "parent": "pants",
   "kind": "implies",
   "pct": 44.1,
-  "label": "quiet",
-  "reason": "褲褪到腿上仍是長褲，寫出來會被拉回去穿好"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 44.1%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "office lady",
@@ -3677,8 +3731,8 @@
   "parent": "party",
   "kind": "implies",
   "pct": 8.4,
-  "label": "quiet",
-  "reason": "生日派對是派對，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：生日派對是派對，很少另標）"
  },
  {
   "child": "pee stain",
@@ -3693,8 +3747,8 @@
   "parent": "peeking",
   "kind": "implies",
   "pct": 6.2,
-  "label": "quiet",
-  "reason": "探頭偷看是偷看，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：探頭偷看是偷看，很少另標）"
  },
  {
   "child": "office lady",
@@ -3709,8 +3763,11 @@
   "parent": "pendant",
   "kind": "implies",
   "pct": 2.5,
-  "label": "quiet",
-  "reason": "懷錶墜是墜飾，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 2.5%）：拿掉，這張牌自己佔「jewelry」那一格（不寫 pendant，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "jewelry"
+  ]
  },
  {
   "child": "heart pendant",
@@ -3725,8 +3782,8 @@
   "parent": "penis",
   "kind": "implies",
   "pct": 38.9,
-  "label": "quiet",
-  "reason": "只有影子，寫陰莖會把本體畫出來"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：只有影子，寫陰莖會把本體畫出來）"
  },
  {
   "child": "invisible penis",
@@ -3750,7 +3807,8 @@
   "kind": "implies",
   "pct": 38.6,
   "label": "wrong",
-  "reason": "液面上是整朵花，不是花瓣"
+  "reason": "液面上是整朵花，不是花瓣；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "loli",
@@ -3765,24 +3823,24 @@
   "parent": "playboy bunny",
   "kind": "implies",
   "pct": 25.2,
-  "label": "quiet",
-  "reason": "貓耳兔裝寫成兔女郎會丟掉貓耳"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 25.2%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "nontraditional playboy bunny",
   "parent": "playboy bunny",
   "kind": "implies",
   "pct": 36.5,
-  "label": "quiet",
-  "reason": "非傳統兔女郎寫成一般款會被蓋掉"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：非傳統兔女郎寫成一般款會被蓋掉）"
  },
  {
   "child": "male playboy bunny",
   "parent": "playboy bunny",
   "kind": "implies",
   "pct": 47.3,
-  "label": "quiet",
-  "reason": "男性兔裝寫女性兔女郎會拉偏性別"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：男性兔裝寫女性兔女郎會拉偏性別）"
  },
  {
   "child": "volleyball",
@@ -3797,64 +3855,64 @@
   "parent": "pocket",
   "kind": "implies",
   "pct": 2.6,
-  "label": "quiet",
-  "reason": "露出的口袋布仍是口袋，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：露出的口袋布仍是口袋，很少另標）"
  },
  {
   "child": "front ponytail",
   "parent": "ponytail",
   "kind": "implies",
   "pct": 1.9,
-  "label": "quiet",
-  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特殊馬尾寫成馬尾會變一般馬尾）"
  },
  {
   "child": "braided ponytail",
   "parent": "ponytail",
   "kind": "implies",
   "pct": 8.4,
-  "label": "quiet",
-  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特殊馬尾寫成馬尾會變一般馬尾）"
  },
  {
   "child": "side ponytail",
   "parent": "ponytail",
   "kind": "implies",
   "pct": 10,
-  "label": "quiet",
-  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特殊馬尾寫成馬尾會變一般馬尾）"
  },
  {
   "child": "folded ponytail",
   "parent": "ponytail",
   "kind": "implies",
   "pct": 10.7,
-  "label": "quiet",
-  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特殊馬尾寫成馬尾會變一般馬尾）"
  },
  {
   "child": "high side ponytail",
   "parent": "ponytail",
   "kind": "implies",
   "pct": 16.1,
-  "label": "quiet",
-  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特殊馬尾寫成馬尾會變一般馬尾）"
  },
  {
   "child": "drill ponytail",
   "parent": "ponytail",
   "kind": "implies",
   "pct": 33,
-  "label": "quiet",
-  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特殊馬尾寫成馬尾會變一般馬尾）"
  },
  {
   "child": "split ponytail",
   "parent": "ponytail",
   "kind": "implies",
   "pct": 46.3,
-  "label": "quiet",
-  "reason": "特殊馬尾寫成馬尾會變一般馬尾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特殊馬尾寫成馬尾會變一般馬尾）"
  },
  {
   "child": "water slide",
@@ -3862,15 +3920,16 @@
   "kind": "implies",
   "pct": 38.3,
   "label": "wrong",
-  "reason": "滑水道不是泳池"
+  "reason": "滑水道不是泳池；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "pov across bed",
   "parent": "pov",
   "kind": "implies",
   "pct": 17.6,
-  "label": "quiet",
-  "reason": "床對側看是第一人稱，很少另標"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 17.6%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "pov doorway",
@@ -3893,8 +3952,8 @@
   "parent": "pushing",
   "kind": "implies",
   "pct": 7.6,
-  "label": "quiet",
-  "reason": "把人推開是推，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：把人推開是推，很少另標）"
  },
  {
   "child": "penis on pussy",
@@ -3933,8 +3992,11 @@
   "parent": "reverse cowgirl position",
   "kind": "implies",
   "pct": 30.5,
-  "label": "quiet",
-  "reason": "蹲姿反向騎乘寫成一般反向會失去下蹲"
+  "label": "drop",
+  "reason": "不相關（Danbooru 30.5%）：拿掉，這張牌自己佔「sex_act」那一格（不寫 reverse cowgirl position，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "sex_act"
+  ]
  },
  {
   "child": "ear ribbon",
@@ -3949,32 +4011,32 @@
   "parent": "rice",
   "kind": "implies",
   "pct": 16.5,
-  "label": "quiet",
-  "reason": "炒飯是米飯，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：炒飯是米飯，很少另標）"
  },
  {
   "child": "broom riding",
   "parent": "riding",
   "kind": "implies",
   "pct": 1.7,
-  "label": "quiet",
-  "reason": "騎掃帚不是騎馬，寫騎乘會變騎動物"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：騎掃帚不是騎馬，寫騎乘會變騎動物）"
  },
  {
   "child": "lane line",
   "parent": "road",
   "kind": "implies",
   "pct": 0.2,
-  "label": "quiet",
-  "reason": "車道線在路上，但很少這樣標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：車道線在路上，但很少這樣標）"
  },
  {
   "child": "floating rock",
   "parent": "rock",
   "kind": "implies",
   "pct": 26.3,
-  "label": "quiet",
-  "reason": "浮空岩石寫成岩石會落回地面"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：浮空岩石寫成岩石會落回地面）"
  },
  {
   "child": "boulder",
@@ -3989,8 +4051,8 @@
   "parent": "roman clothes",
   "kind": "implies",
   "pct": 2.2,
-  "label": "quiet",
-  "reason": "托加是羅馬服裝，很少一起標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：托加是羅馬服裝，很少一起標）"
  },
  {
   "child": "sake bottle",
@@ -4005,8 +4067,8 @@
   "parent": "scales",
   "kind": "implies",
   "pct": 18.3,
-  "label": "quiet",
-  "reason": "爬蟲娘有鱗片，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：爬蟲娘有鱗片，很少另標）"
  },
  {
   "child": "fur scarf",
@@ -4021,8 +4083,8 @@
   "parent": "scat",
   "kind": "implies",
   "pct": 0,
-  "label": "quiet",
-  "reason": "糞便就是排泄物，但幾乎不並用"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：糞便就是排泄物，但幾乎不並用）"
  },
  {
   "child": "competition school swimsuit",
@@ -4062,16 +4124,16 @@
   "parent": "school uniform",
   "kind": "implies",
   "pct": 9.2,
-  "label": "quiet",
-  "reason": "特定學生服寫成一般學生服會走樣"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特定學生服寫成一般學生服會走樣）"
  },
  {
   "child": "duel academy uniform (yu-gi-oh! gx)",
   "parent": "school uniform",
   "kind": "implies",
   "pct": 17.4,
-  "label": "quiet",
-  "reason": "特定學生服寫成一般學生服會走樣"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：特定學生服寫成一般學生服會走樣）"
  },
  {
   "child": "sewing",
@@ -4086,112 +4148,112 @@
   "parent": "sex",
   "kind": "implies",
   "pct": 3.3,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "paizuri",
   "parent": "sex",
   "kind": "implies",
   "pct": 4.9,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "frottage",
   "parent": "sex",
   "kind": "implies",
   "pct": 6.8,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "69",
   "parent": "sex",
   "kind": "implies",
   "pct": 9.3,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "object insertion",
   "parent": "sex",
   "kind": "implies",
   "pct": 9.5,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "thigh sex",
   "parent": "sex",
   "kind": "implies",
   "pct": 11.3,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "testicle sucking",
   "parent": "sex",
   "kind": "implies",
   "pct": 11.4,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "cunnilingus",
   "parent": "sex",
   "kind": "implies",
   "pct": 13.1,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "public indecency",
   "parent": "sex",
   "kind": "implies",
   "pct": 14.2,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "public sex",
   "parent": "sex",
   "kind": "implies",
   "pct": 14.2,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "sitting on face",
   "parent": "sex",
   "kind": "implies",
   "pct": 16.2,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "oral",
   "parent": "sex",
   "kind": "implies",
   "pct": 18.5,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "fellatio",
   "parent": "sex",
   "kind": "implies",
   "pct": 19.6,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "handjob",
   "parent": "sex",
   "kind": "implies",
   "pct": 24.7,
-  "label": "quiet",
-  "reason": "不是插入式性交，寫sex會被畫成插入"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是插入式性交，寫sex會被畫成插入）"
  },
  {
   "child": "ffm threesome",
@@ -4238,8 +4300,8 @@
   "parent": "ship",
   "kind": "implies",
   "pct": 29.1,
-  "label": "quiet",
-  "reason": "沉船寫成船會變成完好的船"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：沉船寫成船會變成完好的船）"
  },
  {
   "child": "sideless shirt",
@@ -4254,8 +4316,11 @@
   "parent": "shoes",
   "kind": "implies",
   "pct": 12.5,
-  "label": "quiet",
-  "reason": "不對稱鞋款多半是鞋，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 12.5%）：拿掉，這張牌自己佔「feet」那一格（不寫 shoes，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "feet"
+  ]
  },
  {
   "child": "asymmetrical footwear",
@@ -4334,48 +4399,48 @@
   "parent": "shorts under skirt",
   "kind": "implies",
   "pct": 15.1,
-  "label": "quiet",
-  "reason": "裙下單車褲寫出來可能變成外穿短褲"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：裙下單車褲寫出來可能變成外穿短褲）"
  },
  {
   "child": "shoulder guard",
   "parent": "shoulder armor",
   "kind": "implies",
   "pct": 12.2,
-  "label": "quiet",
-  "reason": "這是肩甲，寫出來可能變厚重肩鎧"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是肩甲，寫出來可能變厚重肩鎧）"
  },
  {
   "child": "shoulder plates",
   "parent": "shoulder armor",
   "kind": "implies",
   "pct": 12.8,
-  "label": "quiet",
-  "reason": "這是肩甲，寫出來可能變厚重肩鎧"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是肩甲，寫出來可能變厚重肩鎧）"
  },
  {
   "child": "shower head",
   "parent": "shower (place)",
   "kind": "implies",
   "pct": 21.3,
-  "label": "quiet",
-  "reason": "有蓮蓬頭就是在淋浴間，但很少一起標（Opus 驗收改判）"
+  "label": "drop",
+  "reason": "不相關：不一定在那個場地，不帶也不會畫錯；B 當普通牌、要就自己釘（專案主）"
  },
  {
   "child": "showering",
   "parent": "shower (place)",
   "kind": "implies",
   "pct": 25.4,
-  "label": "quiet",
-  "reason": "淋浴不總在淋浴間，寫地點會拉進浴室"
+  "label": "drop",
+  "reason": "不相關：不一定在那個場地，不帶也不會畫錯；B 當普通牌、要就自己釘（專案主）"
  },
  {
   "child": "komainu",
   "parent": "shrine",
   "kind": "implies",
   "pct": 25,
-  "label": "quiet",
-  "reason": "狛犬多在神社，寫神社會把特寫拉成全景"
+  "label": "drop",
+  "reason": "不相關：不一定在那個場地，不帶也不會畫錯；B 當普通牌、要就自己釘（專案主）"
  },
  {
   "child": "hakurei shrine",
@@ -4390,8 +4455,8 @@
   "parent": "sidelocks",
   "kind": "implies",
   "pct": 10.6,
-  "label": "quiet",
-  "reason": "單側鬢髮寫成鬢髮會補上另一側"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：單側鬢髮寫成鬢髮會補上另一側）"
  },
  {
   "child": "short hair with long locks",
@@ -4462,24 +4527,24 @@
   "parent": "simple background",
   "kind": "implies",
   "pct": 18.3,
-  "label": "quiet",
-  "reason": "深色底有時是素色，寫出來會抹掉暗景"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：深色底有時是素色，寫出來會抹掉暗景）"
  },
  {
   "child": "gradient background",
   "parent": "simple background",
   "kind": "implies",
   "pct": 21.5,
-  "label": "quiet",
-  "reason": "Danbooru 把漸層背景算在素色背景底下，但很少一起標（Opus 驗收改判）"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：Danbooru 把漸層背景算在素色背景底下，但很少一起標（Opus 驗收改判））"
  },
  {
   "child": "two-tone background",
   "parent": "simple background",
   "kind": "implies",
   "pct": 27.2,
-  "label": "quiet",
-  "reason": "Danbooru 把雙色背景算在素色背景底下，但很少一起標（Opus 驗收改判）"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：Danbooru 把雙色背景算在素色背景底下，但很少一起標（Opus 驗收改判））"
  },
  {
   "child": "greyscale with colored background",
@@ -4582,96 +4647,111 @@
   "parent": "sitting",
   "kind": "implies",
   "pct": 3.6,
-  "label": "quiet",
-  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+  "label": "wrong",
+  "reason": "綁錯對象：Danbooru 定義這是跨坐（跟 straddling 100% 一起標），不是坐著（Danbooru 3.6%）（Opus）",
+  "instead": [
+   "straddling"
+  ]
  },
  {
   "child": "reverse cowgirl position",
   "parent": "sitting",
   "kind": "implies",
   "pct": 5.8,
-  "label": "quiet",
-  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+  "label": "wrong",
+  "reason": "綁錯對象：Danbooru 定義這是跨坐（跟 straddling 100% 一起標），不是坐著（Danbooru 5.8%）（Opus）",
+  "instead": [
+   "straddling"
+  ]
  },
  {
   "child": "girl on top",
   "parent": "sitting",
   "kind": "implies",
   "pct": 8.3,
-  "label": "quiet",
-  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+  "label": "wrong",
+  "reason": "綁錯對象：Danbooru 定義這是跨坐（跟 straddling 100% 一起標），不是坐著（Danbooru 8.3%）（Opus）",
+  "instead": [
+   "straddling"
+  ]
  },
  {
   "child": "straddling",
   "parent": "sitting",
   "kind": "implies",
   "pct": 9.6,
-  "label": "quiet",
-  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+  "label": "drop",
+  "reason": "不相關（Danbooru 9.6%）：拿掉，這張牌自己佔「body_pose」那一格（不寫 sitting，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "body_pose"
+  ]
  },
  {
   "child": "sitting on shoulder",
   "parent": "sitting",
   "kind": "implies",
   "pct": 23.6,
-  "label": "quiet",
-  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 23.6%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "reverse upright straddle",
   "parent": "sitting",
   "kind": "implies",
   "pct": 30.9,
-  "label": "quiet",
-  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 30.9%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "upright straddle",
   "parent": "sitting",
   "kind": "implies",
   "pct": 33.2,
-  "label": "quiet",
-  "reason": "不是普通坐姿，寫坐著會把姿勢拉歪"
+  "label": "wrong",
+  "reason": "綁錯對象：Danbooru 定義這是跨坐（跟 straddling 100% 一起標），不是坐著（Danbooru 33.2%）（Opus）",
+  "instead": [
+   "straddling"
+  ]
  },
  {
   "child": "belt skirt",
   "parent": "skirt",
   "kind": "implies",
   "pct": 13.3,
-  "label": "quiet",
-  "reason": "這是裙子的變體，寫裙子會變成布裙"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是裙子的變體，寫裙子會變成布裙）"
  },
  {
   "child": "swimsuit skirt",
   "parent": "skirt",
   "kind": "implies",
   "pct": 20.4,
-  "label": "quiet",
-  "reason": "這是裙子的變體，寫裙子會變成布裙"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是裙子的變體，寫裙子會變成布裙）"
  },
  {
   "child": "bikini skirt",
   "parent": "skirt",
   "kind": "implies",
   "pct": 26.4,
-  "label": "quiet",
-  "reason": "這是裙子的變體，寫裙子會變成布裙"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是裙子的變體，寫裙子會變成布裙）"
  },
  {
   "child": "armored skirt",
   "parent": "skirt",
   "kind": "implies",
   "pct": 31.2,
-  "label": "quiet",
-  "reason": "這是裙子的變體，寫裙子會變成布裙"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是裙子的變體，寫裙子會變成布裙）"
  },
  {
   "child": "kimono skirt",
   "parent": "skirt",
   "kind": "implies",
   "pct": 38.8,
-  "label": "quiet",
-  "reason": "這是裙子的變體，寫裙子會變成布裙"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是裙子的變體，寫裙子會變成布裙）"
  },
  {
   "child": "overall skirt",
@@ -4702,24 +4782,24 @@
   "parent": "skull",
   "kind": "implies",
   "pct": 21.4,
-  "label": "quiet",
-  "reason": "骷髏在頭頂，寫頭骨會變成拿在手上"
+  "label": "drop",
+  "reason": "不相關：頭頂骷髏是戴在頭上，頭骨佔的是「手上的道具」格，綁著會讓人不能再拿別的（Opus）"
  },
  {
   "child": "light smile",
   "parent": "smile",
   "kind": "implies",
   "pct": 24.2,
-  "label": "quiet",
-  "reason": "淺笑寫成微笑會變得比較明顯"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：淺笑寫成微笑會變得比較明顯）"
  },
  {
   "child": "snowflakes",
   "parent": "snow",
   "kind": "implies",
   "pct": 13.8,
-  "label": "quiet",
-  "reason": "雪花是雪，寫雪會變成積雪場景"
+  "label": "wrong",
+  "reason": "雪花常是裝飾圖案，不代表在下雪（Opus）"
  },
  {
   "child": "snowing",
@@ -4750,8 +4830,8 @@
   "parent": "space",
   "kind": "implies",
   "pct": 32.3,
-  "label": "quiet",
-  "reason": "船艙在太空，寫太空會變成艙外景色"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：船艙在太空，寫太空會變成艙外景色）"
  },
  {
   "child": "spacecraft",
@@ -4790,16 +4870,16 @@
   "parent": "sportswear",
   "kind": "implies",
   "pct": 0.8,
-  "label": "quiet",
-  "reason": "摔角服算運動服，寫出來會變一般運動裝"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：摔角服算運動服，寫出來會變一般運動裝）"
  },
  {
   "child": "singlet",
   "parent": "sportswear",
   "kind": "implies",
   "pct": 1.7,
-  "label": "quiet",
-  "reason": "摔角服算運動服，寫出來會變一般運動裝"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：摔角服算運動服，寫出來會變一般運動裝）"
  },
  {
   "child": "track uniform",
@@ -4822,56 +4902,62 @@
   "parent": "standing",
   "kind": "implies",
   "pct": 5.5,
-  "label": "quiet",
-  "reason": "不是普通站立，寫站著會把姿勢拉直"
+  "label": "drop",
+  "reason": "不相關（Danbooru 5.5%）：拿掉，這張牌自己佔「body_pose」那一格（不寫 standing，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "body_pose"
+  ]
  },
  {
   "child": "reverse suspended congress",
   "parent": "standing",
   "kind": "implies",
   "pct": 8.6,
-  "label": "quiet",
-  "reason": "不是普通站立，寫站著會把姿勢拉直"
+  "label": "drop",
+  "reason": "不相關（Danbooru 8.6%）：拿掉，這張牌自己佔「body_pose」那一格（不寫 standing，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "body_pose"
+  ]
  },
  {
   "child": "bowing",
   "parent": "standing",
   "kind": "implies",
   "pct": 19.5,
-  "label": "quiet",
-  "reason": "不是普通站立，寫站著會把姿勢拉直"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是普通站立，寫站著會把姿勢拉直）"
  },
  {
   "child": "curtsey",
   "parent": "standing",
   "kind": "implies",
   "pct": 25.7,
-  "label": "quiet",
-  "reason": "不是普通站立，寫站著會把姿勢拉直"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是普通站立，寫站著會把姿勢拉直）"
  },
  {
   "child": "tiptoes",
   "parent": "standing",
   "kind": "implies",
   "pct": 29.1,
-  "label": "quiet",
-  "reason": "不是普通站立，寫站著會把姿勢拉直"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：不是普通站立，寫站著會把姿勢拉直）"
  },
  {
   "child": "suspended congress",
   "parent": "standing",
   "kind": "implies",
   "pct": 30.5,
-  "label": "quiet",
-  "reason": "不是普通站立，寫站著會把姿勢拉直"
+  "label": "keep",
+  "reason": "相關：A 本身就是 B（Danbooru 30.5%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）"
  },
  {
   "child": "starry sky background",
   "parent": "starry sky",
   "kind": "implies",
   "pct": 19.8,
-  "label": "quiet",
-  "reason": "星空背景就是星空，比例偏低不另寫"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：星空背景就是星空，比例偏低不另寫）"
  },
  {
   "child": "shooting star",
@@ -4894,24 +4980,27 @@
   "parent": "straddling",
   "kind": "implies",
   "pct": 16.4,
-  "label": "quiet",
-  "reason": "跨坐乳交包含跨坐，很少另標"
+  "label": "drop",
+  "reason": "不相關（Danbooru 16.4%）：不寫跨坐，但這張牌自己保留身體姿勢格，跟其他跨坐類一樣（GPT Sol 審查）",
+  "occupy": [
+   "body_pose"
+  ]
  },
  {
   "child": "holding strap",
   "parent": "strap",
   "kind": "implies",
   "pct": 1.6,
-  "label": "quiet",
-  "reason": "抓的是背帶，寫肩帶會多畫一條普通帶"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：抓的是背帶，寫肩帶會多畫一條普通帶）"
  },
  {
   "child": "striped neckerchief",
   "parent": "striped clothes",
   "kind": "implies",
   "pct": 24.2,
-  "label": "quiet",
-  "reason": "只有領巾有條紋，寫條紋衣會全身條紋"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：只有領巾有條紋，寫條紋衣會全身條紋）"
  },
  {
   "child": "stuffed whale",
@@ -4983,13 +5072,7 @@
   "kind": "implies",
   "pct": 1.7,
   "label": "wrong",
-  "reason": "運動套裝不是西裝",
-  "instead": [
-   "sportswear"
-  ],
-  "insteadQuiet": [
-   "sportswear"
-  ]
+  "reason": "運動套裝不是西裝"
  },
  {
   "child": "salaryman",
@@ -5013,13 +5096,7 @@
   "kind": "implies",
   "pct": 6.4,
   "label": "wrong",
-  "reason": "毛衣背心沒有袖子，不是毛衣",
-  "instead": [
-   "vest"
-  ],
-  "insteadQuiet": [
-   "vest"
-  ]
+  "reason": "毛衣背心沒有袖子，不是毛衣"
  },
  {
   "child": "black sweater vest",
@@ -5027,13 +5104,7 @@
   "kind": "implies",
   "pct": 8.3,
   "label": "wrong",
-  "reason": "毛衣背心沒有袖子，不是毛衣",
-  "instead": [
-   "vest"
-  ],
-  "insteadQuiet": [
-   "vest"
-  ]
+  "reason": "毛衣背心沒有袖子，不是毛衣"
  },
  {
   "child": "yellow sweater vest",
@@ -5041,13 +5112,7 @@
   "kind": "implies",
   "pct": 14.6,
   "label": "wrong",
-  "reason": "毛衣背心沒有袖子，不是毛衣",
-  "instead": [
-   "vest"
-  ],
-  "insteadQuiet": [
-   "vest"
-  ]
+  "reason": "毛衣背心沒有袖子，不是毛衣"
  },
  {
   "child": "keyblade",
@@ -5073,8 +5138,8 @@
   "parent": "sword",
   "kind": "implies",
   "pct": 36.5,
-  "label": "quiet",
-  "reason": "能量刃寫成劍會變成金屬劍"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：能量刃寫成劍會變成金屬劍）"
  },
  {
   "child": "sitting on table",
@@ -5089,16 +5154,16 @@
   "parent": "tail",
   "kind": "implies",
   "pct": 13,
-  "label": "quiet",
-  "reason": "幽靈尾巴是尾巴，寫尾巴會變動物尾"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：幽靈尾巴是尾巴，寫尾巴會變動物尾）"
  },
  {
   "child": "talking on phone",
   "parent": "talking",
   "kind": "implies",
   "pct": 3.6,
-  "label": "quiet",
-  "reason": "講電話是說話，寫說話會變成面對面"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：講電話是說話，寫說話會變成面對面）"
  },
  {
   "child": "ganguro",
@@ -5121,24 +5186,24 @@
   "parent": "tears",
   "kind": "implies",
   "pct": 15.4,
-  "label": "quiet",
-  "reason": "單滴淚寫成眼淚會變大哭"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：單滴淚寫成眼淚會變大哭）"
  },
  {
   "child": "tearing up",
   "parent": "tears",
   "kind": "implies",
   "pct": 22.5,
-  "label": "quiet",
-  "reason": "含淚寫成眼淚會變成流淚"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：含淚寫成眼淚會變成流淚）"
  },
  {
   "child": "missing tooth",
   "parent": "teeth",
   "kind": "implies",
   "pct": 25.7,
-  "label": "quiet",
-  "reason": "缺牙寫成牙齒會把缺口補上"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：缺牙寫成牙齒會把缺口補上）"
  },
  {
   "child": "braces",
@@ -5153,8 +5218,11 @@
   "parent": "thong",
   "kind": "implies",
   "pct": 9.8,
-  "label": "quiet",
-  "reason": "珍珠丁褲是丁字褲，寫出來會變普通款"
+  "label": "drop",
+  "reason": "不相關（Danbooru 9.8%）：拿掉，這張牌自己佔「underwear_bottom」那一格（不寫 thong，也不會再疊一張同格的）（Opus）",
+  "occupy": [
+   "underwear_bottom"
+  ]
  },
  {
   "child": "squat toilet",
@@ -5193,8 +5261,8 @@
   "parent": "trampling",
   "kind": "implies",
   "pct": 12.6,
-  "label": "quiet",
-  "reason": "被踩就是踩踏，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：被踩就是踩踏，很少另標）"
  },
  {
   "child": "ginkgo tree",
@@ -5209,8 +5277,8 @@
   "parent": "umbrella",
   "kind": "implies",
   "pct": 4.3,
-  "label": "quiet",
-  "reason": "同撐傘一定有傘，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：同撐傘一定有傘，很少另標）"
  },
  {
   "child": "submarine",
@@ -5218,7 +5286,8 @@
   "kind": "implies",
   "pct": 24,
   "label": "wrong",
-  "reason": "潛艇常畫在水面，不總在水下"
+  "reason": "潛艇常畫在水面，不總在水下；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "underwater sex",
@@ -5249,8 +5318,8 @@
   "parent": "vegetable",
   "kind": "implies",
   "pct": 16.8,
-  "label": "quiet",
-  "reason": "青花菜是蔬菜，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：青花菜是蔬菜，很少另標）"
  },
  {
   "child": "cabbage",
@@ -5265,40 +5334,40 @@
   "parent": "vest",
   "kind": "implies",
   "pct": 9.9,
-  "label": "quiet",
-  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是背心，但寫馬甲會變成西裝馬甲）"
  },
  {
   "child": "load-bearing vest",
   "parent": "vest",
   "kind": "implies",
   "pct": 10.1,
-  "label": "quiet",
-  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是背心，但寫馬甲會變成西裝馬甲）"
  },
  {
   "child": "bulletproof vest",
   "parent": "vest",
   "kind": "implies",
   "pct": 11.1,
-  "label": "quiet",
-  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是背心，但寫馬甲會變成西裝馬甲）"
  },
  {
   "child": "plate carrier",
   "parent": "vest",
   "kind": "implies",
   "pct": 11.1,
-  "label": "quiet",
-  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是背心，但寫馬甲會變成西裝馬甲）"
  },
  {
   "child": "cardigan vest",
   "parent": "vest",
   "kind": "implies",
   "pct": 17.7,
-  "label": "quiet",
-  "reason": "這是背心，但寫馬甲會變成西裝馬甲"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：這是背心，但寫馬甲會變成西裝馬甲）"
  },
  {
   "child": "ao dai",
@@ -5321,8 +5390,8 @@
   "parent": "walking",
   "kind": "implies",
   "pct": 21.9,
-  "label": "quiet",
-  "reason": "背對走遠是走路，寫走路會轉成正面"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：背對走遠是走路，寫走路會轉成正面）"
  },
  {
   "child": "dripping",
@@ -5330,31 +5399,32 @@
   "kind": "implies",
   "pct": 5,
   "label": "wrong",
-  "reason": "滴落不一定是水珠"
+  "reason": "滴落不一定是水珠；兩個東西可以同時出現，照舊不互斥（Opus）",
+  "coexist": true
  },
  {
   "child": "waving arms",
   "parent": "waving",
   "kind": "implies",
   "pct": 4.7,
-  "label": "quiet",
-  "reason": "揮雙臂寫成揮手會變單手揮"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：揮雙臂寫成揮手會變單手揮）"
  },
  {
   "child": "washing hair",
   "parent": "wet hair",
   "kind": "implies",
   "pct": 19,
-  "label": "quiet",
-  "reason": "洗頭時頭髮是濕的，很少另標"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：洗頭時頭髮是濕的，很少另標）"
  },
  {
   "child": "whipping",
   "parent": "whip marks",
   "kind": "implies",
   "pct": 29.2,
-  "label": "quiet",
-  "reason": "鞭打常留痕，但寫鞭痕會變成事後特寫"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：鞭打常留痕，但寫鞭痕會變成事後特寫）"
  },
  {
   "child": "pegasus",
@@ -5369,8 +5439,8 @@
   "parent": "wristband",
   "kind": "implies",
   "pct": 2.9,
-  "label": "quiet",
-  "reason": "Z環是腕帶，寫出來會變普通腕帶"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：Z環是腕帶，寫出來會變普通腕帶）"
  },
  {
   "child": "yandere trance",
@@ -5385,7 +5455,7 @@
   "parent": "zoophilia",
   "kind": "implies",
   "pct": 38.1,
-  "label": "quiet",
-  "reason": "寶可夢獸交寫成獸交會變成現實動物"
+  "label": "drop",
+  "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：寶可夢獸交寫成獸交會變成現實動物）"
  }
 ]

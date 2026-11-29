@@ -146,23 +146,6 @@ function eraReadable(have, era) {
 function tagsOf(drawn) {
   return new Set(drawn.positive.split(", ").map((t) => t.trim()));
 }
-/** 寫進提示詞的字，加上只管規則、不出字的附帶（drawn.quiet，2026-11-29）：問「規則上有沒有」時用。 */
-function ruleTagsOf(drawn) {
-  return new Set([...tagsOf(drawn), ...(drawn.quiet || [])]);
-}
-/**
- * 釘選在規則上帶了哪些字：合成池裡的牌，加上順著 implies／bind 走得到的（2026-11-29：只管規則、不出字的附帶
- * 不再跟進合成池，抽的時候引擎照樣順著附帶放進規則）。問「釘 X 有沒有帶 Y」用這個；問「池子裡有沒有」用 pinned.has。
- */
-function ruleHas(pinned, tag) {
-  const seen = new Set(pinned);
-  const q = [...pinned];
-  while (q.length) {
-    const it = lex.byTag.get(q.pop());
-    for (const d of [...(it?.implies || []), ...(it?.bind || [])]) if (!seen.has(d)) { seen.add(d); q.push(d); }
-  }
-  return seen.has(tag);
-}
 
 function drawN(pinned, banned, n, seed0 = 1000) {
   const s = settings();
@@ -544,23 +527,26 @@ function eraDraws(era, n = 60, seed0 = 9000) {
     "doggystyle": "all fours",
     "standing doggystyle": "standing",
     "standing sex": "standing",
-    "full nelson": "standing",
     "suspended congress": "standing",
-    "reverse suspended congress": "standing",
     "missionary": "on back",
     "mating press": "on back",
     "piledriver (sex)": "on back",
     "prone bone": "on stomach",
     "spooning": "on side",
-    "cowgirl position": "sitting",
-    "reverse cowgirl position": "sitting",
-    "girl on top": "sitting",
-    "upright straddle": "sitting",
+    "cowgirl position": "straddling",
+    "reverse cowgirl position": "straddling",
+    "girl on top": "straddling",
+    "upright straddle": "straddling",
     "reverse upright straddle": "sitting",
     "squatting cowgirl position": "squatting",
     "69": "lying",
     "sitting on face": "sitting",
   };
+  // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：騎乘位類改帶跨坐（Danbooru 100% 一起標，坐著只有 4～8%）；
+  // 鎖頸體位、背面懸空不再帶站著（5%、9%），改成保留身體姿勢格：引擎不再隨機補，使用者自己釘的照常並存。
+  for (const act of ["full nelson", "reverse suspended congress", "straddling", "jack-o' challenge"]) {
+    ok(`${act} 保留身體姿勢格`, (lex.byTag.get(act)?.blocks || []).includes("body_pose"));
+  }
   for (const [act, pose] of Object.entries(BODY)) {
     ok(`${act} implies ${pose}`, (lex.byTag.get(act)?.implies || []).includes(pose));
   }
@@ -573,7 +559,7 @@ function eraDraws(era, n = 60, seed0 = 9000) {
 
   const pinDs = applyPin(lex, new Set(["standing"]), new Set(), "doggystyle");
   ok("pin doggystyle drops standing", !pinDs.pinned.has("standing"));
-  ok("pin doggystyle pins all fours", ruleHas(pinDs.pinned, "all fours")); // 2026-11-29：不出字的附帶不進池，規則照帶
+  ok("pin doggystyle pins all fours", pinDs.pinned.has("all fours"));
 
   const s = settings();
   s.girl = true;
@@ -584,8 +570,7 @@ function eraDraws(era, n = 60, seed0 = 9000) {
   let clash = 0;
   let rest = 0;
   for (let i = 0; i < 80; i++) {
-    // 2026-11-29：騎乘位 → 坐著這類只管規則、不出字，問的是規則上身體姿勢對不對。
-    const h = ruleTagsOf(drawOne(lex, s, new Set(), new Set(), mulberry32(41000 + i), 41000 + i));
+    const h = tagsOf(drawOne(lex, s, new Set(), new Set(), mulberry32(41000 + i), 41000 + i));
     const present = Object.keys(BODY).filter((act) => h.has(act));
     const primary = present.filter(
       (act) => !present.some((o) => o !== act && (lex.byTag.get(o)?.implies || []).includes(act))
@@ -1219,7 +1204,7 @@ function indoorOutdoorClash(have) {
   ok("goblin mutexes orc", mutexSiblings(lex, "goblin").includes("orc"));
   ok("goblin does not mutex monster boy", !mutexSiblings(lex, "goblin").includes("monster boy"));
   const pin = applyPin(lex, new Set(), new Set(), "goblin");
-  ok("pin goblin also pins monster boy", pin.pinned.has("goblin") && ruleHas(pin.pinned, "monster boy")); // 2026-11-29：不出字的附帶不進池，規則照帶
+  ok("pin goblin no longer pins monster boy", pin.pinned.has("goblin") && !pin.pinned.has("monster boy")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：1% 一起標，同一個種族格，不相關
   const s = settings();
   s.girl = false;
   s.boy = true;
@@ -1317,7 +1302,7 @@ function indoorOutdoorClash(have) {
   ok("smile mutexes frown", mutexSiblings(lex, "smile").includes("frown"));
   ok("smile does not mutex one eye closed", !mutexSiblings(lex, "smile").includes("one eye closed"));
   const pinSmile = applyPin(lex, new Set(), new Set(), "light smile");
-  ok("light smile keeps smile", pinSmile.pinned.has("light smile") && ruleHas(pinSmile.pinned, "smile")); // 2026-11-29：不出字的附帶不進池，規則照帶
+  ok("light smile no longer pins smile", pinSmile.pinned.has("light smile") && !pinSmile.pinned.has("smile")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：24% 一起標，同一個表情格，不相關
   // 原本驗的是 extreme close-up -> close-up。extreme close-up 是自創字（Danbooru
   // 查無，close-up 才是真的，63,844 篇），已移除；這條要守的「釘子標籤會一起釘上
   // implies 的父標籤」仍然成立，改用一對還活著的來驗，覆蓋沒有減少。
@@ -1765,8 +1750,8 @@ function indoorOutdoorClash(have) {
   );
   const pinSide = applyPin(lex, new Set(), new Set(), "side ponytail");
   ok(
-    "pin side ponytail also pins ponytail",
-    pinSide.pinned.has("side ponytail") && ruleHas(pinSide.pinned, "ponytail") // 2026-11-29：不出字的附帶不進池，規則照帶
+    "pin side ponytail no longer pins ponytail",
+    pinSide.pinned.has("side ponytail") && !pinSide.pinned.has("ponytail") // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：10% 一起標，同一個髮型格，不相關
   );
   ok("swept bangs is in the lexicon", !!lex.byTag.get("swept bangs"));
   ok("swept bangs is not a hair_style mutex", !lex.byTag.get("swept bangs")?.mutex);
@@ -1969,8 +1954,7 @@ function indoorOutdoorClash(have) {
   for (let i = 0; i < 50; i++) {
     const d = drawOne(lex, s, new Set(), new Set(), mulberry32(31000 + i), 31000 + i);
     const h = tagsOf(d);
-    // 2026-11-29：褲子褪到一腿 → 褲子這類只管規則、不出字（Danbooru 44%），身上有沒有穿要連 quiet 一起看。
-    const cloth = [...ruleTagsOf(d)].filter((t) => lex.byTag.get(t)?.section === "clothing");
+    const cloth = [...h].filter((t) => lex.byTag.get(t)?.section === "clothing");
     const acts = [...h].filter((t) => {
       const it = lex.byTag.get(t);
       return it && (it.mutex === "clothes_action" || it.group === "flash");
@@ -2052,7 +2036,9 @@ function indoorOutdoorClash(have) {
     eq(`${tag} is a pose`, it?.section, "pose");
     eq(`${tag} mutex is sex_act`, it?.mutex, "sex_act");
     ok(`${tag} is sex-only heat`, JSON.stringify(it?.heat) === '["sex"]');
-    ok(`${tag} implies sex`, (it?.implies || []).includes("sex"));
+    // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：股交、互相摩擦不帶性交（11%、7%；Danbooru 的 sex 是插入性交），其餘照帶。
+    if (tag === "thigh sex" || tag === "frottage") ok(`${tag} no longer implies sex`, !(it?.implies || []).includes("sex"));
+    else ok(`${tag} implies sex`, (it?.implies || []).includes("sex"));
     ok(`${tag} needs pair`, (it?.needs || []).includes("pair"));
   }
   ok("upright straddle mutexes cowgirl", mutexSiblings(lex, "upright straddle").includes("cowgirl position"));
@@ -2392,12 +2378,12 @@ function indoorOutdoorClash(have) {
 }
 
 {
-  ok("straddling implies sitting", (lex.byTag.get("straddling")?.implies || []).includes("sitting"));
+  ok("straddling no longer implies sitting", !(lex.byTag.get("straddling")?.implies || []).includes("sitting")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：跨坐不是坐著（10%）
   ok("straddling needs pair", (lex.byTag.get("straddling")?.needs || []).includes("pair"));
   ok("sitting on lap implies sitting", (lex.byTag.get("sitting on lap")?.implies || []).includes("sitting"));
   const pinStr = applyPin(lex, new Set(["all fours"]), new Set(), "straddling");
-  ok("pin straddling drops all fours", !pinStr.pinned.has("all fours"));
-  ok("pin straddling pins sitting", ruleHas(pinStr.pinned, "sitting") && pinStr.pinned.has("straddling")); // 2026-11-29：不出字的附帶不進池，規則照帶
+  ok("pin straddling keeps the pinned all fours", pinStr.pinned.has("all fours")); // 保留格不擠掉使用者自己釘的牌
+  ok("pin straddling no longer pins sitting", !pinStr.pinned.has("sitting") && pinStr.pinned.has("straddling")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：跨坐不是坐著（10%），改成保留身體姿勢格
 }
 
 {
@@ -2819,7 +2805,7 @@ function indoorOutdoorClash(have) {
   ok("stomach bulge stacks with a position", item("stomach bulge")?.mutex == null && need("stomach bulge").includes("male") && need("stomach bulge").includes("female") && (item("stomach bulge")?.implies || []).includes("sex") && !(item("stomach bulge")?.implies || []).includes("vaginal"));
   ok("cum on pussy does not take the act", item("cum on pussy")?.mutex == null && (item("cum on pussy")?.implies || []).includes("cum") && !(item("cum on pussy")?.implies || []).includes("vaginal"));
   ok("nursing handjob is a handjob", item("nursing handjob")?.mutex === "sex_act" && need("nursing handjob").includes("pair") && need("nursing handjob").includes("female") && (item("nursing handjob")?.implies || []).includes("handjob"));
-  ok("straddling paizuri keeps paizuri", item("straddling paizuri")?.mutex === "sex_act" && (item("straddling paizuri")?.implies || []).includes("paizuri") && (item("straddling paizuri")?.implies || []).includes("straddling"));
+  ok("straddling paizuri keeps paizuri", item("straddling paizuri")?.mutex === "sex_act" && (item("straddling paizuri")?.implies || []).includes("paizuri") && !(item("straddling paizuri")?.implies || []).includes("straddling")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：跨坐 16%，不帶
   ok("tentacle sex is one woman and tentacles", item("tentacle sex")?.mutex === "sex_act" && !need("tentacle sex").includes("pair") && !need("tentacle sex").includes("male") && need("tentacle sex").includes("female") && (item("tentacle sex")?.implies || []).includes("tentacles") && !(item("tentacle sex")?.implies || []).includes("sex"));
   ok("tentacles stay sex-only", (item("tentacles")?.heat || []).join(",") === "sex" && item("tentacles")?.group === "sex" && item("tentacles")?.gate === "female");
   ok("torogao is a sex face", item("torogao")?.mutex === "expression" && (item("torogao")?.heat || []).join(",") === "sex" && item("torogao")?.group === "face");
@@ -2880,12 +2866,11 @@ function indoorOutdoorClash(have) {
   for (const tag of ["lifting person", "happy sex", "ass grab", "breast sucking"]) {
     ok(`${tag} needs pair`, (lex.byTag.get(tag)?.needs || []).includes("pair"));
   }
-  ok("jack-o' challenge implies all fours", (lex.byTag.get("jack-o' challenge")?.implies || []).includes("all fours"));
+  ok("jack-o' challenge blocks body pose instead of implying all fours", !(lex.byTag.get("jack-o' challenge")?.implies || []).includes("all fours") && (lex.byTag.get("jack-o' challenge")?.blocks || []).includes("body_pose")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：4%
   ok("standing on one leg implies standing", (lex.byTag.get("standing on one leg")?.implies || []).includes("standing"));
   const pinJack = applyPin(lex, new Set(["sitting"]), new Set(), "jack-o' challenge");
-  ok("pin jack-o' challenge drops sitting", !pinJack.pinned.has("sitting"));
-  // 2026-11-29：只管規則、不出字，不跟進合成池（規則上照樣帶）。
-  ok("pin jack-o' challenge pins all fours", ruleHas(pinJack.pinned, "all fours") && !pinJack.pinned.has("all fours"));
+  ok("pin jack-o' challenge keeps the pinned sitting", pinJack.pinned.has("sitting")); // 保留格不擠掉使用者自己釘的牌
+  ok("pin jack-o' challenge no longer pins all fours", !pinJack.pinned.has("all fours")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：4% 一起標，改成保留身體姿勢格
 }
 
 {
@@ -2898,9 +2883,9 @@ function indoorOutdoorClash(have) {
   }
   ok("bathing mutexes swimming", mutexSiblings(lex, "bathing").includes("swimming"));
   ok("showering mutexes bathing", mutexSiblings(lex, "showering").includes("bathing"));
-  ok("showering implies shower (place)", (lex.byTag.get("showering")?.implies || []).includes("shower (place)"));
+  ok("showering no longer implies shower (place)", !(lex.byTag.get("showering")?.implies || []).includes("shower (place)")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：淋浴不一定在淋浴間（專案主）
   ok("showering is modern-only", JSON.stringify(lex.byTag.get("showering")?.era) === '["modern"]');
-  ok("washing hair implies wet hair", (lex.byTag.get("washing hair")?.implies || []).includes("wet hair"));
+  ok("washing hair no longer implies wet hair", !(lex.byTag.get("washing hair")?.implies || []).includes("wet hair")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：19%，不相關
   ok("washing back needs pair", (lex.byTag.get("washing back")?.needs || []).includes("pair"));
   ok("shared bathing needs pair", (lex.byTag.get("shared bathing")?.needs || []).includes("pair"));
   ok("shared bathing implies bathing", (lex.byTag.get("shared bathing")?.implies || []).includes("bathing"));
@@ -2909,7 +2894,7 @@ function indoorOutdoorClash(have) {
   eq("bathhouse is env", lex.byTag.get("bathhouse")?.section, "env");
   ok("ofuro implies bath", (lex.byTag.get("ofuro")?.implies || []).includes("bath"));
   const pinShower = applyPin(lex, new Set(), new Set(), "showering");
-  ok("pin showering pins shower (place)", pinShower.pinned.has("showering") && ruleHas(pinShower.pinned, "shower (place)")); // 2026-11-29：不出字的附帶不進池，規則照帶
+  ok("pin showering no longer pins shower (place)", pinShower.pinned.has("showering") && !pinShower.pinned.has("shower (place)")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：淋浴不一定在淋浴間（專案主）
   const pinBath = applyPin(lex, new Set(["swimming"]), new Set(), "bathing");
   ok("pin bathing drops swimming", !pinBath.pinned.has("swimming") && pinBath.pinned.has("bathing"));
   const greeceHits = [];
@@ -2968,7 +2953,7 @@ function indoorOutdoorClash(have) {
   ok("karaoke implies singing", (lex.byTag.get("karaoke")?.implies || []).includes("singing"));
   ok("playing video games implies playing games", (lex.byTag.get("playing video games")?.implies || []).includes("playing games"));
   ok("picnic implies outdoors", (lex.byTag.get("picnic")?.implies || []).includes("outdoors"));
-  ok("picnic implies eating", (lex.byTag.get("picnic")?.implies || []).includes("eating"));
+  ok("picnic no longer implies eating", !(lex.byTag.get("picnic")?.implies || []).includes("eating")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：18%，同一個活動格
   ok("fishing implies outdoors", (lex.byTag.get("fishing")?.implies || []).includes("outdoors"));
   ok("camping implies outdoors", (lex.byTag.get("camping")?.implies || []).includes("outdoors"));
   ok("hiking implies outdoors", (lex.byTag.get("hiking")?.implies || []).includes("outdoors"));
@@ -2979,7 +2964,7 @@ function indoorOutdoorClash(have) {
   ok("pin karaoke drops swimming", !pinKara.pinned.has("swimming"));
   ok("pin karaoke pins singing", pinKara.pinned.has("karaoke") && pinKara.pinned.has("singing"));
   const pinPic = applyPin(lex, new Set(), new Set(), "picnic");
-  ok("pin picnic pins outdoors and eating", pinPic.pinned.has("outdoors") && ruleHas(pinPic.pinned, "eating")); // 2026-11-29：野餐 → 吃東西不出字，不進池
+  ok("pin picnic pins outdoors, not eating", pinPic.pinned.has("outdoors") && !pinPic.pinned.has("eating")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：野餐 → 吃東西 18%，同一個活動格，不相關
   const MODERN_ACT = [
     "shopping",
     "karaoke",
@@ -3355,8 +3340,8 @@ function indoorOutdoorClash(have) {
 
 {
   const pinHead = applyPin(lex, new Set(), new Set(), "shower head");
-  ok("shower head pin walks to shower place", ruleHas(pinHead.pinned, "shower (place)")); // 2026-11-29：不出字的附帶不進池，規則照帶
-  ok("shower head pin walks to indoors", pinHead.pinned.has("indoors"));
+  ok("shower head pin no longer walks to shower place", !pinHead.pinned.has("shower (place)")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：蓮蓬頭不一定在淋浴間（專案主）
+  ok("shower head pin no longer walks to indoors", !pinHead.pinned.has("indoors")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：蓮蓬頭不綁場地（專案主），室內室外由引擎抽
   const s = settings();
   s.girl = true;
   s.boy = false;
@@ -3369,7 +3354,7 @@ function indoorOutdoorClash(have) {
     const h = tagsOf(drawOne(lex, s, pinHead.pinned, new Set(), mulberry32(155000 + i), 155000 + i));
     if (h.has("outdoors")) out += 1;
   }
-  eq("pin shower head never auto outdoors", out, 0);
+  ok("pin shower head: indoors and outdoors both possible", out > 0 && out < 40, `outdoors=${out}/40`); // 不綁場地之後兩邊都可能（海邊的沖澡蓮蓬頭）
 }
 
 {
@@ -4906,7 +4891,7 @@ function indoorOutdoorClash(have) {
   // 這條 implies 會害使用者從必進 POS 移掉球之後又被自動加回來。
   const bb = applyPin(lex, new Set(), new Set(), "basketball court").pinned;
   ok("basketball court does not imply the ball", !bb.has("basketball (object)"));
-  ok("basketball court still implies outdoors", ruleHas(bb, "outdoors")); // 2026-11-29：不出字的附帶不進池，規則照帶
+  ok("basketball court no longer implies outdoors", !bb.has("outdoors")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：籃球場室內室外都有，照 Danbooru 比例擲（29% 室外）
   const sN = settings();
   sN.girl = true;
   sN.boy = true;
@@ -5314,12 +5299,12 @@ function indoorOutdoorClash(have) {
   ok("pinned bathing can lie/recline", bathLie > 0, `lie=${bathLie}/200`);
   const pinCookStand = applyPin(lex, new Set(), new Set(), "cooking").pinned;
   let cookStand = 0;
-  for (let i = 0; i < 40; i++) {
-    // 2026-11-29：問的是規則上能不能站；踮腳 → 站著這類只管規則、不出字，要連 quiet 一起看。
-    const h = ruleTagsOf(drawOne(lex, s, pinCookStand, new Set(), mulberry32(440720 + i), 440720 + i));
+  // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：踮腳、鞠躬不再帶站著，站著約 4%，40 張的窗口可能剛好 0；規則沒變，樣本放大到 200。
+  for (let i = 0; i < 200; i++) {
+    const h = tagsOf(drawOne(lex, s, pinCookStand, new Set(), mulberry32(440720 + i), 440720 + i));
     if (h.has("standing")) cookStand += 1;
   }
-  ok("pinned cooking can stand", cookStand > 0, `stand=${cookStand}/40`);
+  ok("pinned cooking can stand", cookStand > 0, `stand=${cookStand}/200`);
   const pinClean = applyPin(lex, new Set(), new Set(), "cleaning").pinned;
   let cleanStand = 0;
   // 身體格降權後，釘打掃的站姿大約一成。seed 440760 起的 40 張剛好是 0，80 張裡看得到。
@@ -7894,8 +7879,7 @@ function indoorOutdoorClash(have) {
   pin = applyPin(lex, pin, new Set(), "onsen").pinned;
   ok("先釘室外再釘溫泉，室外留著", pin.has("outdoors") && pin.has("onsen") && !pin.has("indoors"));
   const onsenFirst = applyPin(lex, new Set(), new Set(), "onsen").pinned;
-  // 2026-11-29：溫泉 → 室內只有 2.6% 一起標，只管規則、不出字，不跟進合成池；規則上照樣帶室內。
-  ok("沒釘過室內外時，溫泉仍帶室內", onsenFirst.has("onsen") && ruleHas(onsenFirst, "indoors") && !onsenFirst.has("indoors"));
+  ok("溫泉不再綁室內外", onsenFirst.has("onsen") && !onsenFirst.has("indoors") && !onsenFirst.has("outdoors")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：溫泉 92% 室外，照比例擲
   let pinIn = applyPin(lex, new Set(), new Set(), "indoors").pinned;
   pinIn = applyPin(lex, pinIn, new Set(), "castle").pinned;
   ok("先釘室內再釘城堡，室內留著", pinIn.has("indoors") && pinIn.has("castle") && !pinIn.has("outdoors"));
@@ -9340,13 +9324,15 @@ function indoorOutdoorClash(have) {
     return needs.includes("pair") && needs.includes("male") && needs.includes("female");
   };
   for (const tag of ["low ponytail", "braided ponytail", "folded ponytail"]) {
-    ok(`${tag} implies ponytail and not braid`, implies(tag).includes("ponytail") && !implies(tag).includes("braid"));
+    // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：辮子馬尾、折疊馬尾不再帶馬尾（8%、11%），照舊不互斥（kin）；低馬尾照帶。
+    if (tag === "low ponytail") ok(`${tag} implies ponytail and not braid`, implies(tag).includes("ponytail") && !implies(tag).includes("braid"));
+    else ok(`${tag} does not imply ponytail or braid`, !implies(tag).includes("ponytail") && !implies(tag).includes("braid"));
     ok(`${tag} can sit with ponytail`, contradictions(lex, [tag, "ponytail"]).length === 0);
     ok(`${tag} clashes with twintails`, contradictions(lex, [tag, "twintails"]).length > 0);
   }
   ok("grin does not imply smile", !implies("grin").includes("smile"));
   ok("grin clashes with smile", contradictions(lex, ["grin", "smile"]).length > 0);
-  ok("tearing up implies tears and not crying", implies("tearing up").includes("tears") && !implies("tearing up").includes("crying"));
+  ok("tearing up implies neither tears nor crying", !implies("tearing up").includes("tears") && !implies("tearing up").includes("crying")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：含淚 → 眼淚 22%，照舊不互斥（kin）
   ok("tearing up clashes with crying", contradictions(lex, ["tearing up", "crying"]).length > 0);
   ok("tearing up can sit with tears", contradictions(lex, ["tearing up", "tears"]).length === 0);
   ok("turtleneck does not imply sweater", !implies("turtleneck").includes("sweater"));
@@ -9357,7 +9343,7 @@ function indoorOutdoorClash(have) {
   ok("sun hat implies hat", implies("sun hat").includes("hat"));
   ok("sun hat can sit with hat", contradictions(lex, ["sun hat", "hat"]).length === 0);
   ok("wrist cuffs do not imply handcuffs", !implies("wrist cuffs").includes("handcuffs"));
-  ok("tiptoes imply standing", implies("tiptoes").includes("standing"));
+  ok("tiptoes no longer imply standing", !implies("tiptoes").includes("standing")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：29%，同一個身體姿勢格，照舊不互斥（kin）
   ok("tiptoes can sit with standing", contradictions(lex, ["tiptoes", "standing"]).length === 0);
   ok("standing split clashes with sitting", contradictions(lex, ["standing split", "sitting"]).length > 0);
   ok("cleft of venus stays in flash and sex", JSON.stringify(lex.byTag.get("cleft of venus").heat) === JSON.stringify(["flash", "sex"]));
@@ -9406,11 +9392,8 @@ function indoorOutdoorClash(have) {
   eq("standing split and tiptoes stay off a bed", uprightOnBed, 0);
 
   const pinToe = applyPin(lex, new Set(), new Set(), "tiptoes").pinned;
-  // 2026-11-29：踮腳 → 站著只管規則、不出字（Danbooru 29%）。
-  const toeD = drawOne(lex, teaseOnly, pinToe, new Set(), mulberry32(156850), 156850);
-  const toe = ruleTagsOf(toeD);
-  ok("pinned tiptoes brings standing", toe.has("tiptoes") && toe.has("standing"));
-  ok("pinned tiptoes：站著不寫進提示詞", !tagsOf(toeD).has("standing"));
+  const toe = tagsOf(drawOne(lex, teaseOnly, pinToe, new Set(), mulberry32(156850), 156850));
+  ok("pinned tiptoes is drawn", toe.has("tiptoes")); // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：踮腳 → 站著 29%，同一個身體姿勢格，不相關
   const pinSplit = applyPin(lex, new Set(), new Set(), "standing split").pinned;
   const split = tagsOf(drawOne(lex, girl, pinSplit, new Set(), mulberry32(156860), 156860));
   ok("pinned standing split stays in sex", split.has("standing split"));

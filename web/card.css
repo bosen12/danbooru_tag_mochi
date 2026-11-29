@@ -319,18 +319,6 @@ html:not([lang="en"]) .card-name[data-wrap] {
   color: var(--color-stock-muted);
 }
 
-/* 只管規則、不寫進提示詞的附帶（合成池）：牌面淡一點，「不出字」用虛線框，跟寫得出去的附帶分得開。 */
-.card.is-quiet .card-spine,
-.card.is-quiet .card-art > :not(.card-flag) {
-  opacity: 0.55;
-  filter: saturate(0.4);
-}
-
-.card.is-quiet .card-flag[data-kind="src"] {
-  border-style: dashed;
-  color: var(--color-stock-ink);
-}
-
 .card[data-state="pinned"] {
   box-shadow: 0 0 0 2px var(--color-pool), var(--shadow-card);
 }

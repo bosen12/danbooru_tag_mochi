@@ -661,9 +661,13 @@ IMPLIES = {
     "sitting on lap": ["sitting"],
     "jack-o' challenge": ["all fours"],
     "standing on one leg": ["standing"],
+    # Danbooru 上鎖頸體位 89% 同時標折疊體位，站著只有 5%（2026-11-29 專案主）。
+    "full nelson": ["folded"],
 }
 
 # Sex act → canonical body pose. Not the same mutex: doggystyle + all fours is valid.
+# 2026-11-29：這裡的姿勢有幾個照 Danbooru 共現改了（騎乘位類改帶跨坐、鎖頸體位不帶站著），
+# 改在 scripts/implies_review.json（apply_implies_review），這張表照舊留著當原料。
 SEX_POSE_BODY = {
     "doggystyle": "all fours",
     "standing doggystyle": "standing",
@@ -6368,11 +6372,13 @@ def apply_implies_review(unique: list[dict]) -> None:
 
     量法：有 A 的圖裡也標了 B 的比例（1174 萬張圖，scripts/related_from_dataset.py 那份資料集）。
     ≥ 95% 的是 Danbooru 自己的 implication，沒審；審的是 < 50% 的那些：
-    - wrong：意思錯（多半是後綴規則：分離領 → 項圈、匕首 → 劍、溫泉 → 室內）。這條附帶拿掉；
-      instead 有寫的換成意思對的父項。
-    - quiet：意思對，但 Danbooru 上很少一起標（口交 → 性交 20%、騎乘位 → 坐著 4%）。
-      附帶照留（互斥、佔格、室內外照算），寫進 quiet 欄，引擎抽完不寫進提示詞（engine.js quietTags）。
-    - keep：照舊。
+    - wrong：意思錯（多半是後綴規則：分離領 → 項圈、匕首 → 劍）。這條附帶拿掉；
+      instead 有寫的換成意思對的父項（匕首 → 刀、騎乘位 → 跨坐）。
+    - free：室內室外都行的場地（溫泉、城堡、教堂）。拿掉室內外附帶，寫進 outShare，引擎照比例擲。
+    - drop：不相關。Danbooru 上很少一起標（口交 → 性交、側馬尾 → 馬尾）。
+      這條附帶拿掉，B 變成普通的牌，要就自己釘（專案主：不帶進池、抽牌不附帶、自己釘就是普通牌）。
+    - keep：照舊。包括很少一起標、但 A 本身就是 B、引擎規則也看那個字的（車內 → 室內）。
+    拿掉的邊都記成 kin（照舊不互斥）；occupy 寫成 blocks（保留格，只擋引擎隨機補）。
     每一筆都要對得上現在的附帶：詞庫改過、那條附帶已經不在，就停下來重審，不要默默略過。"""
     if not IMPLIES_REVIEW.exists():
         return
@@ -6389,22 +6395,34 @@ def apply_implies_review(unique: list[dict]) -> None:
         if not item or b not in (item.get(field) or []):
             stale.append(f"{a} -> {b}（{label}）")
             continue
-        if label == "wrong":
+        if label in ("wrong", "drop", "free"):
             item[field] = [x for x in item[field] if x != b]
-            # instead：意思對的父項。insteadQuiet 是共現 < 50% 的那幾個（溫泉 → 室外 30%）：接上、但不出字。
-            hush = set(r.get("insteadQuiet") or [])
+            # free：室內室外都行的場地（溫泉、城堡、教堂）。不綁室內外，沒人指定時照 Danbooru 比例擲：
+            # outShare＝有標室內外的圖裡標室外的比例（engine.js 讀 item.outShare）。
+            if label == "free" and r.get("outShare") is not None:
+                item["outShare"] = r["outShare"]
+            # kin：拿掉附帶，但兩張照舊不互斥（engine.js parentChild），使用者兩張都釘不會互相擠掉。
+            # - drop 一律給：不相關，但講的是同一個東西（側馬尾是一種馬尾、淡紅暈是一種臉紅）。
+            # - wrong 預設不給：意思錯就是兩個不同的東西（及膝襪和過膝長襪、毛衣和毛衣背心、手套和沒戴手套），
+            #   同一格就照一般互斥 —— 以前不互斥只是因為錯的附帶把它們綁成父子。
+            #   例外標 coexist：不是同一種東西、但畫面上可以同時有（泳池和滑水道、手銬和荷葉邊袖口）。
+            if label == "drop" or r.get("coexist"):
+                kin = item.setdefault("kin", [])
+                if b not in kin:
+                    kin.append(b)
+            # instead：意思對的父項（匕首 → 刀、騎乘位 → 跨坐）。
             for x in r.get("instead") or []:
                 if x not in by:
                     stale.append(f"{a} instead {x} 不在詞庫")
-                    continue
-                if x != a and x not in item.get("implies", []):
+                elif x != a and x not in item.get("implies", []):
                     item.setdefault("implies", []).append(x)
-                if x in hush and x not in item.get("quiet", []):
-                    item.setdefault("quiet", []).append(x)
-        elif label == "quiet":
-            q = item.setdefault("quiet", [])
-            if b not in q:
-                q.append(b)
+            # occupy：拿掉之後這張牌自己「保留」那一格（blocks 欄，engine.js blocksOf）：引擎不再隨機補那一格，
+            # 但不是互斥 —— 使用者自己釘的同格牌照常並存、照常寫（鎖頸體位＋自己釘的站著）。
+            # 不放進 mutexExtra：那會讓合成池把站著和鎖頸體位當成互斥，釘一張擠掉另一張。
+            for g in r.get("occupy") or []:
+                bl = item.setdefault("blocks", [])
+                if g != item.get("mutex") and g not in bl:
+                    bl.append(g)
         else:
             stale.append(f"{a} -> {b} 的 label 不認得：{label}")
     if stale:

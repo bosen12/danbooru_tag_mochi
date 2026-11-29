@@ -471,8 +471,7 @@ function trialOf(d, i, seed) {
     era: d.era,
     heat: d.heat,
     mine: bed.pins.filter((t) => inPos.has(t)),
-    // 只管規則、不出字的附帶（d.quiet）有算進這張，不是沒收到。
-    missing: bed.pins.filter((t) => !inPos.has(t) && !(d.quiet || []).includes(t)),
+    missing: bed.pins.filter((t) => !inPos.has(t)),
     extra,
     eraClash: d.eraClash || [],
   };

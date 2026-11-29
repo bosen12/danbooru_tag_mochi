@@ -323,7 +323,7 @@ const REASON_ZH = {
   mutex: "互斥", extra_mutex: "互斥", user_ban: "你封鎖的", heat_mismatch: "尺度不合", rating_mismatch: "分級擋掉",
   era_mismatch: "時代不合", cast_mismatch: "人數不合", pose_activity_conflict: "姿勢跟動作衝突", scene_activity_conflict: "場地跟動作衝突",
   sport_place_mismatch: "運動跟場地不合", clothing_layer: "衣服層次不對", underwear_hidden: "內衣被蓋住", missing_dependency: "缺前提",
-  reconcile: "收尾整理", repair_remove: "修補拿掉", replaced: "被換掉", quiet: "只管規則、不出字",
+  reconcile: "收尾整理", repair_remove: "修補拿掉", replaced: "被換掉",
 };
 const STAGES = [
   ["pin", "你放的牌先進場", "池子裡的牌一定在，連它附帶的一起。"],
