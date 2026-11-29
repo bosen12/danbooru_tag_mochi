@@ -1742,6 +1742,94 @@ IMPLIES.update({
     "talking on phone": ["talking"],
 })
 
+# 「穿著那件衣物的動作」帶那件衣物（2026-11-29 專案主＋GPT Sol 審：補 Danbooru 幾乎必同標、卻沒寫的附帶，只補會抽壞的）。
+# 掀裙子沒帶裙子，抽牌會在下身那格另抽長褲、短褲（實測 200 次裡 44 次）；拉下褲襪會另抽過膝襪、撥開泳裝會另抽比基尼。
+# 帶了那件衣物，同格就是它，寫出來的字也講得通。Danbooru 上這些都是 ≥ 88% 同標（掀裙子 → 裙子 100%）。
+# 不收「沒穿著／拿著」的（未穿戴的裙子、拿著鞋子、綁在腰間、衣服底下穿泳裝）：那一格另外穿別的是合理的。
+# 不收掀襯衫、拉襯衫（Danbooru 只五成標襯衫，什麼上衣都叫這個）。
+WORN_STATE_IMPLIES = {
+    "skirt lift": ["skirt"], "skirt pull": ["skirt"], "skirt tug": ["skirt"], "skirt flip": ["skirt"],
+    "skirt hold": ["skirt"], "skirt around one leg": ["skirt"], "skirt caught on object": ["skirt"],
+    "shorts pull": ["shorts"], "shorts around one leg": ["shorts"], "pants pull": ["pants"],
+    "buruma aside": ["buruma"], "buruma pull": ["buruma"],
+    "pantyhose pull": ["pantyhose"], "thighhighs pull": ["thighhighs"],
+    "bra pull": ["bra"], "bra peek": ["bra"], "sports bra lift": ["sports bra"],
+    "panty pull": ["panties"], "hand in panties": ["panties"], "hand in own panties": ["panties"],
+    "hand in another's panties": ["panties"], "penis in panties": ["panties"], "dildo under panties": ["panties"],
+    "male underwear pull": ["male underwear"],
+    "sweater lift": ["sweater"], "sweater pull": ["sweater"], "hoodie lift": ["hoodie"], "crop top overhang": ["crop top"],
+    "dress lift": ["dress"], "dress tug": ["dress"], "dress pull": ["dress"],
+    "leotard aside": ["leotard"], "leotard peek": ["leotard"],
+    "swimsuit aside": ["swimsuit"], "adjusting swimsuit": ["swimsuit"], "one-piece swimsuit pull": ["one-piece swimsuit"],
+    "bikini top lift": ["bikini"], "untied bikini top": ["bikini"], "untied bikini bottom": ["bikini"],
+    "bikini bottom pull": ["bikini"], "bikini bottom aside": ["bikini"], "bikini tug": ["bikini"],
+    "hand in bikini": ["bikini"], "bikini around one leg": ["bikini"],
+    "jacket pull": ["jacket"], "jacket lift": ["jacket"], "coat partially removed": ["coat"],
+    "hat bow": ["hat"], "hat ribbon": ["hat"], "hat over one eye": ["hat"], "hat over eyes": ["hat"],
+    "hat tip": ["hat"], "hat belt": ["hat"], "hat bell": ["hat"], "hat tassel": ["hat"],
+    "mask pull": ["mask"], "mask lift": ["mask"],
+    "thighhighs under boots": ["boots"], "socks over pantyhose": ["socks"],
+    "adjusting gloves": ["gloves"], "monocle chain": ["monocle"], "potara earrings": ["earrings"],
+    # 名字就寫了長髮：沒帶時抽牌會另抽中長髮、短髮（實測 300 次裡 68 次寫成中長髮）。
+    "low-braided long hair": ["long hair"],
+}
+for _tag, _parents in WORN_STATE_IMPLIES.items():
+    _im = IMPLIES.setdefault(_tag, [])
+    for _p in _parents:
+        if _p not in _im:
+            _im.append(_p)
+
+# 保留格（blocks）：不帶字、但這張牌自己保留那一格，引擎不再隨機補（同 implies_review 的 occupy）。
+# 無袖的上衣、洋裝：Danbooru 100% 同標「無袖」，但兩成同時有長袖（外套、分離袖疊穿），
+# 所以不帶「無袖」（會跟使用者自己釘的長袖互斥），只擋抽牌另外抽一個袖長（實測無袖襯衫 200 次裡 7 次配到長袖）。
+# 無袖外套、大衣不收：底下的上衣本來就可以是長袖。
+BLOCKS = {
+    "sleeveless shirt": ["sleeve_len"], "sleeveless dress": ["sleeve_len"], "sleeveless sweater": ["sleeve_len"],
+    "sleeveless kimono": ["sleeve_len"], "sleeveless hoodie": ["sleeve_len"], "sleeveless turtleneck leotard": ["sleeve_len"],
+}
+# 兜帽戴上不收：帶「兜帽」會把年代收窄成只有中世紀（那張兜帽標中世紀），連帽衫的兜帽就抽不到；
+# 保留頭上那格又會擋掉兜帽本身（保留格不讓親戚過）和面具、髮飾。真的打架的只有另抽帽子（200 次裡 7 次），先不動。
+
+# 親戚（kin）：「它是一種 X」，但詞庫沒寫成父子。兩張照舊不互斥、自己釘的都留著，不帶字、不改它們怎麼抽。
+# 上面那些動作牌帶了 X 之後才需要：先釘貝雷帽、再釘帽上緞帶（帶帽子），貝雷帽會被帽子擠掉；比基尼、泳裝也是。
+# 從 Danbooru 算：同一格的牌裡，有 ≥ 85% 的圖也標了 X（≥ 500 張圖）。袴不算裙子（七成），不收。
+KIN_EXTRA = {
+    "bikini": ["sailor swimsuit (idolmaster)", "tankini"],
+    "boots": ["knee boots", "single boot", "single knee boot", "thigh boots"],
+    "bra": ["training bra"],
+    "coat": ["fur coat", "overcoat"],
+    "dress": ["china dress", "gown", "hasu no sora school uniform", "nami junior high school uniform"],
+    "gloves": ["biting glove", "glove biting", "single elbow glove", "single fingerless glove"],
+    "hat": ["beret", "cabbie hat", "female service cap", "fur-trimmed headwear", "hat pin", "newsboy cap",
+        "nightcap", "polka dot headwear", "print headwear", "qingdai guanmao", "ribbon-trimmed headwear",
+        "shako cap", "striped headwear", "two-sided headwear", "two-tone headwear", "vertical-striped headwear",
+        "wide brim"],
+    "hoodie": ["hooded vest"],
+    "jacket": ["blazer", "sukajan"],
+    "leotard": ["playboy bunny", "translucent bunnysuit"],
+    "long hair": ["absurdly long hair", "very long hair"],
+    # 低綁長辮是一種低綁長髮（Danbooru 100%），兩張同一個髮型格，自己一起釘不該互擠。
+    "low-tied long hair": ["low-braided long hair"],
+    "male underwear": ["black male underwear", "boxers", "briefs", "jockstrap", "white male underwear"],
+    "one-piece swimsuit": ["backless swimsuit", "impossible swimsuit", "multicolored swimsuit", "serasuku",
+        "side-tie swimsuit", "taut swimsuit", "trinity general school swimsuit", "two-tone swimsuit"],
+    "panties": ["crotch seam", "panties around one leg", "panties aside"],
+    "pants": ["sweatpants"],
+    "pantyhose": ["pantyhose under shorts", "socks over pantyhose"],
+    "shorts": ["cutoffs", "shorts under skirt"],
+    "swimsuit": ["american flag bikini", "aqua bikini", "bikini", "black bikini", "blue bikini", "bow bikini",
+        "brown bikini", "camouflage bikini", "cow print bikini", "cross-laced bikini", "eyepatch bikini",
+        "floral print bikini", "frilled bikini", "fur-trimmed bikini", "german flag bikini", "gold bikini",
+        "green bikini", "grey bikini", "highleg bikini", "layered bikini", "lowleg bikini", "maid bikini",
+        "micro bikini", "mismatched bikini", "multi-strapped bikini bottom", "multicolored bikini", "o-ring bikini",
+        "off-shoulder bikini", "orange bikini", "pink bikini", "plaid bikini", "polka dot bikini", "print bikini",
+        "purple bikini", "red bikini", "ruffle bikini", "sailor bikini", "sailor swimsuit (idolmaster)",
+        "santa bikini", "serasuku", "shell bikini", "strapless bikini", "string bikini", "striped bikini", "tankini",
+        "thong bikini", "torn bikini", "two-tone bikini", "vertical-striped bikini", "white bikini", "yellow bikini"],
+    "thighhighs": ["animal ear legwear", "black garter straps", "cat ear legwear", "fur-trimmed legwear",
+        "garter belt", "garter straps", "white garter belt", "white garter straps"],
+}
+
 def norm(item: dict) -> dict | None:
     tag = str(item.get("tag") or "").strip().lower().replace("_", " ")
     if not tag or (tag in BANNED and not item.get("listed_block")):
@@ -6453,6 +6541,27 @@ def apply_implies_review(unique: list[dict]) -> None:
                     bl.append(g)
 
 
+def apply_blocks(unique: list[dict]) -> None:
+    """BLOCKS 寫進 blocks 欄（保留格），KIN_EXTRA 寫進 kin 欄（親戚）。牌或格名對不上就停：默默略過等於沒修。"""
+    by = {t["tag"]: t for t in unique}
+    groups = {t.get("mutex") for t in unique} | {g for t in unique for g in (t.get("mutexExtra") or [])}
+    bad = [f"{tag} -> {g}" for tag, gs in BLOCKS.items() for g in gs if tag not in by or g not in groups]
+    bad += [f"{c} ~ {p}（kin）" for p, cs in KIN_EXTRA.items() for c in cs if p not in by or c not in by]
+    if bad:
+        raise SystemExit("BLOCKS／KIN_EXTRA 對不上現在的詞庫：\n  " + "\n  ".join(bad))
+    for parent, children in KIN_EXTRA.items():
+        for child in children:
+            kin = by[child].setdefault("kin", [])
+            if parent not in kin:
+                kin.append(parent)
+    for tag, gs in BLOCKS.items():
+        item = by[tag]
+        bl = item.setdefault("blocks", [])
+        for g in gs:
+            if g != item.get("mutex") and g not in bl:
+                bl.append(g)
+
+
 def add_alt_names(unique: list[dict]) -> list[dict]:
     """同一個概念的另一個名字（scripts/alt_names.json）：照原卡複製一份、只換字，擺在原卡後面。
 
@@ -7193,6 +7302,7 @@ def main() -> None:
 
     unique = add_alt_names(unique)
     apply_implies_review(unique)
+    apply_blocks(unique)
 
     by_sec: dict[str, int] = {}
     for t in unique:

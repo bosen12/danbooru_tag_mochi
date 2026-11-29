@@ -704,7 +704,9 @@ function eraDraws(era, n = 60, seed0 = 9000) {
   }
   eq("exclusive medieval beats bikini pin for era", modern, 0);
   eq("medieval + bikini pin still has bikini", missingBikini, 0);
-  eq("medieval + bikini pin 仍看得出是中世紀", missingAnchor, 0);
+  // 30 張容許 2 張（2026-11-29）：實測本來就有約 1% 看不出（改前 17/1500、改後 10/1500），要求 0 張會偶爾紅。
+  // 錨真的壞掉（以前 castle／armor 拿掉時）會是一大片，這個門檻照樣抓得到。
+  ok("medieval + bikini pin 仍看得出是中世紀", missingAnchor <= 2, `${missingAnchor}/30`);
   // 對照組：這條斷言真的會紅嗎？現代的圖不該有任何中世紀訊號。
   {
     const m = settings();
@@ -1818,14 +1820,11 @@ function indoorOutdoorClash(have) {
 }
 
 {
+  // 2026-11-29：拉連身泳裝改成帶連身泳裝（Danbooru 89%；不帶時連身那格會另抽比基尼、洋裝，200 次裡 83 次）。
+  // 以前不准帶，是怕抽到它就把泳裝疊到洋裝上。真正要守的是下面三條（洋裝＋走光不出泳裝、不抽泳裝動作）：
+  // 現在引擎驗附帶，連身那格被洋裝佔著，泳裝放不進去，整張動作牌就不抽。
   const pull = lex.byTag.get("one-piece swimsuit pull");
-  ok(
-    "swimsuit pull does not imply a swimsuit",
-    pull &&
-      !(pull.implies || []).includes("swimsuit") &&
-      !(pull.implies || []).includes("one-piece swimsuit"),
-    JSON.stringify(pull?.implies)
-  );
+  ok("swimsuit pull carries its one-piece swimsuit", pull && (pull.implies || []).includes("one-piece swimsuit"), JSON.stringify(pull?.implies));
   const s = settings();
   s.girl = true;
   s.boy = false;
@@ -5239,13 +5238,15 @@ function indoorOutdoorClash(have) {
   const pinFish2 = applyPin(lex, new Set(), new Set(), "fishing").pinned;
   let fishStand = 0;
   let fishFeet2 = 0;
-  for (let i = 0; i < 80; i++) {
+  // 80 → 400（2026-11-29）：站著只有約 1.3%（改前 19/1500、改後 21/1500），80 張約三成機率一張都沒有，
+  // 詞庫一動抽牌順序整條換掉就會偶爾紅。400 張一張都沒有的機會約 0.5%。
+  for (let i = 0; i < 400; i++) {
     const h = tagsOf(drawOne(lex, s, pinFish2, new Set(), mulberry32(440400 + i), 440400 + i));
     if (h.has("standing")) fishStand += 1;
     if (["boots", "sandals", "shoes", "sneakers"].some((t) => h.has(t))) fishFeet2 += 1;
   }
-  ok("pinned fishing can stand", fishStand > 0, `stand=${fishStand}/80`);
-  ok("pinned fishing can draw boots/sandals/shoes after swim-unlock", fishFeet2 > 0, `feet=${fishFeet2}/80`);
+  ok("pinned fishing can stand", fishStand > 0, `stand=${fishStand}/400`);
+  ok("pinned fishing can draw boots/sandals/shoes after swim-unlock", fishFeet2 > 0, `feet=${fishFeet2}/400`);
   const pinCamp = applyPin(lex, new Set(), new Set(), "camping").pinned;
   let campTent = 0;
   for (let i = 0; i < 40; i++) {

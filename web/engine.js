@@ -3119,7 +3119,11 @@ function yieldsToPinnedKin(lex, root, dep, pins) {
   // 同一條附帶鏈帶進來的牌不算「使用者釘的」：高跟靴帶的靴子不該讓高跟鞋讓路（兩個都成立）。
   const chain = implyChain(lex, root);
   for (const sib of mutexSiblings(lex, dep)) {
-    if (sib !== root && !chain.includes(sib) && pins.has(sib) && pinCompatible(lex, root, sib)) return true;
+    if (sib === root || chain.includes(sib) || !pins.has(sib)) continue;
+    if (pinCompatible(lex, root, sib)) return true;
+    // 那一格已經釘了這張附帶更細的款式（隔代）：毛球毛帽 → 毛帽 → 帽子，再釘帽上緞帶（帶帽子），帽子讓路、
+    // 毛球毛帽留著。跟「同一格的孫字不釘」同一個道理（2026-11-29：動作牌補了附帶衣物之後才踩到）。
+    if (implyChain(lex, sib).includes(dep)) return true;
   }
   return false;
 }
@@ -5552,6 +5556,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
 
   const forcePin = (tag, parent, root) => {
     if (!tag || used.has(tag)) return;
+    // 附帶一路帶下去也不能帶出永遠不抽的字（GPT Sol：開頭只清釘選本身，附帶鏈會從合法的牌把它帶回來）。
+    if (NEVER_DRAW.has(tag)) return;
     if (userBanned.has(tag) && !pinned.has(tag)) return;
     const origin = root || tag;
     const item = lex.byTag.get(tag);

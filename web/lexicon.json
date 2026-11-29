@@ -6785,7 +6785,10 @@
       ],
       "group": "hair_len",
       "sub": "hair_len",
-      "zh": "非常長的頭髮"
+      "zh": "非常長的頭髮",
+      "kin": [
+        "long hair"
+      ]
     },
     {
       "tag": "absurdly long hair",
@@ -6805,7 +6808,10 @@
       ],
       "group": "hair_len",
       "sub": "hair_len",
-      "zh": "超長髮"
+      "zh": "超長髮",
+      "kin": [
+        "long hair"
+      ]
     },
     {
       "tag": "bob cut",
@@ -11597,10 +11603,15 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "skirt"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval",
+        "ancient_china"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -11654,10 +11665,13 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "dress"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -11848,10 +11862,13 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "pants"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -11924,7 +11941,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "panties"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -11943,7 +11962,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bra"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -12096,7 +12117,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "panties"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -14050,7 +14073,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "兔女郎"
+      "zh": "兔女郎",
+      "kin": [
+        "leotard"
+      ]
     },
     {
       "tag": "leotard",
@@ -14615,7 +14641,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "比基尼"
+      "zh": "比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "micro bikini",
@@ -14637,7 +14666,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "微型比基尼"
+      "zh": "微型比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "string bikini",
@@ -14659,7 +14691,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "細繩比基尼"
+      "zh": "細繩比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "slingshot swimsuit",
@@ -14924,7 +14959,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "內褲撥開"
+      "zh": "內褲撥開",
+      "kin": [
+        "panties"
+      ]
     },
     {
       "tag": "underwear only",
@@ -14963,7 +15001,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "平口內褲"
+      "zh": "平口內褲",
+      "kin": [
+        "male underwear"
+      ]
     },
     {
       "tag": "briefs",
@@ -14983,7 +15024,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "三角褲"
+      "zh": "三角褲",
+      "kin": [
+        "male underwear"
+      ]
     },
     {
       "tag": "fundoshi",
@@ -15282,7 +15326,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "吊襪帶"
+      "zh": "吊襪帶",
+      "kin": [
+        "thighhighs"
+      ]
     },
     {
       "tag": "kneehighs",
@@ -18236,7 +18283,10 @@
       "group": "onepiece",
       "sub": "era_cn",
       "zh": "旗袍",
-      "altOf": "qipao"
+      "altOf": "qipao",
+      "kin": [
+        "dress"
+      ]
     },
     {
       "tag": "wide sleeves",
@@ -18895,7 +18945,10 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "長禮服"
+      "zh": "長禮服",
+      "kin": [
+        "dress"
+      ]
     },
     {
       "tag": "top hat",
@@ -22669,10 +22722,12 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "sweater"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -22711,7 +22766,9 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "dress"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -23100,7 +23157,9 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "one-piece swimsuit"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -23306,7 +23365,9 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "swimsuit"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -23580,7 +23641,9 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "sweater"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -23982,7 +24045,10 @@
       ],
       "group": "top",
       "sub": "top_shirt",
-      "zh": "無袖襯衫"
+      "zh": "無袖襯衫",
+      "blocks": [
+        "sleeve_len"
+      ]
     },
     {
       "tag": "black shorts",
@@ -24298,7 +24364,10 @@
       "needs": [
         "female"
       ],
-      "zh": "藍比基尼"
+      "zh": "藍比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "purple dress",
@@ -24660,7 +24729,10 @@
       "needs": [
         "female"
       ],
-      "zh": "粉比基尼"
+      "zh": "粉比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "military uniform",
@@ -24738,7 +24810,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "sports bra"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -24955,7 +25029,10 @@
       "needs": [
         "female"
       ],
-      "zh": "無袖洋裝"
+      "zh": "無袖洋裝",
+      "blocks": [
+        "sleeve_len"
+      ]
     },
     {
       "tag": "bath yukata",
@@ -25445,7 +25522,9 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bikini"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -25642,7 +25721,9 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "leotard"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -30527,7 +30608,10 @@
       ],
       "group": "outer",
       "sub": "outer",
-      "zh": "西裝外套"
+      "zh": "西裝外套",
+      "kin": [
+        "jacket"
+      ]
     },
     {
       "tag": "sportswear",
@@ -34058,7 +34142,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "過膝靴"
+      "zh": "過膝靴",
+      "kin": [
+        "boots"
+      ]
     },
     {
       "tag": "sunglasses",
@@ -34265,7 +34352,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "吊襪吊帶"
+      "zh": "吊襪吊帶",
+      "kin": [
+        "thighhighs"
+      ]
     },
     {
       "tag": "backpack",
@@ -34305,7 +34395,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "貝雷帽"
+      "zh": "貝雷帽",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "tiara",
@@ -34618,7 +34711,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "內褲掛一腿"
+      "zh": "內褲掛一腿",
+      "kin": [
+        "panties"
+      ]
     },
     {
       "tag": "mary janes",
@@ -34658,7 +34754,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "及膝靴"
+      "zh": "及膝靴",
+      "kin": [
+        "boots"
+      ]
     },
     {
       "tag": "plaid skirt",
@@ -39616,7 +39715,10 @@
       "needs": [
         "female"
       ],
-      "zh": "O環比基尼"
+      "zh": "O環比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "reverse bunnysuit",
@@ -41811,7 +41913,10 @@
       ],
       "group": "outer",
       "sub": "outer",
-      "zh": "毛皮大衣"
+      "zh": "毛皮大衣",
+      "kin": [
+        "coat"
+      ]
     },
     {
       "tag": "white thighhighs",
@@ -44263,7 +44368,10 @@
       ],
       "group": "bottom",
       "sub": "bot_pants",
-      "zh": "運動褲"
+      "zh": "運動褲",
+      "kin": [
+        "pants"
+      ]
     },
     {
       "tag": "leggings",
@@ -50858,7 +50966,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "gloves"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -59714,7 +59824,8 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "bow"
+        "bow",
+        "hat"
       ],
       "layer": "accessory",
       "era": [
@@ -59736,7 +59847,8 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "ribbon"
+        "ribbon",
+        "hat"
       ],
       "layer": "accessory",
       "era": [
@@ -61525,7 +61637,10 @@
       ],
       "group": "bottom",
       "sub": "bot_skirt",
-      "zh": "裙裡短褲"
+      "zh": "裙裡短褲",
+      "kin": [
+        "shorts"
+      ]
     },
     {
       "tag": "bubble skirt",
@@ -61763,7 +61878,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "內搭褲襪"
+      "zh": "內搭褲襪",
+      "kin": [
+        "pantyhose"
+      ]
     },
     {
       "tag": "no legwear",
@@ -62094,7 +62212,10 @@
       ],
       "group": "era",
       "sub": "era_jp",
-      "zh": "無袖和服"
+      "zh": "無袖和服",
+      "blocks": [
+        "sleeve_len"
+      ]
     },
     {
       "tag": "armored dress",
@@ -62361,7 +62482,10 @@
       ],
       "group": "top",
       "sub": "top_knit",
-      "zh": "無袖毛衣"
+      "zh": "無袖毛衣",
+      "blocks": [
+        "sleeve_len"
+      ]
     },
     {
       "tag": "transparent background",
@@ -73881,7 +74005,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bikini"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -88448,7 +88574,8 @@
       "mutex": "hair_style",
       "bind": [],
       "implies": [
-        "braid"
+        "braid",
+        "long hair"
       ],
       "layer": "normal",
       "era": [
@@ -88456,7 +88583,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "低位長辮"
+      "zh": "低位長辮",
+      "kin": [
+        "low-tied long hair"
+      ]
     },
     {
       "tag": "single side bun",
@@ -90674,7 +90804,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "swimsuit"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -91421,10 +91553,12 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bra"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "tease",
       "sub": "pose_situ",
@@ -91501,10 +91635,12 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "crop top"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "tease",
       "sub": "pose_situ",
@@ -91619,10 +91755,12 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bikini"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -91638,10 +91776,12 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bikini"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -91657,10 +91797,12 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bikini"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -91676,10 +91818,12 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bikini"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -91695,10 +91839,15 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "skirt"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval",
+        "ancient_china"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -91714,10 +91863,12 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "shorts"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -91733,10 +91884,12 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "pantyhose"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -95055,7 +95208,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "panties"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -99790,7 +99945,8 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "thighhighs"
+        "thighhighs",
+        "boots"
       ],
       "layer": "garment",
       "era": [
@@ -99980,7 +100136,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "黑比基尼"
+      "zh": "黑比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "white bikini",
@@ -100002,7 +100161,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "白比基尼"
+      "zh": "白比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "red bikini",
@@ -100024,7 +100186,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "紅比基尼"
+      "zh": "紅比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "frilled bikini",
@@ -100046,7 +100211,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "荷葉邊比基尼"
+      "zh": "荷葉邊比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "striped bikini",
@@ -100068,7 +100236,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "條紋比基尼"
+      "zh": "條紋比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "purple bikini",
@@ -100090,7 +100261,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "紫比基尼"
+      "zh": "紫比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "blue leotard",
@@ -100552,7 +100726,10 @@
       ],
       "group": "top",
       "sub": "top_shirt",
-      "zh": "無袖連帽衫"
+      "zh": "無袖連帽衫",
+      "blocks": [
+        "sleeve_len"
+      ]
     },
     {
       "tag": "white camisole",
@@ -100904,7 +101081,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "白男性內褲"
+      "zh": "白男性內褲",
+      "kin": [
+        "male underwear"
+      ]
     },
     {
       "tag": "black male underwear",
@@ -100924,7 +101104,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "黑男性內褲"
+      "zh": "黑男性內褲",
+      "kin": [
+        "male underwear"
+      ]
     },
     {
       "tag": "micro panties",
@@ -135747,7 +135930,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "報童帽"
+      "zh": "報童帽",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "cabbie hat",
@@ -135768,7 +135954,10 @@
       "group": "acc",
       "sub": "acc_head",
       "zh": "報童帽",
-      "altOf": "newsboy cap"
+      "altOf": "newsboy cap",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "food-themed hair ornament",
@@ -138394,7 +138583,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "毛皮滾邊頭飾／頭戴物"
+      "zh": "毛皮滾邊頭飾／頭戴物",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "yellow hat",
@@ -138698,7 +138890,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "單邊長手套"
+      "zh": "單邊長手套",
+      "kin": [
+        "gloves"
+      ]
     },
     {
       "tag": "quiver",
@@ -140814,7 +141009,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "睡帽"
+      "zh": "睡帽",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "sphere earrings",
@@ -141122,7 +141320,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "清代官帽"
+      "zh": "清代官帽",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "pink scrunchie",
@@ -142023,7 +142224,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "軍用高筒帽(shako)"
+      "zh": "軍用高筒帽(shako)",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "grey-framed eyewear",
@@ -143117,7 +143321,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "黑色吊襪帶"
+      "zh": "黑色吊襪帶",
+      "kin": [
+        "thighhighs"
+      ]
     },
     {
       "tag": "plaid hat",
@@ -143454,7 +143661,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "單邊無指手套"
+      "zh": "單邊無指手套",
+      "kin": [
+        "gloves"
+      ]
     },
     {
       "tag": "sweatband",
@@ -145065,7 +145275,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "條紋頭飾／頭戴物"
+      "zh": "條紋頭飾／頭戴物",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "skull mask",
@@ -145789,7 +146002,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "白色吊襪帶"
+      "zh": "白色吊襪帶",
+      "kin": [
+        "thighhighs"
+      ]
     },
     {
       "tag": "two-tone headwear",
@@ -145809,7 +146025,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "雙色頭飾／頭戴物"
+      "zh": "雙色頭飾／頭戴物",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "orange sailor collar",
@@ -146925,7 +147144,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "印花頭飾"
+      "zh": "印花頭飾",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "two-tone hairband",
@@ -147184,7 +147406,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "圓點頭飾／頭戴物"
+      "zh": "圓點頭飾／頭戴物",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "scarf over mouth",
@@ -148794,7 +149019,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "緞帶滾邊頭飾／頭戴物"
+      "zh": "緞帶滾邊頭飾／頭戴物",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "yellow-tinted eyewear",
@@ -148983,7 +149211,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "白色吊襪帶腰帶"
+      "zh": "白色吊襪帶腰帶",
+      "kin": [
+        "thighhighs"
+      ]
     },
     {
       "tag": "ear protection",
@@ -149859,7 +150090,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "咬手套"
+      "zh": "咬手套",
+      "kin": [
+        "gloves"
+      ]
     },
     {
       "tag": "glove biting",
@@ -149880,7 +150114,10 @@
       "group": "acc",
       "sub": "acc_hand",
       "zh": "咬手套",
-      "altOf": "biting glove"
+      "altOf": "biting glove",
+      "kin": [
+        "gloves"
+      ]
     },
     {
       "tag": "rabbit hat",
@@ -150315,7 +150552,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "女性制服帽"
+      "zh": "女性制服帽",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "cat bag",
@@ -150554,7 +150794,10 @@
       ],
       "group": "bottom",
       "sub": "bot_pants",
-      "zh": "割邊牛仔短褲"
+      "zh": "割邊牛仔短褲",
+      "kin": [
+        "shorts"
+      ]
     },
     {
       "tag": "showgirl skirt",
@@ -154847,10 +155090,12 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "shorts"
+      ],
       "layer": "garment",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "fabric",
       "sub": "fab_detail",
@@ -155390,7 +155635,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "單邊單隻靴子"
+      "zh": "單邊單隻靴子",
+      "kin": [
+        "boots"
+      ]
     },
     {
       "tag": "cross-laced shoes",
@@ -156322,7 +156570,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "毛皮滾邊腿部穿著"
+      "zh": "毛皮滾邊腿部穿著",
+      "kin": [
+        "thighhighs"
+      ]
     },
     {
       "tag": "multicolored thighhighs",
@@ -156582,7 +156833,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "動物耳造型襪"
+      "zh": "動物耳造型襪",
+      "kin": [
+        "thighhighs"
+      ]
     },
     {
       "tag": "two-tone legwear",
@@ -156749,7 +157003,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "貓耳襪"
+      "zh": "貓耳襪",
+      "kin": [
+        "thighhighs"
+      ]
     },
     {
       "tag": "yellow pantyhose",
@@ -157076,7 +157333,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "印花比基尼"
+      "zh": "印花比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "tracen school uniform",
@@ -157120,7 +157380,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "黃色比基尼"
+      "zh": "黃色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "highleg bikini",
@@ -157142,7 +157405,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "高叉比基尼"
+      "zh": "高叉比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "green bikini",
@@ -157164,7 +157430,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "綠色比基尼"
+      "zh": "綠色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "kita high school uniform",
@@ -157382,7 +157651,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "多綁帶比基尼下身"
+      "zh": "多綁帶比基尼下身",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "sailor senshi uniform",
@@ -157490,7 +157762,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "乳牛紋比基尼"
+      "zh": "乳牛紋比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "old school swimsuit",
@@ -157536,7 +157811,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "丁字褲比基尼"
+      "zh": "丁字褲比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "purple leotard",
@@ -157625,7 +157903,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "多色比基尼"
+      "zh": "多色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "torn dress",
@@ -157670,7 +157951,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "橘色比基尼"
+      "zh": "橘色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "garreg mach monastery uniform",
@@ -157712,7 +157996,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "低腰比基尼"
+      "zh": "低腰比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "strapless bikini",
@@ -157734,7 +158021,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "無肩帶比基尼"
+      "zh": "無肩帶比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "tracen training uniform",
@@ -157776,7 +158066,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "圓點比基尼"
+      "zh": "圓點比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "pink leotard",
@@ -157952,7 +158245,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "女僕比基尼"
+      "zh": "女僕比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "green leotard",
@@ -158019,7 +158315,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "眼罩式比基尼"
+      "zh": "眼罩式比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "purple bodysuit",
@@ -158127,7 +158426,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "雙色泳衣"
+      "zh": "雙色泳衣",
+      "kin": [
+        "one-piece swimsuit"
+      ]
     },
     {
       "tag": "open dress",
@@ -158171,7 +158473,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "層疊比基尼"
+      "zh": "層疊比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "tokyo-3 middle school uniform",
@@ -158429,7 +158734,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "雙色比基尼"
+      "zh": "雙色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "multicolored swimsuit",
@@ -158451,7 +158759,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "多色泳衣"
+      "zh": "多色泳衣",
+      "kin": [
+        "one-piece swimsuit"
+      ]
     },
     {
       "tag": "orange bodysuit",
@@ -158495,7 +158806,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "水手比基尼"
+      "zh": "水手比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "blue apron",
@@ -158561,7 +158875,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "左右不一致的比基尼"
+      "zh": "左右不一致的比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "american flag bikini",
@@ -158583,7 +158900,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "美國國旗圖案比基尼"
+      "zh": "美國國旗圖案比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "meiji schoolgirl uniform",
@@ -158628,7 +158948,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "蝴蝶結比基尼"
+      "zh": "蝴蝶結比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "pink bodysuit",
@@ -158779,7 +159102,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "金色比基尼"
+      "zh": "金色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "impossible bodysuit",
@@ -158823,7 +159149,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "褶邊比基尼"
+      "zh": "褶邊比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "hasu no sora school uniform",
@@ -158845,7 +159174,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "蓮之空女學院制服"
+      "zh": "蓮之空女學院制服",
+      "kin": [
+        "dress"
+      ]
     },
     {
       "tag": "zero suit",
@@ -158932,7 +159264,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "水藍色比基尼"
+      "zh": "水藍色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "nijigasaki school uniform",
@@ -158999,7 +159334,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "聖誕老人比基尼"
+      "zh": "聖誕老人比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "naoetsu high school uniform",
@@ -159043,7 +159381,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "格紋比基尼"
+      "zh": "格紋比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "purple serafuku",
@@ -159475,7 +159816,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "極度緊繃的泳衣"
+      "zh": "極度緊繃的泳衣",
+      "kin": [
+        "one-piece swimsuit"
+      ]
     },
     {
       "tag": "multicolored leotard",
@@ -159561,7 +159905,11 @@
       ],
       "group": "onepiece",
       "sub": "op_dress",
-      "zh": "背心式比基尼"
+      "zh": "背心式比基尼",
+      "kin": [
+        "bikini",
+        "swimsuit"
+      ]
     },
     {
       "tag": "hooded robe",
@@ -159928,7 +160276,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "露肩比基尼"
+      "zh": "露肩比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "brown apron",
@@ -160037,7 +160388,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "灰色比基尼"
+      "zh": "灰色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "kigurumi",
@@ -160270,7 +160624,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "棕色比基尼"
+      "zh": "棕色比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "oohashi high school uniform",
@@ -160964,7 +161321,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "貝殼比基尼"
+      "zh": "貝殼比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "kourindou tengu costume",
@@ -161325,7 +161685,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "直條紋比基尼"
+      "zh": "直條紋比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "hooded bodysuit",
@@ -161545,7 +161908,10 @@
       ],
       "group": "outer",
       "sub": "outer",
-      "zh": "橫須賀夾克(sukajan)"
+      "zh": "橫須賀夾克(sukajan)",
+      "kin": [
+        "jacket"
+      ]
     },
     {
       "tag": "mash kyrielight (dangerous beast) (cosplay)",
@@ -163447,7 +163813,10 @@
       ],
       "group": "outer",
       "sub": "outer",
-      "zh": "厚大衣"
+      "zh": "厚大衣",
+      "kin": [
+        "coat"
+      ]
     },
     {
       "tag": "yellow cape",
@@ -165414,7 +165783,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "胯部接縫"
+      "zh": "胯部接縫",
+      "kin": [
+        "panties"
+      ]
     },
     {
       "tag": "lowleg panties",
@@ -165805,7 +166177,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "運動護襠(男用)"
+      "zh": "運動護襠(男用)",
+      "kin": [
+        "male underwear"
+      ]
     },
     {
       "tag": "back-print panties",
@@ -179944,7 +180319,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "earrings"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -190900,10 +191277,12 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "male underwear"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -190919,10 +191298,12 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "buruma"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -191888,7 +192269,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "panties"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -192893,7 +193276,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "mask"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -193422,10 +193807,15 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "skirt"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval",
+        "ancient_china"
       ],
       "group": "tease",
       "sub": "pose_act",
@@ -193686,10 +194076,15 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "skirt"
+      ],
       "layer": "garment",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval",
+        "ancient_china"
       ],
       "group": "fabric",
       "sub": "fab_detail",
@@ -194087,10 +194482,13 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "dress"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian"
       ],
       "group": "tease",
       "sub": "pose_act",
@@ -194664,10 +195062,13 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "thighhighs"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian"
       ],
       "group": "tease",
       "sub": "pose_act",
@@ -195212,7 +195613,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "hat"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -195530,7 +195933,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "hat"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -199405,7 +199810,10 @@
       ],
       "group": "underwear",
       "sub": "uw_top",
-      "zh": "少女初階內衣"
+      "zh": "少女初階內衣",
+      "kin": [
+        "bra"
+      ]
     },
     {
       "tag": "hanging light",
@@ -200084,7 +200492,10 @@
       ],
       "group": "top",
       "sub": "top_tank",
-      "zh": "連帽背心"
+      "zh": "連帽背心",
+      "kin": [
+        "hoodie"
+      ]
     },
     {
       "tag": "red nose",
@@ -201451,7 +201862,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "hat"
+      ],
       "layer": "accessory",
       "era": [
         "any"
@@ -203001,7 +203414,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "panties"
+      ],
       "layer": "skin",
       "era": [
         "modern"
@@ -205993,7 +206408,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "露背泳裝"
+      "zh": "露背泳裝",
+      "kin": [
+        "one-piece swimsuit"
+      ]
     },
     {
       "tag": "bandages over clothes",
@@ -206451,7 +206869,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "毛邊比基尼"
+      "zh": "毛邊比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "fur-trimmed footwear",
@@ -206517,7 +206938,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "德國國旗圖案比基尼"
+      "zh": "德國國旗圖案比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "gold footwear",
@@ -206640,7 +207064,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "hat"
+      ],
       "layer": "accessory",
       "era": [
         "any"
@@ -206660,7 +207086,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "hat"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -206854,7 +207282,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "leotard"
+      ],
       "layer": "garment",
       "era": [
         "modern"
@@ -207800,7 +208230,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "側綁泳裝"
+      "zh": "側綁泳裝",
+      "kin": [
+        "one-piece swimsuit"
+      ]
     },
     {
       "tag": "silver dress",
@@ -207890,7 +208323,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "無袖高領連身衣"
+      "zh": "無袖高領連身衣",
+      "blocks": [
+        "sleeve_len"
+      ]
     },
     {
       "tag": "snake earrings",
@@ -208000,7 +208436,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "繃緊的泳裝"
+      "zh": "繃緊的泳裝",
+      "kin": [
+        "one-piece swimsuit"
+      ]
     },
     {
       "tag": "tiger costume",
@@ -208068,7 +208507,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "破比基尼"
+      "zh": "破比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "torn coat",
@@ -210286,10 +210728,15 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "skirt"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval",
+        "ancient_china"
       ],
       "group": "tease",
       "sub": "pose_act",
@@ -224219,7 +224666,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "透明兔女郎"
+      "zh": "透明兔女郎",
+      "kin": [
+        "leotard"
+      ]
     },
     {
       "tag": "grey male underwear",
@@ -224682,7 +225132,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "hat"
+      ],
       "layer": "accessory",
       "era": [
         "any"
@@ -239366,7 +239818,9 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "buruma"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -239423,7 +239877,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "hoodie"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -239442,7 +239898,9 @@
       ],
       "mutex": "clothes_action",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "jacket"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -239483,10 +239941,15 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "skirt"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval",
+        "ancient_china"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -239654,7 +240117,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "jacket"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -242007,7 +242472,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "奈美國中制服"
+      "zh": "奈美國中制服",
+      "kin": [
+        "dress"
+      ]
     },
     {
       "tag": "kindergarten",
@@ -243723,7 +244191,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "雙面頭飾"
+      "zh": "雙面頭飾",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "emo fashion",
@@ -244223,7 +244694,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "coat"
+      ],
       "layer": "garment",
       "era": [
         "modern"
@@ -244806,7 +245279,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "直條紋頭飾／頭戴物"
+      "zh": "直條紋頭飾／頭戴物",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "poleyn",
@@ -245260,7 +245736,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "交叉綁帶比基尼"
+      "zh": "交叉綁帶比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "high-visibility vest",
@@ -246016,7 +246495,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "寬帽簷"
+      "zh": "寬帽簷",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "brown robe",
@@ -246227,7 +246709,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "單邊及膝靴"
+      "zh": "單邊及膝靴",
+      "kin": [
+        "boots"
+      ]
     },
     {
       "tag": "butterfly earrings",
@@ -249453,7 +249938,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "碎花比基尼"
+      "zh": "碎花比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "underworld (ornament)",
@@ -249926,7 +250414,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "迷彩比基尼"
+      "zh": "迷彩比基尼",
+      "kin": [
+        "swimsuit"
+      ]
     },
     {
       "tag": "naked paint",
@@ -250323,10 +250814,13 @@
       ],
       "mutex": "jewelry",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "monocle"
+      ],
       "layer": "accessory",
       "era": [
-        "any"
+        "modern",
+        "victorian"
       ],
       "group": "acc",
       "sub": "acc_jewel",
@@ -250710,7 +251204,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "帽針"
+      "zh": "帽針",
+      "kin": [
+        "hat"
+      ]
     },
     {
       "tag": "see-through shawl",
@@ -251004,14 +251501,19 @@
       ],
       "mutex": "legs",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "socks"
+      ],
       "layer": "garment",
       "era": [
         "modern"
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "襪套在褲襪外"
+      "zh": "襪套在褲襪外",
+      "kin": [
+        "pantyhose"
+      ]
     },
     {
       "tag": "leg cutout",
@@ -254985,7 +255487,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "mask"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -256675,10 +257179,12 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bikini"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "tease",
       "sub": "pose_act",
@@ -264649,10 +265155,12 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bikini"
+      ],
       "layer": "garment",
       "era": [
-        "any"
+        "modern"
       ],
       "group": "fabric",
       "sub": "fab_state",
@@ -264799,10 +265307,15 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "skirt"
+      ],
       "layer": "normal",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval",
+        "ancient_china"
       ],
       "group": "flash",
       "sub": "flash_lift",
@@ -264926,7 +265439,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "panties"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -265413,7 +265928,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "聖三一校園泳衣"
+      "zh": "聖三一校園泳衣",
+      "kin": [
+        "one-piece swimsuit"
+      ]
     },
     {
       "tag": "sailor swimsuit (idolmaster)",
@@ -265433,7 +265951,11 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "學園水手泳裝"
+      "zh": "學園水手泳裝",
+      "kin": [
+        "bikini",
+        "swimsuit"
+      ]
     },
     {
       "tag": "serasuku",
@@ -265453,7 +265975,11 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "水手衫罩泳衣"
+      "zh": "水手衫罩泳衣",
+      "kin": [
+        "one-piece swimsuit",
+        "swimsuit"
+      ]
     },
     {
       "tag": "angel's 24 uniform (blue archive)",
