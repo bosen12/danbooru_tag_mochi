@@ -712,7 +712,8 @@ const isPickedPrint = (p) => !!trials[picked] && printForTrial(trials[picked]) =
 /* ================= 動作：放、拿、撤回 ================= */
 
 // 時代選「混合」：不同時代的牌可以一起上版，不因時代擠掉別張。
-function pinFor(l, p, b, t) { return applyPin(l, p, b, t, { eraMix: settings.eraMix }); }
+// 疊印台照它自己的互斥、附帶開關放牌（跟墨池的 pinOpts 一樣；以前只傳時代混合）。
+function pinFor(l, p, b, t) { return applyPin(l, p, b, t, { eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, companions: settings.pinCompanions !== false }); }
 const deps = () => ({ lex, applyPin: pinFor });
 
 // 提示上的「撤回」只撤它講的那一步：之後又動了卡池、或已經按 Z／工具列撤過，就把提示收掉。
@@ -4578,7 +4579,7 @@ function openRules() {
       row("姿勢參考", poseButton({ recent: () => prints.filter((p) => p.status === "done" && p.image && !p._gone).map((p) => ({ src: viewSrc(p.image), full: p.image })), wf: currentWorkflowId, rating: () => settings.rating, size: () => ({ w: settings.width, h: settings.height }) })),
       row("尺度", heats),
       // 附帶：開＝釘了一張牌，抽的時候把它附帶的牌一起帶上；關＝你從卡池拿掉的附帶牌不會被抽回來。
-      row("附帶", segmented("附帶", [["on", "帶上"], ["off", "拿掉的不抽回來"]], settings.pinCompanions === false ? "off" : "on", (v) => setSettings({ pinCompanions: v === "on" }))),
+      row("附帶", segmented("附帶", [["on", "帶上"], ["off", "不帶"]], settings.pinCompanions === false ? "off" : "on", (v) => setSettings({ pinCompanions: v === "on" }))),
       row(
         "每段補幾張",
         el(

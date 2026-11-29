@@ -8,7 +8,7 @@ import { reviewTransfer } from "./transfer.js";
 // 預告及真正收牌都跑同一套規則，互斥、附帶及目的地的分級都會影響結果。
 export function transferredBed(tags, weights, lib, lex, settings, bans) {
   let bed = emptyBed();
-  const deps = { lex, applyPin: (l, p, b, t) => applyPin(l, p, b, t, { eraMix: settings.eraMix }) };
+  const deps = { lex, applyPin: (l, p, b, t) => applyPin(l, p, b, t, { eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, companions: settings.pinCompanions !== false }) };
   for (const tag of tags) {
     const item = lib.byTag.get(tag);
     if (item && !bans.has(tag) && !ratingBlocked(item.item, ratingOf(settings)) && !HARD_BANNED.includes(tag)) {

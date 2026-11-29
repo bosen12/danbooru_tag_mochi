@@ -5460,5 +5460,4243 @@
   "pct": 38.1,
   "label": "drop",
   "reason": "不相關：Danbooru 很少一起標，不帶也不影響任何格子，B 當普通牌、要就自己釘（Opus；Grok：寶可夢獸交寫成獸交會變成現實動物）"
+ },
+ {
+  "child": "multiple boys",
+  "parent": "2boys",
+  "kind": "implies",
+  "pct": 66.9,
+  "label": "wrong",
+  "reason": "意思錯：多名男性可能三個以上（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "multiple girls",
+  "parent": "2girls",
+  "kind": "implies",
+  "pct": 67.9,
+  "label": "wrong",
+  "reason": "意思錯：多名女性可能三個以上（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "multiple others",
+  "parent": "2others",
+  "kind": "implies",
+  "pct": 50.6,
+  "label": "wrong",
+  "reason": "意思錯：多名其他角色可能超過兩個（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "canopy (aircraft)",
+  "parent": "aircraft",
+  "kind": "implies",
+  "pct": 60.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫飛機座艙罩時航空器成立"
+ },
+ {
+  "child": "greco-roman clothes",
+  "parent": "ancient greek clothes",
+  "kind": "implies",
+  "pct": 83.6,
+  "label": "keep",
+  "reason": "Grok 判意思錯（希臘羅馬服含羅馬，不是古希臘），Opus 不同意：一起標 84%、意思大致成立"
+ },
+ {
+  "child": "angel",
+  "parent": "angel wings",
+  "kind": "implies",
+  "pct": 69.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫天使時天使翅膀成立"
+ },
+ {
+  "child": "large ears",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 52.6,
+  "label": "wrong",
+  "reason": "意思錯：大耳朵不是獸耳（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "wing ears",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 58.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫翼狀耳時獸耳成立"
+ },
+ {
+  "child": "monkey girl",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 67.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫猴娘時獸耳成立"
+ },
+ {
+  "child": "deer girl",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 72,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鹿娘時獸耳成立"
+ },
+ {
+  "child": "goat girl",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 76.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫山羊娘時獸耳成立"
+ },
+ {
+  "child": "sheep girl",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 79.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫綿羊娘時獸耳成立"
+ },
+ {
+  "child": "chipmunk ears",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 84.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫松鼠耳時獸耳成立"
+ },
+ {
+  "child": "kitsune",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 88.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫妖狐時獸耳成立"
+ },
+ {
+  "child": "floppy ears",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 90.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫垂耳時獸耳成立"
+ },
+ {
+  "child": "bat girl",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 90.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫蝙蝠娘時獸耳成立"
+ },
+ {
+  "child": "leopard girl",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 91.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫豹娘時獸耳成立"
+ },
+ {
+  "child": "squirrel girl",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 94.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫松鼠娘時獸耳成立"
+ },
+ {
+  "child": "mouse girl",
+  "parent": "animal ears",
+  "kind": "implies",
+  "pct": 94.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鼠娘時獸耳成立"
+ },
+ {
+  "child": "knotting",
+  "parent": "animal penis",
+  "kind": "implies",
+  "pct": 78.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫成結時獸莖成立"
+ },
+ {
+  "child": "arm armor",
+  "parent": "armor",
+  "kind": "implies",
+  "pct": 51.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫手臂護甲時鎧甲成立"
+ },
+ {
+  "child": "saiyan armor",
+  "parent": "armor",
+  "kind": "implies",
+  "pct": 63.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫賽亞人戰鬥服時鎧甲成立"
+ },
+ {
+  "child": "leg armor",
+  "parent": "armor",
+  "kind": "implies",
+  "pct": 72.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫腿部護甲時鎧甲成立"
+ },
+ {
+  "child": "knight",
+  "parent": "armor",
+  "kind": "implies",
+  "pct": 84.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫騎士時鎧甲成立"
+ },
+ {
+  "child": "animal bag",
+  "parent": "bag",
+  "kind": "implies",
+  "pct": 69.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫動物包包時包成立"
+ },
+ {
+  "child": "cat bag",
+  "parent": "bag",
+  "kind": "implies",
+  "pct": 87.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫貓咪包時包成立"
+ },
+ {
+  "child": "bandaged chest",
+  "parent": "bandages",
+  "kind": "implies",
+  "pct": 75.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫胸口纏繃帶時繃帶成立"
+ },
+ {
+  "child": "beach volleyball",
+  "parent": "beach",
+  "kind": "implies",
+  "pct": 55.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫沙灘排球時海邊成立"
+ },
+ {
+  "child": "bed frame",
+  "parent": "bed",
+  "kind": "implies",
+  "pct": 65.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫床架時床成立"
+ },
+ {
+  "child": "beer mug",
+  "parent": "beer",
+  "kind": "implies",
+  "pct": 58.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫啤酒杯時啤酒成立"
+ },
+ {
+  "child": "arm belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 52,
+  "label": "keep",
+  "reason": "中段審查照舊：畫臂皮帶時皮帶成立"
+ },
+ {
+  "child": "leg belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 52.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫腿部皮帶時皮帶成立"
+ },
+ {
+  "child": "chest belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 55.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫胸前皮帶時皮帶成立"
+ },
+ {
+  "child": "shoulder belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 57.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫肩帶式皮帶時皮帶成立"
+ },
+ {
+  "child": "leather belt",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 69.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫皮革腰帶時皮帶成立"
+ },
+ {
+  "child": "belt buckle",
+  "parent": "belt",
+  "kind": "implies",
+  "pct": 90.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫皮帶扣時皮帶成立"
+ },
+ {
+  "child": "bent over furniture",
+  "parent": "bent over",
+  "kind": "implies",
+  "pct": 91.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫趴靠家具彎腰時彎腰成立"
+ },
+ {
+  "child": "zoophilia",
+  "parent": "bestiality",
+  "kind": "implies",
+  "pct": 93.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫獸交時獸姦成立"
+ },
+ {
+  "child": "fur bikini",
+  "parent": "bikini",
+  "kind": "implies",
+  "pct": 57.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫毛皮比基尼時比基尼成立"
+ },
+ {
+  "child": "clear sky",
+  "parent": "blue sky",
+  "kind": "implies",
+  "pct": 67.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫晴空時藍天成立"
+ },
+ {
+  "child": "neck fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 52.1,
+  "label": "keep",
+  "reason": "Grok 判意思錯（頸部毛領不是獸體毛），Opus 不同意：Danbooru 的 neck fur 是獸人脖子上的毛，本來就是體毛"
+ },
+ {
+  "child": "multicolored fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 52.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫多色毛皮時獸體毛成立"
+ },
+ {
+  "child": "two-tone fur",
+  "parent": "body fur",
+  "kind": "implies",
+  "pct": 55.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙色毛皮時獸體毛成立"
+ },
+ {
+  "child": "armored bodysuit",
+  "parent": "bodysuit",
+  "kind": "implies",
+  "pct": 72.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫裝甲緊身衣時緊身衣成立"
+ },
+ {
+  "child": "plugsuit (evangelion)",
+  "parent": "bodysuit",
+  "kind": "implies",
+  "pct": 89.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫插栓服時緊身衣成立"
+ },
+ {
+  "child": "tape bondage",
+  "parent": "bondage",
+  "kind": "implies",
+  "pct": 76.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫膠帶綑綁時束縛成立"
+ },
+ {
+  "child": "hogtie",
+  "parent": "bondage",
+  "kind": "implies",
+  "pct": 90.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫駟馬縛時束縛成立"
+ },
+ {
+  "child": "wrestling boots",
+  "parent": "boots",
+  "kind": "implies",
+  "pct": 58.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫摔角靴時靴子成立"
+ },
+ {
+  "child": "fold-over boots",
+  "parent": "boots",
+  "kind": "implies",
+  "pct": 93.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫折邊靴時靴子成立"
+ },
+ {
+  "child": "glass bottle",
+  "parent": "bottle",
+  "kind": "implies",
+  "pct": 56.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫玻璃瓶時瓶子成立"
+ },
+ {
+  "child": "plastic bottle",
+  "parent": "bottle",
+  "kind": "implies",
+  "pct": 72.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫寶特瓶時瓶子成立"
+ },
+ {
+  "child": "legs bound apart",
+  "parent": "bound",
+  "kind": "implies",
+  "pct": 81.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙腿綁開時被綑綁成立"
+ },
+ {
+  "child": "glove bow",
+  "parent": "bow",
+  "kind": "implies",
+  "pct": 80.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫手套蝴蝶結時蝴蝶結成立"
+ },
+ {
+  "child": "wrist bow",
+  "parent": "bow",
+  "kind": "implies",
+  "pct": 86.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫手腕蝴蝶結時蝴蝶結成立"
+ },
+ {
+  "child": "sleeve bow",
+  "parent": "bow",
+  "kind": "implies",
+  "pct": 90,
+  "label": "keep",
+  "reason": "中段審查照舊：畫袖子蝴蝶結時蝴蝶結成立"
+ },
+ {
+  "child": "huge bow",
+  "parent": "bow",
+  "kind": "implies",
+  "pct": 93.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫超大蝴蝶結時蝴蝶結成立"
+ },
+ {
+  "child": "micro bra",
+  "parent": "bra",
+  "kind": "implies",
+  "pct": 69.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫極小胸罩時胸罩成立"
+ },
+ {
+  "child": "bra slip",
+  "parent": "bra",
+  "kind": "implies",
+  "pct": 77.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫胸罩滑落時胸罩成立"
+ },
+ {
+  "child": "string bra",
+  "parent": "bra",
+  "kind": "implies",
+  "pct": 87.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫細繩胸罩時胸罩成立"
+ },
+ {
+  "child": "nape braid",
+  "parent": "braid",
+  "kind": "implies",
+  "pct": 91.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫後頸盤辮時辮子成立"
+ },
+ {
+  "child": "electric plug tail",
+  "parent": "cable tail",
+  "kind": "implies",
+  "pct": 69.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫插頭尾時電纜尾巴成立"
+ },
+ {
+  "child": "floating cape",
+  "parent": "cape",
+  "kind": "implies",
+  "pct": 80.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫飄浮的披風時斗篷成立"
+ },
+ {
+  "child": "collared cape",
+  "parent": "cape",
+  "kind": "implies",
+  "pct": 82.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫有領披風時斗篷成立"
+ },
+ {
+  "child": "two-tone cape",
+  "parent": "cape",
+  "kind": "implies",
+  "pct": 93.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙色披風時斗篷成立"
+ },
+ {
+  "child": "collared capelet",
+  "parent": "capelet",
+  "kind": "implies",
+  "pct": 85.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫有領短披肩時短披肩成立"
+ },
+ {
+  "child": "taxi",
+  "parent": "car",
+  "kind": "implies",
+  "pct": 78,
+  "label": "keep",
+  "reason": "中段審查照舊：畫計程車時車成立"
+ },
+ {
+  "child": "calico cat",
+  "parent": "cat",
+  "kind": "implies",
+  "pct": 92.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫三花貓時貓成立"
+ },
+ {
+  "child": "nekomata",
+  "parent": "cat ears",
+  "kind": "implies",
+  "pct": 90.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫妖貓又時貓耳成立"
+ },
+ {
+  "child": "text messaging",
+  "parent": "cellphone",
+  "kind": "implies",
+  "pct": 72.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫在傳簡訊時手機成立"
+ },
+ {
+  "child": "looking at phone",
+  "parent": "cellphone",
+  "kind": "implies",
+  "pct": 93.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫看手機時手機成立"
+ },
+ {
+  "child": "hanami",
+  "parent": "cherry blossoms",
+  "kind": "implies",
+  "pct": 84.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫賞櫻時櫻花成立"
+ },
+ {
+  "child": "chocolate making",
+  "parent": "chocolate",
+  "kind": "implies",
+  "pct": 79,
+  "label": "keep",
+  "reason": "中段審查照舊：畫製作巧克力時巧克力成立"
+ },
+ {
+  "child": "pendant choker",
+  "parent": "choker",
+  "kind": "implies",
+  "pct": 75.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫墜飾頸圈時頸環成立"
+ },
+ {
+  "child": "christmas lights",
+  "parent": "christmas",
+  "kind": "implies",
+  "pct": 61.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫聖誕燈串時聖誕節成立"
+ },
+ {
+  "child": "merry christmas",
+  "parent": "christmas",
+  "kind": "implies",
+  "pct": 68.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫聖誕快樂時聖誕節成立"
+ },
+ {
+  "child": "erect clitoris",
+  "parent": "clitoris",
+  "kind": "implies",
+  "pct": 86.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫勃起的陰蒂時陰蒂成立"
+ },
+ {
+  "child": "grey cloak",
+  "parent": "cloak",
+  "kind": "implies",
+  "pct": 51.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫灰色斗篷時披風成立"
+ },
+ {
+  "child": "long coat",
+  "parent": "coat",
+  "kind": "implies",
+  "pct": 60,
+  "label": "keep",
+  "reason": "中段審查照舊：畫長大衣時大衣成立"
+ },
+ {
+  "child": "coat dress",
+  "parent": "coat",
+  "kind": "implies",
+  "pct": 65.5,
+  "instead": [
+   "dress"
+  ],
+  "label": "wrong",
+  "reason": "意思錯：大衣式洋裝是洋裝，不是大衣（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "hooded coat",
+  "parent": "coat",
+  "kind": "implies",
+  "pct": 87.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫連帽大衣時大衣成立"
+ },
+ {
+  "child": "collared coat",
+  "parent": "coat",
+  "kind": "implies",
+  "pct": 88.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫翻領大衣時大衣成立"
+ },
+ {
+  "child": "torn coat",
+  "parent": "coat",
+  "kind": "implies",
+  "pct": 88.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫破損的大衣時大衣成立"
+ },
+ {
+  "child": "padlocked collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 55.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫上鎖項圈時項圈成立"
+ },
+ {
+  "child": "heart collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 71.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫愛心項圈時項圈成立"
+ },
+ {
+  "child": "pendant collar",
+  "parent": "collar",
+  "kind": "implies",
+  "pct": 88.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫吊墜項圈時項圈成立"
+ },
+ {
+  "child": "gradient skin",
+  "parent": "colored skin",
+  "kind": "implies",
+  "pct": 74.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫漸層膚色時有色皮膚成立"
+ },
+ {
+  "child": "right-to-left comic",
+  "parent": "comic",
+  "kind": "implies",
+  "pct": 92.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫右往左漫畫時漫畫分格成立"
+ },
+ {
+  "child": "at computer",
+  "parent": "computer",
+  "kind": "implies",
+  "pct": 65.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫在電腦前時電腦成立"
+ },
+ {
+  "child": "super crown",
+  "parent": "crown",
+  "kind": "implies",
+  "pct": 83.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫超級皇冠時皇冠成立"
+ },
+ {
+  "child": "sobbing",
+  "parent": "crying",
+  "kind": "implies",
+  "pct": 85.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫啜泣時哭泣成立"
+ },
+ {
+  "child": "unwanted creampie",
+  "parent": "cum",
+  "kind": "implies",
+  "pct": 79.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫不願體內射精時精液成立"
+ },
+ {
+  "child": "cum inflation",
+  "parent": "cum",
+  "kind": "implies",
+  "pct": 93.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫灌精鼓肚時精液成立"
+ },
+ {
+  "child": "gokkun",
+  "parent": "cum in mouth",
+  "kind": "implies",
+  "pct": 54.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫吞精時口內射精成立"
+ },
+ {
+  "child": "oasis",
+  "parent": "desert",
+  "kind": "implies",
+  "pct": 55.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫綠洲時沙漠成立"
+ },
+ {
+  "child": "shiba inu",
+  "parent": "dog",
+  "kind": "implies",
+  "pct": 81.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫柴犬時狗成立"
+ },
+ {
+  "child": "welsh corgi",
+  "parent": "dog",
+  "kind": "implies",
+  "pct": 83.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫柯基犬時狗成立"
+ },
+ {
+  "child": "american flag dress",
+  "parent": "dress",
+  "kind": "implies",
+  "pct": 66.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫美國國旗圖案洋裝時洋裝成立"
+ },
+ {
+  "child": "flamenco dress",
+  "parent": "dress",
+  "kind": "implies",
+  "pct": 83.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫佛朗明哥裙時洋裝成立"
+ },
+ {
+  "child": "feather dress",
+  "parent": "dress",
+  "kind": "implies",
+  "pct": 88.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫羽毛洋裝時洋裝成立"
+ },
+ {
+  "child": "hooded dress",
+  "parent": "dress",
+  "kind": "implies",
+  "pct": 90.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫連帽洋裝時洋裝成立"
+ },
+ {
+  "child": "sideless dress",
+  "parent": "dress",
+  "kind": "implies",
+  "pct": 92.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫露側洋裝時洋裝成立"
+ },
+ {
+  "child": "ribbon earrings",
+  "parent": "earrings",
+  "kind": "implies",
+  "pct": 65.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫緞帶耳環時耳環成立"
+ },
+ {
+  "child": "projectile cum",
+  "parent": "ejaculation",
+  "kind": "implies",
+  "pct": 84.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫噴射精液時射精成立"
+ },
+ {
+  "child": "training corps (emblem)",
+  "parent": "emblem",
+  "kind": "implies",
+  "pct": 94.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫訓練兵團徽時徽章／紋章成立"
+ },
+ {
+  "child": "angel wings",
+  "parent": "feathered wings",
+  "kind": "implies",
+  "pct": 50.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫天使翅膀時羽毛翅膀成立"
+ },
+ {
+  "child": "throat bulge",
+  "parent": "fellatio",
+  "kind": "implies",
+  "pct": 93.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫喉嚨鼓起時口交成立"
+ },
+ {
+  "child": "oyakodon (sex)",
+  "parent": "ffm threesome",
+  "kind": "implies",
+  "pct": 60.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫親子丼時兩女一男成立"
+ },
+ {
+  "child": "shimaidon",
+  "parent": "ffm threesome",
+  "kind": "implies",
+  "pct": 69,
+  "label": "keep",
+  "reason": "中段審查照舊：畫姊妹丼時兩女一男成立"
+ },
+ {
+  "child": "shimaidon (sex)",
+  "parent": "ffm threesome",
+  "kind": "implies",
+  "pct": 69,
+  "label": "keep",
+  "reason": "中段審查照舊：畫姊妹丼時兩女一男成立"
+ },
+ {
+  "child": "flaming hand",
+  "parent": "fire",
+  "kind": "implies",
+  "pct": 67.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫手上著火時火光成立"
+ },
+ {
+  "child": "burning",
+  "parent": "fire",
+  "kind": "implies",
+  "pct": 71.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫燃燒時火光成立"
+ },
+ {
+  "child": "school of fish",
+  "parent": "fish",
+  "kind": "implies",
+  "pct": 71,
+  "label": "keep",
+  "reason": "中段審查照舊：畫一群魚時魚成立"
+ },
+ {
+  "child": "tropical fish",
+  "parent": "fish",
+  "kind": "implies",
+  "pct": 94.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫熱帶魚時魚成立"
+ },
+ {
+  "child": "head wreath",
+  "parent": "flower",
+  "kind": "implies",
+  "pct": 65.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫花冠時花成立"
+ },
+ {
+  "child": "rose petals",
+  "parent": "flower",
+  "kind": "implies",
+  "pct": 66.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫玫瑰花瓣時花成立"
+ },
+ {
+  "child": "bouquet",
+  "parent": "flower",
+  "kind": "implies",
+  "pct": 85.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫花束時花成立"
+ },
+ {
+  "child": "rice",
+  "parent": "food",
+  "kind": "implies",
+  "pct": 79.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫米飯時食物成立"
+ },
+ {
+  "child": "looking at food",
+  "parent": "food",
+  "kind": "implies",
+  "pct": 89.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫看向食物時食物成立"
+ },
+ {
+  "child": "shared food",
+  "parent": "food",
+  "kind": "implies",
+  "pct": 90.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫共吃同一條食物時食物成立"
+ },
+ {
+  "child": "kyuubi",
+  "parent": "fox ears",
+  "kind": "implies",
+  "pct": 84.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫九尾狐時狐耳成立"
+ },
+ {
+  "child": "frilled straps",
+  "parent": "frills",
+  "kind": "implies",
+  "pct": 63.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫荷葉邊肩帶時荷葉邊成立"
+ },
+ {
+  "child": "gagged",
+  "parent": "gag",
+  "kind": "implies",
+  "pct": 94.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫被塞口時口塞成立"
+ },
+ {
+  "child": "holding controller",
+  "parent": "game controller",
+  "kind": "implies",
+  "pct": 75.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫拿著手把時手把成立"
+ },
+ {
+  "child": "panties over garter belt",
+  "parent": "garter belt",
+  "kind": "implies",
+  "pct": 64.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫吊襪帶外的內褲時吊襪帶成立"
+ },
+ {
+  "child": "round eyewear",
+  "parent": "glasses",
+  "kind": "implies",
+  "pct": 69.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫圓框眼鏡時眼鏡成立"
+ },
+ {
+  "child": "black-framed eyewear",
+  "parent": "glasses",
+  "kind": "implies",
+  "pct": 86,
+  "label": "keep",
+  "reason": "中段審查照舊：畫黑框眼鏡時眼鏡成立"
+ },
+ {
+  "child": "rimless eyewear",
+  "parent": "glasses",
+  "kind": "implies",
+  "pct": 86.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫無框眼鏡時眼鏡成立"
+ },
+ {
+  "child": "red-framed eyewear",
+  "parent": "glasses",
+  "kind": "implies",
+  "pct": 90.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫紅框眼鏡時眼鏡成立"
+ },
+ {
+  "child": "semi-rimless eyewear",
+  "parent": "glasses",
+  "kind": "implies",
+  "pct": 91.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫半框眼鏡時眼鏡成立"
+ },
+ {
+  "child": "under-rim eyewear",
+  "parent": "glasses",
+  "kind": "implies",
+  "pct": 94,
+  "label": "keep",
+  "reason": "中段審查照舊：畫下框眼鏡時眼鏡成立"
+ },
+ {
+  "child": "armored gloves",
+  "parent": "gloves",
+  "kind": "implies",
+  "pct": 54.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫甲手套時手套成立"
+ },
+ {
+  "child": "metal gloves",
+  "parent": "gloves",
+  "kind": "implies",
+  "pct": 57.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫金屬手套時手套成立"
+ },
+ {
+  "child": "glowing flower",
+  "parent": "glowing",
+  "kind": "implies",
+  "pct": 60.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫發光的花時發光成立"
+ },
+ {
+  "child": "orange goggles",
+  "parent": "goggles",
+  "kind": "implies",
+  "pct": 91.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫橙色蛙鏡時蛙鏡成立"
+ },
+ {
+  "child": "grimoire of alice",
+  "parent": "grimoire",
+  "kind": "implies",
+  "pct": 52.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫愛麗絲魔導書時魔法書成立"
+ },
+ {
+  "child": "group incest",
+  "parent": "group sex",
+  "kind": "implies",
+  "pct": 93.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫家族群交時群交成立"
+ },
+ {
+  "child": "firing",
+  "parent": "gun",
+  "kind": "implies",
+  "pct": 60.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫開火射擊時槍成立"
+ },
+ {
+  "child": "intestines",
+  "parent": "guro",
+  "kind": "implies",
+  "pct": 56.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫腸子外露時獵奇成立"
+ },
+ {
+  "child": "nejiri hachimaki",
+  "parent": "hachimaki",
+  "kind": "implies",
+  "pct": 66.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫扭轉頭巾(捻り鉢巻)時頭巾／鉢卷成立"
+ },
+ {
+  "child": "multicolored hair bobbles",
+  "parent": "hair bobbles",
+  "kind": "implies",
+  "pct": 65.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫多色小球髮飾時髮球飾成立"
+ },
+ {
+  "child": "hexagon hair ornament",
+  "parent": "hair ornament",
+  "kind": "implies",
+  "pct": 53.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫六角形髮飾時髮飾成立"
+ },
+ {
+  "child": "sparkle hair ornament",
+  "parent": "hair ornament",
+  "kind": "implies",
+  "pct": 56.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫閃光髮飾時髮飾成立"
+ },
+ {
+  "child": "pearl hair ornament",
+  "parent": "hair ornament",
+  "kind": "implies",
+  "pct": 61.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫珍珠髮飾時髮飾成立"
+ },
+ {
+  "child": "jack-o'-lantern",
+  "parent": "halloween",
+  "kind": "implies",
+  "pct": 72.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫南瓜燈時萬聖節成立"
+ },
+ {
+  "child": "paralyzer",
+  "parent": "handgun",
+  "kind": "implies",
+  "pct": 91.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫麻痺手槍時手槍成立"
+ },
+ {
+  "child": "construction worker",
+  "parent": "hard hat",
+  "kind": "implies",
+  "pct": 58.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫工人時安全帽成立"
+ },
+ {
+  "child": "pillbox hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 65.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫圓筒小帽(pillbox)時帽子成立"
+ },
+ {
+  "child": "whale hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 73.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鯨魚帽時帽子成立"
+ },
+ {
+  "child": "knit hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 74.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫針織帽時帽子成立"
+ },
+ {
+  "child": "pointy hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 80.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫尖頂帽時帽子成立"
+ },
+ {
+  "child": "sideways hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 85.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫側戴帽時帽子成立"
+ },
+ {
+  "child": "horned hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 90.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫帶角帽時帽子成立"
+ },
+ {
+  "child": "hat feather",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 91,
+  "label": "keep",
+  "reason": "中段審查照舊：畫帽上羽毛時帽子成立"
+ },
+ {
+  "child": "boater hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 91.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫船夫草帽時帽子成立"
+ },
+ {
+  "child": "winged hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 91.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫翼帽時帽子成立"
+ },
+ {
+  "child": "large hat",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 92,
+  "label": "keep",
+  "reason": "中段審查照舊：畫大帽子時帽子成立"
+ },
+ {
+  "child": "fruit hat ornament",
+  "parent": "hat",
+  "kind": "implies",
+  "pct": 94.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫水果帽飾時帽子成立"
+ },
+ {
+  "child": "platform heels",
+  "parent": "high heels",
+  "kind": "implies",
+  "pct": 55.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫厚底高跟鞋時高跟鞋成立"
+ },
+ {
+  "child": "strappy heels",
+  "parent": "high heels",
+  "kind": "implies",
+  "pct": 73.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫繞踝高跟鞋時高跟鞋成立"
+ },
+ {
+  "child": "dual wielding",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 55.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙持時持武器成立"
+ },
+ {
+  "child": "holding sheath",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 78.8,
+  "label": "keep",
+  "reason": "Grok 判意思錯（拿著刀鞘不是拿著武器），Opus 不同意：一起標 79%，拿著刀鞘多半就是拿著收鞘的刀"
+ },
+ {
+  "child": "pointing melee weapon",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 81,
+  "label": "keep",
+  "reason": "中段審查照舊：畫拿武器指人時持武器成立"
+ },
+ {
+  "child": "weapon behind back",
+  "parent": "holding weapon",
+  "kind": "implies",
+  "pct": 85.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫背後藏武器時持武器成立"
+ },
+ {
+  "child": "black hood",
+  "parent": "hood",
+  "kind": "implies",
+  "pct": 63.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫黑色兜帽時兜帽成立"
+ },
+ {
+  "child": "red hood",
+  "parent": "hood",
+  "kind": "implies",
+  "pct": 70.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫紅色兜帽時兜帽成立"
+ },
+ {
+  "child": "blue hood",
+  "parent": "hood",
+  "kind": "implies",
+  "pct": 75.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫藍色兜帽時兜帽成立"
+ },
+ {
+  "child": "white hood",
+  "parent": "hood",
+  "kind": "implies",
+  "pct": 75.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫白色兜帽時兜帽成立"
+ },
+ {
+  "child": "two-tone hoodie",
+  "parent": "hoodie",
+  "kind": "implies",
+  "pct": 91.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙色連帽衫時連帽衫成立"
+ },
+ {
+  "child": "dragon girl",
+  "parent": "horns",
+  "kind": "implies",
+  "pct": 91.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫龍娘時角成立"
+ },
+ {
+  "child": "small horns",
+  "parent": "horns",
+  "kind": "implies",
+  "pct": 92.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫小角時角成立"
+ },
+ {
+  "child": "horse girl",
+  "parent": "horse tail",
+  "kind": "implies",
+  "pct": 57.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫馬娘時馬尾巴成立"
+ },
+ {
+  "child": "ice cream cone",
+  "parent": "ice cream",
+  "kind": "implies",
+  "pct": 76,
+  "label": "keep",
+  "reason": "中段審查照舊：畫甜筒時冰淇淋成立"
+ },
+ {
+  "child": "mall",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 50.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫商場時室內成立"
+ },
+ {
+  "child": "restaurant",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 51.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫餐廳時室內成立"
+ },
+ {
+  "child": "closet",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 51.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫衣櫥時室內成立"
+ },
+ {
+  "child": "supermarket",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 51.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫超市時室內成立"
+ },
+ {
+  "child": "love hotel",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 51.6,
+  "outShare": 0.15,
+  "label": "free",
+  "reason": "室內室外都行的場地：愛情旅館外觀和房間都常見（有標室內外的圖裡 15% 是室外）"
+ },
+ {
+  "child": "bathroom",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 52.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫浴室時室內成立"
+ },
+ {
+  "child": "infirmary",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 52.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫保健室時室內成立"
+ },
+ {
+  "child": "hallway",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 52.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫走廊時室內成立"
+ },
+ {
+  "child": "dressing room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 53.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫後台化妝室時室內成立"
+ },
+ {
+  "child": "tavern",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 53.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫酒館時室內成立"
+ },
+ {
+  "child": "museum",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 54.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫博物館時室內成立"
+ },
+ {
+  "child": "office",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 55.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫辦公室時室內成立"
+ },
+ {
+  "child": "clothes shop",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 56.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫服飾店時室內成立"
+ },
+ {
+  "child": "ballroom",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 57,
+  "label": "keep",
+  "reason": "中段審查照舊：畫舞廳時室內成立"
+ },
+ {
+  "child": "window",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 58,
+  "label": "keep",
+  "reason": "Grok 判意思錯（窗戶不是室內場所），Opus 不同意：窗戶不是場地，綁室內讓室內規則運作（58%）"
+ },
+ {
+  "child": "hotel room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 59.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫飯店房間時室內成立"
+ },
+ {
+  "child": "messy room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 60.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫凌亂房間時室內成立"
+ },
+ {
+  "child": "clinic",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 62.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫診所時室內成立"
+ },
+ {
+  "child": "kitchen",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 63.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫廚房時室內成立"
+ },
+ {
+  "child": "karaoke box",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 65.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫KTV包廂時室內成立"
+ },
+ {
+  "child": "otaku room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 67.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫宅宅房間時室內成立"
+ },
+ {
+  "child": "school gym",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 68.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫學校體育館時室內成立"
+ },
+ {
+  "child": "dining room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 68.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫家中飯廳時室內成立"
+ },
+ {
+  "child": "internet cafe",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 69.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫網咖時室內成立"
+ },
+ {
+  "child": "genkan",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 71.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫玄關時室內成立"
+ },
+ {
+  "child": "library",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 72.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫圖書館時室內成立"
+ },
+ {
+  "child": "clubroom",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 73.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫社團教室時室內成立"
+ },
+ {
+  "child": "classroom",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 74.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫教室時室內成立"
+ },
+ {
+  "child": "gym storeroom",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 75.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫體育器材室時室內成立"
+ },
+ {
+  "child": "bedroom",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 76.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫臥室時室內成立"
+ },
+ {
+  "child": "washitsu",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 78.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫和室時室內成立"
+ },
+ {
+  "child": "living room",
+  "parent": "indoors",
+  "kind": "implies",
+  "pct": 82.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫客廳時室內成立"
+ },
+ {
+  "child": "on innertube",
+  "parent": "innertube",
+  "kind": "implies",
+  "pct": 70.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫坐在泳圈上時泳圈成立"
+ },
+ {
+  "child": "off-shoulder jacket",
+  "parent": "jacket",
+  "kind": "implies",
+  "pct": 71.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫露肩夾克時夾克成立"
+ },
+ {
+  "child": "removing jacket",
+  "parent": "jacket",
+  "kind": "implies",
+  "pct": 71.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫脫下夾克時夾克成立"
+ },
+ {
+  "child": "cropped jacket",
+  "parent": "jacket",
+  "kind": "implies",
+  "pct": 79.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫短版外套時夾克成立"
+ },
+ {
+  "child": "sleeveless jacket",
+  "parent": "jacket",
+  "kind": "implies",
+  "pct": 86.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫無袖外套時夾克成立"
+ },
+ {
+  "child": "spiked jacket",
+  "parent": "jacket",
+  "kind": "implies",
+  "pct": 90.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫帶刺夾克時夾克成立"
+ },
+ {
+  "child": "pinstripe jacket",
+  "parent": "jacket",
+  "kind": "implies",
+  "pct": 90.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫細條紋外套時夾克成立"
+ },
+ {
+  "child": "sideless kimono",
+  "parent": "japanese clothes",
+  "kind": "bind",
+  "pct": 74.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫側面鏤空和服時和服類成立"
+ },
+ {
+  "child": "right-over-left kimono",
+  "parent": "japanese clothes",
+  "kind": "bind",
+  "pct": 83.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫右衽和服時和服類成立"
+ },
+ {
+  "child": "wakizashi",
+  "parent": "katana",
+  "kind": "implies",
+  "pct": 56.7,
+  "instead": [
+   "sword"
+  ],
+  "label": "wrong",
+  "reason": "意思錯：脇差是短劍，不是日本刀（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "sideless kimono",
+  "parent": "kimono",
+  "kind": "implies",
+  "pct": 60.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫側面鏤空和服時和服成立"
+ },
+ {
+  "child": "right-over-left kimono",
+  "parent": "kimono",
+  "kind": "implies",
+  "pct": 76.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫右衽和服時和服成立"
+ },
+ {
+  "child": "hadanugi dousa",
+  "parent": "kimono",
+  "kind": "implies",
+  "pct": 81.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫單肩脫和服(肌脱ぎ)時和服成立"
+ },
+ {
+  "child": "scientist",
+  "parent": "lab coat",
+  "kind": "implies",
+  "pct": 66.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫科學家時實驗衣成立"
+ },
+ {
+  "child": "breast pump",
+  "parent": "lactation",
+  "kind": "implies",
+  "pct": 61.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫吸乳器時泌乳成立"
+ },
+ {
+  "child": "breastfeeding",
+  "parent": "lactation",
+  "kind": "implies",
+  "pct": 64.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫哺乳時泌乳成立"
+ },
+ {
+  "child": "milking machine",
+  "parent": "lactation",
+  "kind": "implies",
+  "pct": 65,
+  "label": "keep",
+  "reason": "中段審查照舊：畫擠乳機時泌乳成立"
+ },
+ {
+  "child": "hand milking",
+  "parent": "lactation",
+  "kind": "implies",
+  "pct": 67.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫手擠奶時泌乳成立"
+ },
+ {
+  "child": "forced lactation",
+  "parent": "lactation",
+  "kind": "implies",
+  "pct": 94.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫強迫泌乳時泌乳成立"
+ },
+ {
+  "child": "collared leotard",
+  "parent": "leotard",
+  "kind": "implies",
+  "pct": 87.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫有領連身衣時連身衣成立"
+ },
+ {
+  "child": "fur-trimmed leotard",
+  "parent": "leotard",
+  "kind": "implies",
+  "pct": 94.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫毛邊連身衣時連身衣成立"
+ },
+ {
+  "child": "sleeves past fingers",
+  "parent": "long sleeves",
+  "kind": "implies",
+  "pct": 80,
+  "label": "keep",
+  "reason": "中段審查照舊：畫袖過指時長袖成立"
+ },
+ {
+  "child": "sleeves past wrists",
+  "parent": "long sleeves",
+  "kind": "implies",
+  "pct": 85.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫袖過手腕時長袖成立"
+ },
+ {
+  "child": "pov",
+  "parent": "looking at viewer",
+  "kind": "implies",
+  "pct": 58.3,
+  "label": "keep",
+  "reason": "Grok 判意思錯（第一人稱不一定看向觀眾），Opus 不同意：詞庫刻意設計（第一人稱看向觀眾），測試鎖著"
+ },
+ {
+  "child": "pov crotch",
+  "parent": "looking at viewer",
+  "kind": "implies",
+  "pct": 61.5,
+  "label": "keep",
+  "reason": "Grok 判意思錯（胯下視角不一定看向觀眾），Opus 不同意：詞庫刻意設計（第一人稱看向觀眾），測試鎖著"
+ },
+ {
+  "child": "lying on water",
+  "parent": "lying",
+  "kind": "implies",
+  "pct": 79,
+  "label": "keep",
+  "reason": "中段審查照舊：畫躺在水面時躺著成立"
+ },
+ {
+  "child": "roswaal mansion maid uniform",
+  "parent": "maid",
+  "kind": "implies",
+  "pct": 94.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫羅茲瓦爾宅女僕服時女僕成立"
+ },
+ {
+  "child": "applying own makeup",
+  "parent": "makeup",
+  "kind": "implies",
+  "pct": 60.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫自己上妝時化妝成立"
+ },
+ {
+  "child": "plague doctor mask",
+  "parent": "mask",
+  "kind": "implies",
+  "pct": 50.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫瘟疫醫生面具時面具成立"
+ },
+ {
+  "child": "wrestling mask",
+  "parent": "mask",
+  "kind": "implies",
+  "pct": 62.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫摔角面具時面具成立"
+ },
+ {
+  "child": "masked",
+  "parent": "mask",
+  "kind": "implies",
+  "pct": 67.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫蒙面時面具成立"
+ },
+ {
+  "child": "masturbating while watching",
+  "parent": "masturbation",
+  "kind": "implies",
+  "pct": 93.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫邊看邊自慰時自慰成立"
+ },
+ {
+  "child": "variable fighter",
+  "parent": "mecha",
+  "kind": "implies",
+  "pct": 64,
+  "label": "keep",
+  "reason": "中段審查照舊：畫可變戰機時機甲成立"
+ },
+ {
+  "child": "bc freedom military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 53.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫BC自由學園軍服時軍服成立"
+ },
+ {
+  "child": "soldier",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 58.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫士兵時軍服成立"
+ },
+ {
+  "child": "saunders military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 66.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫薩德斯軍服時軍服成立"
+ },
+ {
+  "child": "st. gloriana's military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 67,
+  "label": "keep",
+  "reason": "中段審查照舊：畫聖葛洛莉安娜軍服時軍服成立"
+ },
+ {
+  "child": "ooarai military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 73.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫大洗軍服時軍服成立"
+ },
+ {
+  "child": "pravda military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 73.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫真理學園軍服時軍服成立"
+ },
+ {
+  "child": "amestris military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 74.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫亞美斯多利斯軍服時軍服成立"
+ },
+ {
+  "child": "chi-hatan military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 76.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫知波單軍服時軍服成立"
+ },
+ {
+  "child": "selection university military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 76.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫大學選拔軍服時軍服成立"
+ },
+ {
+  "child": "kuromorimine military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 77.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫黑森峰軍服時軍服成立"
+ },
+ {
+  "child": "anzio military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 78.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫安齊奧軍服時軍服成立"
+ },
+ {
+  "child": "tsab air military uniform",
+  "parent": "military uniform",
+  "kind": "implies",
+  "pct": 79,
+  "label": "keep",
+  "reason": "中段審查照舊：畫時空局航空軍服時軍服成立"
+ },
+ {
+  "child": "against mirror",
+  "parent": "mirror",
+  "kind": "implies",
+  "pct": 76.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫貼鏡子時鏡子成立"
+ },
+ {
+  "child": "mirror selfie",
+  "parent": "mirror",
+  "kind": "implies",
+  "pct": 77.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鏡子自拍時鏡子成立"
+ },
+ {
+  "child": "spot color",
+  "parent": "monochrome",
+  "kind": "implies",
+  "pct": 68.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫局部上色時單色成立"
+ },
+ {
+  "child": "black nails",
+  "parent": "nail polish",
+  "kind": "implies",
+  "pct": 52.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫黑指甲時指甲油成立"
+ },
+ {
+  "child": "blue nails",
+  "parent": "nail polish",
+  "kind": "implies",
+  "pct": 64.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫藍指甲時指甲油成立"
+ },
+ {
+  "child": "spread navel",
+  "parent": "navel",
+  "kind": "implies",
+  "pct": 86.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫撐開肚臍時肚臍成立"
+ },
+ {
+  "child": "salaryman",
+  "parent": "necktie",
+  "kind": "implies",
+  "pct": 69.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫上班族時領帶成立"
+ },
+ {
+  "child": "happy new year",
+  "parent": "new year",
+  "kind": "implies",
+  "pct": 60.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫新年快樂時新年成立"
+ },
+ {
+  "child": "nipple rub through clothes",
+  "parent": "nipple rub",
+  "kind": "implies",
+  "pct": 80.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫隔衣搓乳時搓乳頭成立"
+ },
+ {
+  "child": "nude cover",
+  "parent": "nude",
+  "kind": "implies",
+  "pct": 50.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫裸體遮蔽時裸體成立"
+ },
+ {
+  "child": "painted clothes",
+  "parent": "nude",
+  "kind": "implies",
+  "pct": 52.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫彩繪衣服時裸體成立"
+ },
+ {
+  "child": "public nudity",
+  "parent": "nude",
+  "kind": "implies",
+  "pct": 59.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫公開裸體時裸體成立"
+ },
+ {
+  "child": "nudist",
+  "parent": "nude",
+  "kind": "implies",
+  "pct": 94.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫天體主義者時裸體成立"
+ },
+ {
+  "child": "nurse",
+  "parent": "nurse cap",
+  "kind": "implies",
+  "pct": 78.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫護士時護士帽成立"
+ },
+ {
+  "child": "obiage",
+  "parent": "obi",
+  "kind": "implies",
+  "pct": 92.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫帶揚時腰帶（和服）成立"
+ },
+ {
+  "child": "missionary",
+  "parent": "on back",
+  "kind": "implies",
+  "pct": 67.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫正常位時仰躺成立"
+ },
+ {
+  "child": "spooning",
+  "parent": "on side",
+  "kind": "implies",
+  "pct": 64.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫湯匙體位時側躺成立"
+ },
+ {
+  "child": "prone bone",
+  "parent": "on stomach",
+  "kind": "implies",
+  "pct": 68,
+  "label": "keep",
+  "reason": "中段審查照舊：畫俯臥後入時趴著成立"
+ },
+ {
+  "child": "one-piece thong",
+  "parent": "one-piece swimsuit",
+  "kind": "implies",
+  "pct": 63.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫丁字連身泳裝時連身泳裝成立"
+ },
+ {
+  "child": "school swimsuit",
+  "parent": "one-piece swimsuit",
+  "kind": "implies",
+  "pct": 85.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫死庫水時連身泳裝成立"
+ },
+ {
+  "child": "oral invitation",
+  "parent": "open mouth",
+  "kind": "implies",
+  "pct": 94.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫張嘴邀請顏射時張嘴成立"
+ },
+ {
+  "child": "throat bulge",
+  "parent": "oral",
+  "kind": "implies",
+  "pct": 94.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫喉嚨鼓起時口部愛撫成立"
+ },
+ {
+  "child": "tennis court",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 50.1,
+  "outShare": 0.99,
+  "label": "free",
+  "reason": "室內室外都行的場地：網球場有室內也有室外（有標室內外的圖裡 99% 是室外）"
+ },
+ {
+  "child": "rowboat",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 50.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫划艇時室外成立"
+ },
+ {
+  "child": "pagoda",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 50.4,
+  "outShare": 0.97,
+  "label": "free",
+  "reason": "室內室外都行的場地：塔可畫內部也可畫外觀（有標室內外的圖裡 97% 是室外）"
+ },
+ {
+  "child": "floating city",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 50.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫浮空城市時室外成立"
+ },
+ {
+  "child": "shrine",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 50.7,
+  "outShare": 0.95,
+  "label": "free",
+  "reason": "室內室外都行的場地：神社殿內和境內都有（有標室內外的圖裡 95% 是室外）"
+ },
+ {
+  "child": "gas station",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 50.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫加油站時室外成立"
+ },
+ {
+  "child": "market",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 51.2,
+  "outShare": 0.9,
+  "label": "free",
+  "reason": "室內室外都行的場地：市集有室內也有露天（有標室內外的圖裡 90% 是室外）"
+ },
+ {
+  "child": "fountain",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 51.3,
+  "outShare": 0.91,
+  "label": "free",
+  "reason": "室內室外都行的場地：噴泉室內外都有（有標室內外的圖裡 91% 是室外）"
+ },
+ {
+  "child": "garden",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 52.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫庭園時室外成立"
+ },
+ {
+  "child": "shibuya (tokyo)",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 52.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫澀谷時室外成立"
+ },
+ {
+  "child": "city",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 52.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫城市時室外成立"
+ },
+ {
+  "child": "treehouse",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 53.8,
+  "outShare": 0.93,
+  "label": "free",
+  "reason": "室內室外都行的場地：樹屋可在屋內或外面（有標室內外的圖裡 93% 是室外）"
+ },
+ {
+  "child": "skyscraper",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 53.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫摩天樓時室外成立"
+ },
+ {
+  "child": "train station platform",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 54.2,
+  "outShare": 0.93,
+  "label": "free",
+  "reason": "室內室外都行的場地：月台有露天也有室內（有標室內外的圖裡 93% 是室外）"
+ },
+ {
+  "child": "jungle",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 54.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫叢林時室外成立"
+ },
+ {
+  "child": "rooftop",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 54.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫屋頂時室外成立"
+ },
+ {
+  "child": "floating island",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 55.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫浮空島時室外成立"
+ },
+ {
+  "child": "glacier",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 56.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫冰河時室外成立"
+ },
+ {
+  "child": "waterfall",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 57,
+  "label": "keep",
+  "reason": "中段審查照舊：畫瀑布時室外成立"
+ },
+ {
+  "child": "courtyard",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 57,
+  "label": "keep",
+  "reason": "中段審查照舊：畫庭院時室外成立"
+ },
+ {
+  "child": "bus stop",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 57.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫公車站時室外成立"
+ },
+ {
+  "child": "flower field",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 57.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫花田時室外成立"
+ },
+ {
+  "child": "tokyo (city)",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 57.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫東京時室外成立"
+ },
+ {
+  "child": "highway",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 57.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫高速公路時室外成立"
+ },
+ {
+  "child": "harbor",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 58.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫港口時室外成立"
+ },
+ {
+  "child": "picnic",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 58.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫野餐時室外成立"
+ },
+ {
+  "child": "canyon",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 58.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫峽谷時室外成立"
+ },
+ {
+  "child": "dock",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 59.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫船塢時室外成立"
+ },
+ {
+  "child": "railroad tracks",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 59.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鐵軌時室外成立"
+ },
+ {
+  "child": "island",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 60.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫島時室外成立"
+ },
+ {
+  "child": "kyoto",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 60.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫京都時室外成立"
+ },
+ {
+  "child": "pond",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 61,
+  "label": "keep",
+  "reason": "中段審查照舊：畫池塘時室外成立"
+ },
+ {
+  "child": "empty pool",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 62.1,
+  "outShare": 0.96,
+  "label": "free",
+  "reason": "室內室外都行的場地：泳池室內外都有（有標室內外的圖裡 96% 是室外）"
+ },
+ {
+  "child": "wetland",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 62.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫濕地時室外成立"
+ },
+ {
+  "child": "bridge",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 62.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫橋時室外成立"
+ },
+ {
+  "child": "camping",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 63,
+  "label": "keep",
+  "reason": "中段審查照舊：畫露營時室外成立"
+ },
+ {
+  "child": "field",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 63,
+  "label": "keep",
+  "reason": "中段審查照舊：畫田野時室外成立"
+ },
+ {
+  "child": "wheat field",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 63.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫麥田時室外成立"
+ },
+ {
+  "child": "streetcar",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 63.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫路面電車時室外成立"
+ },
+ {
+  "child": "storefront",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 63.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫店鋪門口時室外成立"
+ },
+ {
+  "child": "park bench",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 64.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫公園長椅時室外成立"
+ },
+ {
+  "child": "lighthouse",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 64.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫燈塔時室外成立"
+ },
+ {
+  "child": "village",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 64.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫村莊時室外成立"
+ },
+ {
+  "child": "gazebo",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 64.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫涼亭時室外成立"
+ },
+ {
+  "child": "parking lot",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 64.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫停車場時室外成立"
+ },
+ {
+  "child": "farm",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 65.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫農場時室外成立"
+ },
+ {
+  "child": "pier",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 65.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫碼頭時室外成立"
+ },
+ {
+  "child": "pavilion",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 65.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫亭臺時室外成立"
+ },
+ {
+  "child": "mountain",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 65.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫山時室外成立"
+ },
+ {
+  "child": "running track",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 66.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫跑道時室外成立"
+ },
+ {
+  "child": "playground",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 66.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫遊樂場時室外成立"
+ },
+ {
+  "child": "cliff",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 67,
+  "label": "keep",
+  "reason": "中段審查照舊：畫懸崖時室外成立"
+ },
+ {
+  "child": "baseball stadium",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 67.4,
+  "outShare": 0.98,
+  "label": "free",
+  "reason": "室內室外都行的場地：棒球場有開頂也有巨蛋（有標室內外的圖裡 98% 是室外）"
+ },
+ {
+  "child": "street",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 67.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫街道時室外成立"
+ },
+ {
+  "child": "hiking",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 67.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫健行時室外成立"
+ },
+ {
+  "child": "sunflower field",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 68.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫向日葵田時室外成立"
+ },
+ {
+  "child": "oasis",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 69.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫綠洲時室外成立"
+ },
+ {
+  "child": "ocean",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 69.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫海洋時室外成立"
+ },
+ {
+  "child": "railroad crossing",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 69.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫平交道時室外成立"
+ },
+ {
+  "child": "bamboo forest",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 70,
+  "label": "keep",
+  "reason": "中段審查照舊：畫竹林時室外成立"
+ },
+ {
+  "child": "shore",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 71.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫海岸時室外成立"
+ },
+ {
+  "child": "river",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 72.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫河時室外成立"
+ },
+ {
+  "child": "pedestrian bridge",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 72.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫行人天橋時室外成立"
+ },
+ {
+  "child": "riverbank",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 72.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫河岸時室外成立"
+ },
+ {
+  "child": "stream",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 74.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫小溪時室外成立"
+ },
+ {
+  "child": "rice paddy",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 74.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫稻田時室外成立"
+ },
+ {
+  "child": "meadow",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 74.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫草原時室外成立"
+ },
+ {
+  "child": "lake",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 74.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫湖時室外成立"
+ },
+ {
+  "child": "hill",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 75.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫山丘時室外成立"
+ },
+ {
+  "child": "park",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 75.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫公園時室外成立"
+ },
+ {
+  "child": "beach",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 75.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫海邊時室外成立"
+ },
+ {
+  "child": "canal",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 75.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫運河時室外成立"
+ },
+ {
+  "child": "valley",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 76.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫山谷時室外成立"
+ },
+ {
+  "child": "savannah",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 77.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫稀樹草原時室外成立"
+ },
+ {
+  "child": "forest",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 85.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫森林時室外成立"
+ },
+ {
+  "child": "rural",
+  "parent": "outdoors",
+  "kind": "implies",
+  "pct": 85.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鄉間時室外成立"
+ },
+ {
+  "child": "fishnet panties",
+  "parent": "panties",
+  "kind": "implies",
+  "pct": 62.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫網狀內褲時內褲成立"
+ },
+ {
+  "child": "boyshort panties",
+  "parent": "panties",
+  "kind": "implies",
+  "pct": 73.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫平口女內褲時內褲成立"
+ },
+ {
+  "child": "fingering through panties",
+  "parent": "panties",
+  "kind": "implies",
+  "pct": 89.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫隔內褲手指插入時內褲成立"
+ },
+ {
+  "child": "panties under shorts",
+  "parent": "panties",
+  "kind": "implies",
+  "pct": 91.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫短褲裡的內褲時內褲成立"
+ },
+ {
+  "child": "puffy pants",
+  "parent": "pants",
+  "kind": "implies",
+  "pct": 69.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫蓬蓬褲時長褲成立"
+ },
+ {
+  "child": "asymmetrical pants",
+  "parent": "pants",
+  "kind": "implies",
+  "pct": 73.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫不對稱長褲時長褲成立"
+ },
+ {
+  "child": "suit pants",
+  "parent": "pants",
+  "kind": "implies",
+  "pct": 81.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫西裝褲時長褲成立"
+ },
+ {
+  "child": "dress pants",
+  "parent": "pants",
+  "kind": "implies",
+  "pct": 81.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫西裝褲時長褲成立"
+ },
+ {
+  "child": "single leg pantyhose",
+  "parent": "pantyhose",
+  "kind": "implies",
+  "pct": 77.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫單邊單腿連褲襪時褲襪成立"
+ },
+ {
+  "child": "argyle pantyhose",
+  "parent": "pantyhose",
+  "kind": "implies",
+  "pct": 89.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫菱格紋褲襪時褲襪成立"
+ },
+ {
+  "child": "cbt",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 65.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫陰莖責罰時陰莖成立"
+ },
+ {
+  "child": "small testicles",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 79.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫小睪丸時陰莖成立"
+ },
+ {
+  "child": "smelling penis",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 81.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫聞陰莖時陰莖成立"
+ },
+ {
+  "child": "penis under another's clothes",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 89.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫陰莖伸進別人衣服時陰莖成立"
+ },
+ {
+  "child": "penis awe",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 92.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫陰莖震撼時陰莖成立"
+ },
+ {
+  "child": "precum",
+  "parent": "penis",
+  "kind": "implies",
+  "pct": 93.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫先走汁時陰莖成立"
+ },
+ {
+  "child": "pillow fight",
+  "parent": "pillow",
+  "kind": "implies",
+  "pct": 80.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫打枕頭仗時枕頭成立"
+ },
+ {
+  "child": "translucent bunnysuit",
+  "parent": "playboy bunny",
+  "kind": "implies",
+  "pct": 85.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫透明兔女郎時兔女郎成立"
+ },
+ {
+  "child": "wide ponytail",
+  "parent": "ponytail",
+  "kind": "implies",
+  "pct": 67.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫寬幅馬尾時馬尾成立"
+ },
+ {
+  "child": "rei no pool",
+  "parent": "pool",
+  "kind": "implies",
+  "pct": 67.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫綾波泳池時泳池成立"
+ },
+ {
+  "child": "dark labia",
+  "parent": "pussy",
+  "kind": "implies",
+  "pct": 93.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫深色小陰唇時陰部成立"
+ },
+ {
+  "child": "female ejaculation",
+  "parent": "pussy juice",
+  "kind": "implies",
+  "pct": 57.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫潮吹時愛液成立"
+ },
+ {
+  "child": "hand on railing",
+  "parent": "railing",
+  "kind": "implies",
+  "pct": 57.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫扶住欄杆時欄杆成立"
+ },
+ {
+  "child": "footwear ribbon",
+  "parent": "ribbon",
+  "kind": "implies",
+  "pct": 75.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鞋上緞帶時緞帶成立"
+ },
+ {
+  "child": "grey ribbon",
+  "parent": "ribbon",
+  "kind": "implies",
+  "pct": 82.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫灰色緞帶時緞帶成立"
+ },
+ {
+  "child": "sleeve ribbon",
+  "parent": "ribbon",
+  "kind": "implies",
+  "pct": 87.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫袖子緞帶時緞帶成立"
+ },
+ {
+  "child": "long ribbon",
+  "parent": "ribbon",
+  "kind": "implies",
+  "pct": 87.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫長緞帶時緞帶成立"
+ },
+ {
+  "child": "sophist's robe (ff14)",
+  "parent": "robe",
+  "kind": "implies",
+  "pct": 74.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫詭辯者長袍（FF14）時長袍成立"
+ },
+ {
+  "child": "sailor collar lift",
+  "parent": "sailor collar",
+  "kind": "implies",
+  "pct": 57.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫掀起水手領時水手領成立"
+ },
+ {
+  "child": "saliva on penis",
+  "parent": "saliva",
+  "kind": "implies",
+  "pct": 62.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫唾液沾陰莖時唾液成立"
+ },
+ {
+  "child": "brown sash",
+  "parent": "sash",
+  "kind": "implies",
+  "pct": 66.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫棕色腰帶布時腰封成立"
+ },
+ {
+  "child": "checkered sash",
+  "parent": "sash",
+  "kind": "implies",
+  "pct": 74.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫棋盤格紋腰帶(綢帶)時腰封成立"
+ },
+ {
+  "child": "white scales",
+  "parent": "scales",
+  "kind": "implies",
+  "pct": 68.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫白色鱗片時鱗片成立"
+ },
+ {
+  "child": "ear scrunchie",
+  "parent": "scrunchie",
+  "kind": "implies",
+  "pct": 53.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫耳上大腸圈時大腸圈成立"
+ },
+ {
+  "child": "crescent rose",
+  "parent": "scythe",
+  "kind": "implies",
+  "pct": 80.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫新月玫瑰時大鐮刀成立"
+ },
+ {
+  "child": "translucent bunnysuit",
+  "parent": "see-through clothes",
+  "kind": "implies",
+  "pct": 69,
+  "label": "keep",
+  "reason": "中段審查照舊：畫透明兔女郎時透視衣服成立"
+ },
+ {
+  "child": "mamemaki",
+  "parent": "setsubun",
+  "kind": "implies",
+  "pct": 92.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫撒豆驅鬼時節分成立"
+ },
+ {
+  "child": "group sex",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 55.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫群交時性交成立"
+ },
+ {
+  "child": "anal",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 59.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫肛交時性交成立"
+ },
+ {
+  "child": "boy on top",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 62.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫男上時性交成立"
+ },
+ {
+  "child": "rape",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 62.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫強姦時性交成立"
+ },
+ {
+  "child": "fivesome",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 63.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫5P時性交成立"
+ },
+ {
+  "child": "mmf threesome",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 64.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫兩男一女時性交成立"
+ },
+ {
+  "child": "foursome",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 66.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫4P時性交成立"
+ },
+ {
+  "child": "girl on top",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 67.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫女上時性交成立"
+ },
+ {
+  "child": "gangbang",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 67.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫輪姦時性交成立"
+ },
+ {
+  "child": "spooning",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 72.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫湯匙體位時性交成立"
+ },
+ {
+  "child": "orgy",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 73.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫狂歡雜交時性交成立"
+ },
+ {
+  "child": "full nelson",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 73.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鎖頸體位時性交成立"
+ },
+ {
+  "child": "upright straddle",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 76.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫對面坐位時性交成立"
+ },
+ {
+  "child": "piledriver (sex)",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 77.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫打樁機體位時性交成立"
+ },
+ {
+  "child": "stomach bulge",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 78.3,
+  "label": "keep",
+  "reason": "Grok 判意思錯（腹部隆起不一定是性交），Opus 不同意：一起標 78%，腹部隆起多半是插入造成"
+ },
+ {
+  "child": "reverse spitroast",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 81.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫反向兩端夾擊時性交成立"
+ },
+ {
+  "child": "reverse suspended congress",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 82.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫背面懸空時性交成立"
+ },
+ {
+  "child": "happy sex",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 82.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫愉悅性交時性交成立"
+ },
+ {
+  "child": "clothed sex",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 83.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫著衣做愛時性交成立"
+ },
+ {
+  "child": "reverse upright straddle",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 87.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫背面坐位時性交成立"
+ },
+ {
+  "child": "vaginal",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 87.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫陰道插入時性交成立"
+ },
+ {
+  "child": "cowgirl position",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 88.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫騎乘位時性交成立"
+ },
+ {
+  "child": "squatting cowgirl position",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 91,
+  "label": "keep",
+  "reason": "中段審查照舊：畫蹲姿騎乘時性交成立"
+ },
+ {
+  "child": "reverse cowgirl position",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 91.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫反向騎乘時性交成立"
+ },
+ {
+  "child": "suspended congress",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 91.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫懸空體位時性交成立"
+ },
+ {
+  "child": "reverse squatting cowgirl position",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 93.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫蹲姿反向騎乘時性交成立"
+ },
+ {
+  "child": "missionary",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 94.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫正常位時性交成立"
+ },
+ {
+  "child": "mating press",
+  "parent": "sex",
+  "kind": "implies",
+  "pct": 94.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫交配壓制時性交成立"
+ },
+ {
+  "child": "tenga",
+  "parent": "sex toy",
+  "kind": "implies",
+  "pct": 80.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫飛機杯時性玩具成立"
+ },
+ {
+  "child": "box tie",
+  "parent": "shibari",
+  "kind": "implies",
+  "pct": 58.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫箱縛時繩縛成立"
+ },
+ {
+  "child": "halter shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 71.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫掛脖上衣時襯衫成立"
+ },
+ {
+  "child": "compression shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 74.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫壓縮上衣時襯衫成立"
+ },
+ {
+  "child": "undershirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 75.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫內搭衫時襯衫成立"
+ },
+ {
+  "child": "polo shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 76.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫Polo衫時襯衫成立"
+ },
+ {
+  "child": "unbuttoned shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 80.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫解開鈕扣的襯衫時襯衫成立"
+ },
+ {
+  "child": "long shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 80.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫長版上衣時襯衫成立"
+ },
+ {
+  "child": "pleated shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 82.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫褶襉襯衫時襯衫成立"
+ },
+ {
+  "child": "hooded shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 83.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫連帽襯衫時襯衫成立"
+ },
+ {
+  "child": "cropped shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 84.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫短版襯衫時襯衫成立"
+ },
+ {
+  "child": "kariyushi shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 87.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫沖繩花襯衫時襯衫成立"
+ },
+ {
+  "child": "open shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 88.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫襯衫敞開時襯衫成立"
+ },
+ {
+  "child": "side-tie shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 88.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫側綁襯衫時襯衫成立"
+ },
+ {
+  "child": "shirt tucked in",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 92.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫下擺紮進時襯衫成立"
+ },
+ {
+  "child": "two-tone shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 92.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙色上衣時襯衫成立"
+ },
+ {
+  "child": "layered shirt",
+  "parent": "shirt",
+  "kind": "implies",
+  "pct": 92.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫多層上衣時襯衫成立"
+ },
+ {
+  "child": "open-toe shoes",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 52.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫露趾鞋時鞋子成立"
+ },
+ {
+  "child": "shoe soles",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 55.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫鞋底可見時鞋子成立"
+ },
+ {
+  "child": "flats",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 69.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫平底鞋時鞋子成立"
+ },
+ {
+  "child": "winged shoes",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 92.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫帶翅膀的鞋時鞋子成立"
+ },
+ {
+  "child": "multicolored shoes",
+  "parent": "shoes",
+  "kind": "implies",
+  "pct": 93.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫多色鞋子時鞋子成立"
+ },
+ {
+  "child": "short ponytail",
+  "parent": "short hair",
+  "kind": "implies",
+  "pct": 52.8,
+  "instead": [
+   "ponytail"
+  ],
+  "label": "wrong",
+  "reason": "意思錯：短馬尾是尾巴短，不是短髮（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "bike shorts under skirt",
+  "parent": "shorts",
+  "kind": "implies",
+  "pct": 53.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫裙下穿單車短褲時短褲成立"
+ },
+ {
+  "child": "shorts under dress",
+  "parent": "shorts",
+  "kind": "implies",
+  "pct": 81.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫洋裝下穿短褲時短褲成立"
+ },
+ {
+  "child": "leggings under shorts",
+  "parent": "shorts",
+  "kind": "implies",
+  "pct": 93.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫短褲下穿內搭褲時短褲成立"
+ },
+ {
+  "child": "onee-shota",
+  "parent": "shota",
+  "kind": "implies",
+  "pct": 76.5,
+  "label": "keep",
+  "reason": "中段審查照舊：hardban 不動"
+ },
+ {
+  "child": "transparent background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 56.7,
+  "label": "keep",
+  "reason": "Grok 判意思錯（透明底不是純色平塗），Opus 不同意：Danbooru 把透明背景歸在素色背景底下"
+ },
+ {
+  "child": "grey background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 60.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫灰背景時素色背景成立"
+ },
+ {
+  "child": "white background",
+  "parent": "simple background",
+  "kind": "implies",
+  "pct": 76.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫白背景時素色背景成立"
+ },
+ {
+  "child": "sitting on face",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 53.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫坐臉時坐著成立"
+ },
+ {
+  "child": "hugging own legs",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 61.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫抱自己的腿時坐著成立"
+ },
+ {
+  "child": "sitting between legs",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 70,
+  "label": "keep",
+  "reason": "中段審查照舊：畫坐在別人腿間時坐著成立"
+ },
+ {
+  "child": "sitting on water",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 73,
+  "label": "keep",
+  "reason": "中段審查照舊：畫坐在水面上時坐著成立"
+ },
+ {
+  "child": "sitting sideways",
+  "parent": "sitting",
+  "kind": "implies",
+  "pct": 74.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫側身坐著時坐著成立"
+ },
+ {
+  "child": "hand wrapped around waist",
+  "parent": "size difference",
+  "kind": "implies",
+  "pct": 53.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫大手圈腰時體格差成立"
+ },
+ {
+  "child": "circle skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 50.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫圓裙時裙子成立"
+ },
+ {
+  "child": "overskirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 64,
+  "label": "keep",
+  "reason": "中段審查照舊：畫罩裙時裙子成立"
+ },
+ {
+  "child": "two-sided skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 68.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙面色裙時裙子成立"
+ },
+ {
+  "child": "high-low skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 70.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫前短後長裙時裙子成立"
+ },
+ {
+  "child": "side-tie skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 80,
+  "label": "keep",
+  "reason": "中段審查照舊：畫側綁裙子時裙子成立"
+ },
+ {
+  "child": "bike shorts under skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 86.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫裙下穿單車短褲時裙子成立"
+ },
+ {
+  "child": "skirt cutout",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 86.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫裙子鏤空時裙子成立"
+ },
+ {
+  "child": "shorts under skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 88.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫裙裡短褲時裙子成立"
+ },
+ {
+  "child": "two-tone skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 91.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙色裙子時裙子成立"
+ },
+ {
+  "child": "ribbon-trimmed skirt",
+  "parent": "skirt",
+  "kind": "implies",
+  "pct": 93.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫緞帶邊裙時裙子成立"
+ },
+ {
+  "child": "small penis humiliation",
+  "parent": "small penis",
+  "kind": "implies",
+  "pct": 60.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫小陰莖羞辱時小陰莖成立"
+ },
+ {
+  "child": "smartphone case",
+  "parent": "smartphone",
+  "kind": "implies",
+  "pct": 90,
+  "label": "keep",
+  "reason": "中段審查照舊：畫手機殼時智慧型手機成立"
+ },
+ {
+  "child": "happy",
+  "parent": "smile",
+  "kind": "implies",
+  "pct": 82.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫開心時微笑成立"
+ },
+ {
+  "child": "converse",
+  "parent": "sneakers",
+  "kind": "implies",
+  "pct": 68.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫匡威鞋時運動鞋成立"
+ },
+ {
+  "child": "skiing",
+  "parent": "snow",
+  "kind": "implies",
+  "pct": 62,
+  "label": "keep",
+  "reason": "中段審查照舊：畫滑雪時雪成立"
+ },
+ {
+  "child": "snow on head",
+  "parent": "snow",
+  "kind": "implies",
+  "pct": 72.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫頭上有雪時雪成立"
+ },
+ {
+  "child": "torn socks",
+  "parent": "socks",
+  "kind": "implies",
+  "pct": 90.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫破襪子時襪子成立"
+ },
+ {
+  "child": "planet",
+  "parent": "space",
+  "kind": "implies",
+  "pct": 52.3,
+  "label": "wrong",
+  "reason": "意思錯：行星可以是地表，不在太空（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "earth (planet)",
+  "parent": "space",
+  "kind": "implies",
+  "pct": 58.5,
+  "instead": [
+   "planet"
+  ],
+  "label": "wrong",
+  "reason": "意思錯：地球可以是地表，不在太空（中段審查，Grok＋Opus）"
+ },
+ {
+  "child": "space station",
+  "parent": "space",
+  "kind": "implies",
+  "pct": 70.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫太空站時太空成立"
+ },
+ {
+  "child": "asteroid",
+  "parent": "space",
+  "kind": "implies",
+  "pct": 83.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫小行星時太空成立"
+ },
+ {
+  "child": "legs bound apart",
+  "parent": "spread legs",
+  "kind": "implies",
+  "pct": 50,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙腿綁開時張開雙腿成立"
+ },
+ {
+  "child": "standing doggystyle",
+  "parent": "standing",
+  "kind": "implies",
+  "pct": 88.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫站立後入時站著成立"
+ },
+ {
+  "child": "milky way",
+  "parent": "starry sky",
+  "kind": "implies",
+  "pct": 73.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫銀河時星空成立"
+ },
+ {
+  "child": "pegging",
+  "parent": "strap-on",
+  "kind": "implies",
+  "pct": 85.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫女攻男肛時穿戴式假陽具成立"
+ },
+ {
+  "child": "cross-body stretch",
+  "parent": "stretching",
+  "kind": "implies",
+  "pct": 74.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫拉臂伸展時伸展成立"
+ },
+ {
+  "child": "stuffed unicorn",
+  "parent": "stuffed animal",
+  "kind": "implies",
+  "pct": 53.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫獨角獸布偶時動物玩偶成立"
+ },
+ {
+  "child": "surfing",
+  "parent": "surfboard",
+  "kind": "implies",
+  "pct": 51.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫在衝浪時衝浪板成立"
+ },
+ {
+  "child": "virgin destroyer sweater",
+  "parent": "sweater",
+  "kind": "implies",
+  "pct": 73.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫破處毛衣(梗服飾)時毛衣成立"
+ },
+ {
+  "child": "virgin killer sweater",
+  "parent": "sweater",
+  "kind": "implies",
+  "pct": 83.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫處男殺手毛衣時毛衣成立"
+ },
+ {
+  "child": "two-tone sweater",
+  "parent": "sweater",
+  "kind": "implies",
+  "pct": 93.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙色毛衣時毛衣成立"
+ },
+ {
+  "child": "dress swimsuit",
+  "parent": "swimsuit",
+  "kind": "implies",
+  "pct": 82.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫洋裝式泳裝時泳裝成立"
+ },
+ {
+  "child": "hololive summer 2023 swimsuit",
+  "parent": "swimsuit",
+  "kind": "implies",
+  "pct": 87.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫Hololive 2023泳裝時泳裝成立"
+ },
+ {
+  "child": "swimsuit cover-up",
+  "parent": "swimsuit",
+  "kind": "implies",
+  "pct": 94.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫泳衣罩衫時泳裝成立"
+ },
+ {
+  "child": "aegis sword (xenoblade)",
+  "parent": "sword",
+  "kind": "implies",
+  "pct": 73.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫天啟之劍時劍成立"
+ },
+ {
+  "child": "kanshou & bakuya (fate)",
+  "parent": "sword",
+  "kind": "implies",
+  "pct": 80.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫干將莫邪時劍成立"
+ },
+ {
+  "child": "clarent (fate)",
+  "parent": "sword",
+  "kind": "implies",
+  "pct": 87.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫克拉倫特時劍成立"
+ },
+ {
+  "child": "myrtenaster",
+  "parent": "sword",
+  "kind": "implies",
+  "pct": 87.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫懷絲刺劍時劍成立"
+ },
+ {
+  "child": "dragonslayer (sword)",
+  "parent": "sword",
+  "kind": "implies",
+  "pct": 88.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫屠龍大劍時劍成立"
+ },
+ {
+  "child": "green tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 88.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫綠色尾巴時尾巴成立"
+ },
+ {
+  "child": "long tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 89.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫長尾巴時尾巴成立"
+ },
+ {
+  "child": "white tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 90.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫白色尾巴時尾巴成立"
+ },
+ {
+  "child": "yellow tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 90.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫黃色尾巴時尾巴成立"
+ },
+ {
+  "child": "blue tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 91.1,
+  "label": "keep",
+  "reason": "中段審查照舊：畫藍色尾巴時尾巴成立"
+ },
+ {
+  "child": "red tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 91.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫紅色尾巴時尾巴成立"
+ },
+ {
+  "child": "purple tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 92.2,
+  "label": "keep",
+  "reason": "中段審查照舊：畫紫色尾巴時尾巴成立"
+ },
+ {
+  "child": "pink tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 92.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫粉紅色尾巴時尾巴成立"
+ },
+ {
+  "child": "brown tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 93.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫棕色尾巴時尾巴成立"
+ },
+ {
+  "child": "black tail",
+  "parent": "tail",
+  "kind": "implies",
+  "pct": 94.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫黑色尾巴時尾巴成立"
+ },
+ {
+  "child": "flying teardrops",
+  "parent": "tears",
+  "kind": "implies",
+  "pct": 58.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫飛散淚滴時眼淚成立"
+ },
+ {
+  "child": "crying",
+  "parent": "tears",
+  "kind": "implies",
+  "pct": 78,
+  "label": "keep",
+  "reason": "中段審查照舊：畫哭泣時眼淚成立"
+ },
+ {
+  "child": "watching television",
+  "parent": "television",
+  "kind": "implies",
+  "pct": 57.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫看著電視時電視成立"
+ },
+ {
+  "child": "testicle sucking",
+  "parent": "testicles",
+  "kind": "implies",
+  "pct": 71.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫吸睪丸時睪丸成立"
+ },
+ {
+  "child": "testicle grab",
+  "parent": "testicles",
+  "kind": "implies",
+  "pct": 82,
+  "label": "keep",
+  "reason": "中段審查照舊：畫抓睪丸時睪丸成立"
+ },
+ {
+  "child": "vibrator in thigh strap",
+  "parent": "thigh strap",
+  "kind": "implies",
+  "pct": 62,
+  "label": "keep",
+  "reason": "中段審查照舊：畫大腿綁帶裡的跳蛋時大腿綁帶成立"
+ },
+ {
+  "child": "argyle thighhighs",
+  "parent": "thighhighs",
+  "kind": "implies",
+  "pct": 89.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫菱格紋過膝襪時過膝襪成立"
+ },
+ {
+  "child": "loose thighhigh",
+  "parent": "thighhighs",
+  "kind": "implies",
+  "pct": 92.3,
+  "label": "keep",
+  "reason": "中段審查照舊：畫滑落過膝襪時過膝襪成立"
+ },
+ {
+  "child": "thong aside",
+  "parent": "thong",
+  "kind": "implies",
+  "pct": 84.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫丁字褲撥到一旁時丁字褲成立"
+ },
+ {
+  "child": "throne room",
+  "parent": "throne",
+  "kind": "implies",
+  "pct": 88.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫王座廳時王座成立"
+ },
+ {
+  "child": "brushing teeth",
+  "parent": "toothbrush",
+  "kind": "implies",
+  "pct": 67.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫刷牙時牙刷成立"
+ },
+ {
+  "child": "calligraphy brush (medium)",
+  "parent": "traditional media",
+  "kind": "implies",
+  "pct": 59.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫毛筆畫時傳統媒材成立"
+ },
+ {
+  "child": "train station platform",
+  "parent": "train station",
+  "kind": "implies",
+  "pct": 57.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫車站月台時車站成立"
+ },
+ {
+  "child": "twintails with hair base",
+  "parent": "twintails",
+  "kind": "implies",
+  "pct": 92.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫雙馬尾帶髮包時雙馬尾成立"
+ },
+ {
+  "child": "black undershirt",
+  "parent": "undershirt",
+  "kind": "implies",
+  "pct": 58.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫黑內搭衫時內搭衫成立"
+ },
+ {
+  "child": "underwater city",
+  "parent": "underwater",
+  "kind": "implies",
+  "pct": 73.9,
+  "label": "keep",
+  "reason": "中段審查照舊：畫海底城市時水下成立"
+ },
+ {
+  "child": "coral reef",
+  "parent": "underwater",
+  "kind": "implies",
+  "pct": 78.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫珊瑚礁時水下成立"
+ },
+ {
+  "child": "seafloor",
+  "parent": "underwater",
+  "kind": "implies",
+  "pct": 86.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫海底時水下成立"
+ },
+ {
+  "child": "holding bra",
+  "parent": "unworn bra",
+  "kind": "implies",
+  "pct": 62.8,
+  "label": "keep",
+  "reason": "中段審查照舊：畫手拿胸罩時未穿著的胸罩成立"
+ },
+ {
+  "child": "cervical penetration",
+  "parent": "vaginal",
+  "kind": "implies",
+  "pct": 83,
+  "label": "keep",
+  "reason": "中段審查照舊：畫子宮姦時陰道插入成立"
+ },
+ {
+  "child": "vibrator cord",
+  "parent": "vibrator",
+  "kind": "implies",
+  "pct": 93.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫跳蛋線時震動棒成立"
+ },
+ {
+  "child": "hoshi no tsue",
+  "parent": "wand",
+  "kind": "implies",
+  "pct": 66,
+  "label": "keep",
+  "reason": "中段審查照舊：畫星之杖時魔杖成立"
+ },
+ {
+  "child": "star wand",
+  "parent": "wand",
+  "kind": "implies",
+  "pct": 89.5,
+  "label": "keep",
+  "reason": "中段審查照舊：畫星形魔杖時魔杖成立"
+ },
+ {
+  "child": "suikawari",
+  "parent": "watermelon",
+  "kind": "implies",
+  "pct": 86.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫砸開西瓜時西瓜成立"
+ },
+ {
+  "child": "gae dearg (fate)",
+  "parent": "weapon",
+  "kind": "implies",
+  "pct": 84.6,
+  "label": "keep",
+  "reason": "中段審查照舊：畫赤紅迦耶時武器成立"
+ },
+ {
+  "child": "wet face",
+  "parent": "wet",
+  "kind": "implies",
+  "pct": 83.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫濕臉時濕成立"
+ },
+ {
+  "child": "energy wings",
+  "parent": "wings",
+  "kind": "implies",
+  "pct": 77.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫能量翅膀時翅膀成立"
+ },
+ {
+  "child": "spread wings",
+  "parent": "wings",
+  "kind": "implies",
+  "pct": 81.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫展開的翅膀時翅膀成立"
+ },
+ {
+  "child": "witch",
+  "parent": "witch hat",
+  "kind": "implies",
+  "pct": 83.7,
+  "label": "keep",
+  "reason": "中段審查照舊：畫女巫時女巫帽成立"
+ },
+ {
+  "child": "clothed male nude male",
+  "parent": "yaoi",
+  "kind": "implies",
+  "pct": 88.4,
+  "label": "keep",
+  "reason": "中段審查照舊：畫穿衣男與裸男時男同性戀題材成立"
  }
 ]

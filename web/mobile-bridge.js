@@ -91,8 +91,8 @@ function stateOut(settings, pins, bans, weights) {
   return { settings, pins: [...pins], bans: [...bans], weights: { ...weights } };
 }
 
-/** 放牌的選項（app.js 的 pinOpts）：時代混不混、互斥開關。 */
-const pinOpts = (settings, extra = {}) => ({ eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, ...extra });
+/** 放牌的選項（app.js 的 pinOpts）：時代混不混、互斥開關、附帶開關。 */
+const pinOpts = (settings, extra = {}) => ({ eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, companions: settings.pinCompanions !== false, ...extra });
 
 /** 牌在 App 上要用的樣子：名字、花色、分級、時代、卡面（原圖、縮圖；相對墨池根目錄）。 */
 function cardOut(card) {

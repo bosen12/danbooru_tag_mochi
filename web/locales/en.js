@@ -285,8 +285,8 @@ Python 3 · 標準函式庫，不用裝任何套件|Python 3 · Standard library
 放牌|Place cards
 互斥|Exclusive
 帶上|Include
-拿掉的不抽回來|Keep removed ones out
-開：釘了一張牌，抽的時候把它附帶的牌一起帶上（夏日洋裝帶洋裝）。關：你從池子拿掉的附帶牌不會被抽回來|On: a pinned card brings its companion cards when drawing (sundress brings dress). Off: companions you removed from the pool stay out.
+不帶|Leave out
+開：釘一張牌，它附帶的牌一起放進合成池、抽的時候也帶上（夏日洋裝帶洋裝）。關：只放你點的那一張，附帶的牌不帶進池子、抽的時候也不帶|On: pinning a card also puts its companion cards in the pool and draws them (sundress brings dress). Off: only the card you pinned goes in; its companions are not added to the pool or drawn
 開：放一張牌時，池子裡跟它互斥的牌拿下來（放黑髮，紅髮下來）。關：互斥的牌都留著，兩張都寫進提示詞|On: adding a card takes conflicting cards out of the pool (black hair replaces red hair). Off: conflicting cards both stay and both go into the prompt.
 影子與關係|Engine additions and links
 四張試印|Four proofs

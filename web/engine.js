@@ -3024,6 +3024,16 @@ function implyChain(lex, tag) {
   return out;
 }
 
+function sharesCompanionChain(lex, first, second, roots) {
+  return roots.some((root) => {
+    // 根牌仍會擋同主格的孫字（澀谷和城市）。
+    const other = root.tag === first ? second : root.tag === second ? first : null;
+    if (other && root.mutex && root.mutex === lex.byTag.get(other)?.mutex) return false;
+    const chain = implyChain(lex, root.tag);
+    return (root.tag === first || chain.includes(first)) && (root.tag === second || chain.includes(second));
+  });
+}
+
 export function mutexSiblings(lex, tag) {
   const cached = lex.siblings && lex.siblings.get(tag);
   if (cached) return cached;
@@ -3051,6 +3061,9 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
   const mixEras = !!(opts && opts.eraMix);
   // keepMutex：合成池的「互斥」開關關掉時，互斥的牌不拿下來（兩張都留；抽的時候釘選本來就兩張都寫）。
   const keepMutex = !!(opts && opts.keepMutex);
+  // companions：合成池的「附帶」開關（settings.pinCompanions）。關掉＝釘牌只放這一張，附帶不帶進池子；
+  // 抽的時候引擎也只認池子裡的附帶（forcePin），兩邊一致（2026-11-29 專案主：「附帶的開關怎麼沒效果」）。
+  const companions = !(opts && opts.companions === false);
   const nextPin = new Set(pinned);
   const nextBan = new Set(userBanned);
   nextBan.delete(tag);
@@ -3068,13 +3081,14 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
     }
   }
   nextPin.add(tag);
-  const item = lex.byTag.get(tag);
+  const item = companions ? lex.byTag.get(tag) : null;
   if (item) {
     for (const b of item.bind || []) {
       nextPin.add(b);
       nextBan.delete(b);
     }
-    for (const i of implyChain(lex, tag)) {
+    const chain = implyChain(lex, tag);
+    for (const i of chain) {
       // 先釘了室外再釘溫泉，不該把室外換掉。沒有釘過室內外時，溫泉仍會帶進室內。
       if (keepPlaceSide(tag, i, (other) => nextPin.has(other))) continue;
       const depItem = lex.byTag.get(i);
@@ -3091,7 +3105,10 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
       if (!keepMutex && yieldsToPinnedKin(lex, tag, i, nextPin)) continue;
       nextPin.add(i);
       nextBan.delete(i);
-      if (!keepMutex) for (const sib of mutexSiblings(lex, i)) nextPin.delete(sib);
+      // 附帶清互斥對象時，不清掉剛釘的那張自己（2026-11-29 專案主：釘合作口交只剩口交 —— 合作口交帶口交、
+      // 口交帶口部愛撫，口部愛撫跟合作口交同一個性行為格，把根牌自己擠出池子。e38a0ae 以前就這樣，全詞庫只有這一張）。
+      // 同一張牌帶出來的附帶彼此也不清（高跟靴帶靴子和高跟鞋，兩個都成立；以前同格的互相擠掉，留哪個看順序）。
+      if (!keepMutex) for (const sib of mutexSiblings(lex, i)) if (sib !== tag && !chain.includes(sib)) nextPin.delete(sib);
     }
   }
   return { pinned: nextPin, userBanned: nextBan };
@@ -3099,8 +3116,10 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
 
 /** 附帶 dep（由 root 帶進來）的同格牌裡，有一張已經在 pins、而且跟 root 是一家：dep 讓路。 */
 function yieldsToPinnedKin(lex, root, dep, pins) {
+  // 同一條附帶鏈帶進來的牌不算「使用者釘的」：高跟靴帶的靴子不該讓高跟鞋讓路（兩個都成立）。
+  const chain = implyChain(lex, root);
   for (const sib of mutexSiblings(lex, dep)) {
-    if (sib !== root && pins.has(sib) && pinCompatible(lex, root, sib)) return true;
+    if (sib !== root && !chain.includes(sib) && pins.has(sib) && pinCompatible(lex, root, sib)) return true;
   }
   return false;
 }
@@ -4165,12 +4184,13 @@ const sameSide = (a, b) => INDOOR_SIDE.has(a) && INDOOR_SIDE.has(b);
 
 // userAsked()：這一筆是使用者明講要的（必抽、補相關牌），保留格不擋（比照釘選）。
 function makeCommit(lex, used, mutexTaken, banned, era, allowDep, userAsked) {
-  const occupy = (tag) => {
+  // keep：同一張牌帶出來的其他附帶，不互相擠掉（高跟靴的靴子和高跟鞋都成立）。
+  const occupy = (tag, keep) => {
     const item = lex.byTag.get(tag);
     if (item) {
       for (const g of extraMutex(item)) {
         const old = mutexTaken.get(g);
-        if (old && old !== tag && !parentChild(lex, tag, old)) used.delete(old);
+        if (old && old !== tag && !parentChild(lex, tag, old) && !(keep && keep.has(old))) used.delete(old);
         mutexTaken.set(g, tag);
       }
     }
@@ -4219,13 +4239,14 @@ function makeCommit(lex, used, mutexTaken, banned, era, allowDep, userAsked) {
       used.delete(tag);
     }
     occupy(tag);
+    const depSet = new Set(deps);
     for (const d of deps) {
       if (keepPlaceSide(tag, d, (other) => used.has(other) || mutexTaken.get("in_out") === other)) continue;
       if (banned.has(d) || used.has(d) || !depAllowed(lex, d, era)) continue;
       if (mutexBusy(lex, mutexTaken, d) && !parentChild(lex, tag, d)) continue;
       const occ = mutexOccupants(lex, mutexTaken, d);
       if (occ.length && occ.every((o) => sameSide(o, d))) continue; // 同一側已經有人，不換掉它
-      occupy(d);
+      occupy(d, depSet);
     }
     return true;
   };
@@ -4958,7 +4979,10 @@ export function reconcile(lex, used, female, male, people, pinned = new Set(), l
     }
     let ok = true;
     for (const g of extraMutex(item)) {
-      if (taken.has(g) && taken.get(g) !== item.tag && !parentChild(lex, taken.get(g), item.tag)) {
+      const previous = taken.get(g);
+      // 2026-11-29：同一根牌帶出的附帶已通過進場檢查，收尾也保留同格的靴子和高跟鞋。
+      if (previous && previous !== item.tag && !parentChild(lex, previous, item.tag) &&
+          !sharesCompanionChain(lex, previous, item.tag, keep)) {
         ok = false;
         break;
       }
@@ -5056,7 +5080,10 @@ export function contradictions(lex, tags, opts = {}) {
       }
       if (prev.includes(item.tag)) continue;
       for (const p of prev) {
-        if (!pinCompatible(lex, p, item.tag)) found.push([g, p, item.tag]);
+        if (pinCompatible(lex, p, item.tag)) continue;
+        // 同一釘選的根牌與附帶、或兩個附帶可以並存。
+        if (sharesCompanionChain(lex, p, item.tag, items)) continue;
+        found.push([g, p, item.tag]);
       }
       prev.push(item.tag);
     }
@@ -5531,7 +5558,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (item) {
       for (const g of extraMutex(item)) {
         const old = mutexTaken.get(g);
-        if (old && old !== tag && !pinned.has(old) && !pinCompatible(lex, tag, old)) {
+        // 同一張釘選帶出來的其他附帶不擠掉（高跟靴的靴子和高跟鞋都成立）。
+        if (old && old !== tag && !pinned.has(old) && !pinCompatible(lex, tag, old) && !(root && implyChain(lex, origin).includes(old))) {
           if (tracer.enabled) {
             tracer.reject({
               tag: old,
@@ -9864,7 +9892,8 @@ export function defaultSettings(data) {
     ratingFree: false,
     samePerson: false,
     // 放牌的兩個開關（2026-10-25，墨池合成池、疊印台）：
-    //   pinCompanions 附帶：釘了一張牌，引擎抽的時候把它附帶的牌（bind、implies）一起帶上。關掉＝你從池子拿掉的附帶牌不會被抽回來。
+    //   pinCompanions 附帶：釘一張牌，它附帶的牌（bind、implies）一起放進合成池、抽的時候也帶上。
+    //   關掉＝只放點的那一張（applyPin 的 companions），抽的時候也只認池子裡的附帶（forcePin）。
     //   pinMutex 互斥：放牌時把池子裡跟它互斥的牌拿下來（applyPin 的 keepMutex 看這個）。關掉＝兩張都留、兩張都寫進提示詞。
     pinCompanions: true,
     pinMutex: true,

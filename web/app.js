@@ -1584,7 +1584,7 @@ function haptic(ms) {
 
 /** 放牌的選項：時代混不混，合成池的「互斥」開關（關掉＝互斥的牌不拿下）。 */
 function pinOpts(extra = {}) {
-  return { eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, ...extra };
+  return { eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, companions: settings.pinCompanions !== false, ...extra };
 }
 
 // 助手一次釘好幾張（ctx.pin）時設成 true：落牌聲由它照每張落地的時間排，不要同一刻響十聲。
@@ -2691,7 +2691,7 @@ function renderRules() {
   }, "開：從合成池的牌找 Danbooru 上常一起出現的牌，照相關度由高到低補進這張圖（過不了規則的跳過）；成品上標「補相關」");
 
   // 放牌的兩個開關（預設都開，跟以前一樣）。
-  const companions = switchBox("附帶", settings.pinCompanions !== false, (v) => setSettings({ pinCompanions: v }), "開：釘了一張牌，抽的時候把它附帶的牌一起帶上（夏日洋裝帶洋裝）。關：你從池子拿掉的附帶牌不會被抽回來");
+  const companions = switchBox("附帶", settings.pinCompanions !== false, (v) => setSettings({ pinCompanions: v }), "開：釘一張牌，它附帶的牌一起放進合成池、抽的時候也帶上（夏日洋裝帶洋裝）。關：只放你點的那一張，附帶的牌不帶進池子、抽的時候也不帶");
   const mutex = switchBox("互斥", settings.pinMutex !== false, (v) => setSettings({ pinMutex: v }), "開：放一張牌時，池子裡跟它互斥的牌拿下來（放黑髮，紅髮下來）。關：互斥的牌都留著，兩張都寫進提示詞");
   // 姿勢參考：人物照一張圖的姿勢擺（pose.js）。
   const poseBtn = poseButton({ recent: poseRecent, wf: currentWorkflowId, rating: () => settings.rating, size: () => ({ w: settings.width, h: settings.height }) });

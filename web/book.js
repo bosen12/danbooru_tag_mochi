@@ -3016,7 +3016,7 @@ function reviewBookAddition(tags, proceed, incoming = {}) {
   const previous = S.peekTab(S.TAB_POOL);
   if (!Array.isArray(previous?.tags) || !previous.tags.length) return proceed();
   const settings = sanitizeSettings(S.loadSettings() || { rating: "general" }, data);
-  const opts = { eraMix: settings.eraMix, keepMutex: settings.pinMutex === false };
+  const opts = { eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, companions: settings.pinCompanions !== false };
   let pinned = new Set(previous.tags);
   let userBanned = new Set(S.loadBans());
   const pin = tag => { ({ pinned, userBanned } = applyPin(lexNow(), pinned, userBanned, tag, opts)); };

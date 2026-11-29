@@ -6658,9 +6658,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "2girls"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -6680,9 +6678,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "2boys"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -15920,16 +15916,15 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "indoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
       ],
       "group": "place",
       "sub": "pl_fun",
-      "zh": "愛情旅館"
+      "zh": "愛情旅館",
+      "outShare": 0.15
     },
     {
       "tag": "onsen",
@@ -16697,9 +16692,7 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "edo",
@@ -16707,7 +16700,8 @@
       ],
       "group": "place",
       "sub": "pl_history",
-      "zh": "神社"
+      "zh": "神社",
+      "outShare": 0.95
     },
     {
       "tag": "garden",
@@ -17440,9 +17434,7 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "ancient_china",
@@ -17452,7 +17444,8 @@
       ],
       "group": "place",
       "sub": "pl_shop",
-      "zh": "市集"
+      "zh": "市集",
+      "outShare": 0.9
     },
     {
       "tag": "festival",
@@ -18321,9 +18314,7 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "ancient_china",
@@ -18331,7 +18322,8 @@
       ],
       "group": "place",
       "sub": "pl_history",
-      "zh": "塔"
+      "zh": "塔",
+      "outShare": 0.97
     },
     {
       "tag": "ancient greek clothes",
@@ -19352,9 +19344,7 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "ancient_greece",
@@ -19363,7 +19353,8 @@
       ],
       "group": "place",
       "sub": "pl_street",
-      "zh": "噴泉"
+      "zh": "噴泉",
+      "outShare": 0.91
     },
     {
       "tag": "lantern",
@@ -32055,16 +32046,15 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
       ],
       "group": "place",
       "sub": "pl_sport",
-      "zh": "網球場"
+      "zh": "網球場",
+      "outShare": 0.99
     },
     {
       "tag": "soccer field",
@@ -32099,16 +32089,15 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
       ],
       "group": "place",
       "sub": "pl_sport",
-      "zh": "棒球場"
+      "zh": "棒球場",
+      "outShare": 0.98
     },
     {
       "tag": "bowling alley",
@@ -51948,9 +51937,7 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "space"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
@@ -51993,8 +51980,7 @@
       "mutex": "place",
       "bind": [],
       "implies": [
-        "planet",
-        "space"
+        "planet"
       ],
       "layer": "normal",
       "era": [
@@ -53143,7 +53129,6 @@
       "mutex": "place",
       "bind": [],
       "implies": [
-        "outdoors",
         "pool"
       ],
       "layer": "normal",
@@ -53152,7 +53137,8 @@
       ],
       "group": "place",
       "sub": "pl_bath",
-      "zh": "空泳池"
+      "zh": "空泳池",
+      "outShare": 0.96
     },
     {
       "tag": "yatai",
@@ -53411,16 +53397,15 @@
       ],
       "mutex": "place",
       "bind": [],
-      "implies": [
-        "outdoors"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "modern"
       ],
       "group": "place",
       "sub": "pl_nature",
-      "zh": "樹屋"
+      "zh": "樹屋",
+      "outShare": 0.93
     },
     {
       "tag": "shore",
@@ -53812,7 +53797,6 @@
       "mutex": "place",
       "bind": [],
       "implies": [
-        "outdoors",
         "train station"
       ],
       "layer": "normal",
@@ -53821,7 +53805,8 @@
       ],
       "group": "place",
       "sub": "pl_public",
-      "zh": "車站月台"
+      "zh": "車站月台",
+      "outShare": 0.93
     },
     {
       "tag": "steam locomotive",
@@ -63627,8 +63612,7 @@
       "mutex": "hair_style",
       "bind": [],
       "implies": [
-        "ponytail",
-        "short hair"
+        "ponytail"
       ],
       "layer": "normal",
       "era": [
@@ -161727,8 +161711,7 @@
       "mutex": "onepiece",
       "bind": [],
       "implies": [
-        "dress",
-        "coat"
+        "dress"
       ],
       "layer": "garment",
       "era": [
@@ -183266,7 +183249,7 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "katana"
+        "sword"
       ],
       "layer": "normal",
       "era": [
@@ -187628,9 +187611,7 @@
       ],
       "mutex": "animal_ear",
       "bind": [],
-      "implies": [
-        "animal ears"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
@@ -208559,9 +208540,7 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [
-        "2others"
-      ],
+      "implies": [],
       "layer": "normal",
       "era": [
         "any"
