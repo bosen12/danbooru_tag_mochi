@@ -636,7 +636,10 @@ html[data-scrolling] .fav-hand {
  * 每一格都要排版、重算模糊，而捲到成品牆看圖正是生圖的時候。改用 translate，
  * 手機安全區已經算在托盤的 bottom 裡，這裡只讓操作列的高度，才不會蓋住「只抽牌／抽並生圖」。 */
 .go-float[data-show="true"] ~ .fav-hand {
-  translate: -50% -62px;
+  /* 讓的高度照操作列自己的尺寸算（bottom var(--space-md)、上下 padding var(--space-xs)、38px 按鈕、2px 框，
+   * 減掉托盤自己的 bottom 10px）：寬螢幕字級變大、間距跟著變大，寫死 62px 會壓到操作列 4px（1920 寬，2026-11-30）。
+   * 一般字級算出來還是 62px。 */
+  translate: -50% calc(-1 * (var(--space-md) + 2 * var(--space-xs) + 30px));
 }
 
 /* 拖牌經過：托盤描一圈（可以放），壓在上面亮起來。 */
