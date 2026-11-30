@@ -77,9 +77,26 @@ export function placeCard(bed, tag, { lex, applyPin }) {
   const carried = {};
   for (const [t, from] of Object.entries(bed.carried)) if (pinned.has(t) && pinned.has(from)) carried[t] = from;
   for (const t of added) carried[t] = tag;
+  // 帶它上來的那張被換下去了，它卻因為也在新牌的附帶鏈上而留著（東京帶的城市，換成紐約後城市還在）：
+  // 改記成新牌帶的。不然它沒了來源，拿掉紐約時就留在版上當孤兒（2026-11-30 GPT Sol 審查）。
+  const chain = chainOf(lex, tag);
+  for (const [t, from] of Object.entries(bed.carried)) {
+    if (pinned.has(t) && !pinned.has(from) && t !== tag && !(t in carried) && chain.has(t)) carried[t] = tag;
+  }
   delete carried[tag];
   const pins = [...bed.pins.filter((t) => pinned.has(t)), tag, ...added];
   return { bed: { pins, carried, ...keepWeights(bed.weights, new Set(pins)) }, events };
+}
+
+/** 這張一路帶出的牌（implies、bind 走到底）。 */
+function chainOf(lex, tag) {
+  const out = new Set();
+  const q = [tag];
+  while (q.length) {
+    const it = lex.byTag.get(q.pop());
+    for (const d of [...(it?.implies || []), ...(it?.bind || [])]) if (!out.has(d)) { out.add(d); q.push(d); }
+  }
+  return out;
 }
 
 /** 拿掉一張。被它帶上來的牌一起拿掉（它們本來就是跟著它來的）。 */

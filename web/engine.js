@@ -3024,6 +3024,18 @@ function implyChain(lex, tag) {
   return out;
 }
 
+/**
+ * a、b 在同一條附帶鏈上（隔幾代都算）：絨球毛帽 → 毛線帽 → 帽子、澀谷 → 東京 → 城市。
+ * 只用在「兩張都已經在池子裡」的判斷：釘的時候不互擠（applyPin）、抽的時候兩張都寫（drawOne）、
+ * 不報同格衝突（contradictions）。不放進 pinCompatible：隨機補牌的排除（mutexSiblings、autoBannedFromPins）、
+ * 附帶讓路照舊（2026-11-30 專案主＋GPT Sol）。
+ * 為什麼「在池子裡」就算使用者要的：同格的隔代祖先不會被子孫帶進池子（「同一格的孫字不釘」），
+ * 它在池子裡只會是使用者自己釘的，或使用者釘的那張直接帶進來的（釘東京帶城市）。
+ */
+function sameChain(lex, a, b) {
+  return implyChain(lex, a).includes(b) || implyChain(lex, b).includes(a);
+}
+
 function sharesCompanionChain(lex, first, second, roots) {
   return roots.some((root) => {
     // 根牌仍會擋同主格的孫字（澀谷和城市）。
@@ -3074,7 +3086,8 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
   } else if (nextPin.has(NO_HUMANS) && isPersonTag(lex, tag)) {
     nextPin.delete(NO_HUMANS);
   }
-  if (!keepMutex) for (const sib of mutexSiblings(lex, tag)) nextPin.delete(sib);
+  // 同一條附帶鏈上的隔代祖先／子孫（澀谷和城市、絨球毛帽和帽子）兩張都釘就兩張都留。
+  if (!keepMutex) for (const sib of mutexSiblings(lex, tag)) if (!nextPin.has(sib) || !sameChain(lex, tag, sib)) nextPin.delete(sib);
   if (!mixEras) {
     for (const other of [...nextPin]) {
       if (other !== tag && !eraCompatible(lex, tag, other)) nextPin.delete(other);
@@ -3108,7 +3121,7 @@ export function applyPin(lex, pinned, userBanned, tag, opts) {
       // 附帶清互斥對象時，不清掉剛釘的那張自己（2026-11-29 專案主：釘合作口交只剩口交 —— 合作口交帶口交、
       // 口交帶口部愛撫，口部愛撫跟合作口交同一個性行為格，把根牌自己擠出池子。e38a0ae 以前就這樣，全詞庫只有這一張）。
       // 同一張牌帶出來的附帶彼此也不清（高跟靴帶靴子和高跟鞋，兩個都成立；以前同格的互相擠掉，留哪個看順序）。
-      if (!keepMutex) for (const sib of mutexSiblings(lex, i)) if (sib !== tag && !chain.includes(sib)) nextPin.delete(sib);
+      if (!keepMutex) for (const sib of mutexSiblings(lex, i)) if (sib !== tag && !chain.includes(sib) && !sameChain(lex, tag, sib)) nextPin.delete(sib);
     }
   }
   return { pinned: nextPin, userBanned: nextBan };
@@ -5085,6 +5098,8 @@ export function contradictions(lex, tags, opts = {}) {
       if (prev.includes(item.tag)) continue;
       for (const p of prev) {
         if (pinCompatible(lex, p, item.tag)) continue;
+        // 同一條附帶鏈的隔代祖先和子孫（澀谷和城市）：都在就是使用者要的（見 sameChain）。
+        if (sameChain(lex, p, item.tag)) continue;
         // 同一釘選的根牌與附帶、或兩個附帶可以並存。
         if (sharesCompanionChain(lex, p, item.tag, items)) continue;
         found.push([g, p, item.tag]);
@@ -5605,9 +5620,10 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         const di = lex.byTag.get(d);
         const originItem = lex.byTag.get(origin);
         // 根字沒有直接帶出的同格孫字不要補。東京自己被釘時仍會帶出城市。
+        // 孫字自己也在池子裡（使用者把澀谷和城市都釘了）就照寫：它被東京直接帶，算不上根，只能從這裡寫出來。
         if (
           di && originItem && di.mutex && di.mutex === originItem.mutex &&
-          !parentChild(lex, origin, d)
+          !parentChild(lex, origin, d) && !pinned.has(d)
         ) continue;
         forcePin(d, tag, origin);
       }
@@ -9357,15 +9373,15 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 畫面上就變成「只穿內衣」卻一件內衣都沒有。實測釘住它抽 600 張有 114 張這樣，
   // 全部是現代的浴場（bathing／bubble bath）或性愛場景。
   //
-  // 這裡連明確釘選一起清，所以不能走上面那個 NEEDS_CONTEXT 迴圈（它有 mustPins()
-  // 護著）。理由跟「洗澡當下不再穿袍子」同一條：場景說了算，而卡片上的
-  // 「釘選未入」會把這件事告訴使用者，不是無聲吃掉。
-  if (kept.has("underwear only")) {
+  // 以前這裡連明確釘選一起清（場景說了算，卡片標「釘選未入」）。2026-11-30 專案主改成：
+  // 池子裡的牌一律進圖，只清引擎自己補的。
+  // 2026-11-30 專案主：池子裡的牌一律進圖（場景規則只管引擎補的）。釘了「只穿內衣」就照寫。
+  if (kept.has("underwear only") && !mustPins().has("underwear only")) {
     const stillUnderwear = [...kept].some((t) => lex.byTag.get(t)?.group === "underwear");
     if (!stillUnderwear) kept.delete("underwear only");
   }
   // 衣服底下的泳裝自己不是那件衣服。吊襪帶和過膝襪有互斥格，但不是蓋住它的外衣。
-  if (kept.has("swimsuit under clothes")) {
+  if (kept.has("swimsuit under clothes") && !mustPins().has("swimsuit under clothes")) {
     const outer = [...kept].some((t) => {
       if (t === "swimsuit under clothes") return false;
       const it = lex.byTag.get(t);
