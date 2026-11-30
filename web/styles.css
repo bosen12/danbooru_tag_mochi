@@ -1975,10 +1975,6 @@ body #wf-pick-btn.has {
   font-weight: 700;
 }
 
-.chip-toggle[data-heat="sex"][aria-pressed="true"] {
-  border-color: var(--color-accent);
-}
-
 @media (hover: hover) and (pointer: fine) {
   .chip-toggle:hover {
     color: var(--color-ink);
@@ -2383,30 +2379,56 @@ body #wf-pick-btn.has {
   transform: translateY(1px);
 }
 
-/* 尺度沒開的格子（誘惑、走光、性愛）：變灰、虛線框；選著的那格也一樣淡，看得出現在抽不到。 */
-.skel-chip[data-need-heat] {
-  opacity: 0.5;
+.skel-pose-basic,
+.skel-pose-scale {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.skel-pose-basic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2xs) var(--space-xs);
+}
+
+.skel-pose-basic[inert] .skel-chips { opacity: 0.55; }
+.skel-pose-basic[inert] .skel-rand { display: none; }
+
+.skel-pose-scale {
+  display: grid;
+  gap: var(--space-2xs);
+  margin-top: var(--space-2xs);
+  padding-top: var(--space-2xs);
+  border-top: 1px solid var(--color-rule);
+}
+
+.skel-pose-scale .skel-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 26rem);
+}
+
+.skel-pose-scale .skel-chip {
+  min-width: 0;
+  justify-content: center;
+  padding-inline: var(--space-2xs);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.skel-pose-scale .skel-chip:disabled {
+  opacity: 0.55;
+  border-color: var(--color-rule);
   border-style: dashed;
+  color: var(--color-muted);
+  cursor: default;
+  transform: none;
 }
 
-.skel-heat-note {
+.skel-rating-note {
   color: var(--color-accent-text);
-}
-
-/* 選格指過來：尺度那一顆亮兩下。 */
-.chip-toggle.is-pointed {
-  animation: heat-point var(--dur-develop) var(--ease-out);
-}
-
-@keyframes heat-point {
-  0%, 50%, 100% {
-    box-shadow: 0 0 0 0 transparent;
-  }
-  20%, 70% {
-    box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent) 70%, transparent);
-    border-color: var(--color-accent);
-    color: var(--color-ink);
-  }
 }
 
 /* 暗掉的格子：一筆墨從左劃過；換回來時從右收掉。 */
@@ -2468,7 +2490,7 @@ body #wf-pick-btn.has {
     color: var(--color-ink);
   }
 }
-.skel-row[data-random="true"] .skel-chip[aria-pressed="true"] {
+.skel-row[data-random="true"] .skel-chip[aria-pressed="true"]:not(:disabled) {
   border-style: dashed;
   border-color: var(--color-ink);
 }

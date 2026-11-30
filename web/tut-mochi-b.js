@@ -53,7 +53,6 @@ export function buildMochiPartB(P) {
 
   /* ---------- 會變的介面狀態 ---------- */
   const rating = timeline(0);
-  const heat0 = timeline(false);
   const eraTx = timeline("現代");
   const eraMenu = []; // [t0, t1]
   const eraPick = timeline(-1);
@@ -100,13 +99,7 @@ export function buildMochiPartB(P) {
     lib.view("r0", { suit: "all" }, tR0 + 0.05, { tags: allTags, total: n0, tab: "all" });
     step(1, "*分級*：決定字盒看得到哪些牌", "Rating decides which cards you see", at(31, 0.5), at(33, 0));
 
-    // 尺度：活動打開
-    const tH = at(32, 2);
-    clickM(tH, { x: m.ui.heat[0].x, y: m.ui.heat[0].y }, { dur: 0.7 });
-    heat0.set(tH, true);
-    press(m.ui.heat[0].el, tH);
-    tipAt(m, "尺度：抽牌會出現到哪一種程度", "", m.ui.heat[1].x + 20, -150, tH + 0.2, at(33, 1), { up: false });
-    S.cue({ t: tH, kind: "tick", gain: 0.1 });
+    tipAt(m, "在更多規則的姿勢選格中調整尺度", "Set content level in the pose slots under More rules", m.ui.moreBtn.x, -16, at(32, 2), at(33, 1), { up: true });
 
     // 時代：下拉選單 → 江戶（字盒只留這個時代的牌）
     const tE = at(33, 0);
@@ -114,22 +107,22 @@ export function buildMochiPartB(P) {
     eraMenu.push([tE, at(33, 2.3)]);
     S.cue({ t: tE, kind: "pop", gain: 0.1, f: 400 });
     const tPick = at(33, 2);
-    clickM(tPick, { x: 94, y: 89 }, { dur: 0.5 });
+    clickM(tPick, { x: m.ui.eraBtn.x, y: 89 }, { dur: 0.5 });
     eraPick.set(tPick - 0.3, 4);
     eraTx.set(tPick, "江戶");
     S.cue({ t: tPick, kind: "tick", gain: 0.12 });
     const edoTags = viewList({ era: "edo" }).slice(0, 20).map((k) => k.tag);
     lib.view("edo", { suit: "all", era: "edo" }, tPick + 0.05, { tags: edoTags, total: sumOf({ rating: "general", era: "edo" }), tab: "all" });
-    tipAt(m, "時代：字盒只留江戶的牌", "", 94, -150, tPick + 0.3, at(34, 0), { up: false });
+    tipAt(m, "時代：字盒只留江戶的牌", "", m.ui.eraBtn.x, -150, tPick + 0.3, at(34, 0), { up: false });
 
     // 人物：女 → 不限 → 女
     const tW1 = at(34, 0.5);
-    clickM(tW1, { x: 232 + 3 + 46 * 2 + 23, y: -89 }, { dur: 0.6 });
+    clickM(tW1, m.ui.whoPos(2), { dur: 0.6 });
     who.set(tW1, 2);
     const tW2 = at(34, 3);
-    clickM(tW2, { x: 232 + 3 + 23, y: -89 }, { dur: 0.5 });
+    clickM(tW2, m.ui.whoPos(0), { dur: 0.5 });
     who.set(tW2, 0);
-    tipAt(m, "人物：女、男、不限", "", 280, -150, tW1 + 0.3, tW2, { up: false });
+    tipAt(m, "人物：女、男、不限", "", m.ui.whoPos(1).x, -150, tW1 + 0.3, tW2, { up: false });
 
     // 搜尋 yukata（浴衣；A 段在現代搜不到的那個）：這個時代才找得到；放進池會把不同時代的牌（太陽裙…）換下來
     const tS = at(34, 3.4);
@@ -583,7 +576,6 @@ export function buildMochiPartB(P) {
   S.act([0, 1e9], (t) => {
     wall.render(t);
     m.ui.rating.slide(rating.glide(t));
-    m.ui.heat[0].el.classList.toggle("on", heat0.at(t));
     const eraSpan = m.ui.era.querySelector("span");
     setHTML(eraSpan, esc(eraTx.at(t)));
     const menuOn = eraMenu.some(([a, c]) => t >= a && t < c);

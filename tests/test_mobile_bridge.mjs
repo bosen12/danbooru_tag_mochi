@@ -64,7 +64,12 @@ if (EN) {
 }
 
 const empty = { settings: null, pins: [], bans: [], weights: {} };
-ok("沒存過設定：全年齡（general），尺度實際用 activity", meta.defaults.rating === "general" && withEffectiveHeats(meta.defaults).heats.join() === "activity", JSON.stringify(meta.defaults.heats));
+ok("沒存過設定：全年齡（general）", meta.defaults.rating === "general" && meta.defaults.heatCellsV === 1, JSON.stringify({ rating: meta.defaults.rating, heatCellsV: meta.defaults.heatCellsV }));
+ok(
+  "尺度清單是四個尺度格（id、label、on、blocked、why）",
+  meta.heats.map((h) => h.id).join() === "activity,tease,flash,sex" && meta.heats.every((h) => typeof h.label === "string" && typeof h.on === "boolean" && typeof h.blocked === "boolean" && typeof h.why === "string"),
+  JSON.stringify(meta.heats)
+);
 
 // 同一顆種子：橋抽出來的跟網頁那條路（drawWithSeed、withEffectiveHeats）一字不差。
 {
@@ -165,9 +170,28 @@ ok("沒存過設定：全年齡（general），尺度實際用 activity", meta.d
   const r = B.configure(empty, { count: ["feature", 1] }).state.settings;
   ok("每段張數：長相 1，其他骨架格熄掉", r.counts.feature === 1 && r.offGroups.some((k) => k.startsWith("feature:")), JSON.stringify(r.offGroups));
   const g = B.rules(empty);
-  ok("全年齡：只有活動亮著，走光、性愛被分級擋掉", g.heats.filter((h) => h.on).map((h) => h.id).join() === "activity" && g.heats.find((h) => h.id === "sex").blocked && g.heats.find((h) => h.id === "sex").why.length > 0, JSON.stringify(g.heats));
+  const byId = Object.fromEntries(g.heats.map((h) => [h.id, h]));
+  ok(
+    "全年齡：預設亮誘惑、走光、性愛；走光和性愛被分級擋掉",
+    g.heats.map((h) => h.id).join() === "activity,tease,flash,sex" && byId.activity.on === false && byId.tease.on === true && byId.tease.blocked === false && byId.flash.on === true && byId.flash.blocked && byId.flash.why.length > 0 && byId.sex.blocked && byId.sex.why.length > 0,
+    JSON.stringify(g.heats)
+  );
   const x = B.configure(empty, { heat: "sex" });
-  ok("全年齡：按性愛被擋下", !!x.refused);
+  ok("全年齡：按性愛被擋下，格子沒被改", !!x.refused && B.rules(x.state).heats.find((h) => h.id === "sex").on === true, JSON.stringify(x.refused));
+  const offTease = B.configure(empty, { heat: "tease" });
+  ok(
+    "按誘惑：熄掉，寫進 pose:tease，不靠 heats",
+    !offTease.refused && offTease.state.settings.offGroups.includes("pose:tease") && offTease.state.settings.heatCellsV === 1 && B.rules(offTease.state).heats.find((h) => h.id === "tease").on === false && JSON.stringify(offTease.state.settings.heats) === JSON.stringify(meta.defaults.heats),
+    JSON.stringify(offTease.state.settings.offGroups)
+  );
+  const onAct = B.configure(offTease.state, { heat: "activity" });
+  ok("按活動：亮起來（pose:activity 拿掉）", !onAct.refused && !onAct.state.settings.offGroups.includes("pose:activity") && B.rules(onAct.state).heats.find((h) => h.id === "activity").on === true);
+  const exp = B.configure(empty, { rating: "explicit" }).state;
+  ok("色情：走光、性愛不再被擋", B.rules(exp).heats.filter((h) => h.id === "flash" || h.id === "sex").every((h) => h.blocked === false && h.why === ""));
+  const poseUp = B.configure(offTease.state, { count: ["pose", 8] }).state.settings;
+  ok("姿勢張數拉高：尺度格維持熄著的誘惑，不跟著全亮", poseUp.counts.pose === 8 && poseUp.offGroups.includes("pose:tease") && !poseUp.offGroups.includes("pose:flash"));
+  const shot = B.draw(empty, { n: 1, seeds: [7] }).shots[0];
+  ok("成品帶 shownHeat（null 或四格之一，不限定抽到哪張）", shot && (shot.shownHeat === null || ["activity", "tease", "flash", "sex"].includes(shot.shownHeat)), JSON.stringify(shot && shot.shownHeat));
   const m = B.configure(empty, { era: "mix" }).state;
   ok("時代：混合＝全部時代＋eraMix", B.rules(m).era === "mix" && m.settings.eraMix === true);
   const one = B.configure(empty, { era: "edo" }).state;

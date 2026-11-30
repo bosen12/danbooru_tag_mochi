@@ -28,27 +28,26 @@ import {
   SKELETON,
   skeletonCap,
   skeletonLit,
-  stepSkeleton,
   supplementKindKeys,
   shownHeatOfPrompt,
 } from "./engine.js";
-import { skeletonPicker } from "./skeleton-picker.js";
+import { heatSubOptionsOf } from "./heat-subs.js";
+import { skeletonPicker, poseHeatCellsLit, stepPickerSkeleton, settingsWithHeatCells } from "./skeleton-picker.js";
 import { compareThumb } from "./compare.js";
 import { watchGone, sweepGone } from "./gone.js";
 import { relationsOf } from "./fuse-bed.js";
-import { drawWithSeed, effectiveHeats, withEffectiveHeats } from "./draw-with-seed.js";
+import { drawWithSeed } from "./draw-with-seed.js";
 import { zoomFromThumb } from "./zoom.js";
 import { favChars, withFavChars, paintFavChar, paintFavChars, favCharsButton, openFavChars, favZone, dropToFav, flyToFav, heartIcon, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty, favOnlyReason } from "./fav-chars.js";
 import { ratingBlocked, ratingOf, RATING_LABEL } from "./rules/rating.js";
-import { mountRatingFree, overreachLine } from "./rating-free.js";
+import { mountRatingFree } from "./rating-free.js";
 import { whenPrinter, settingsToWrite, onOtherTab } from "./tab-sync.js";
 import { createLibWindow } from "./lib-window.js";
 import { warmDrawWorker, drawInWorker, hasDrawWorker } from "./draw-pool.js";
 import { copyText } from "./copy-text.js";
 import { footMore } from "./foot-more.js";
 import { searchMiss, searchAlso } from "./lib-hint.js";
-import { HEATS, toggleHeat } from "./heats.js";
-import { SCENE_MODES, SCENE_MODE_LABELS, heatBlockedByRating } from "./scene-policy.js";
+import { SCENE_MODES, SCENE_MODE_LABELS } from "./scene-policy.js";
 import { initLoraPicker, currentLorasPayload, currentTriggerText, currentCkpt, handleLoraKeys, applyRecipeModels, joinTriggerParts, modelTitles } from "./lora.js";
 import { initWorkflow, currentWorkflowId, currentSampling, wfHandleKeys } from "./workflow.js";
 import { HARD_BANNED } from "./card-art.js";
@@ -355,7 +354,8 @@ async function boot() {
   // 別的分頁（卡冊、作品冊、另一個墨池）改了分級、不限制、時代…：這邊跟著換、重畫，不然之後一存又寫回舊的。
   onOtherTab(S.SETTINGS_KEY, (v) => {
     if (!v || typeof v !== "object") return;
-    settings = sanitizeSettings({ ...settings, ...v }, data);
+    settings = sanitizeSettings({ ...settings, ...settingsWithHeatCells(v, data) }, data);
+    workVersion++;
     renderRating();
     renderLibrary();
     renderPool();
@@ -463,21 +463,18 @@ function warmSearchSoon(from = 0) {
 }
 
 function saveSettings(prev) {
-  S.saveSettings(settingsToWrite(S.loadSettings(), prev, settings));
+  S.saveSettings(settingsToWrite(settingsWithHeatCells(S.loadSettings(), data), prev, settings));
 }
 
 function setSettings(patch) {
   const prev = settings;
-  // Heat selection has automatic weights; inherited weights belong to the old selection.
-  settings = sanitizeSettings({ ...settings, ...(patch.heats ? { weights: undefined } : {}), ...patch }, data);
+  settings = sanitizeSettings({ ...settings, ...patch }, data);
   saveSettings(prev);
   workVersion++;
   // 群組勾選所有裝置共用（group-picks-sync.js）：這台改了就送上去。
   if (picksKey(prev.groups) !== picksKey(settings.groups)) groupPicksSync?.push();
   // 規則換了（分級…）：托盤上出不了的牌要重新蓋章／拿掉章。
   hand?.update();
-  // 分級、尺度、不限制換了：抽牌列上面那行提醒跟著換。
-  renderOverreach();
   // 詳情裡的相關牌：分級換了，擋掉的那幾張收起來。
   refreshRelated();
 }
@@ -2521,35 +2518,6 @@ function renderRules() {
     (settings.offGroups || []).length > 0 ||
     Object.keys(SKELETON).some((k) => Number(settings.counts?.[k]) > 0 && Number(settings.counts[k]) < skeletonCap(k));
   const moreOpen = prev ? prev.open : customised;
-  const heatRow = el(
-    "div",
-    { class: "rule-field", role: "group", "aria-label": "尺度" },
-    HEATS.map((h) =>
-      el(
-        "button",
-        {
-          class: "chip-toggle pressable",
-          type: "button",
-          dataset: { heat: h },
-          "aria-pressed": effectiveHeats(settings).includes(h) && !heatBlockedByRating(h, ratingOf(settings)) ? "true" : "false",
-          // 分級擋掉的尺度跟主工具一樣變灰：這一級根本抽不到那種畫面。
-          // 不用 disabled：手機沒有滑鼠停留的說明，點下去要有反應、說得出為什麼（explainBlockedHeat）。
-          "aria-disabled": heatBlockedByRating(h, ratingOf(settings)) ? "true" : undefined,
-          title: heatBlockedByRating(h, ratingOf(settings)) ? `${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[h]}` : undefined,
-          onclick: (e) => {
-            if (heatBlockedByRating(h, ratingOf(settings))) return explainBlockedHeat(h, e.currentTarget, ratingOf(settings));
-            const focused = document.activeElement === e.currentTarget;
-            setSettings({ heats: toggleHeat(effectiveHeats(settings), h) });
-            renderRules();
-            const selected = $("rules").querySelector(`.chip-toggle[data-heat="${h}"]`);
-            if (focused) selected?.focus({ preventScroll: true });
-            seat(selected);
-          },
-        },
-        HEAT_ZH[h]
-      )
-    )
-  );
   const eraSel = el(
     "select",
     { class: "select", "aria-label": "時代" },
@@ -2607,7 +2575,7 @@ function renderRules() {
         "span",
         { class: "count-cell" },
         stepper(label, settings.counts[k], 0, 10, (v) => {
-          setSettings(stepSkeleton(settings, k, v));
+          setSettings(stepPickerSkeleton(settings, k, v));
           picker.update(k);
         }),
         // 卡片群組：這一段要從哪幾組抽（group-picks.js）。
@@ -2756,15 +2724,15 @@ function renderRules() {
   paintSum();
   // 整排重畫前記下每顆籤／開關按著沒有：重畫後狀態換了的那顆播一下按下去、落定（新節點沒有 CSS 過渡可以跑，
   // 以前一格就變成按著的樣子）。2026-11-21。
-  const pressKey = (n) => n.dataset.heat || n.getAttribute("aria-label") || n.textContent;
+  const pressKey = (n) => n.getAttribute("aria-label") || n.textContent;
   const wasPressed = new Map([...box.querySelectorAll(".chip-toggle[aria-pressed]")].map((n) => [pressKey(n), n.getAttribute("aria-pressed")]));
   box.replaceChildren(
     // 標籤跟它的控制項包成一組：窄畫面換行時整組一起走，不會出現「時代」掛在上一行尾、選單在下一行。
-    el("div", { class: "rule-row" }, rulePair("尺度", heatRow), sum, quiet),
+    el("div", { class: "rule-row" }, sum, quiet),
     el(
       "details",
       { class: "more-rules", open: moreOpen },
-      el("summary", { class: "pressable" }, "更多規則：每段張數與選格、場景、職業、角色、補相關牌"),
+      el("summary", { class: "pressable" }, "更多規則：每段張數、姿勢選格與尺度、場景等"),
       el(
         "div",
         {},
@@ -2826,6 +2794,7 @@ function groupPicks() {
     poolTags: () => [...pool].filter((t) => !isCustomTag(t)),
     // 這張牌在目前的設定下一定抽不到（抽牌途中才決定的，例如場景、互斥，不算）。
     blocked: (t) => groupCardBlocked(t, settings),
+    heatSubs: () => heatSubOptionsOf(data),
   }));
 }
 
@@ -2885,21 +2854,6 @@ function switchBox(label, on, onChange, hint) {
   input.checked = !!on;
   input.onchange = () => onChange(input.checked);
   return el("label", { class: "switch", title: hint }, input, label);
-}
-
-/**
- * 分級擋掉的尺度被點了：牌搖一下、說為什麼，頂欄的分級亮一下指出要去哪裡換。
- * 墨池、疊印台共用（疊印台在規則面板裡）。
- */
-function explainBlockedHeat(h, btn, rating) {
-  refuse(btn);
-  toast(`${RATING_LABEL[rating]}不會出現${HEAT_ZH[h]}：要用的話，先把頂端的分級換成「敏感」或「色情」`);
-  const bar = $("rating");
-  if (!bar || reducedMotion()) return;
-  bar.classList.remove("is-hint");
-  void bar.offsetWidth;
-  bar.classList.add("is-hint");
-  bar.addEventListener("animationend", () => bar.classList.remove("is-hint"), { once: true });
 }
 
 /* ================= 抽牌與生圖 ================= */
@@ -3145,21 +3099,6 @@ function renderOffline() {
   else bar.before(line);
 }
 
-/** 抽牌列上面那一行：不限制開著、尺度超過右邊選的分級時提醒（rating-free.js 的 overreachLine）。 */
-function renderOverreach() {
-  const bar = $("go-bar");
-  if (!bar) return;
-  const line = overreachLine(settings, effectiveHeats(settings));
-  const old = document.getElementById("rating-overreach");
-  const key = line ? line.textContent : "";
-  if ((old?.dataset.key || "") === key) return;
-  if (!line) return void old?.remove();
-  line.id = "rating-overreach";
-  line.dataset.key = key;
-  if (old) old.replaceWith(line);
-  else bar.before(line);
-}
-
 function renderGoBar() {
   const bar = $("go-bar");
   const busy = busyNow();
@@ -3169,7 +3108,6 @@ function renderGoBar() {
   // 元素上，瀏覽器不算一次點擊 —— 要按好幾次才停得下來。
   // 「偏好卡牌」在合成池標題列（跟疊印台一樣放在池子旁邊）：只換選中狀態和張數，不跟著整排重畫。
   syncHandBtn();
-  renderOverreach();
   const key = [busy, generator.pending, infinite, infinite ? loopSent : 0, n, settings.samePerson, hiresStatusKey()].join("|");
   if (bar.dataset.key === key && bar.childElementCount) return renderGoFloat();
   // 只是開始印、印完、還剩幾張換了（每抽一輪頭尾各一次）：整排的開關、步進器、按鈕都一樣，只換狀態字。
@@ -3534,7 +3472,7 @@ function assistantCtx() {
         offGroups: [...(settings.offGroups || [])],
         rating: settings.rating,
         ratingFree: !!settings.ratingFree,
-        heats: [...(settings.heats || [])],
+        heatCells: poseHeatCellsLit(settings),
         eras: [...(settings.eras || [])],
         girl: settings.girl,
         boy: settings.boy,
@@ -3751,13 +3689,21 @@ function assistantCtx() {
       syncGoCount(was);
       return { from, to: settings.n, version: workVersion };
     },
+    setHeatCell(cell, on) {
+      const from = countOf("pose");
+      const version = workVersion;
+      const result = skelPicker.setHeatCell(cell, on);
+      if (version === workVersion) return result;
+      const to = countOf("pose");
+      return { ...result, version: workVersion, change: { section: "pose", from: from.n, to: to.n, fromOffGroups: from.offGroups, toOffGroups: to.offGroups } };
+    },
     setSectionCounts(map, restoreOffGroups = {}) {
       const sections = GROUP_SECTIONS.filter((section) => Number.isInteger(map?.[section]));
       const before = sections.map(countOf);
       let { counts, offGroups } = settings;
       for (const section of sections) {
         // 跟面板一樣保留隨機候選，逐段沿用前一步的張數和選格（2026-11-30 GPT Astra 審查）。
-        ({ counts, offGroups } = stepSkeleton({ ...settings, counts, offGroups }, section, map[section]));
+        ({ counts, offGroups } = stepPickerSkeleton({ ...settings, counts, offGroups }, section, map[section]));
         if (restoreOffGroups[section]) {
           // 復原只換這一步改過的段，別段後來換過的格子要留著。
           offGroups = [...offGroups.filter((key) => !key.startsWith(`${section}:`)), ...restoreOffGroups[section]];
@@ -3938,7 +3884,7 @@ async function drawBatchNow(gen, intent, epoch) {
     const seed = randomSeed();
     const keepGroups = intent.settings.samePerson && firstGroupIds?.feature ? { feature: firstGroupIds.feature } : null;
     // usable：整組一起時，跳過在這份設定下一張都抽不到的組（不然那一段靜靜變回一般抽法）。
-    const grouped = withGroupPools(withFavChars(withEffectiveHeats(intent.settings)), intent.groups, seed, { keep: keepGroups, usable: groupUsable });
+    const grouped = withGroupPools(withFavChars(intent.settings), intent.groups, seed, { keep: keepGroups, usable: groupUsable });
     const drawSettings = intent.relatedTags?.length ? { ...grouped, relatedFill: { ...grouped.relatedFill, tags: intent.relatedTags } } : grouped;
     // 背景執行緒抽（draw-pool.js）：抽的時候畫面照常動、按得到。抽不了才在這邊抽（結果一樣）。
     // ifReady：背景執行緒的詞庫還沒建好（慢手機剛開頁）就直接在這邊抽，不乾等。
@@ -4153,10 +4099,11 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
   }
   const missing = [...poolAtDraw].filter((t) => !inPos.has(t));
   const trigger = snapshot?.trigger ?? currentTriggerText();
+  const positive = insertTriggerAfterCast(weightPositive(drawn.positive, snapshot?.weights), trigger);
   return {
     id: "s" + shotSeq++,
     seed,
-    positive: insertTriggerAfterCast(weightPositive(drawn.positive, snapshot?.weights), trigger),
+    positive,
     mine,
     // 這張圖裡你選的牌調過的份量（成品上的小牌也標數字）。
     weights: Object.fromEntries(Object.entries(snapshot?.weights || {}).filter(([t]) => mine.includes(t))),
@@ -4165,7 +4112,7 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
     era: drawn.era,
     heat: drawn.heat,
     // 成品實際的尺度（照送出的姿勢牌算，engine.js shownHeatOf）；null＝沒有任何尺度姿勢，不顯示。
-    shownHeat: drawn.shownHeat ?? null,
+    shownHeat: trigger ? shownHeatOfPrompt(lex, positive) : drawn.shownHeat ?? null,
     width: snapshot?.width ?? settings.width,
     height: snapshot?.height ?? settings.height,
     rating: snapshot?.rating ?? settings.rating,
@@ -5078,7 +5025,7 @@ function rerollCard(shot, tag, btn, closeCard) {
   const base = sanitizeSettings({ ...settings, rating: shot.rating || settings.rating, ...era }, data);
   // 群組：照那張當時用的那幾組（還在的話），現在勾的不管 —— 以前只在「現在勾著的」裡找，改勾別組後換牌會從別組抽。
   // 那張沒用群組就照現在的勾選。
-  const rerollSettings = withGroupPools(withFavChars(withEffectiveHeats(base)), cachedGroups(), shot.seed, shot.groupIds ? { only: shot.groupIds, usable: (t) => !groupCardBlocked(t, base) } : { usable: (t) => !groupCardBlocked(t, base) });
+  const rerollSettings = withGroupPools(withFavChars(base), cachedGroups(), shot.seed, shot.groupIds ? { only: shot.groupIds, usable: (t) => !groupCardBlocked(t, base) } : { usable: (t) => !groupCardBlocked(t, base) });
   const drawn = drawWithSeed(lex, rerollSettings, new Set(kept), new Set([...bans, ...HARD_BANNED, tag]), shot.seed, { trace: true });
   const snapshot = {
     width: shot.width, height: shot.height, rating: shot.rating, loras: structuredClone(shot.loras || []), ckpt: shot.ckpt,

@@ -31,8 +31,6 @@ const E = await load(join(ROOT, "web", "engine.js"));
 const { formatTraceReason, sourceLabel } = await load(join(ROOT, "web", "trace-copy.js"));
 const { toSimplified } = await load(front("t2s.js"));
 const { isCard, cardSuit, HARD_BANNED } = await load(join(ROOT, "web", "card-art.js"));
-// 網頁抽牌時「全年齡＋預設混合尺度 → 活動」那一步（引擎自己不做）：照網頁一樣套，抽出來的才一樣。
-const { withEffectiveHeats } = await load(join(ROOT, "web", "draw-with-seed.js"));
 // 查牌跟字盒、iPhone 同一套（card-search.js 不碰 DOM）。開源版檔在 web/，這邊在 web6/。
 const { searchCards: findCards, indexSearchNames, isSynonymOnly } = await load(front("card-search.js"));
 const data = JSON.parse(readFileSync(join(ROOT, "web", "lexicon.json"), "utf8"));
@@ -64,7 +62,7 @@ const HARD = new Set(HARD_BANNED.map((t) => String(t).toLowerCase().replace(/_/g
 const isHard = (t) => HARD.has(bareTag(t));
 const BANNED_TEXT = "禁用角色（年齡不明或看起來未成年），墨池不畫";
 
-const HEAT_ZH = { activity: "活動（全年齡的日常動作）", tease: "誘惑", flash: "走光", sex: "性愛" };
+const HEAT_ZH = { activity: "活動", tease: "誘惑", flash: "走光", sex: "性愛" };
 const GATE_ZH = { any: "不限", female: "女性才有", male: "男性才有" };
 const SECTION_ZH = { subject: "人數／角色", feature: "長相", pose: "姿勢", clothing: "服裝", env: "場景" };
 // 四段合計 16 左右，加上人數、附帶、分級與品質字，成品大約 25 個 tag（墨池網頁預設更多，約 30 多個）。
@@ -158,13 +156,14 @@ ${skeleton}
 
 ## 規則（被拿掉的牌都會說原因）
 - 互斥：同一格只能一張（例如地點只能一個、髮長只能一種）。
-- 尺度（heats）：${E.HEATS.map((h) => `${h}＝${HEAT_ZH[h]}`).join("、")}。每張牌標了在哪些尺度會出現；只選 activity 就是全年齡的日常畫面。
+- 尺度：姿勢的四個尺度格，由低到高 ${E.HEAT_CELLS.map((h) => `${h}＝${HEAT_ZH[h]}`).join("、")}。heats 是要亮哪些格：照傳的亮、其餘熄（寫進 pose:<格>，heatCellsV 1）。沒指定尺度和分級＝全年齡，只亮活動格。只指定分級時用預設（誘惑、走光、性愛亮，活動不亮）。全年齡抽不到走光、性愛。
 - 分級（rating）：${E.RATINGS.map((r) => `${r}＝${E.RATING_LABEL[r]}`).join("、")}。牌的分級高於設定的會被擋。
 - 時代（eras）：${E.ERAS.map((e) => `${e}＝${E.ERA_LABELS[e]}`).join("、")}。不合時代的牌（例如古中國配手機）會被擋。
 - 性別：有些牌只對女性或男性（gate），人物性別不合就不出。
 - 情境：運動器材要配得上場地、手被占住就不能再拿東西、全套衣服跟裸體不能並存…
 - 場景模式（sceneMode）：${E.SCENE_MODES.map((m) => `${m}＝${E.SCENE_MODE_LABELS[m]}`).join("、")}。
-- 沒指定尺度和分級時一律全年齡；使用者要求性感、走光、色情才指定。
+- 沒指定尺度和分級時一律全年齡、只亮活動格；使用者要求性感、走光、色情才指定對應的尺度格。
+- 回傳的 settings.heatCells 是這次亮著的姿勢尺度格。每一組 results 的 heat 是這張的方向（可能是 null），shownHeat 是成品實際尺度（送出的姿勢牌裡最高的一級，沒有就是 null）。
 - 禁用角色（${BANNED.size} 個，多半年齡不明）查不到也抽不出來，不要改用英文或 extra 硬塞。
 
 ## 份量與你存的牌
@@ -216,7 +215,7 @@ function searchCards({ queries, section, limit }) {
     else if (hits.length && found.mode === "any") head.push(`沒有一張同時有「${terms.join("」「")}」，分別找到這些`);
     results[w] = hits.length ? [...head, ...hits.map(line)] : bannedNear ? { blocked: warn[0] } : "詞庫沒有。換個說法再查，或寫成英文 Danbooru tag 放進 draw_prompt 的 extra。";
   }
-  return { format: "tag ｜ 中文 ｜ 段/子分類 ｜ 會出現的尺度 ｜ 最低分級 ｜ 時代 ｜ 性別限制", results };
+  return { format: "tag ｜ 中文 ｜ 段/子分類 ｜ 會出現的姿勢尺度格 ｜ 最低分級 ｜ 時代 ｜ 性別限制", results };
 }
 
 function explainCard({ tag }) {
@@ -236,7 +235,7 @@ function explainCard({ tag }) {
     found: true,
     ...brief(it),
     gateZh: GATE_ZH[it.gate || "any"] || it.gate,
-    heatZh: heatsOf(it).map((h) => HEAT_ZH[h] || h),
+    heatZh: heatsOf(it).map((h) => `姿勢尺度格 ${h}（${HEAT_ZH[h] || h}）`),
     minRatingZh: E.RATING_LABEL[minRating(it)],
     eraZh: (it.era || []).map((e) => (e === "any" ? "不限" : E.ERA_LABELS[e] || e)),
     mutexGroup: it.mutex || null,
@@ -254,16 +253,31 @@ const people = (tags) => tags.some((t) => lex.byTag.get(t)?.section === "subject
 const RANK = { general: 0, sensitive: 1, explicit: 2 };
 
 /**
- * 沒講尺度、分級：全年齡（以前照墨池網頁預設成色情，AI 沒寫就抽出緊身衣加 nsfw）。
- * 只講尺度：有性愛、走光是色情，只有誘惑是敏感，其餘全年齡。只講分級：尺度照引擎預設。
+ * 沒講尺度、分級：全年齡，只亮活動格（以前沒寫就抽出緊身衣加 nsfw）。
+ * 只講尺度：有性愛、走光是色情，只有誘惑是敏感，其餘全年齡。只講分級：尺度格照引擎預設（誘惑、走光、性愛）。
+ * heats 是要亮的姿勢尺度格，不是 settings.heats。
  */
 function contentLevel(spec) {
   const heats = Array.isArray(spec.heats) && spec.heats.length ? spec.heats : null;
   const rating = E.RATINGS.includes(spec.rating) ? spec.rating : null;
-  if (!heats && !rating) return { heats: ["activity"], rating: "general", note: "沒指定尺度和分級：用全年齡（activity、general）。要更露骨得明確指定。" };
+  if (!heats && !rating) return { heats: ["activity"], rating: "general", note: "沒指定尺度和分級：全年齡，只亮姿勢的活動格。要更露骨得明確指定尺度格。" };
   if (rating) return { heats, rating, note: null };
   const r = heats.some((h) => h === "sex" || h === "flash") ? "explicit" : heats.includes("tease") ? "sensitive" : "general";
-  return { heats, rating: r, note: `沒指定分級：照尺度用 ${r}。` };
+  return { heats, rating: r, note: `沒指定分級：照尺度格用 ${r}。` };
+}
+
+/** 要亮的姿勢尺度格。沒給尺度（heats 是 null）＝引擎預設：誘惑、走光、性愛。傳了就只留那幾格，順序照 HEAT_CELLS。 */
+function litHeatCells(level) {
+  if (!Array.isArray(level.heats)) return ["tease", "flash", "sex"];
+  return E.HEAT_CELLS.filter((c) => level.heats.includes(c));
+}
+
+/** 尺度格寫進 offGroups 的 pose:<格>（亮的不在裡面），並標 heatCellsV。其他格的開關留著。 */
+function applyHeatCells(settings, lit) {
+  const keys = new Set(E.HEAT_CELLS.map((c) => `pose:${c}`));
+  const rest = (settings.offGroups || []).filter((k) => !keys.has(k));
+  const off = E.HEAT_CELLS.filter((c) => !lit.includes(c)).map((c) => `pose:${c}`);
+  return { ...settings, heatCellsV: 1, offGroups: E.sanitizeOffGroups([...rest, ...off]) };
 }
 
 /** 份量：pins 裡的 (tag:1.2) 和 weights 物件合在一起，夾在墨池的 0.6～1.5。 */
@@ -383,10 +397,11 @@ async function prepare(spec) {
   // 沒給 eras：釘了江戶的和服卻照預設現代抽，會配上現代的襪子。有共同時代就改成那個；互相衝突就跟網頁一樣改成混合。
   const eraPlan = planEras(spec, [...new Set(pins)]);
   if (eraPlan.note) notes.push(eraPlan.note);
+  const heatCells = litHeatCells(level);
+  // 不寫 settings.heats。尺度只進姿勢的尺度格（下面 applyHeatCells）。
   let settings = E.sanitizeSettings(
     {
       counts: { ...DEFAULT_COUNTS, ...(spec.counts || {}) },
-      heats: level.heats || undefined,
       rating: level.rating,
       eras: eraPlan.eras,
       eraMix: eraPlan.eraMix,
@@ -395,12 +410,12 @@ async function prepare(spec) {
       sceneMode: spec.sceneMode,
       width: spec.width,
       height: spec.height,
+      heatCellsV: 1,
     },
     data
   );
-  // 只給全年齡、尺度沒講：引擎補的預設是混合（誘惑＋走光＋性愛），網頁這時抽的是活動。
-  settings = withEffectiveHeats(settings);
   // focus：某段張數比格子少時，指定要補哪幾格（{"pose":["face","camera"]}）。沒指定照引擎的優先序。
+  // 四個尺度格不跟這份一起被張數熄掉，亮暗只由 heats 參數決定。
   const focus = spec.focus && typeof spec.focus === "object" ? spec.focus : {};
   const off = [];
   for (const [section, list] of Object.entries(E.SKELETON)) {
@@ -415,7 +430,7 @@ async function prepare(spec) {
     const lit = [...want.filter((g) => keys.includes(g)), ...keys.filter((g) => !want.includes(g))].slice(0, n);
     off.push(...keys.filter((g) => !lit.includes(g)).map((g) => section + ":" + g));
   }
-  settings = { ...settings, offGroups: E.sanitizeOffGroups(off) };
+  settings = applyHeatCells({ ...settings, offGroups: E.sanitizeOffGroups(off) }, heatCells);
   // 一張一張釘：後釘的跟先釘的互斥時，先釘的會被換掉（跟墨池網頁一樣）。記下來告訴 AI。
   let pinned = new Set();
   let banned = new Set();
@@ -431,7 +446,7 @@ async function prepare(spec) {
     }
   }
   for (const t of bansIn) ({ pinned, userBanned: banned } = E.applyBan(lex, pinned, banned, t));
-  return { pinsIn: [...new Set(pinsIn)], bansIn, extras: [...new Set([...extraIn, ...notInLexicon])], notInLexicon, defaulted, settings, pinned, banned, displaced, weights: { ...weights, ...extraW }, notes, eraWarnings: eraPlan.warnings };
+  return { pinsIn: [...new Set(pinsIn)], bansIn, extras: [...new Set([...extraIn, ...notInLexicon])], notInLexicon, defaulted, settings, heatCells, pinned, banned, displaced, weights: { ...weights, ...extraW }, notes, eraWarnings: eraPlan.warnings };
 }
 
 /** 時代不是 any 的那一份。any、沒標的不當成某個時代。 */
@@ -482,7 +497,8 @@ function planEras(spec, pinTags) {
 function warningsOf(p) {
   const out = [...(p.eraWarnings || [])];
   const say = (w, text) => out.push({ kind: w.kind, tags: w.tags || [], note: text });
-  for (const w of E.sportHeatWarnings(lex, p.pinned, p.settings.heats)) say(w, "性愛尺度下，運動類的動作會被拿掉");
+  const drawable = (p.heatCells || []).filter((c) => !E.heatCellBlocked(p.settings, c));
+  for (const w of E.sportHeatWarnings(lex, p.pinned, drawable)) say(w, "性愛尺度下，運動類的動作會被拿掉");
   for (const w of E.sportPinWarnings(lex, p.pinned)) say(w, "這幾張運動牌不是同一項運動");
   for (const w of E.sportPlacePinWarnings(lex, p.pinned, p.settings)) say(w, "運動器材跟釘的場地配不起來");
   for (const w of E.handUsageWarnings(p.pinned)) say(w, "手已經拿著東西，又釘了要空手做的動作");
@@ -534,7 +550,7 @@ async function checkCards(spec) {
     notInLexicon: p.notInLexicon,
     addedAutomatically: traced.filter((k) => !p.pinsIn.includes(k.tag) && k.from !== sourceLabel("fixed")).map((k) => `${label(k.tag)}：${k.from}`),
     era: r.era,
-    settings: { heats: p.settings.heats, rating: p.settings.rating, eras: p.settings.eras, eraMix: p.settings.eraMix === true },
+    settings: { heatCells: p.heatCells, heatCellsV: 1, rating: p.settings.rating, eras: p.settings.eras, eraMix: p.settings.eraMix === true },
     ...(p.notes.length ? { notes: p.notes } : {}),
   };
 }
@@ -560,6 +576,8 @@ async function drawPrompt(spec) {
       tagCount: tags.length,
       drawSeed: seed,
       era: r.era,
+      heat: r.heat ?? null,
+      shownHeat: r.shownHeat ?? null,
       cards: kept,
       removed,
       droppedPins: pi.pinsIn.filter((t) => lex.byTag.has(t) && !tags.some((x) => bareTag(x) === t)),
@@ -575,7 +593,9 @@ async function drawPrompt(spec) {
     ...(p.notes.length ? { notes: p.notes } : {}),
     settings: {
       counts: p.settings.counts,
-      heats: p.settings.heats,
+      heatCells: p.heatCells,
+      heatCellsV: 1,
+      offGroups: p.settings.offGroups,
       rating: p.settings.rating,
       eras: p.settings.eras,
       eraMix: p.settings.eraMix === true,
@@ -1060,7 +1080,7 @@ const drawSchema = {
     properties: Object.fromEntries(["feature", "pose", "clothing", "env"].map((s) => [s, { type: "integer", minimum: 0, maximum: 10 }])),
   },
   focus: { type: "object", description: "張數比格子少時優先補哪幾格，例如 {\"pose\":[\"face\",\"camera\"]}。格子名見 mochi_guide。" },
-  heats: { type: "array", items: { type: "string", enum: E.HEATS }, description: "尺度：activity 全年齡日常、tease 誘惑、flash 走光、sex 性愛。尺度、分級都沒給就是全年齡" },
+  heats: { type: "array", items: { type: "string", enum: E.HEAT_CELLS }, description: "要亮的姿勢尺度格：activity 活動、tease 誘惑、flash 走光、sex 性愛。照傳的亮、其餘熄。沒給尺度也沒給分級＝全年齡、只亮活動格" },
   rating: { type: "string", enum: E.RATINGS, description: "分級：general 全年齡、sensitive 敏感、explicit 色情。只給尺度時照尺度推（有性愛、走光就是色情）" },
   eras: { type: "array", items: { type: "string", enum: E.ERAS } },
   girl: { type: "boolean", description: "有女性（預設 true）" },
@@ -1112,7 +1132,7 @@ const TOOLS = [
   },
   {
     name: "explain_card",
-    description: "解釋一張牌：跟哪些牌互斥、會附帶什麼、誰會帶出它、在哪些尺度／時代／性別才會出現。",
+    description: "解釋一張牌：跟哪些牌互斥、會附帶什麼、誰會帶出它、在哪些姿勢尺度格／時代／性別才會出現。",
     inputSchema: { type: "object", properties: { tag: { type: "string" } }, required: ["tag"] },
     annotations: { readOnlyHint: true },
     run: explainCard,
@@ -1129,7 +1149,7 @@ const TOOLS = [
   },
   {
     name: "draw_prompt",
-    description: "照墨池的規則抽正向提示詞（跟網頁同一套引擎）。回 positive，以及每張牌的來源（釘選、附帶、隨機）和被拿掉的原因。不會生圖。",
+    description: "照墨池的規則抽正向提示詞（跟網頁同一套引擎）。回 positive、每張牌的來源，以及 shownHeat（成品實際的姿勢尺度，沒有就是 null）。不會生圖。",
     inputSchema: {
       type: "object",
       properties: { ...drawSchema, seed: { type: "integer", description: "抽牌用的種子（同一組設定＋種子抽出一樣的結果）" }, n: { type: "integer", minimum: 1, maximum: 4, description: "抽幾組" } },

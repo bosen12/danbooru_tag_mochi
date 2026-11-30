@@ -175,6 +175,7 @@ try {
 
   const e = await tool("explain_card", { tag: "park" });
   ok("解釋：公園跟臥室互斥、帶出室外", e.data.mutexGroup === "place" && e.data.mutexWith.examples.some((x) => x.includes("bedroom")) && e.data.implies.some((x) => x.includes("outdoors")), e.text);
+  ok("解釋：heatZh 講姿勢的尺度格", Array.isArray(e.data.heatZh) && e.data.heatZh.some((x) => /姿勢尺度格/.test(x) && /activity/.test(x)), JSON.stringify(e.data.heatZh));
   const e2 = await tool("explain_card", { tag: "不存在的牌" });
   ok("解釋：詞庫沒有的回 found:false", e2.data.found === false);
 
@@ -200,9 +201,25 @@ try {
   const randomZero = (zr?.cards["隨機抽取"] || []).filter((x) => !x.includes("（solo）"));
   ok("不要抽（四段 0）：只有釘的牌和附帶的，不隨機補", zr && randomZero.length === 0 && zr.cards["暗示帶入"]?.some((x) => x.includes("（ring）")) && /sfw, general, masterpiece/.test(zr.positive), JSON.stringify(zr?.cards));
   ok("說明書教 AI：不要抽就 counts 全 0、照樣用 draw_prompt", /不要抽/.test(guide.text) && /counts 四段都給 0/.test(guide.text));
-  // 只給全年齡、沒講尺度：跟網頁一樣抽「活動」（以前照引擎預設的混合抽，抽到走光、性愛的尺度）。
-  const gOnly = await tool("draw_prompt", { rating: "general", seed: 11 });
-  ok("只給全年齡：尺度跟網頁一樣是活動", JSON.stringify(gOnly.data.settings?.heats) === '["activity"]', JSON.stringify(gOnly.data.settings?.heats));
+  // 沒傳 heats：沒指定分級＝只亮活動格；只給分級＝引擎預設（誘惑、走光、性愛）。不斷言抽出哪張牌。
+  const gOnly = await tool("draw_prompt", { seed: 11 });
+  const cellOff = gOnly.data.settings?.offGroups || [];
+  ok(
+    "沒指定分級和尺度：全年齡，只亮活動格",
+    gOnly.data.settings?.rating === "general" && JSON.stringify(gOnly.data.settings?.heatCells) === '["activity"]' && gOnly.data.settings?.heatCellsV === 1 && !cellOff.includes("pose:activity") && ["pose:tease", "pose:flash", "pose:sex"].every((k) => cellOff.includes(k)),
+    JSON.stringify(gOnly.data.settings)
+  );
+  const cellsOk = (v) => v === null || ["activity", "tease", "flash", "sex"].includes(v);
+  ok("抽牌回傳 shownHeat（實際尺度，不限定哪一張）", (gOnly.data.results || []).length > 0 && gOnly.data.results.every((row) => cellsOk(row.shownHeat) && cellsOk(row.heat)), JSON.stringify(gOnly.data.results?.map((row) => ({ heat: row.heat, shownHeat: row.shownHeat }))));
+  const both = await tool("draw_prompt", { heats: ["sex", "tease"], pins: ["park"], counts: { feature: 0, pose: 0, clothing: 0, env: 0 }, seed: 1 });
+  const bOff = both.data.settings?.offGroups || [];
+  ok(
+    "heats 換算成尺度格：傳的亮、其他熄",
+    JSON.stringify(both.data.settings?.heatCells) === '["tease","sex"]' && !bOff.includes("pose:tease") && !bOff.includes("pose:sex") && bOff.includes("pose:activity") && bOff.includes("pose:flash") && both.data.settings?.rating === "explicit",
+    JSON.stringify(both.data.settings)
+  );
+  const ratingOnly = await tool("draw_prompt", { rating: "general", pins: ["park"], counts: { feature: 0, pose: 0, clothing: 0, env: 0 }, seed: 1 });
+  ok("只給分級、沒給尺度：尺度格用預設（誘惑、走光、性愛）", JSON.stringify(ratingOnly.data.settings?.heatCells) === '["tease","flash","sex"]' && ratingOnly.data.settings?.rating === "general", JSON.stringify(ratingOnly.data.settings?.heatCells));
   // 墨池不畫的字從 extra 塞進來：當場擋，不要等到生圖才被伺服器退件。
   const hard = await tool("draw_prompt", { rating: "general", heats: ["activity"], extra: ["pacifier"], seed: 2 });
   ok("extra 帶墨池不畫的字：draw_prompt 就擋下", !!hard.error && /pacifier/.test(hard.text), hard.text?.slice(0, 120));

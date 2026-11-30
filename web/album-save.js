@@ -79,7 +79,8 @@ async function createRecipe(item, name, s) {
     steps: s.steps,
     cfg: s.cfg,
     rating: item.rating,
-    heats: item.heat ? [item.heat] : [],
+    // 成品實際尺度（送出的姿勢牌最高級）。舊的 heats 不再當抽牌設定。
+    shownHeat: ["activity", "tease", "flash", "sex"].includes(item.shownHeat) ? item.shownHeat : null,
     era: item.era || "",
     pinned: item.mine || [],
   });

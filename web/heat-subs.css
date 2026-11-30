@@ -1,0 +1,341 @@
+/* 尺度格的小分類、每張幾張（heat-subs.js）：墨池姿勢群組面板、疊印台規則共用。 */
+.hs { --gp-suit: var(--suit-pose); }
+
+/* 姿勢群組面板：尺度格的小分類（heat-subs.js）。四列由淡到濃（活動 → 性愛），勾了的膠囊由左往右填色、打勾。 */
+.hs {
+  display: grid;
+  gap: 10px;
+  padding: 12px 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in oklch, var(--gp-suit) 30%, var(--color-rule-2));
+  background:
+    radial-gradient(140% 120% at 0% 0%, color-mix(in oklch, var(--gp-suit) 9%, transparent), transparent 60%),
+    var(--color-paper-2);
+}
+.hs-head { display: grid; gap: 2px; }
+.hs-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--color-ink);
+}
+.hs-lead {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+}
+.hs-rows { display: grid; gap: 10px; }
+.hs-row[data-cell="activity"] { --hs-mix: 30%; }
+.hs-row[data-cell="tease"] { --hs-mix: 45%; }
+.hs-row[data-cell="flash"] { --hs-mix: 62%; }
+.hs-row[data-cell="sex"] { --hs-mix: 80%; }
+.hs-row {
+  --hs-ink: color-mix(in oklch, var(--gp-suit) var(--hs-mix), var(--color-paper-3));
+  display: grid;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 3px solid var(--hs-ink);
+  transition: opacity var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+}
+/* 沒亮的格退淡：淡的是列裡面的東西，不是整列 —— 整列有進場動畫（opacity 0 → 1），
+   淡在整列上的話動畫播完會從全亮「啪」一下跳回淡的。 */
+.hs-row[data-lit="false"] { border-left-style: dashed; }
+.hs-row > * { transition: opacity var(--dur-short) var(--ease-out); }
+.hs-row[data-lit="false"] > * { opacity: 0.62; }
+.hs-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-height: 24px;
+}
+.hs-cell {
+  font-weight: 800;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+}
+.hs-state {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--hs-ink) 45%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.hs-note {
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+.hs-clear {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-short) var(--ease-out);
+}
+.hs-clear:hover { color: var(--color-ink); }
+.hs-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.hs-chip {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 5px 0 7px;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--dur-short) var(--ease-out),
+    border-color var(--dur-short) var(--ease-out),
+    opacity var(--dur-short) var(--ease-out);
+}
+/* 填色：一層底從左邊刷過去 */
+.hs-chip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--hs-ink) 85%, var(--color-paper-3)), color-mix(in oklch, var(--hs-ink) 60%, var(--color-paper-3)));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--dur-medium, 320ms) cubic-bezier(0.33, 1, 0.68, 1);
+}
+.hs-chip[aria-pressed="true"] {
+  border-color: color-mix(in oklch, var(--gp-suit) 75%, var(--color-rule));
+  color: var(--color-ink);
+}
+.hs-chip[aria-pressed="true"]::before { transform: scaleX(1); }
+/* 整組：每顆都算，淡淡描一圈 */
+.hs-row[data-whole="true"] .hs-chip {
+  border-color: color-mix(in oklch, var(--hs-ink) 70%, var(--color-rule));
+  color: var(--color-ink);
+  background: color-mix(in oklch, var(--hs-ink) 14%, transparent);
+}
+/* 只勾了幾種：沒勾的退淡 */
+.hs-row[data-whole="false"] .hs-chip[aria-pressed="false"] { opacity: 0.55; }
+.hs-row[data-whole="false"] .hs-chip[aria-pressed="false"]:hover { opacity: 0.85; }
+.hs-tick {
+  display: inline-grid;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.hs-tick svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hs-ring {
+  stroke-width: 1.3;
+  opacity: 0.45;
+  transform-origin: 6px 6px;
+  transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) cubic-bezier(0.33, 1, 0.68, 1);
+}
+.hs-check {
+  stroke-width: 1.9;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  transition: stroke-dashoffset var(--dur-medium, 320ms) cubic-bezier(0.33, 1, 0.68, 1) 60ms;
+}
+.hs-chip[aria-pressed="true"] .hs-ring { opacity: 0; transform: scale(0.4); }
+.hs-chip[aria-pressed="true"] .hs-check { stroke-dashoffset: 0; }
+/* 整組：圓圈填一點點，表示「都算」 */
+.hs-row[data-whole="true"] .hs-ring { opacity: 0.7; fill: color-mix(in oklch, var(--hs-ink) 60%, transparent); }
+.hs-chip-n {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--hs-ink) 35%, var(--color-paper-3));
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 500;
+}
+@media (hover: hover) and (pointer: fine) {
+  .hs-chip:hover { border-color: color-mix(in oklch, var(--gp-suit) 60%, var(--color-rule)); }
+}
+.hs-chip:focus-visible { outline: 2px solid var(--gp-suit); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .hs-chip { min-height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-chip, .hs-chip::before, .hs-ring, .hs-check, .hs-row, .hs-row > * { transition: none; }
+}
+
+/* 尺度格每張幾張：「每張 自動｜− 1 ＋ ～ − 2 ＋ 張」。自動時數字退淡、按鈕停用。 */
+.hs-count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+}
+.hs-count-label,
+.hs-count-unit { color: var(--color-muted); }
+.hs-auto {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+}
+.hs-auto[aria-pressed="true"] {
+  border-color: color-mix(in oklch, var(--gp-suit) 70%, var(--color-rule));
+  background: color-mix(in oklch, var(--hs-ink) 40%, var(--color-paper-3));
+  color: var(--color-ink);
+}
+.hs-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: opacity var(--dur-short) var(--ease-out), filter var(--dur-short) var(--ease-out);
+}
+.hs-count[data-auto="true"] .hs-step,
+.hs-count[data-auto="true"] .hs-tilde { opacity: 0.4; filter: saturate(0.4); }
+.hs-step {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background: var(--color-paper);
+  overflow: hidden;
+  transition: border-color var(--dur-short) var(--ease-out);
+}
+.hs-count[data-auto="false"] .hs-step { border-color: color-mix(in oklch, var(--gp-suit) 55%, var(--color-rule)); }
+.hs-step-btn {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--dur-micro, 120ms) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+}
+.hs-step-btn:disabled { opacity: 0.3; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .hs-step-btn:not(:disabled):hover { background: color-mix(in oklch, var(--hs-ink) 30%, transparent); }
+  .hs-auto:hover { border-color: color-mix(in oklch, var(--gp-suit) 60%, var(--color-rule)); }
+}
+.hs-step-btn:not(:disabled):active { background: color-mix(in oklch, var(--hs-ink) 50%, transparent); }
+.hs-step-val {
+  display: inline-block;
+  min-width: 1.4em;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.hs-tilde { color: var(--color-muted); }
+.hs-count-hint {
+  flex-basis: 100%;
+  padding-left: 2px;
+  color: var(--color-muted);
+  font-size: var(--text-2xs);
+}
+.hs-spread { padding-top: 2px; }
+@media (pointer: coarse) {
+  .hs-step-btn { width: 34px; height: 32px; }
+  .hs-auto { min-height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-range, .hs-step, .hs-step-btn, .hs-auto { transition: none; }
+}
+
+/* 小分類抽不到：虛線框、名字劃掉（還是可以勾，只是提醒） */
+.hs-chip[data-out="true"] { border-style: dashed; }
+.hs-chip[data-out="true"] .hs-chip-name {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklch, var(--color-muted) 80%, transparent);
+}
+.hs-warn {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--color-warn, #d9822b) 14%, transparent);
+  color: var(--color-ink);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+/* 「一格抽好幾張時」的切換：跟群組面板的「整組一起｜混著抽」同一個樣子（疊印台沒有載入 groups.css，這裡自己一份）。 */
+.hs .gp-mode { display: grid; gap: 6px; padding-top: var(--space-2xs, 4px); }
+.hs .gp-mode-label { color: var(--color-muted); font-size: var(--text-xs); }
+.hs .gp-seg {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 2px;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+}
+.hs .gp-seg-thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  border-radius: 5px;
+  background: color-mix(in oklch, var(--gp-suit) 26%, var(--color-paper-3));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35), inset 0 0 0 1px color-mix(in oklch, var(--gp-suit) 45%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: transform var(--dur-medium) cubic-bezier(0.33, 1, 0.68, 1), width var(--dur-medium) cubic-bezier(0.33, 1, 0.68, 1);
+}
+.hs .gp-seg-thumb[data-ready="true"] { opacity: 1; }
+.hs .gp-seg-btn {
+  position: relative;
+  z-index: 1;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--dur-short) var(--ease-out);
+}
+.hs .gp-seg-btn[aria-checked="true"] { color: var(--color-ink); font-weight: 700; }
+.hs .gp-seg-note { margin: 0; color: var(--color-ink-2); font-size: var(--text-xs); line-height: 1.55; }
+@media (prefers-reduced-motion: reduce) {
+  .hs .gp-seg-thumb, .hs .gp-seg-btn { transition: none; }
+}

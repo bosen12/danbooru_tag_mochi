@@ -48,6 +48,7 @@ KNOWN_FIELDS = {
     "cfg",
     "rating",
     "heats",
+    "shownHeat",
     "era",
     "sceneMode",
     "counts",
@@ -471,6 +472,24 @@ def migrate_recipe(raw) -> dict:
     return body
 
 
+_SHOWN_HEATS = ("activity", "tease", "flash", "sex")
+
+
+def _clean_shown_heat(value):
+    if value is None or value in _SHOWN_HEATS:
+        return value
+    return None
+
+
+def _shown_heat_field(src, existing):
+    """(keep, value)。舊配方沒有這欄就不寫；有傳就收 null 或四個尺度格之一。"""
+    if isinstance(src, dict) and "shownHeat" in src:
+        return True, _clean_shown_heat(src.get("shownHeat"))
+    if isinstance(existing, dict) and "shownHeat" in existing:
+        return True, _clean_shown_heat(existing.get("shownHeat"))
+    return False, None
+
+
 def normalize_recipe(raw, *, rid: str | None = None, existing: dict | None = None) -> dict:
     src = migrate_recipe(raw)
     now = _now()
@@ -494,10 +513,11 @@ def normalize_recipe(raw, *, rid: str | None = None, existing: dict | None = Non
         except (TypeError, ValueError):
             n = default
         return max(lo, min(hi, n))
+    # heats：舊配方留著的尺度清單，只原樣收，不再拿來當抽牌設定。成品實際尺度是 shownHeat。
     heats = src.get("heats")
     if not isinstance(heats, list):
         heats = (existing or {}).get("heats") or []
-    heats = [h for h in heats if h in ("activity", "tease", "flash", "sex")]
+    heats = [h for h in heats if h in _SHOWN_HEATS]
     rating = str(src.get("rating") or (existing or {}).get("rating") or "explicit")
     if rating not in ("general", "sensitive", "explicit"):
         rating = "explicit"
@@ -541,6 +561,9 @@ def normalize_recipe(raw, *, rid: str | None = None, existing: dict | None = Non
         ),
         "traceSummary": _clean_trace(src.get("traceSummary") if src.get("traceSummary") is not None else (existing or {}).get("traceSummary")),
     }
+    has_shown, shown = _shown_heat_field(src, existing)
+    if has_shown:
+        out["shownHeat"] = shown
     if ".." in out["checkpoint"]:
         raise RecipeError("checkpoint 路徑不合法。", "path")
     return out
@@ -783,7 +806,7 @@ def import_payload(raw) -> list[dict]:
 
 def reproduce_payload(rec: dict) -> dict:
     """Fields required to regenerate from the saved recipe, never from live UI."""
-    return {
+    out = {
         "positive": rec.get("positiveWeighted") or rec.get("positive") or "",
         "barePositive": rec.get("positive") or "",
         "negative": rec.get("negative") or "",
@@ -799,6 +822,7 @@ def reproduce_payload(rec: dict) -> dict:
         "steps": rec.get("steps"),
         "cfg": rec.get("cfg"),
         "era": rec.get("era") or "",
+        # heats 是舊欄位，不是抽牌用的尺度格。成品實際尺度在 shownHeat（舊配方沒有這欄）。
         "heats": rec.get("heats") or [],
         "sceneMode": rec.get("sceneMode") or "normal",
         "counts": rec.get("counts") or {},
@@ -807,3 +831,6 @@ def reproduce_payload(rec: dict) -> dict:
         "userBanned": rec.get("userBanned") or [],
         "presetOwned": rec.get("presetOwned") or None,
     }
+    if "shownHeat" in rec:
+        out["shownHeat"] = rec.get("shownHeat") if rec.get("shownHeat") in _SHOWN_HEATS or rec.get("shownHeat") is None else None
+    return out

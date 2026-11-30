@@ -312,11 +312,11 @@ async function boot() {
     // 作品一直在畫面上的（讀失敗時照舊留著）不重畫：id 沒變就不動格子（網路一閃又回來時，格子不要整面重建）。
     if (works.map((w) => w.id).join() !== before || (failedBefore && !loadFailed && !before)) render();
   }
-  // 別的分頁改了共用尺度：這一頁還開著就要跟著換，作品編號一樣也要重畫牆。
+  // 別的分頁改了共用分級：這一頁還開著就要跟著換，作品編號一樣也要重畫牆。
   addEventListener("storage", (e) => {
     if (e.key === S.SETTINGS_KEY) applySharedRating();
   });
-  // 從別的房間按上一頁回來（bfcache）：開機不會重跑，尺度可能已經被那一頁改掉。
+  // 從別的房間按上一頁回來（bfcache）：開機不會重跑，分級可能已經被那一頁改掉。
   addEventListener("pageshow", (e) => {
     if (e.persisted) applySharedRating();
   });
@@ -372,7 +372,7 @@ function renderRating() {
           onclick: () => {
             if (rating === r) return;
             rating = r;
-            // 跟墨池同一個尺度：這裡換了，回墨池也是這一檔。
+            // 作品冊和墨池共用分級。
             S.saveSettings({ ...(S.loadSettings() || {}), rating: r });
             renderRating();
             seat(box.querySelector('[aria-checked="true"]'));
@@ -554,7 +554,7 @@ const visible = (w) => (RANK[w.rating] ?? 2) <= RANK[seeRating()];
 let openDetail = null;
 
 /**
- * 共用尺度（rating、ratingFree）跟別的房間是同一份。
+ * 共用分級（rating、ratingFree）跟別的房間是同一份。
  * 作品 id 沒變也要重畫：調低之後頂欄、牆、開著的詳情都得跟著，不能只比清單。
  */
 function applySharedRating() {

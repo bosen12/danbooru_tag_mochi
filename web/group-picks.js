@@ -5,16 +5,20 @@
  * 點開：這一段的群組一組一列，勾選要從哪幾組抽；勾兩組以上出現「整組一起｜混著抽」。
  * 底下：把合成池裡這一段的牌存成一組（存好自動勾上）、到卡冊管理群組（編輯、加牌都在卡冊）。
  *
- * 用法：mountGroupPicks({ settings, setSettings, cardOf, poolTags, blocked }) → { pill(section) }
+ * 姿勢那一段另外有「尺度格的小分類」（heat-subs.js）：四個尺度格各自勾抽哪些小分類。
+ *
+ * 用法：mountGroupPicks({ settings, setSettings, cardOf, poolTags, blocked, heatSubs }) → { pill(section) }
  *   settings()：目前的墨池設定；setSettings(patch)：存設定（不重畫規則區）
  *   cardOf(tag)：字盒那張牌（zh、item）；poolTags()：合成池現在的牌
  *   blocked(tag)：這張牌在目前的設定下一定抽不到的原因（分級、性別…），沒有就 null
+ *   heatSubs()：尺度格能勾的小分類 { list, counts }（沒給就不顯示小分類那一區）
  */
 import { el, openSheet, toast, friendlyError } from "./ui.js";
 import { reducedMotion, DUR, CURVE, css, swapIn, enter } from "./motion.js";
 import { cachedGroups, loadGroups, onGroupsChange, pickOf, saveGroup } from "./card-groups.js";
 import { groupSlotKey } from "./engine.js";
 import { english } from "./i18n.js";
+import { heatSubsBox, heatSubsTuned } from "./heat-subs.js";
 
 export const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景" };
 export const SECTION_SUIT = { feature: "look", clothing: "wear", pose: "pose", env: "scene" };
@@ -22,7 +26,7 @@ export const SECTION_SUIT = { feature: "look", clothing: "wear", pose: "pose", e
 const STACK_ICON =
   '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4.75" y="1.75" width="6.5" height="9.5" rx="1.3" transform="rotate(-20 8 14)"/><rect x="4.75" y="1.75" width="6.5" height="9.5" rx="1.3" transform="rotate(20 8 14)"/><rect x="4.75" y="1.25" width="6.5" height="9.5" rx="1.3"/></svg>';
 
-export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, blocked }) {
+export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, blocked, heatSubs }) {
   const pills = new Map();
 
   const groupsOf = (section) => (cachedGroups() || []).filter((g) => g.section === section);
@@ -74,8 +78,11 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     const label = empty
       ? `${SECTION_ZH[section]}群組：空的，本輪不使用`
       : on ? `${SECTION_ZH[section]}群組：${(groups || []).map((g) => g.name).join("、") || text}` : `${SECTION_ZH[section]}群組：沒有勾`;
+    // 姿勢：尺度格的小分類或張數調過，膠囊右上角一個小點（關掉面板也看得出來）。
+    const tuned = section === "pose" && !!heatSubs && heatSubsTuned(settings());
+    p.btn.dataset.tuned = String(tuned);
     p.btn.title = label;
-    p.btn.setAttribute("aria-label", label);
+    p.btn.setAttribute("aria-label", tuned ? `${label}（尺度格有調過）` : label);
     swapIn(p.name, text);
     swapIn(p.more, more);
   }
@@ -138,7 +145,10 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
       );
       swapIn(sum, `${range}|${want}|${tags.length}|${mode}`);
     };
-    const sheetBody = el("div", { class: "gp-sheet", dataset: { suit: SECTION_SUIT[section] } }, lead, sum, list, seg.box, saveBox);
+    const subsBox = section === "pose" && heatSubs
+      ? heatSubsBox({ settings, setSettings: (patch) => { setSettings(patch); paint("pose"); }, options: heatSubs })
+      : null;
+    const sheetBody = el("div", { class: "gp-sheet", dataset: { suit: SECTION_SUIT[section] } }, lead, sum, list, seg.box, subsBox?.box || null, saveBox);
 
     const render = (fresh = null) => {
       const groups = groupsOf(section);

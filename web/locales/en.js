@@ -14,6 +14,64 @@ const copy = String.raw`
 更多種類|More kinds
 種族需使用「多元／奇葩」場景。|Species require Diverse or Weird scene mode.
 種類仍受分級、尺度與場景限制；沒有相容牌時留空。|Rating, content level and scene still apply; kinds with no compatible card stay empty.
+種類仍受分級與場景限制；沒有相容牌時留空。|Rating and scene rules apply. Slots with no compatible card stay empty.
+每張從亮著的尺度挑一個。|Each draw picks one enabled content level.
+沒亮任何尺度：只補身體、表情、鏡頭、視線。|No content levels are enabled. Only body pose, expression, camera and gaze are added.
+全年齡不會有走光／性愛。開啟「不限制」即可選用。|General excludes exposure and sex. Turn on No limit to enable these slots.
+誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。|Suggestive draws only suggestive situations by default. Tick other sub-categories under Sub-categories per content level (Ink Pool: pose group panel; Fuse Bed: bottom of Rules).
+尺度格的小分類|Sub-categories per content level
+每張從勾的小分類裡隨機抽；一個都不勾＝整組。勾了群組時，群組的牌優先。|Each draw picks from the ticked sub-categories. Nothing ticked means the whole level. Cards in selected groups always take priority.
+改回整組|Use whole group
+分級擋掉|Blocked by rating
+這格沒亮|Level off
+日常|Everyday
+娛樂表演|Entertainment
+運動|Sports
+玩水洗浴|Water & bathing
+姿態|Stance
+手的位置|Hand placement
+比手勢|Hand signs
+兩人互動|Two-person
+小動作|Gestures
+手持物|Holding
+曖昧情境|Suggestive situations
+掀拉脫|Lifting & pulling
+露出|Exposed
+走光姿勢|Exposing poses
+體位與情境|Positions
+口手足與磨擦|Oral, hands, feet & grinding
+自慰愛撫|Masturbation & fondling
+多人|Group
+射精|Ejaculation
+體液事後|Fluids & afterglow
+拘束支配|Bondage & domination
+內部視圖|Internal view
+觸手異種|Tentacles & monsters
+插入擴張|Insertion & stretching
+特殊癖好|Fetishes
+每張圖|Per image
+最少少一張|One fewer at least
+最少多一張|One more at least
+最多少一張|One fewer at most
+最多多一張|One more at most
+最少幾張|Minimum cards
+最多幾張|Maximum cards
+不同小分類優先|Mix sub-categories
+整池隨機|Random from all
+一張抽好幾張時，先挑還沒出現的小分類（口交＋射精），挑不到才同一種。|When a level draws several cards, it picks sub-categories not yet used first (oral + ejaculation), and repeats one only when nothing else fits.
+勾的小分類全部一起隨機抽：牌多的小分類比較常中，可能兩張同一種。|All ticked sub-categories are drawn together at random: larger ones come up more often, and two cards may share one.
+一格抽好幾張時|When a level draws several cards
+一格抽好幾張時怎麼挑|How to pick several cards in one level
+自動：姿勢設 0，這一格不抽|Auto: pose count is 0, so this level is not drawn
+現在的設定下抽不到（分級、人物、時代）|Not available with the current rating, cast or era
+勾的小分類在現在的設定下都抽不到（分級、人物或時代擋掉）：這格會空著。|None of the ticked sub-categories are available with the current rating, cast or era, so this level stays empty.
+自由補抽時由引擎補基本姿勢格。|The engine fills the basic pose slots in free draw mode.
+正在調整姿勢尺度格|Updating a pose content level
+姿勢尺度格已是指定狀態|The pose content level is already set as requested.
+姿勢補牌數為 0，尺度格尚未啟用。|The pose count is set to 0. Pose content levels are unavailable.
+在更多規則的姿勢選格中調整尺度|Set content level in the pose slots under More rules
+更多規則：每段張數、姿勢選格與尺度、場景等|More rules: counts, pose slots and content levels, scenes and more
+▸ 更多規則：每段張數、姿勢選格與尺度、場景等|▸ More rules: counts, pose slots and content levels, scenes and more
 只補 1 種、每種一件，點一顆換過去；釘選只佔同類格|Add 1 type, one item. Click a slot to change it. Pins occupy their own slot.
 性愛與走光也受選格限制；仍須符合尺度與情境，無可用牌時會留空。|Sex and exposure follow the selected kinds too. Content level and context still apply; unavailable kinds are left empty.
 選格時職業依這裡的選擇；自由補抽時依「抽職業」開關。體型依人物性別補。|In slot mode, the job choice here applies; in free mode, Draw jobs applies. Body types follow character gender.
@@ -2437,6 +2495,12 @@ Hires 好了：{0}×{1}|Upscale ready · {0}×{1}
 已送 {0}・失敗 {1}|Sent {0} · failed {1}
 已送 {0}|Sent {0}
 {0}搜尋結果|{0} results
+{0}的小分類|{0} sub-categories
+自動：姿勢 {0} 個（自由補），張數不限|Auto: {0} poses (free draw), no limit
+自動：姿勢 {0} 個（選格），挑到這格時 1 張|Auto: {0} poses (slot picks), 1 card when this level is picked
+{0}（尺度格有調過）|{0} (content levels customized)
+每張固定 {0} 張|Exactly {0} per image
+每張隨機 {0}～{1} 張|{0}–{1} per image, at random
 {0}的比對方式|How {0} match
 拿掉 {0}|Remove {0!}
 最多 {0} 個|Up to {0}
@@ -3202,6 +3266,10 @@ AI 助手用：{0}|AI assistant uses {0!}
 推理強度只能選：{0}，或留預設。|Reasoning effort must be {0!}, or leave the default.
 只看這組裡「{0}」的 {1} 張|Show only the {1!} {0} cards in this group
 {0}（從勾的群組抽）|{0} (drawn from the checked groups)
+候選 {0} 格，每張最多抽 {1} 格|{0} eligible slots · up to {1} per draw
+熄掉「{0}」，換回基本格|Turn off {0} and switch to a basic pose slot
+已點亮「{0}」尺度格|Enabled the {0} pose content level
+已熄掉「{0}」尺度格|Disabled the {0} pose content level
 {0}（勾的群組有這格；亮起來才會從群組抽）|{0} (a checked group covers this slot; turn it on to draw from the group)
 這組沒有「{0}」：抽牌時照常抽|This group has no {0} cards; draws pick them as usual
 讀不到這件作品的存檔：{0}|Can't read this work's save file: {0!}

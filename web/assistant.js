@@ -1254,7 +1254,7 @@ export function mountAssistant({ ctx }) {
       const groups = Object.entries(s.settings.groups || {})
         .map(([k, v]) => `${SECTION_ZH[k] || k}：${(v.ids || []).length} 組（${v.mode === "mix" ? "混著抽" : "整組一起"}）`)
         .join("；");
-      return `［目前工作台］現在 ${clockNow()}｜合成池 ${s.poolCount} 張：${pool}｜一次 ${s.settings.n}｜每段補牌：${counts}｜分級 ${s.settings.rating}${s.settings.ratingFree ? "（不限制開著）" : ""}｜尺度 ${(s.settings.heats || []).join("、") || "—"}｜群組勾選 ${groups || "沒有"}`;
+      return `［目前工作台］現在 ${clockNow()}｜合成池 ${s.poolCount} 張：${pool}｜一次 ${s.settings.n}｜每段補牌：${counts}｜分級 ${s.settings.rating}${s.settings.ratingFree ? "（不限制開著）" : ""}｜姿勢尺度格 ${(s.settings.heatCells || []).join("、") || "—"}｜群組勾選 ${groups || "沒有"}`;
     } catch {
       return "";
     }

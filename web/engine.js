@@ -80,6 +80,7 @@ import {
   scenePolicyOf,
   lockSceneOn,
   heatsAllowedByRating,
+  heatBlockedByRating,
 } from "./scene-policy.js";
 
 export {
@@ -4002,27 +4003,6 @@ function chooseCast(lex, settings, pinned, banned, rand, ctx, heat) {
   return [...new Set(parts)];
 }
 
-/**
- * 卡片群組也決定尺度（跟釘選一樣）：勾了群組的那一段，這張的尺度只從「群組裡至少一張抽得到」的尺度裡挑。
- * 例：姿勢群組全是性愛的牌、尺度四個都開 —— 以前抽到誘惑、走光那幾張，群組一張都用不上，
- * 那一格照常從詞庫補，冒出群組外的牌（2026-11-16 專案主：姿勢有時候出現不在群組的）。
- * 沒有群組、或交集是空的（各段群組的尺度湊不起來）：照原本的設定。
- */
-function groupHeatSettings(lex, settings) {
-  const pools = settings.groupPools;
-  if (!pools || typeof pools !== "object") return settings;
-  const rating = ratingOf(settings);
-  let allowed = HEATS.filter((h) => settings.heats.includes(h));
-  for (const section of QUOTA_SECTIONS) {
-    const items = (Array.isArray(pools[section]) ? pools[section] : []).map((t) => lex.byTag.get(t)).filter((it) => it && it.section === section && !ratingBlocked(it, rating));
-    if (!items.length) continue;
-    const fit = allowed.filter((h) => items.some((it) => heatOk(it, h)));
-    if (!fit.length) return settings;
-    allowed = fit;
-  }
-  if (allowed.length === settings.heats.length) return settings;
-  return { ...settings, heats: allowed };
-}
 
 /**
  * 卡片群組也決定人數（跟釘選一樣）：某一段群組裡、這個尺度抽得到的牌全都要有對象（後入、傳教士要男生、要兩個人），
@@ -4055,30 +4035,6 @@ function groupCastCtx(lex, settings, ctx, heat, seed) {
   return out;
 }
 
-function chooseHeat(settings, pinned, lex, rand, ctx) {
-  // 2026-11-30 審查 #5：候選先拿掉分級擋掉的，跟面板同一份（有效尺度 × 分級牆）。
-  // 全年齡的預設「混合」仍由 effectiveHeats 換成活動，這裡不動，直接呼叫 drawOne 的舊結果維持不變。
-  // 其餘組合（自己點了活動＋性愛再切全年齡）不能再擲到走光、性愛。全被擋住時退回誘惑，
-  // 跟下面空清單的退路、以及主站切分級留不住時一樣；權重仍只用留下的那幾檔（0 當 1）。
-  let enabled = HEATS.filter((h) => (settings.heats || []).includes(h));
-  const generalMixed = ratingOf(settings) === "general" && heatPresetOf(enabled) === "mixed";
-  if (!generalMixed) enabled = heatsAllowedByRating(enabled, ratingOf(settings));
-  ctx = ctx || pinContext(lex, pinned);
-  const fromPins = intersectOrUnion(ctx.heatLists);
-  let allowed = enabled.length ? enabled : ["tease"];
-  if (fromPins && fromPins.length) {
-    // 同一個概念要用同一套規則：itemFitsHeats() 把「heat 含 tease」的 tag 視為
-    // 活動尺度也能用，這裡不能改拿原始陣列硬比，否則詞庫裡 987 個 tease/flash/sex
-    // 的 tag 只要被釘到一個，「活動」就永遠選不到。
-    const fits = (h) => fromPins.includes(h) || (h === "activity" && fromPins.includes("tease"));
-    const hit = allowed.filter(fits);
-    if (hit.length) allowed = hit;
-  }
-  const weights = { ...settings.weights };
-  const filtered = {};
-  for (const h of allowed) filtered[h] = weights[h] > 0 ? weights[h] : 1;
-  return pickWeighted(filtered, rand) || allowed[0];
-}
 
 function chooseEra(settings, pinned, lex, rand, ctx) {
   let pool = (settings.eras || ERAS).filter((e) => ERAS.includes(e));
@@ -5100,16 +5056,19 @@ export function reconcile(lex, used, female, male, people, pinned = new Set(), l
  * 牌從哪來都算（選格補的、自己釘的、附帶、補相關牌）。
  */
 export const SHOWN_HEAT_ORDER = ["activity", "tease", "flash", "sex"];
-export function shownHeatOfItem(item) {
+// teaseSubs：誘惑格勾的小分類（heatSubsOf(settings, "tease")）。沒給＝預設只有「曖昧情境」；null＝整組都算。
+export function shownHeatOfItem(item, teaseSubs = DEFAULT_TEASE_SUBS) {
   if (!item || item.section !== "pose") return null;
   if (item.mutex === "sex_act") return "sex";
   if (item.mutex === "clothes_action") return "flash";
+  // 誘惑組只有勾的小分類算誘惑（預設「曖昧情境」）；其他小分類（手持物、小動作、比手勢…）是一般動作，不抬尺度（2026-11-30）。
+  if (item.group === "tease") return teaseSubs === null || teaseSubs.has(item.sub) ? "tease" : null;
   return SHOWN_HEAT_ORDER.includes(item.group) ? item.group : null;
 }
-export function shownHeatOf(lex, tags) {
+export function shownHeatOf(lex, tags, teaseSubs = DEFAULT_TEASE_SUBS) {
   let best = -1;
   for (const t of tags || []) {
-    const h = shownHeatOfItem(lex.byTag.get(t));
+    const h = shownHeatOfItem(lex.byTag.get(t), teaseSubs);
     if (h) best = Math.max(best, SHOWN_HEAT_ORDER.indexOf(h));
   }
   return best < 0 ? null : SHOWN_HEAT_ORDER[best];
@@ -5367,7 +5326,7 @@ function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
     mustReport,
     sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
-    shownHeat: shownHeatOf(lex, positive),
+    shownHeat: shownHeatOf(lex, positive, heatSubsOf(settings, "tease")),
     shadowViolations: [],
     conflicts: contradictions(lex, positive),
     heatClash: [],
@@ -5472,7 +5431,60 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const mPre = { idx: mIdx, taken: mutexTaken };
 
   const ctx = pinContext(lex, pinned);
-  const heat = chooseHeat(groupHeatSettings(lex, settings), pinned, lex, rand, ctx);
+  // ---- 尺度：先定這張補哪幾個姿勢格，再由格子和池子決定方向（2026-11-30 專案主，尺度框拿掉）----
+  // 「不補」的段、選格（數字低於自由補門檻）的段、隨機挑格：這幾樣原本在下面定，搬上來，方向要用到。
+  const zeroSections = new Set(QUOTA_SECTIONS.filter((s) => settings.counts && Number(settings.counts[s]) === 0));
+  // 選格開了「隨機」的段：這一張先用種子派生的亂數挑好補哪幾格（主亂數不多吃，固定種子可重現）。
+  const skelRand = mulberry32(((Number(seed) >>> 0) ^ 0x2c1b3c6d) >>> 0);
+  // 分級擋掉的尺度格（全年齡的走光、性愛）不當候選：不然隨機挑到它，那一格永遠補不出來。
+  const blockedHeatKeys = HEAT_CELLS.filter((c) => heatCellBlocked(settings, c)).map((c) => `pose:${c}`);
+  const skelSettings = blockedHeatKeys.length ? { ...settings, offGroups: [...(settings.offGroups || []), ...blockedHeatKeys] } : settings;
+  const litNow = new Map(Object.keys(SKELETON).map((section) => [section, skeletonDraw(skelSettings, section, skelRand)]));
+  const selectedSlots = new Map(Object.keys(SKELETON)
+    .filter(section => !zeroSections.has(section) && Number(settings.counts?.[section]) < skeletonCap(section))
+    .map(section => [section, new Set(litNow.get(section))]));
+  // 這張挑到的尺度格：選格模式就是挑到的格子裡的尺度格；自由補（姿勢 ≥ 5）從亮著、沒被分級擋的尺度格平均挑一個；
+  // 姿勢不補（0）就沒有。
+  const poseSel = selectedSlots.get("pose");
+  let pickedHeatCells = [];
+  let legacyDir = null;
+  // 沒經過 sanitizeSettings（沒有 heatCellsV）、還帶舊尺度框 heats 的設定：測試、腳本直接呼叫引擎。照它擲方向
+  // （舊的權重、主亂數，分級擋掉的拿掉）。墨池、疊印台、手機、MCP、配方都先經過 sanitizeSettings，不會走這裡。
+  const legacyHeats = settings.heatCellsV !== 1 && Array.isArray(settings.heats) && settings.heats.length
+    ? HEATS.filter((h) => settings.heats.includes(h)) : null;
+  if (legacyHeats) {
+    let allowed = heatsAllowedByRating(legacyHeats, ratingOf(settings));
+    if (!allowed.length) allowed = ["tease"];
+    const w = {};
+    for (const h of allowed) w[h] = settings.weights && settings.weights[h] > 0 ? settings.weights[h] : 1;
+    legacyDir = pickWeighted(w, rand) || allowed[0];
+    if (!zeroSections.has("pose")) pickedHeatCells = [legacyDir];
+  } else if (!zeroSections.has("pose")) {
+    if (poseSel) pickedHeatCells = HEAT_CELLS.filter((c) => poseSel.has(`pose:${c}`));
+    else {
+      const cands = heatCellsLit(settings).filter((c) => !heatCellBlocked(settings, c));
+      const heatRand = mulberry32(((Number(seed) >>> 0) ^ 0x7e3a91c5) >>> 0);
+      if (cands.length) pickedHeatCells = [cands[Math.floor(heatRand() * cands.length)]];
+    }
+  }
+  // 方向＝挑到的尺度格和池中姿勢牌（過了 hardban、分級）裡最高的一級。都沒有＝不帶方向（heatDir null），
+  // 過濾牌的時候照「活動」的規則（不露骨），但不強制補活動姿勢。
+  let dirIdx = Math.max(-1, ...pickedHeatCells.map((c) => SHOWN_HEAT_ORDER.indexOf(c)), legacyDir ? SHOWN_HEAT_ORDER.indexOf(legacyDir) : -1);
+  // 尺度格的小分類（群組面板勾的，2026-11-30 專案主）：每格一個 Set，null＝整組。誘惑預設只有「曖昧情境」。
+  const heatSubs = Object.fromEntries(HEAT_CELLS.map((c) => [c, heatSubsOf(settings, c)]));
+  const teaseSubs = heatSubs.tease;
+  const heatCaps = {};
+  for (const c of HEAT_CELLS) {
+    const r = heatCountOf(settings, c);
+    if (r) heatCaps[c] = r[1];
+  }
+  for (const t of pinned) {
+    if (NEVER_DRAW.has(t)) continue;
+    const h = shownHeatOfItem(lex.byTag.get(t), teaseSubs);
+    if (h) dirIdx = Math.max(dirIdx, SHOWN_HEAT_ORDER.indexOf(h));
+  }
+  const heatDir = dirIdx < 0 ? null : SHOWN_HEAT_ORDER[dirIdx];
+  const heat = heatDir || "activity";
   const era = chooseEra(settings, pinned, lex, rand, ctx);
   let allow = () => true;
   const rawCommit = makeCommit(lex, used, mutexTaken, banned, era, (item) => allow(item),
@@ -5484,19 +5496,24 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 閘門下在 commit：只擋引擎自己要補的（random／era_anchor／repair）。
   // 釘選走 forcePin 不經過這裡；釘選 implies／bind 帶上來的、必抽、人物（subject 不在
   // QUOTA_SECTIONS）、畫質字都照舊。
-  const zeroSections = new Set(QUOTA_SECTIONS.filter((s) => settings.counts && Number(settings.counts[s]) === 0));
   // 補抽種類的開關：同一道閘門細到「段:種類」。以前「姿勢 1」照樣補五格；
   // 現在數字低於自由補抽門檻時，只補 skeletonLit() 選中的種類。
   // 獨立擲骰（天氣、坐臥面、背景、種族…）也受同樣限制。
   // 選格只約束引擎自己補的牌；釘選、指定必抽與它們的必要相依仍保留。
   // 不再用尺度為性愛／走光／裸身／其他道具開後門。
-  // 選格開了「隨機」的段：這一張先用種子派生的亂數挑好補哪幾格（主亂數不多吃，固定種子可重現）。
-  const skelRand = mulberry32(((Number(seed) >>> 0) ^ 0x2c1b3c6d) >>> 0);
-  const litNow = new Map(Object.keys(SKELETON).map((section) => [section, skeletonDraw(settings, section, skelRand)]));
-  const selectedSlots = new Map(Object.keys(SKELETON)
-    .filter(section => !zeroSections.has(section) && Number(settings.counts?.[section]) < skeletonCap(section))
-    .map(section => [section, new Set(litNow.get(section))]));
-  const offKeysOf = supplementKindKeys;
+  // （zeroSections、skelRand、litNow、selectedSlots 在上面定尺度時已經算好。）
+  let groupGateWantedRef = null;
+  const groupGateWanted = () => groupGateWantedRef;
+  // 誘惑格（2026-11-30 專案主）：沒勾群組時只抽「曖昧情境」（sub pose_situ）。誘惑組其他小分類（手持物、小動作、
+  // 比手勢…）是一般動作，不算誘惑格；使用者勾的群組裡的照算（要別的誘惑動作就到卡冊建群組）。
+  // 尺度格多抽的那幾張（見底下「一格抽好幾張」）：選格模式下這一格已經有牌了也放行。
+  let heatExtraKey = null;
+  const teaseCellItem = (it) => teaseSubs === null || teaseSubs.has(it.sub) || (groupGateWanted() !== null && groupGateWanted().has(it.tag));
+  const offKeysOf = (it) => {
+    const keys = supplementKindKeys(it);
+    if (it && it.section === "pose" && it.group === "tease" && !teaseCellItem(it)) return keys.filter((k) => k !== "pose:tease");
+    return keys;
+  };
   const ENGINE_FILL = new Set([SOURCES.random, SOURCES.era_anchor, SOURCES.repair]);
   // 卡片群組（web6/card-groups.js 抽牌前解析成 settings.groupPools）：某一段有群組時，群組有放牌的
   // 小類只從群組挑；群組沒放的小類照常從整個詞庫補。閘門跟「不補」同一道，只擋引擎自己隨機補的
@@ -5505,6 +5522,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 勾了群組的牌跟釘選一樣是使用者明講要的：不受場景的服裝限制（臥室裡的比基尼、浴場裡的群組衣服）。
   // 分級、尺度、性別、廢字簍、互斥、時代照擋 —— 只放寬「這個場合不該穿」那一類（2026-11-19 專案主選的）。
   const groupWanted = groupGate ? new Set([...groupGate.values()].flatMap((g) => [...g.tags])) : null;
+  groupGateWantedRef = groupWanted;
   const sceneFree = (tag) => pinned.has(tag) || (groupWanted !== null && groupWanted.has(tag));
   // 每一格（groupSlotKey）的狀態：claimed＝群組先上時放進了群組的牌，這一格之後只收群組的；
   // failed＝群組先上時這一格群組的牌一張都放不進去（被尺度、分級、時代、性別、封鎖、互斥、相依字擋掉），
@@ -5541,7 +5559,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
             if (!keys.length) return false;
             // 後段的獨立擲骰也不能替已滿的種類多補一件。相依字由 rawCommit
             // 一次帶入，不經這道隨機根牌的限制。
-            if (!keys.some(key => ![...used].some(t => {
+            if (!keys.some(key => key === heatExtraKey || ![...used].some(t => {
               const existing = lex.byTag.get(t);
               return existing?.section === it.section && occupies(existing) && offKeysOf(existing).includes(key);
             }))) return false;
@@ -5829,6 +5847,21 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     // 逐字指紋不變，而每張快 29%（與 HEAD 交錯跑三輪取中位數）。
     // 守衛在 test_draw_baseline.mjs：指紋一條、順序三條。
     if (!heatOk(item, heat) || !gateOk(item, female, male)) return false;
+    // 尺度格的上限（2026-11-30 專案主：走光可抽誘惑、活動，不能抽性愛；誘惑不能抽走光…）：
+    // 引擎補的姿勢不能比這張的方向高；沒有方向時尺度姿勢都不補，只補身體、表情、鏡頭、視線。釘的不受限。
+    // 必抽、補相關牌是使用者明講要的，不受這個上限（跟釘選一樣）。
+    if (item.section === "pose" && !pinned.has(item.tag) && commitMeta.source !== SOURCES.must_draw && commitMeta.source !== SOURCES.related) {
+      const h = shownHeatOfItem(item, teaseSubs);
+      if (h && SHOWN_HEAT_ORDER.indexOf(h) > dirIdx) return false;
+      // 尺度格的小分類：引擎自己補的活動、走光、性愛姿勢只從勾的小分類挑；誘惑組沒勾的小分類照舊當一般動作，
+      // 只有沒勾的「曖昧情境」不補（它本身就是誘惑）。群組優先：勾了群組的牌不受小分類限制。
+      if (HEAT_CELLS.includes(item.group) && !(groupGateWantedRef !== null && groupGateWantedRef.has(item.tag))) {
+        const subs = heatSubs[item.group];
+        if (item.group === "tease" ? subs !== null && item.sub === "pose_situ" && !subs.has("pose_situ") : subs !== null && !subs.has(item.sub)) return false;
+      }
+      // 尺度格設了範圍：這一格的牌已經到上限，引擎不再加（自動的格不限）。
+      if (h && heatCaps[h] !== undefined && heatCellCount(lex, used, h, teaseSubs) >= heatCaps[h]) return false;
+    }
     // 必抽（opts.skipEra）只繞過時代這一關。互斥、尺度、性別、物理支撐照擋。
     if (!(opts && opts.skipEra) && !eraOk(item, era)) return false;
     for (const g of extraMutex(item)) {
@@ -8246,7 +8279,54 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   fillSlot("pose", "gaze");
   fillSlot("pose", "expression");
   const hasSexAct = someUsed((it) => it.mutex === "sex_act" || it.tag === "sex");
-  if (heat !== "sex" && !hasSexAct) fillSlot("pose", "activity", sportActivityPrefer() || undefined);
+  // 尺度格各保證一張（2026-11-30）：挑到活動格才補活動；挑到誘惑格補一張誘惑（曖昧情境或群組裡的）。
+  if (pickedHeatCells.includes("activity") && !hasSexAct) fillSlot("pose", "activity", sportActivityPrefer() || undefined);
+  // 已經有誘惑格的牌就不補：曖昧情境（或群組裡的），或使用者自己釘的、必抽要的誘惑姿勢（明講要的就算數，不再多補一張）。
+  const intentNow = mustPins();
+  if (pickedHeatCells.includes("tease") && !someUsed((it) => it.section === "pose" && (offKeysOf(it).includes("pose:tease") || (it.group === "tease" && intentNow.has(it.tag))))) {
+    const gp = groupGate && groupGate.get("pose");
+    const fromGroup = gp ? mPool(gp.items).filter((it) => it.group === "tease" && !(people >= 2 && soloSex(it.tag)) && allow(it)) : [];
+    if (!(fromGroup.length && takeFromPool(fromGroup, 1, rand, commit, null, allow, mPre))) {
+      // 跟一般補姿勢同一套額外限制：手的構圖母題正常場景不自己補、多人不補單人的性愛字。
+      const situ = mPool(lex.bySection.pose).filter((it) =>
+        it.group === "tease" && (teaseSubs === null || teaseSubs.has(it.sub)) &&
+        !(sceneMode === "normal" && HAND_MOTIF.has(it.tag)) && !(people >= 2 && soloSex(it.tag)) && allow(it));
+      takeFromPool(situ, 1, rand, commit, null, allow, mPre);
+    }
+  }
+  // 尺度格一格抽好幾張（群組面板的「每張 1～2 張」，2026-11-30 專案主）：挑到的尺度格照範圍擲這張要幾張，
+  // 已經有的算進去，不夠的另外補，不佔「姿勢每段抽幾個」。互斥、分級、小分類、尺度上限照擋，補不上就少。
+  // 多張時「不同小分類優先」先挑還沒出現的小分類，挑不到才同一種；「整池隨機」勾的小分類全部一起抽。群組的牌優先。
+  // 範圍都是 1～1 時不擲骰、不動主亂數（舊的抽牌結果不變）。
+  {
+    const spread = settings.poseHeatSpread !== "pool";
+    const countRand = mulberry32(((Number(seed) >>> 0) ^ 0x2c9b17e3) >>> 0);
+    for (const cell of pickedHeatCells) {
+      const range = heatCountOf(settings, cell);
+      if (!range || range[1] <= 1) continue;
+      const [lo, hi] = range;
+      const n = lo + Math.floor(countRand() * (hi - lo + 1));
+      const ofCell = (it) => it.section === "pose" && shownHeatOfItem(it, teaseSubs) === cell;
+      const mine = () => heatCellCards(lex, used, cell, teaseSubs);
+      if (mine().length >= n) continue;
+      const base = (items) => mPool(items).filter((it) =>
+        ofCell(it) && !(sceneMode === "normal" && HAND_MOTIF.has(it.tag)) && !(people >= 2 && soloSex(it.tag)) && allow(it));
+      const gp = groupGate && groupGate.get("pose");
+      heatExtraKey = `pose:${cell}`;
+      try {
+        for (let guard = 0; mine().length < n && guard < 8; guard++) {
+          const seenSubs = new Set(mine().map((it) => it.sub));
+          const own = gp ? base(gp.items) : [];
+          const all = base(lex.bySection.pose);
+          const fresh = (pool) => pool.filter((it) => !seenSubs.has(it.sub));
+          const tries = spread ? [fresh(own), own, fresh(all), all] : [own, all];
+          if (!tries.some((pool) => pool.length && takeFromPool(pool, 1, rand, commit, null, allow, mPre))) break;
+        }
+      } finally {
+        heatExtraKey = null;
+      }
+    }
+  }
   const stampActProps = () => {
     for (const a of usedActs(used, lex)) {
       const props = ACT_PROP[a] || [];
@@ -8281,7 +8361,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     }
   };
   stampActProps();
-  if (heat === "flash") {
+  if (heat === "flash" || pickedHeatCells.includes("flash")) {
     const hasAct = someUsed((it) => it.mutex === "clothes_action" || it.group === "flash");
     if (!hasAct) {
       // 補抽時所有「現在成立」的走光動作放進同一個池子，衣服吻合的字權重 10。
@@ -9611,12 +9691,12 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
     // 成品實際的尺度（照最後送出的姿勢牌算，見 shownHeatOf）；heat 是抽之前定的方向。
-    shownHeat: shownHeatOf(lex, positive),
+    shownHeat: shownHeatOf(lex, positive, teaseSubs),
     shadowViolations,
     conflicts: contradictions(lex, positive),
     // 2026-11-30 審查 #13：混合的最終模式是 mixed，這裡就照它算（外層還會再覆寫一次時代名）。
     eraClash: eraMismatches(lex, pinned, eraMixDraw ? "mixed" : era),
-    heatClash: heatMismatches(lex, pinned, settings.heats),
+    heatClash: [],
     trace,
   };
 }
@@ -10020,10 +10100,18 @@ export function defaultSettings(data) {
     // 補相關牌（更多規則，2026-11-28 專案主）：合成池的牌在 Danbooru 上常一起出現、相關度至少 dots 個點的牌，
     // 照相關度由高到低補，最多 max 張。哪幾張由網頁照關聯檔挑好、抽的時候放進 tags 帶進來（引擎不讀關聯檔）。
     relatedFill: { on: false, dots: 2, max: 3 },
-    offGroups: [],
+    // 姿勢的四個尺度格（活動、誘惑、走光、性愛）也照這份亮不亮：預設亮誘惑、走光、性愛（2026-11-30 專案主，
+    // 跟原本預設的「混合」同三種）。尺度框拿掉了，每張的方向由抽到的尺度格決定（見 HEAT_CELLS）。
+    offGroups: ["pose:activity"],
+    // 尺度格的小分類（群組面板勾的）：沒列的格＝整組；空陣列也是整組。誘惑預設只有「曖昧情境」。
+    poseHeatSubs: { tease: ["pose_situ"] },
+    // 尺度格每張抽幾張（範圍，最少～最多）：沒列的格＝自動（選格一張、自由補不限）。多張時 poseHeatSpread "spread"＝不同小分類優先、"pool"＝整池隨機。
+    poseHeatCount: {},
+    poseHeatSpread: "spread",
     // 選格的「隨機」開關（2026-11-19 專案主要的）：開著的段可以亮好幾格，每張從裡面隨機挑「每段抽幾個」那麼多格。
     skelRandom: [],
     skelCands: {},
+    // heatCellsV（尺度格的設定版本）只有 sanitizeSettings 的輸出才有：面板存的設定一律是新格式。
   };
 }
 
@@ -10088,10 +10176,169 @@ export function sanitizeSettings(raw, data) {
     mustDraw: sanitizeMustDraw(raw.mustDraw),
     relatedFill: sanitizeRelatedFill(raw.relatedFill),
     groups: sanitizeGroupPick(raw.groups),
-    offGroups: sanitizeOffGroups(raw.offGroups),
+    offGroups: migrateHeatCells(raw, sanitizeOffGroups(raw.offGroups)),
+    poseHeatSubs: raw.poseHeatSubs === undefined ? base.poseHeatSubs : sanitizePoseHeatSubs(raw.poseHeatSubs, data),
+    poseHeatCount: sanitizePoseHeatCount(raw.poseHeatCount),
+    poseHeatSpread: raw.poseHeatSpread === "pool" ? "pool" : "spread",
     skelRandom: sanitizeSkelRandom(raw.skelRandom),
     skelCands: sanitizeSkelCands(raw.skelCands),
+    heatCellsV: 1,
   };
+}
+
+/**
+ * 尺度格（2026-11-30 專案主）：尺度框拿掉，姿勢的四個格就是尺度。方向＝這張抽到的尺度格和池中姿勢牌裡最高的一級
+ * （活動 < 誘惑 < 走光 < 性愛）。亮不亮照 settings.offGroups 的 "pose:<格>"（跟選格同一份）。
+ */
+export const HEAT_CELLS = ["activity", "tease", "flash", "sex"];
+const HEAT_CELL_KEYS = HEAT_CELLS.map((c) => `pose:${c}`);
+
+/** 亮著的尺度格（不管分級）。 */
+export function heatCellsLit(settings) {
+  const off = new Set(settings?.offGroups || []);
+  return HEAT_CELLS.filter((c) => !off.has(`pose:${c}`));
+}
+
+/** 這一格被分級擋掉（全年齡不會有走光、性愛；開了「不限制」就不擋）。 */
+export function heatCellBlocked(settings, cell) {
+  return heatBlockedByRating(cell, ratingOf(settings));
+}
+
+/** 點一個尺度格：亮的熄掉、暗的亮起來。可以全熄（全熄＝不帶方向，只有身體／表情／鏡頭／視線）。回傳 { offGroups }。 */
+export function toggleHeatCell(settings, cell) {
+  if (!HEAT_CELLS.includes(cell)) return null;
+  const key = `pose:${cell}`;
+  const off = new Set(settings?.offGroups || []);
+  if (off.has(key)) off.delete(key);
+  else off.add(key);
+  return { offGroups: sanitizeOffGroups([...off]) };
+}
+
+/**
+ * 尺度格的小分類（2026-11-30 專案主：群組面板可以選抽哪些小分類，可複選，從勾的裡面隨機）。
+ * settings.poseHeatSubs = { activity|tease|flash|sex: [sub…] }。回傳這一格勾的小分類 Set；null＝整組。
+ * 誘惑沒設定時只有「曖昧情境」（誘惑組其他小分類是一般動作）；設成空陣列＝整組都算誘惑。
+ */
+const DEFAULT_TEASE_SUBS = new Set(["pose_situ"]);
+export function heatSubsOf(settings, cell) {
+  const subs = settings?.poseHeatSubs;
+  const list = subs && typeof subs === "object" ? subs[cell] : undefined;
+  if (list === undefined) return cell === "tease" ? DEFAULT_TEASE_SUBS : null;
+  return Array.isArray(list) && list.length ? new Set(list) : null;
+}
+
+/** 每個尺度格可以勾的小分類：那一組的姿勢牌至少 minCount 張的小分類，照詞庫的 subOrder 排。 */
+export function heatSubOptions(data, minCount = 5) {
+  const counts = {};
+  for (const t of data?.tags || []) {
+    if (t.section !== "pose" || !HEAT_CELLS.includes(t.group) || !t.sub) continue;
+    const c = (counts[t.group] ||= {});
+    c[t.sub] = (c[t.sub] || 0) + 1;
+  }
+  const order = data?.subOrder?.pose || [];
+  const rank = (s) => { const i = order.indexOf(s); return i < 0 ? 1e9 : i; };
+  return Object.fromEntries(HEAT_CELLS.map((cell) => [cell, Object.entries(counts[cell] || {})
+    .filter(([, n]) => n >= minCount).map(([s]) => s).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))]));
+}
+
+/** 勾／取消一個小分類。全部取消＝空陣列（整組）。回傳 { poseHeatSubs }。 */
+export function toggleHeatSub(settings, cell, sub) {
+  if (!HEAT_CELLS.includes(cell)) return null;
+  const cur = heatSubsOf(settings, cell);
+  const next = new Set(cur || []);
+  if (next.has(sub)) next.delete(sub);
+  else next.add(sub);
+  return { poseHeatSubs: { ...(settings?.poseHeatSubs || {}), [cell]: [...next] } };
+}
+
+/**
+ * 尺度格每張抽幾張：[最少, 最多]（1～HEAT_COUNT_MAX）。沒設定＝自動（回 null）：原本的抽法——選格模式一張，
+ * 自由補（姿勢 ≥ 5）不限（2026-11-30 專案主選的）。設了就照範圍：少了另外補，多了引擎不再加（釘的、必抽、相關牌不算）。
+ */
+export const HEAT_COUNT_MAX = 4;
+// 活動格不給設：活動牌幾乎全在同一個互斥格（202 張裡 186 張），一張圖本來就只有一個活動。
+export const HEAT_COUNT_CELLS = ["tease", "flash", "sex"];
+export function heatCountOf(settings, cell) {
+  const v = settings?.poseHeatCount?.[cell];
+  if (!HEAT_COUNT_CELLS.includes(cell) || !Array.isArray(v)) return null;
+  const lo = Math.max(1, Math.min(HEAT_COUNT_MAX, Math.round(Number(v[0]) || 1)));
+  const hi = Math.max(lo, Math.min(HEAT_COUNT_MAX, Math.round(Number(v[1]) || 1)));
+  return [lo, hi];
+}
+
+/** 改範圍的一端；另一端跟著讓（最少不會比最多大）。回傳 { poseHeatCount }。 */
+export function setHeatCount(settings, cell, end, value) {
+  if (!HEAT_COUNT_CELLS.includes(cell) || (end !== "min" && end !== "max")) return null;
+  let [lo, hi] = heatCountOf(settings, cell) || [1, 1];
+  const v = Math.max(1, Math.min(HEAT_COUNT_MAX, Math.round(Number(value) || 1)));
+  if (end === "min") { lo = v; hi = Math.max(hi, v); } else { hi = v; lo = Math.min(lo, v); }
+  return { poseHeatCount: { ...(settings?.poseHeatCount || {}), [cell]: [lo, hi] } };
+}
+
+/**
+ * 一張圖裡某個尺度格有幾張牌（姿勢段、shownHeat 是這一格）。被同格另一張帶上來的上層字不另外算：
+ * 「乳交（折疊）」會帶「乳交」，算一張。
+ */
+export function heatCellCards(lex, tags, cell, teaseSubs = DEFAULT_TEASE_SUBS) {
+  const mine = [];
+  for (const t of tags) {
+    const it = lex.byTag.get(t);
+    if (it && it.section === "pose" && shownHeatOfItem(it, teaseSubs) === cell) mine.push(it);
+  }
+  if (mine.length < 2) return mine;
+  const implied = new Set();
+  for (const it of mine) for (const p of implyChain(lex, it.tag)) if (p !== it.tag) implied.add(p);
+  return mine.filter((it) => !implied.has(it.tag));
+}
+export function heatCellCount(lex, tags, cell, teaseSubs) {
+  return heatCellCards(lex, tags, cell, teaseSubs).length;
+}
+
+/** 改回自動。回傳 { poseHeatCount }。 */
+export function clearHeatCount(settings, cell) {
+  const next = { ...(settings?.poseHeatCount || {}) };
+  delete next[cell];
+  return { poseHeatCount: next };
+}
+
+/** 有沒有哪一格設了不只一張（UI 才出現「多張時怎麼挑」）。 */
+export function heatCountMulti(settings) {
+  return HEAT_CELLS.some((c) => (heatCountOf(settings, c)?.[1] || 1) > 1);
+}
+
+function sanitizePoseHeatCount(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const cell of HEAT_COUNT_CELLS) {
+    if (!Array.isArray(raw[cell])) continue;
+    out[cell] = heatCountOf({ poseHeatCount: raw }, cell);
+  }
+  return out;
+}
+
+function sanitizePoseHeatSubs(raw, data) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const valid = data?.tags ? heatSubOptions(data, 1) : null;
+  const out = {};
+  for (const cell of HEAT_CELLS) {
+    if (!Array.isArray(raw[cell])) continue;
+    const ok = valid ? new Set(valid[cell]) : null;
+    out[cell] = [...new Set(raw[cell].filter((s) => typeof s === "string" && (ok ? ok.has(s) : /^[a-z_]{1,40}$/.test(s))))];
+  }
+  return out;
+}
+
+/**
+ * 舊存檔（沒有 heatCellsV）換算一次：舊的尺度框勾了哪幾種，尺度格就亮哪幾種（其他格子照舊）；沒有舊尺度框時，
+ * 動過姿勢格的照原本的格子，沒動過的用預設（誘惑、走光、性愛）。
+ */
+function migrateHeatCells(raw, offGroups) {
+  if (raw && raw.heatCellsV === 1) return offGroups;
+  const old = Array.isArray(raw?.heats) ? raw.heats.filter((h) => HEAT_CELLS.includes(h)) : [];
+  // 沒有舊尺度框：動過姿勢格的照他的格子，沒動過的（全新、空的設定）用預設（誘惑、走光、性愛）。
+  if (!old.length && offGroups.some((k) => k.startsWith("pose:"))) return offGroups;
+  const on = old.length ? old : ["tease", "flash", "sex"];
+  return sanitizeOffGroups([...offGroups.filter((k) => !HEAT_CELL_KEYS.includes(k)), ...HEAT_CELLS.filter((c) => !on.includes(c)).map((c) => `pose:${c}`)]);
 }
 
 const WEIGHT_STEPS = [10, 11, 12, 13, 14, 15, 6, 7, 8, 9];

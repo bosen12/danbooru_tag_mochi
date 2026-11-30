@@ -1,7 +1,7 @@
 // 切換的過渡（2026-11-21 專案主：切換不能生硬、要有過渡）。逐格看過，這裡守住幾個代表：
 //   A. 字盒換花色：舊牌淡出（motion.js ghostOut 殘影），殘影不帶 id／data-tag／data-id，播完拿掉
 //   B. 字盒搜尋說明：出現時長高淡入，收起時淡出
-//   C. 規則的尺度籤：整排重畫後，狀態換了的那一顆播一下
+//   C. 姿勢群組面板「尺度格的小分類」：勾一顆，那一顆彈一下（尺度框拿掉了，2026-11-30 改測這裡）
 //   D. 無限抽的「印幾張停」選單淡進來，旁邊的滑過去
 //   E. 作品冊：日誌篩選，舊列淡出、新列進場；換分頁時舊的那一頁淡出
 //   F. 卡冊：不看群組了，標頭淡出
@@ -214,15 +214,34 @@ try {
     await c.close();
   });
 
-  await step("C. 尺度籤：按下後那一顆有過渡", async () => {
+  await step("C. 尺度格的小分類：勾下去那一顆有過渡", async () => {
     const c = await context();
     const p = await c.newPage();
     await go(p, origin + "/");
-    await p.locator('#rules [data-heat="tease"]').waitFor();
-    await sleep(500);
-    const moving = animatesSoon(p, '#rules [data-heat="tease"]', 500, true);
-    await p.locator('#rules [data-heat="tease"]').click();
-    ok("C. 誘惑那一顆有動畫", await moving);
+    await p.locator('.gp-pill[data-suit="pose"]').waitFor({ state: "attached" });
+    // 打開的那一下：每一列的進場動畫播完，亮度要剛好停在它該有的樣子（沒亮的格是淡的），不能先全亮再跳回去。
+    const jumps = await p.locator('.gp-pill[data-suit="pose"]').evaluate(async (n) => {
+      n.click();
+      await new Promise((r) => setTimeout(r, 0));
+      const seen = (row) => parseFloat(getComputedStyle(row).opacity) * parseFloat(getComputedStyle(row.querySelector(".hs-chips")).opacity);
+      return [...document.querySelectorAll(".hs-row")].map((row) => {
+        const anims = row.getAnimations();
+        anims.forEach((a) => a.pause());
+        const end = Math.max(...anims.map((a) => a.effect.getComputedTiming().endTime), 0);
+        anims.forEach((a) => (a.currentTime = Math.max(0, end - 1)));
+        const before = seen(row);
+        anims.forEach((a) => a.finish());
+        return Math.abs(seen(row) - before);
+      });
+    });
+    ok("C. 打開時每一列的亮度播完不會跳", jumps.length === 4 && jumps.every((d) => d < 0.02));
+    const chip = '.hs-row[data-cell="sex"] .hs-chip[data-sub="sex_oral"]';
+    await p.locator(chip).waitFor();
+    await sleep(800);
+    const moving = animatesSoon(p, chip, 500, true);
+    await p.locator(chip).evaluate((n) => n.click());
+    ok("C. 勾的那一顆有動畫", await moving);
+    ok("C. 勾了就記住", (await p.locator(chip).getAttribute("aria-pressed")) === "true");
     await c.close();
   });
 

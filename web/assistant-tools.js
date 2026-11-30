@@ -31,6 +31,7 @@ const SECTIONS = ["feature", "clothing", "pose", "env"];
 const SEARCH_SECTIONS = [...SECTIONS, "subject"];
 const MODES = ["whole", "mix"];
 const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景", subject: "人物" };
+const HEAT_CELL_ZH = { activity: "活動", tease: "誘惑", flash: "走光", sex: "性愛" };
 const GATE_ZH = { rating: "分級", banned: "廢字簍", trash: "廢字簍", gender: "性別", era: "時代", heat: "尺度" };
 
 // card_groups.py：名字、張數、勾選上限。這裡先擋，免得送去伺服器才被截斷，模型還以為全部存進去了。
@@ -60,6 +61,7 @@ export const TEXT = {
   labN: "正在把一次改成 {0}",
   labCount: "正在把{0}補牌數改成 {1}",
   labCounts: "正在調整各段補牌數",
+  labHeatCell: "正在調整姿勢尺度格",
   labGroups: "正在查看群組",
   labPicks: "正在套用{0}的群組",
   labSave: "正在建立群組「{0}」",
@@ -115,6 +117,11 @@ export const TEXT = {
   nRange: "一次要介於 1 到 50",
   countChange: "{0}補牌數 {1} → {2}",
   countSame: "補牌數沒有要改的",
+  heatCellSame: "姿勢尺度格已是指定狀態",
+  heatCellOn: "已點亮「{0}」尺度格",
+  heatCellOff: "已熄掉「{0}」尺度格",
+  heatCellRating: "全年齡不會有走光／性愛。開啟「不限制」即可選用。",
+  heatCellNoPose: "姿勢補牌數為 0，尺度格尚未啟用。",
   countRange: "補牌數要介於 0 到 10",
   weightRange: "份量要介於 0.6 到 1.5",
   weightType: "份量要是數字",
@@ -307,7 +314,7 @@ export const TOOL_DEFS = [
   {
     name: "get_workspace",
     kind: "read",
-    description: "查看這一頁現在的合成池、一次抽幾張、各段補牌數、分級、尺度、廢字簍和已勾的群組，以及工作台版本。不知道現況、或剛被告知工作台已經變了（stale）時，先呼叫這支再決定。不要用它修改任何牌或設定，也不要連猜 tag。",
+    description: "查看這一頁現在的合成池、一次抽幾張、各段補牌數、分級、亮著的姿勢尺度格（heatCells）、廢字簍和已勾的群組，以及工作台版本。不知道現況、或剛被告知工作台已經變了（stale）時，先呼叫這支再決定。不要用它修改任何牌或設定，也不要連猜 tag。",
     input_schema: { type: "object", additionalProperties: false, properties: {} },
   },
   {
@@ -429,6 +436,20 @@ export const TOOL_DEFS = [
         clothing: { type: "integer", minimum: 0, maximum: 10 },
         pose: { type: "integer", minimum: 0, maximum: 10 },
         env: { type: "integer", minimum: 0, maximum: 10 },
+      },
+    },
+  },
+  {
+    name: "set_heat_cell",
+    kind: "write",
+    description: "使用者明確指定要點亮或熄掉某個姿勢尺度格時才呼叫。on 為 true 是點亮，false 是熄掉。只改點名的格，不要用它改分級、開啟不限制或改補牌數。固定選格會依面板規則換格，姿勢 5 張以上時則是調整每張抽一格的候選。",
+    input_schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["cell", "on"],
+      properties: {
+        cell: { type: "string", enum: Object.keys(HEAT_CELL_ZH), description: "activity 活動、tease 誘惑、flash 走光、sex 性愛" },
+        on: { type: "boolean" },
       },
     },
   },
@@ -597,6 +618,8 @@ export function createToolRunner(ctx) {
         return args.tag ? { area: "lib", key: args.tag } : { area: "lib" };
       case "set_draw_count":
         return { area: "rules", key: "n" };
+      case "set_heat_cell":
+        return { area: "rules", key: "pose" };
       case "set_section_counts": {
         const keys = SECTIONS.filter((k) => Object.prototype.hasOwnProperty.call(args, k));
         return { area: "rules", key: keys.length === 1 ? keys[0] : "counts" };
@@ -715,6 +738,7 @@ export function createToolRunner(ctx) {
       if (name === "suggest_check") return { zh: TEXT.labCheck, area: "lib" };
       if (name === "suggest_cards") return { zh: TEXT.labSuggest, area: "lib" };
       if (name === "set_draw_count") return { zh: fill(TEXT.labN, args.n), area: "rules" };
+      if (name === "set_heat_cell") return { zh: TEXT.labHeatCell, area: "rules" };
       if (name === "set_section_counts") {
         const keys = SECTIONS.filter((k) => Object.prototype.hasOwnProperty.call(args, k));
         if (keys.length === 1) return { zh: fill(TEXT.labCount, SECTION_ZH[keys[0]], args[keys[0]]), area: "rules" };
@@ -860,7 +884,7 @@ export function createToolRunner(ctx) {
       ...(st.settings || {}),
       counts: { ...counts },
       groups: st.settings?.groups ? structuredClone(st.settings.groups) : {},
-      heats: [...(st.settings?.heats || [])],
+      heatCells: [...(st.settings?.heatCells || [])],
       eras: [...(st.settings?.eras || [])],
     };
     const summary = !st.ready
@@ -1883,6 +1907,39 @@ export function createToolRunner(ctx) {
     }
   }
 
+  async function setHeatCell(args, _opts, base) {
+    const target = targetFor("set_heat_cell", args);
+    const { cell, on } = args;
+    if (typeof cell !== "string" || !Object.hasOwn(HEAT_CELL_ZH, cell) || typeof on !== "boolean") return fail(target, "bad_args", TEXT.badArgs);
+    await hi(target, "write", TEXT.labHeatCell);
+    try {
+      if (isStale(base)) throw staleWrite;
+      const result = await ctx.setHeatCell(cell, on);
+      if (result.code || sameList(result.from, result.to)) {
+        await hi(target, "clear", TEXT.labHeatCell);
+        if (result.code) {
+          const message = { rating: TEXT.heatCellRating, no_pose: TEXT.heatCellNoPose }[result.code] || TEXT.badArgs;
+          return fail(target, result.code, message);
+        }
+        return skip(target, TEXT.heatCellSame, { heatCells: result.to });
+      }
+      note(base, result);
+      await hi(target, "done", TEXT.labHeatCell);
+      return pack({
+        ok: true,
+        status: "done",
+        summary: fill(on ? TEXT.heatCellOn : TEXT.heatCellOff, HEAT_CELL_ZH[cell]),
+        target,
+        undo: result.change ? undoCounts([result.change]) : undefined,
+        forModel: { ok: true, cell, on, heatCells: result.to, undoable: !!result.change },
+      });
+    } catch (err) {
+      await hi(target, "clear", TEXT.labHeatCell);
+      if (err === staleWrite) return staleResult(target);
+      return fail(target, "failed", TEXT.failed, { model: { error: err?.message || String(err) } });
+    }
+  }
+
   async function readGroups(target, refresh = false) {
     try {
       const groups = await ctx.groups({ refresh });
@@ -2216,6 +2273,7 @@ export function createToolRunner(ctx) {
     paste_prompt: (args, opts, base) => pastePrompt(args, opts, base),
     set_draw_count: (args, opts, base) => setDrawCount(args, opts, base),
     set_section_counts: (args, opts, base) => setSectionCounts(args, opts, base),
+    set_heat_cell: (args, opts, base) => setHeatCell(args, opts, base),
     list_groups: (args) => listGroups(args),
     set_group_picks: (args, opts, base) => setGroupPicks(args, opts, base),
     save_card_group: (args, opts, base) => saveCardGroup(args, opts, base),

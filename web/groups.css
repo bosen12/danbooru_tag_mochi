@@ -918,3 +918,25 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
   background: var(--gp-suit);
   box-shadow: 0 0 0 2px var(--color-paper);
 }
+
+/* 姿勢群組膠囊：尺度格的小分類或張數調過 → 右上角一個小點（從中心長出來） */
+.gp-pill[data-suit="pose"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gp-suit);
+  box-shadow: 0 0 0 2px var(--color-paper);
+  transform: scale(0);
+  opacity: 0;
+  transition: transform var(--dur-medium) cubic-bezier(0.33, 1, 0.68, 1), opacity var(--dur-short) var(--ease-out);
+  pointer-events: none;
+}
+.gp-pill[data-suit="pose"][data-tuned="true"]::after { transform: scale(1); opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-pill[data-suit="pose"]::after { transition: none; }
+}

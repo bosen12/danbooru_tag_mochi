@@ -22,26 +22,24 @@ import {
   sanitizeSettings,
   applyPin,
   contradictions,
-  heatMismatches,
   insertTriggerAfterCast,
   randomSeed,
   ACT_PLACE,
   ERAS,
   ERA_LABELS,
-  stepSkeleton,
+  shownHeatOfPrompt,
 } from "./engine.js";
-import { drawWithSeed, effectiveHeats, withEffectiveHeats } from "./draw-with-seed.js";
+import { drawWithSeed } from "./draw-with-seed.js";
 import { favChars, withFavChars, paintFavChar, paintFavChars, favZone, dropToFav, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty, favOnlyReason } from "./fav-chars.js";
-import { skeletonPicker } from "./skeleton-picker.js";
+import { skeletonPicker, stepPickerSkeleton, settingsWithHeatCells } from "./skeleton-picker.js";
+import { heatSubsBox, heatSubOptionsOf } from "./heat-subs.js";
 import { compareThumb } from "./compare.js";
 import { ratingBlocked, ratingOf, RATING_LABEL } from "./rules/rating.js";
-import { mountRatingFree, overreachLine } from "./rating-free.js";
+import { mountRatingFree } from "./rating-free.js";
 import { makeShelf, whenPrinter, settingsToWrite, onOtherTab } from "./tab-sync.js";
 import { warmDrawWorker, drawInWorker, hasDrawWorker } from "./draw-pool.js";
 import { searchMiss, searchAlso } from "./lib-hint.js";
 import { watchGone, sweepGone } from "./gone.js";
-import { HEATS, toggleHeat } from "./heats.js";
-import { heatBlockedByRating } from "./scene-policy.js";
 import { initLoraPicker, currentLorasPayload, currentTriggerText, currentCkpt, handleLoraKeys, joinTriggerParts } from "./lora.js";
 import { initWorkflow, currentWorkflowId, currentSampling, wfHandleKeys } from "./workflow.js";
 import { HARD_BANNED, applyArtSources } from "./card-art.js";
@@ -293,7 +291,7 @@ async function boot() {
   // 版、種子、規則都定了：四張試印現在就交給背景執行緒抽，這邊接著排字盒、畫畫面（手機上四張要 0.6 秒）。
   const trialSig = () => JSON.stringify([seeds, bed.pins, settings, [...bans]]);
   const earlySig = trialSig();
-  const early = drawInWorker({ settings: withFavChars(withEffectiveHeats(settings)), pins: bed.pins, banned: [...bans, ...HARD_BANNED], seeds });
+  const early = drawInWorker({ settings: withFavChars(settings), pins: bed.pins, banned: [...bans, ...HARD_BANNED], seeds });
 
   initLoraPicker({ gallery: true, motion: { DUR, CURVE, css } });
   initWorkflow({ sampling: true, faceFix: true, gallery: true, motion: { DUR, CURVE, css } });
@@ -374,7 +372,7 @@ async function boot() {
   // 別的疊印台分頁改了規則：這邊跟著換、重抽試印。
   onOtherTab(FK.settings, (v) => {
     if (!v || typeof v !== "object") return;
-    settings = sanitizeSettings({ ...settings, ...v }, data);
+    settings = sanitizeSettings({ ...settings, ...settingsWithHeatCells(v, data) }, data);
     renderRating();
     retrial();
     renderAll();
@@ -422,19 +420,20 @@ function freshSeeds() {
 
 // 只寫這次真的變了的欄位（tab-sync.js）：開兩個疊印台分頁，一邊改了分級，另一邊之後一存不會把舊的寫回去。
 function saveFuseSettings(prev) {
-  writeJ(FK.settings, settingsToWrite(readJ(FK.settings, null), prev, settings));
+  writeJ(FK.settings, settingsToWrite(settingsWithHeatCells(readJ(FK.settings, null), data), prev, settings));
 }
 
 function setSettings(patch) {
   const prev = settings;
-  // Heat selection has automatic weights; inherited weights belong to the old selection.
-  settings = sanitizeSettings({ ...settings, ...(patch.heats ? { weights: undefined } : {}), ...patch }, data);
+  settings = sanitizeSettings({ ...settings, ...patch }, data);
   saveFuseSettings(prev);
   // 跟放牌一樣四張都丟背景執行緒（retrialLater）。以前換分級、尺度、時代都在這一下把四張抽完：
   // 電腦按下去 240ms、手機 320ms 才動（2026-11-22 量）。
   retrialLater();
   renderAll();
   renderCase();
+  // 規則視窗開著：人物、姿勢數改了，小分類的「抽不到」和「自動」的說明跟著更新。
+  rulesHeat?.sync();
 }
 
 /* ================= 試印：engine 真的會怎麼補 ================= */
@@ -445,7 +444,7 @@ function retrial(start = 0, end = seeds.length) {
   const batch = [];
   for (let i = start; i < end && i < seeds.length; i++) {
     const seed = seeds[i];
-    batch.push(trialOf(drawWithSeed(lex, withFavChars(withEffectiveHeats(settings)), pins, banned, seed), i, seed));
+    batch.push(trialOf(drawWithSeed(lex, withFavChars(settings), pins, banned, seed), i, seed));
   }
   // 整批重抽就整個換掉；只抽其中幾張就換掉那幾格（其他的留著）。
   const whole = start === 0 && end >= seeds.length;
@@ -489,7 +488,7 @@ function swapGhost(tag, from) {
   if (!t || !t.extra.includes(tag)) return;
   const pins = new Set([...bed.pins, ...t.extra.filter((x) => x !== tag)]);
   const banned = new Set([...bans, ...HARD_BANNED, tag]);
-  const next = trialOf(drawWithSeed(lex, withFavChars(withEffectiveHeats(settings)), pins, banned, t.seed), i, t.seed);
+  const next = trialOf(drawWithSeed(lex, withFavChars(settings), pins, banned, t.seed), i, t.seed);
   const added = next.extra.filter((x) => !t.extra.includes(x));
   const lost = t.extra.filter((x) => !next.extra.includes(x));
   if (!added.length) {
@@ -583,7 +582,7 @@ function deferTrials() {
       const todo = [...trialsPending];
       const sig = () => JSON.stringify([todo.map((i) => seeds[i]), bed.pins, settings, [...bans]]);
       const asked = sig();
-      drawInWorker({ settings: withFavChars(withEffectiveHeats(settings)), pins: bed.pins, banned: [...bans, ...HARD_BANNED], seeds: todo.map((i) => seeds[i]) }).then((out) => {
+      drawInWorker({ settings: withFavChars(settings), pins: bed.pins, banned: [...bans, ...HARD_BANNED], seeds: todo.map((i) => seeds[i]) }).then((out) => {
         if (work !== trialsWork || !trialsPending) return;
         if (!out || out.length !== todo.length || sig() !== asked) return deferTrialsHere(work);
         const pickedLate = trialsPending.has(picked);
@@ -672,7 +671,6 @@ function missReason(tag) {
   const item = lex.byTag.get(tag);
   if (item && ratingBlocked(item, ratingOf(settings))) return `${RATING_LABEL[settings.rating]}抽不到它`;
   if (trials.some((t) => t.eraClash.includes(tag))) return "跟那一張的時代對不上";
-  if (heatMismatches(lex, [tag], effectiveHeats(settings)).length) return "目前勾的尺度不收它";
   return "被同一格或相剋的字擠掉";
 }
 
@@ -912,18 +910,6 @@ function replacedNote(tag, events) {
   if (of("slot")) parts.push(`同一格只留一張：${of("slot")}換成「${zh(tag)}」`);
   if (of("era")) parts.push(`${of("era")}跟「${zh(tag)}」不是同一個時代，先拿下來了`);
   toastUndo(parts.join("；"));
-}
-
-/** 分級擋掉的尺度被點了：牌搖一下、說為什麼，頂欄的分級亮一下（跟墨池同一套）。 */
-function explainBlockedHeat(h, btn, rating) {
-  refuse(btn);
-  toast(`${RATING_LABEL[rating]}不會出現${HEAT_ZH[h]}：要用的話，先把頂端的分級換成「敏感」或「色情」`);
-  const bar = $("rating");
-  if (!bar || reduced()) return;
-  bar.classList.remove("is-hint");
-  void bar.offsetWidth;
-  bar.classList.add("is-hint");
-  bar.addEventListener("animationend", () => bar.classList.remove("is-hint"), { once: true });
 }
 
 /** 拿下一張。viaDrag：拖回字盒的那張由 drag.js 飛回去，這裡只讓它帶上來的牌掀起來。 */
@@ -1273,12 +1259,14 @@ function printNow({ fresh = false } = {}) {
     announce(linkNow === "net" ? "連不到主機（網路斷了？），接上再送" : "印刷機（ComfyUI）沒開，先不送");
     return;
   }
+  const positive = trialPositive(t);
   const p = {
     id: "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     sig,
     seed: fresh ? freshSeed : printSeedOf(t),
     fixedSeed: isFixedSeed(),
-    positive: trialPositive(t),
+    positive,
+    shownHeat: shownHeatOfPrompt(lex, positive),
     width: settings.width,
     height: settings.height,
     rating: settings.rating,
@@ -1417,6 +1405,7 @@ function serPrint(p) {
     sig: p.sig,
     seed: p.seed,
     positive: p.positive,
+    shownHeat: p.shownHeat,
     width: p.width,
     height: p.height,
     rating: p.rating,
@@ -1862,10 +1851,11 @@ function renderTrials() {
       n.meta,
       el("span", {}, `補 ${t.extra.length}`),
       el("span", {}, ERA_ZH[t.era] || ""),
+      t.shownHeat ? el("span", {}, HEAT_ZH[t.shownHeat]) : null,
       t.missing.length ? el("span", { class: "trial-miss", title: `沒進這張：${t.missing.map(zh).join("、")}` }, `缺 ${t.missing.length}`) : null
     );
     // 換分級、換一批：補幾張、時代、缺幾張換了就淡進來（印製進度重畫時不演）。
-    swapIn(n.meta, `${t.extra.length}|${t.era}|${t.missing.length}`);
+    swapIn(n.meta, `${t.extra.length}|${t.era}|${t.shownHeat}|${t.missing.length}`);
     // 牌沒變就不重建：換試印、印製進度都會叫到這裡，不要讓小圖一直重載。
     const show = trialHighlights(t);
     const key = show.join("|");
@@ -3410,6 +3400,7 @@ function renderPrintBar() {
   ];
   const detail = [
     ERA_ZH[t.era] || "",
+    HEAT_ZH[t.shownHeat],
     RATING_ZH[settings.rating],
     (SIZES.find((s) => s.w === settings.width && s.h === settings.height) || SIZES[0]).zh,
     // 種子跟墨池共用（seed-control.js）：在墨池點過「seed …」固定了，這裡印 A／B／C／D 都是同一顆，
@@ -3422,7 +3413,7 @@ function renderPrintBar() {
   bar.dataset.offline = offline ? "1" : "0";
   const hiBusy = !!p && p.status === "done" && hiresBusy(p);
   // 同一簽名、不同份量是兩張成品。key 不含印樣編號的話，付印列會以為沒變，Hires 仍綁著上一張。
-  const key = [t.letter, sigOf(t), p?.id || "", p ? p.status : "", p?._gone ? "gone" : "", p?.hi?.status || "", p?.hi?.mode || "", p?.hires?.scale || "", p?.face ? "face" + faceDepth(p) : "", summary.join("・"), detail.join("・"), t.missing.join(","), offline, linkNow, p && p.status === "failed" ? p.note : "", !!bed.pins.length, settings.ratingFree ? effectiveHeats(settings).join(",") : ""].join("|");
+  const key = [t.letter, sigOf(t), p?.id || "", p ? p.status : "", p?._gone ? "gone" : "", p?.hi?.status || "", p?.hi?.mode || "", p?.hires?.scale || "", p?.face ? "face" + faceDepth(p) : "", summary.join("・"), detail.join("・"), t.missing.join(","), offline, linkNow, p && p.status === "failed" ? p.note : "", !!bed.pins.length].join("|");
   const go = bar.querySelector(".pb-go");
   // 放一張牌、換一張試印時，常常只有「試印 A／你的 N 張・引擎補 N 張／時代・分級・尺寸」幾個字變了：
   // 只改字，不把整排（連同收著的種子設定）拆掉重建 —— 手機上每放一張牌都在重建它。
@@ -3471,7 +3462,6 @@ function renderPrintBar() {
     ),
     t.missing.length ? el("p", { class: "pb-warn" }, `這張沒收到：${t.missing.map(zh).join("、")}`) : null,
     // 不限制開著、尺度超過右邊選的分級：付印前說一聲（rating-free.js）。
-    overreachLine(settings, effectiveHeats(settings), "pb-warn"),
     // 滑鼠移到選項上（和收起來的選單上）跳出那個尺寸的比例、適合畫什麼（sizes.js 的 sizeTip）。
     el("label", { class: "pb-size" }, "尺寸", el("select", { class: "select", "aria-label": "尺寸", title: sizeTip(SIZES.find(s => s.id === sizeId)), onchange: (e) => {
       const hadFocus = document.activeElement === e.currentTarget;
@@ -3852,7 +3842,7 @@ function openPrint(p, from) {
           "p",
           { class: "tag-en" },
           seedUseButton(p.seed),
-          "・" + [ERA_ZH[p.era] || "", p.hires ? `Hires ${p.hires.width}×${p.hires.height}（原圖 ${p.width}×${p.height}）` : `${p.width}×${p.height}`, faceDepth(p) > 1 ? `修過臉 ×${faceDepth(p)}` : p.face ? "修過臉" : "", RATING_ZH[p.rating] || ""].filter(Boolean).join("・")
+          "・" + [ERA_ZH[p.era] || "", HEAT_ZH[p.shownHeat === undefined ? shownHeatOfPrompt(lex, p.positive) : p.shownHeat], p.hires ? `Hires ${p.hires.width}×${p.hires.height}（原圖 ${p.width}×${p.height}）` : `${p.width}×${p.height}`, faceDepth(p) > 1 ? `修過臉 ×${faceDepth(p)}` : p.face ? "修過臉" : "", RATING_ZH[p.rating] || ""].filter(Boolean).join("・")
         ),
         el("p", { class: "print-view-label" }, `這一版的牌（${mine.length}）`),
         el("div", { class: "print-view-cards" }, mine.map((t) => cardNode(cardOf(t), assets, { tagName: "div" }))),
@@ -4441,9 +4431,12 @@ function renderRating() {
     )
   );
   ratingFreePaint?.();
+  rulesPicker?.repaint();
 }
 
 let ratingFreePaint = null;
+let rulesPicker = null;
+let rulesHeat = null;
 
 function segmented(label, options, current, onPick) {
   return el(
@@ -4524,36 +4517,13 @@ function openRules() {
     const v = eraSel.value;
     setSettings(v === "mix" ? { eras: [...ERAS], eraMix: true } : v === "random" ? { eras: [...ERAS], eraMix: false } : { eras: [v], eraMix: false });
   };
-  const heats = el(
-    "div",
-    { class: "rule-chips", role: "group", "aria-label": "尺度" },
-    HEATS.map((h) => {
-      const blocked = heatBlockedByRating(h, ratingOf(settings));
-      return el(
-        "button",
-        {
-          class: "chip-toggle pressable",
-          type: "button",
-          dataset: { heat: h },
-          "aria-pressed": effectiveHeats(settings).includes(h) && !blocked ? "true" : "false",
-          // 不用 disabled：手機點下去要有反應、說得出為什麼（explainBlockedHeat）。
-          "aria-disabled": blocked ? "true" : undefined,
-          title: blocked ? `${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[h]}` : undefined,
-          onclick: (e) => {
-            if (heatBlockedByRating(h, ratingOf(settings))) return explainBlockedHeat(h, e.currentTarget, ratingOf(settings));
-            setSettings({ heats: toggleHeat(effectiveHeats(settings), h) });
-            e.currentTarget.setAttribute("aria-pressed", effectiveHeats(settings).includes(h) ? "true" : "false");
-            // 姿勢選格裡誘惑／走光／性愛那幾格跟著變灰或亮回來。
-            picker.update("pose");
-          },
-        },
-        HEAT_ZH[h]
-      );
-    })
-  );
   const row = (label, control) => el("div", { class: "rule-row" }, el("span", { class: "rule-label" }, label), control);
   // 數字比骨架少時，那一段在步進器底下展開選格（skeleton-picker.js）。
   const picker = skeletonPicker({ settings: () => settings, save: (patch) => setSettings(patch) });
+  rulesPicker = picker;
+  // 尺度格的小分類、每張幾張（跟墨池姿勢群組面板裡那一塊同一個元件；疊印台沒有群組面板，放在規則裡）。
+  const heatBox = heatSubsBox({ settings: () => settings, setSettings: (patch) => setSettings(patch), options: () => heatSubOptionsOf(data) });
+  rulesHeat = heatBox;
   let sheet = null;
   sheet = openSheet(
     "規則",
@@ -4578,7 +4548,6 @@ function openRules() {
       row("時代", eraSel),
       // 姿勢參考：人物照一張圖的姿勢擺（pose.js）。
       row("姿勢參考", poseButton({ recent: () => prints.filter((p) => p.status === "done" && p.image && !p._gone).map((p) => ({ src: viewSrc(p.image), full: p.image })), wf: currentWorkflowId, rating: () => settings.rating, size: () => ({ w: settings.width, h: settings.height }) })),
-      row("尺度", heats),
       // 附帶：開＝釘了一張牌，抽的時候把它附帶的牌一起帶上；關＝你從卡池拿掉的附帶牌不會被抽回來。
       row("附帶", segmented("附帶", [["on", "帶上"], ["off", "不帶"]], settings.pinCompanions === false ? "off" : "on", (v) => setSettings({ pinCompanions: v === "on" }))),
       row(
@@ -4593,15 +4562,16 @@ function openRules() {
             ["env", "場景"],
           ].map(([k, label]) =>
             stepper(label, settings.counts[k], 0, 10, (v) => {
-              setSettings(stepSkeleton(settings, k, v));
+              setSettings(stepPickerSkeleton(settings, k, v));
               picker.update(k);
             })
           )
         )
       ),
-      picker.node
+      picker.node,
+      heatBox.box
     ),
-    { foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
+    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; if (rulesHeat === heatBox) rulesHeat = null; }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
   );
 }
 

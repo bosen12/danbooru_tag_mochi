@@ -1,10 +1,21 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { registerHooks } from "node:module";
 import { clampTagWeight, skeletonLit, stepSkeleton, sanitizeOffGroups } from "../web/engine.js";
 import { HARD_BANNED } from "../web/card-art.js";
 // 這邊在 web6/，開源版（danbooru_tag_mochi）在 web/：同一支測試兩邊都能跑。
 const front = existsSync(new URL("../web6/assistant-tools.js", import.meta.url)) ? "../web6/" : "../web/";
+const frontUrl = new URL(front, import.meta.url);
+registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL?.startsWith(frontUrl.href) && specifier.startsWith("./") && !existsSync(new URL(specifier, context.parentURL))) {
+      return next(new URL(`../web/${specifier}`, import.meta.url).href, context);
+    }
+    return next(specifier, context);
+  },
+});
+const { poseHeatCellsLit, stepPickerSkeleton } = await import(new URL("skeleton-picker.js", frontUrl));
 const { TEXT, TOOL_DEFS, toolSchemas, createToolRunner, fill } = await import(new URL(front + "assistant-tools.js", import.meta.url));
 const { buildSystemPrompt } = await import(new URL(front + "assistant-prompt.js", import.meta.url));
 
@@ -81,7 +92,7 @@ function world(opts = {}) {
     counts: { feature: 2, clothing: 2, pose: 2, env: 2 },
     rating: "general",
     ratingFree: false,
-    heats: ["activity"],
+    heatCells: ["activity"],
     eras: ["modern"],
     girl: true,
     boy: false,
@@ -219,6 +230,14 @@ function world(opts = {}) {
       version += 1;
       return { changes: changes.map((c) => ({ ...c, fromOffGroups: [], toOffGroups: [] })), version };
     },
+    setHeatCell(cell, on) {
+      if (cell === "sex" && settings.rating === "general" && !settings.ratingFree) return { code: "rating" };
+      const from = settings.heatCells;
+      if (from.includes(cell) === on) return { from, to: from, version };
+      log.push(["heat-cell", cell, on]);
+      settings.heatCells = on ? [...from, cell] : from.filter((key) => key !== cell);
+      return { from, to: settings.heatCells, version: ++version };
+    },
     groups: () => groups.map((g) => ({
       ...g,
       tags: [...g.tags],
@@ -282,7 +301,7 @@ function plain(n, extra = {}) {
 const turn = (version = 1) => ({ version });
 
 // ---------- 工具表 ----------
-const namesExpected = ["use_reference", "find_works", "trace_card", "get_workspace", "paste_prompt", "find_cards", "suggest_cards", "card_info", "suggest_check", "change_pool", "set_draw_count", "set_section_counts", "list_groups", "set_group_picks", "save_card_group", "add_to_card_group", "draw_cards"];
+const namesExpected = ["use_reference", "find_works", "trace_card", "get_workspace", "paste_prompt", "find_cards", "suggest_cards", "card_info", "suggest_check", "change_pool", "set_draw_count", "set_section_counts", "set_heat_cell", "list_groups", "set_group_picks", "save_card_group", "add_to_card_group", "draw_cards"];
 assert.deepEqual(TOOL_DEFS.map((t) => t.name), namesExpected);
 assert.deepEqual(toolSchemas().map((t) => t.name), namesExpected);
 for (const tool of TOOL_DEFS) {
@@ -305,6 +324,21 @@ for (const tpl of phrases) {
 }
 console.log("ok: schemas and phrase list");
 
+test("the assistant sets a pose scale idempotently and respects rating and stale versions", async () => {
+  const ctx = world({ settings: { counts: { pose: 5 } } });
+  const runner = createToolRunner(ctx);
+  const set = (args, version = ctx.version()) => runner.run({ name: "set_heat_cell", args }, { turn: turn(version) });
+  assert.equal((await set({ cell: "sex", on: true })).forModel.code, "rating");
+  assert.equal((await set({ cell: "missing", on: true })).forModel.code, "bad_args");
+  assert.equal((await set({ cell: "tease", on: "true" })).forModel.code, "bad_args");
+  assert.equal((await set({ cell: "activity", on: false })).status, "done");
+  assert.deepEqual(ctx.state().settings.heatCells, []);
+  ctx.bump();
+  assert.equal((await set({ cell: "tease", on: true }, 1)).forModel.code, "stale");
+  await set({ cell: "activity", on: false });
+  assert.deepEqual(ctx.log, [["heat-cell", "activity", false]]);
+});
+
 // ---------- 讀 ----------
 {
   const ctx = world({ cards: beachCards, pool: [{ tag: "beach", zh: "海邊", weight: 1.2 }], bans: ["hat"] });
@@ -315,6 +349,8 @@ console.log("ok: schemas and phrase list");
   assert.equal(seen.forModel.poolCount, 1);
   assert.equal(seen.forModel.version, 1);
   assert.deepEqual(seen.forModel.bans, ["hat"]);
+  assert.deepEqual(seen.forModel.settings.heatCells, ["activity"]);
+  assert.equal("heats" in seen.forModel.settings, false);
   assert.equal(seen.target.area, "pool");
   assert.deepEqual(ctx.highlights, [["read", "pool", undefined], ["clear", "pool", undefined]]);
   JSON.stringify(seen.forModel);
@@ -1269,7 +1305,7 @@ function bridgeFixture({ groups = [], saveGroup, loadGroups, cards = {}, pool = 
   const byTag = new Map(Object.entries(cards).map(([tag, c]) => [tag, { tag, ...c }]));
   const picks = (settings, section) => settings.groups?.[section] || { ids: [], mode: "whole" };
   return new Function("deps", `
-    const { byTag, skeletonLit, stepSkeleton, sanitizeOffGroups, picks: pickOf, saveGroup, loadGroups, cachedGroups, HARD_BANNED, snapWeight } = deps;
+    const { byTag, skeletonLit, poseHeatCellsLit, stepPickerSkeleton, sanitizeOffGroups, picks: pickOf, saveGroup, loadGroups, cachedGroups, HARD_BANNED, snapWeight } = deps;
     const lib = { byTag, cards: [...byTag.values()] }, english = false;
     const data = { characterBan: deps.banned, tags: lib.cards }, lex = { byTag };
     const pool = new Set(deps.pool), bans = new Set(), weights = new Map();
@@ -1285,7 +1321,7 @@ function bridgeFixture({ groups = [], saveGroup, loadGroups, cards = {}, pool = 
     ${parser}
     ${bridge}
     return { ctx: assistantCtx(), change: setSettings, current: () => settings };
-  `)({ byTag, skeletonLit, stepSkeleton, sanitizeOffGroups, picks, saveGroup, loadGroups, cachedGroups: () => groups, pool, banned, HARD_BANNED, snapWeight: clampTagWeight });
+  `)({ byTag, skeletonLit, poseHeatCellsLit, stepPickerSkeleton, sanitizeOffGroups, picks, saveGroup, loadGroups, cachedGroups: () => groups, pool, banned, HARD_BANNED, snapWeight: clampTagWeight });
 }
 
 for (const [name, args, method] of [

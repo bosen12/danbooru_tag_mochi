@@ -24,7 +24,6 @@ export const POOL = { cx: 212, y: -224, pitch: 108, w: 96, left: -333, top: -307
 
 const RATING_TIER = ["general", "sensitive", "explicit"];
 const RATING_ZH = { general: "全年齡", sensitive: "敏感", explicit: "色情" };
-const HEAT_ZH = ["活動", "誘惑", "走光", "性愛"];
 const SUITS = ["cast", "look", "wear", "pose", "scene", "style"];
 
 /** 字盒裡看不看得到（跟 app.js 的 visible() 同一套，只是不看合成池）。 */
@@ -60,7 +59,7 @@ const ICON = {
 };
 export { ICON };
 
-/** 分段選項（尺度分級、人物）：thumb 的位置由 set(i) 決定。回傳 { el, set(i, ex?) }。 */
+/** 分段選項（分級、人物）：thumb 的位置由 set(i) 決定。回傳 { el, set(i, ex?) }。 */
 export function segmented(parent, x, y, labels, w, h = 40, { cls = "" } = {}) {
   const el = box(parent, "tseg " + cls, x, y, labels.length * w + 6, h);
   const th = mk("i", "th", el);
@@ -157,22 +156,18 @@ export function buildMochiScreen(S, ctx) {
   m.ui.note = box(M, "tnote", -333, -128, 760, 24, "");
   m.ui.note.style.opacity = "0";
   // 規則
-  label(M, "tlab", -333, -96, "尺度");
-  m.ui.heat = HEAT_ZH.map((z, i) => {
-    const x = -292 + i * 64.5;
-    const el = box(M, "tpill on", x, -107, 57, 36, esc(z));
-    return { el, x: x + 28, y: -89 };
-  });
-  m.ui.heat[0].el.classList.remove("on"); // 預設：誘惑、走光、性愛開著，活動關著
-  label(M, "tlab", -26, -96, "時代");
-  m.ui.era = box(M, "tselect", 16, -109, 156, 40, `<span>現代</span>`);
-  m.ui.eraBtn = { x: 94, y: -89 };
-  m.ui.eraMenu = box(M, "tmenu", 16, -68, 156, 6 * 34 + 8, ["現代", "古中國", "古希臘", "中世紀", "江戶", "維多利亞"].map((z) => `<i>${z}</i>`).join(""));
+  const eraX = -291;
+  const whoX = -75;
+  label(M, "tlab", eraX - 42, -96, "時代");
+  m.ui.era = box(M, "tselect", eraX, -109, 156, 40, `<span>現代</span>`);
+  m.ui.eraBtn = { x: eraX + 78, y: -89 };
+  m.ui.eraMenu = box(M, "tmenu", eraX, -68, 156, 6 * 34 + 8, ["現代", "古中國", "古希臘", "中世紀", "江戶", "維多利亞"].map((z) => `<i>${z}</i>`).join(""));
   m.ui.eraMenu.style.display = "none";
-  label(M, "tlab", 190, -96, "人物");
-  m.ui.who = segmented(M, 232, -109, ["女", "男", "不限"], 46, 40);
+  label(M, "tlab", whoX - 42, -96, "人物");
+  m.ui.who = segmented(M, whoX, -109, ["女", "男", "不限"], 46, 40);
+  m.ui.whoPos = (i) => ({ x: whoX + 3 + 46 * i + 23, y: -89 });
   m.ui.who.set(0);
-  label(M, "tlab", -333, -56, "▸ 更多規則：每段張數與選格、尺寸、場景、職業");
+  label(M, "tlab", -333, -56, "▸ 更多規則：每段張數、姿勢選格與尺度、場景等");
   m.ui.moreBtn = { x: -240, y: -48 };
   box(M, "tb", -350, -21, 1107, 1).style.background = "var(--color-rule-2)";
   // 抽牌列

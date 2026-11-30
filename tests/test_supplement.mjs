@@ -8,7 +8,9 @@ const data = JSON.parse(readFileSync(resolve(root, 'web/lexicon.json'), 'utf8'))
 const lex = indexLexicon(data), base = defaultSettings(data);
 const failures = [];
 function test(name, fn) { try { fn(); console.log('PASS ' + name); } catch (e) { failures.push(name); console.error('FAIL ' + name + ': ' + e.message); } }
-const settings = patch => sanitizeSettings({ ...base, rating: 'explicit', heats: ['sex'], ...patch, counts: { feature: 0, clothing: 0, pose: 0, env: 0, ...patch?.counts } }, data);
+// 這支測的是「選格管住引擎自己補的牌」，不是尺度格：用舊的 heats 直接指定方向（heatCellsV 0＝沒經過面板的設定，
+// 引擎照 heats 擲方向，見 engine.js legacyHeats）。尺度格本身的規則在 test_heat_cells.mjs。
+const settings = patch => ({ ...sanitizeSettings({ ...base, rating: 'explicit', heats: ['sex'], ...patch, counts: { feature: 0, clothing: 0, pose: 0, env: 0, ...patch?.counts } }, data), heats: patch?.heats || ['sex'], heatCellsV: 0 });
 const choose = (s, section, key) => ({ ...s, offGroups: SKELETON[section].map(([g]) => `${section}:${g}`).filter(k => k !== key) });
 const draw = (s, seed, pins = []) => drawOne(lex, s, new Set(pins), new Set(), mulberry32(seed), seed, { trace: true });
 const randomItems = (d, section) => d.trace.kept.filter(k => ['random', 'era_anchor', 'repair'].includes(k.source)).map(k => lex.byTag.get(k.tag)).filter(x => x?.section === section);
@@ -24,7 +26,8 @@ test('only expression means no random sex, exposure or other poses', () => {
 test('new pose kinds can be selected and survive settings sanitization', () => {
   for (const kind of ['tease', 'flash', 'sex']) {
     assert.ok(SKELETON.pose.some(([g]) => g === kind), kind);
-    const s = sanitizeSettings(choose(settings({ counts: { pose: 1 } }), 'pose', `pose:${kind}`), data);
+    // 選格存檔照原樣（heatCellsV 1：不要再拿舊 heats 換算尺度格），抽的時候再用 heats 指定方向。
+    const s = { ...sanitizeSettings({ ...choose(settings({ counts: { pose: 1 } }), 'pose', `pose:${kind}`), heatCellsV: 1 }, data), heatCellsV: 0 };
     assert.deepEqual(skeletonLit(s, 'pose'), [`pose:${kind}`]);
     let hits = 0;
     for (let seed = 900; seed < 925; seed++) {

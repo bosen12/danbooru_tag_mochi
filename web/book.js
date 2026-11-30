@@ -457,7 +457,7 @@ function renderRating() {
             if (rating === r) return;
             const focused = document.activeElement === e.currentTarget;
             rating = r;
-            // 跟墨池同一個尺度：這裡換了，回墨池也是這一檔。
+            // 卡冊和墨池共用分級。
             S.saveSettings({ ...(S.loadSettings() || {}), rating: r });
             refreshRelated();
             renderRating();
@@ -519,7 +519,7 @@ function renderSummary({ count = false } = {}) {
     sumShown = { used: -1, total: -1 };
     return;
   }
-  // 換分級、尺度後牌的總數變了：那一段淡進來（數字自己會數過去）。
+  // 換分級後牌的總數變了：那一段淡進來（數字自己會數過去）。
   const poolChanged = box._poolLen !== undefined && box._poolLen !== pool.length;
   box._poolLen = pool.length;
   // 一行只建一次，數字數上去時只換數字：那一段的淡入不會被每一格重畫打斷。

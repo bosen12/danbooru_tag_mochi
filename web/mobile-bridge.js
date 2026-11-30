@@ -32,15 +32,16 @@ import {
   SKELETON,
   ERAS,
   ERA_LABELS,
-  HEATS,
+  HEAT_CELLS,
+  heatCellsLit,
+  heatCellBlocked,
+  toggleHeatCell,
   RATINGS,
   RATING_LABEL,
   SCENE_MODES,
   SCENE_MODE_LABELS,
 } from "./engine.js";
-import { drawWithSeed, withEffectiveHeats, effectiveHeats } from "./draw-with-seed.js";
-import { toggleHeat } from "./heats.js";
-import { heatBlockedByRating } from "./scene-policy.js";
+import { drawWithSeed, withEffectiveHeats } from "./draw-with-seed.js";
 import { weightPositive, stepWeight, WEIGHTS } from "./weights.js";
 import { formatTraceReason, sourceLabel } from "./trace-copy.js";
 import { HARD_BANNED, artSources, CARD_SUITS, CARD_SUIT_INFO } from "./card-art.js";
@@ -129,13 +130,28 @@ export async function boot({ base = "./" } = {}) {
   return meta();
 }
 
+/** 四個姿勢尺度格。on＝這格亮著（不管分級）；blocked＝分級擋掉。 */
+function heatCellsOf(settings) {
+  const lit = new Set(heatCellsLit(settings));
+  return HEAT_CELLS.map((id) => {
+    const blocked = heatCellBlocked(settings, id);
+    return {
+      id,
+      label: t(HEAT_ZH[id] || id),
+      on: lit.has(id),
+      blocked,
+      why: blocked ? t(`${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[id]}`) : "",
+    };
+  });
+}
+
 /** 規則面板要的選項和字（英文版已經翻好）。 */
 export function meta() {
   return {
     english,
     cards: lib.cards.length,
     eras: ERAS.map((id) => ({ id, label: t(ERA_LABELS[id] || id) })),
-    heats: HEATS.map((id) => ({ id, label: t(HEAT_ZH[id] || id) })),
+    heats: heatCellsOf(settingsOf(null)),
     ratings: RATINGS.map((id) => ({ id, label: t(RATING_LABEL[id] || id) })),
     sceneModes: SCENE_MODES.map((id) => ({ id, label: t(SCENE_MODE_LABELS[id] || id) })),
     eraChoices: [...ERA_CHOICES, ...ERAS.map((e) => [e, ERA_LABELS[e]])].map(([id, label]) => ({ id, label: t(label) })),
@@ -292,16 +308,25 @@ export function weigh(state, tag, dir) {
 
 /**
  * 改規則。patch 跟 settings 同樣的欄位；每段張數用 { count: [section, n] }（照網頁 stepSkeleton，骨架的格子跟著熄、亮），
- * 尺寸用 { size: id }。改尺度時清掉舊的尺度權重（跟 app.js 的 setSettings 一樣）。
+ * 尺寸用 { size: id }。尺度格一顆一顆按：亮暗寫在 offGroups 的 pose:<格>，分級擋掉的不能按。
  */
 export function configure(state, patch = {}) {
   let settings = settingsOf(state);
   const { count, size, heat, era, who, ...rest } = patch || {};
-  if (Array.isArray(count) && count.length === 2) settings = { ...settings, ...stepSkeleton(settings, count[0], count[1]) };
-  // 尺度一顆一顆按（app.js：分級擋掉的不能按；從實際抽的那幾顆開始切換）。
-  if (heat) {
-    if (heatBlockedByRating(heat, ratingOf(settings))) return { state: stateOut(settings, state.pins || [], state.bans || [], state.weights || {}), refused: t(`${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[heat]}`) };
-    rest.heats = toggleHeat(effectiveHeats(settings), heat);
+  if (Array.isArray(count) && count.length === 2) {
+    const next = stepSkeleton(settings, count[0], count[1]);
+    // 姿勢張數會重算整段的格子。四個尺度格不跟著熄掉或全亮，亮暗仍由尺度格自己決定。
+    if (count[0] === "pose") {
+      const heatKeys = new Set(HEAT_CELLS.map((c) => `pose:${c}`));
+      const heatOff = (settings.offGroups || []).filter((k) => heatKeys.has(k));
+      next.offGroups = [...(next.offGroups || []).filter((k) => !heatKeys.has(k)), ...heatOff];
+    }
+    settings = { ...settings, ...next };
+  }
+  if (heat && HEAT_CELLS.includes(heat)) {
+    if (heatCellBlocked(settings, heat)) return { state: stateOut(settings, state.pins || [], state.bans || [], state.weights || {}), refused: t(`${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[heat]}`) };
+    const toggled = toggleHeatCell(settings, heat);
+    if (toggled) Object.assign(rest, { offGroups: toggled.offGroups, heatCellsV: 1 });
   }
   if (era === "mix") Object.assign(rest, { eras: [...ERAS], eraMix: true });
   else if (era === "random") Object.assign(rest, { eras: [...ERAS], eraMix: false });
@@ -309,23 +334,17 @@ export function configure(state, patch = {}) {
   if (who) Object.assign(rest, { girl: who !== "boy", boy: who !== "girl" });
   const s = SIZES.find((x) => x.id === size);
   if (s) settings = { ...settings, width: s.w, height: s.h };
-  settings = sanitizeSettings({ ...settings, ...(rest.heats ? { weights: undefined } : {}), ...rest }, data);
+  settings = sanitizeSettings({ ...settings, ...rest }, data);
   return { state: stateOut(settings, state.pins || [], state.bans || [], state.weights || {}) };
 }
 
 /**
- * 規則面板現在的樣子（app.js 的 renderRules）：尺度按鈕亮哪幾顆（照實際抽的 effectiveHeats）、
- * 哪幾顆被分級擋掉和原因、時代選單、畫面裡有誰。
+ * 規則面板現在的樣子：四個姿勢尺度格亮不亮、哪幾格被分級擋掉和原因、時代選單、畫面裡有誰。
  */
 export function rules(state) {
   const settings = settingsOf(state);
-  const r = ratingOf(settings);
-  const on = effectiveHeats(settings);
   return {
-    heats: HEATS.map((id) => {
-      const blocked = heatBlockedByRating(id, r);
-      return { id, label: t(HEAT_ZH[id]), on: on.includes(id) && !blocked, blocked, why: blocked ? t(`${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[id]}`) : "" };
-    }),
+    heats: heatCellsOf(settings),
     era: settings.eraMix ? "mix" : settings.eras.length === 1 ? settings.eras[0] : "random",
     who: settings.girl && settings.boy ? "any" : settings.boy ? "boy" : "girl",
     rating: settings.rating,
