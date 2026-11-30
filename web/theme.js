@@ -1,7 +1,8 @@
 /* 淺色／深色（web6 各房間、介紹頁）。在 <head> 一開始就跑（跟 language.js 一樣，不是 module）：
  * 第一個畫面就是對的顏色，不會先黑一下再變白。
  *
- *   深色（預設，墨池原本的樣子）、淺色（宣紙）、跟系統（照作業系統的淺／深）。存在 mochi.theme.v1，各頁、各分頁共用。
+ *   深色（墨池原本的樣子）、淺色（宣紙）、跟系統（照作業系統的淺／深）。存在 mochi.theme.v1，各頁、各分頁共用。
+ *   沒選過＝跟系統（2026-11-30 專案主；以前預設深色）。選過深色／淺色的照舊。
  *   <html data-theme="light|dark">：tokens.css 照它換一套顏色；color-scheme 讓捲軸、輸入框跟著換。
  *   頂欄語言地球旁邊一顆按鈕：按一下就在深色、淺色之間切（2026-11-16 專案主：不要選單），新顏色照舊從按鈕暈開。
  *   以前存的「跟系統」照樣認（照作業系統），按一下就換成另一個顏色、從此固定。
@@ -14,9 +15,9 @@
   const pref = () => {
     try {
       const v = localStorage.getItem(KEY);
-      return CHOICES.includes(v) ? v : "dark";
+      return CHOICES.includes(v) ? v : "auto";
     } catch {
-      return "dark";
+      return "auto";
     }
   };
   const resolve = (p = pref()) => (p === "auto" ? (mq?.matches ? "light" : "dark") : p);

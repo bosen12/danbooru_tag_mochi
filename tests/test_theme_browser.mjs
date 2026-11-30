@@ -1,4 +1,4 @@
-// 淺色模式（theme.js）：預設深色；頂欄有外觀切換、切了馬上換色並記住；重開頁第一個畫面就是存的顏色；
+// 淺色模式（theme.js）：沒選過跟系統（2026-11-30，以前預設深色）；頂欄有外觀切換、切了馬上換色並記住；重開頁第一個畫面就是存的顏色；
 // 跟系統照作業系統的淺／深；英文版選項是英文；手機頂欄擠不下時換個地方放、頂欄不多一排。各房間、介紹頁都掛了 theme.js（在 <head>，畫面出來之前跑）。
 // 假的 API，不連 ComfyUI、不生圖。
 import assert from 'node:assert/strict';
@@ -57,7 +57,8 @@ const paperLightness = () => {
 
 const browser = await chromium.launch({ headless: true });
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  // 系統設成深色：沒選過＝跟系統，第一個畫面是深色。
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: 'dark' });
   await ctx.addInitScript(() => {
     for (const r of ['mochi', 'fuse', 'book', 'album', 'parse']) localStorage.setItem(`mochi.tour.${r}.v1`, '1');
     localStorage.setItem('mochi.tour.seen.v1', 'true');
@@ -72,7 +73,7 @@ try {
     await page.evaluate(() => localStorage.removeItem('mochi.theme.v1'));
     await page.reload();
     await page.waitForSelector('#theme-select', { state: 'attached', timeout: 15000 });
-    // 預設深色，切換放在語言地球左邊。
+    // 沒選過：跟系統（這裡系統是深色），切換放在語言地球左邊。
     const first = await page.evaluate(() => ({
       theme: document.documentElement.dataset.theme,
       value: document.getElementById('theme-select').dataset.pref,
@@ -82,7 +83,8 @@ try {
         return !lang || picker.nextElementSibling === lang;
       })(),
     }));
-    assert.deepEqual(first, { theme: 'dark', value: 'dark', beforeLanguage: true }, `${path}: dark by default, picker beside the globe`);
+    assert.deepEqual(first, { theme: 'dark', value: 'dark', beforeLanguage: true }, `${path}: follows a dark system by default, picker beside the globe`);
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.themePref), 'auto', `${path}: nothing saved means follow the system`);
     assert.ok((await page.evaluate(paperLightness)) < 0.25, `${path}: dark paper`);
 
     // 按一下切淺色：記住、meta theme-color 跟著換。
@@ -131,6 +133,17 @@ try {
     assert.equal(await b.getAttribute('#theme-select', 'data-pref'), 'dark', 'other tabs follow');
     await a.close();
     await b.close();
+  }
+
+  // 沒選過、系統是淺色：第一個畫面就是淺色。
+  {
+    const page = await ctx.newPage();
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.addInitScript(() => localStorage.removeItem('mochi.theme.v1'));
+    await page.goto(`${origin}/`);
+    await page.waitForSelector('#theme-select', { state: 'attached' });
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light', 'nothing saved follows a light system');
+    await page.close();
   }
 
   // 以前存的「跟系統」照樣認：照作業系統的淺／深，系統換了跟著換。
@@ -224,7 +237,7 @@ try {
     await page.close();
   }
   await ctx.close();
-  console.log('theme (default dark, button, persistence, before paint, tabs, system, ink reveal, phone spot, English): passed');
+  console.log('theme (follows the system by default, button, persistence, before paint, tabs, system, ink reveal, phone spot, English): passed');
 } finally {
   await browser.close();
   server.close();

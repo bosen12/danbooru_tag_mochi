@@ -18,6 +18,7 @@ import { cloneCard } from "./card-images.js";
 import { HARD_BANNED } from "./card-art.js";
 import { reviewTransfer } from "./transfer.js";
 import { applyPin, indexLexicon, sanitizeSettings } from "./engine.js";
+import { FIRST_RUN_SETTINGS } from "./first-run.js";
 import { ratingBlocked, RATING_LABEL } from "./rules/rating.js";
 import { mountRatingFree } from "./rating-free.js";
 import { buildLibrary, sizeCards, groupChips, genderChips, chipRun, seriesRun, createAssets, cardNode, quietArt, spineFace, cardFacts, setCardFlag, cardMatches, searchCards, searchNote, matchRank, CARD_SUIT_INFO, CARD_SUITS } from "./cards.js";
@@ -3015,7 +3016,7 @@ const inSend = (tag) => sending.includes(tag);
 function reviewBookAddition(tags, proceed, incoming = {}) {
   const previous = S.peekTab(S.TAB_POOL);
   if (!Array.isArray(previous?.tags) || !previous.tags.length) return proceed();
-  const settings = sanitizeSettings(S.loadSettings() || { rating: "general" }, data);
+  const settings = sanitizeSettings(S.loadSettings() || FIRST_RUN_SETTINGS, data);
   const opts = { eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, companions: settings.pinCompanions !== false };
   let pinned = new Set(previous.tags);
   let userBanned = new Set(S.loadBans());

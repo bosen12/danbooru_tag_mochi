@@ -10,7 +10,7 @@
  *
  * 進出都是 JSON。App 那邊存的狀態：
  *   state = { settings, pins: [tag…], bans: [tag…], weights: { tag: 份量 } }
- * settings 原樣交給 sanitizeSettings；沒存過時跟網頁一樣用 { rating: "general" }（全年齡）。
+ * settings 原樣交給 sanitizeSettings；沒存過時跟網頁一樣用 FIRST_RUN_SETTINGS（first-run.js：全年齡、人物不限、每段 0）。
  *
  * 語言在載入前決定：App 先設 globalThis.MochiLanguage = { resolve: () => "en" | "zh-Hant" }，i18n.js 照它。
  */
@@ -49,6 +49,7 @@ import { buildLibrary, searchCards, cardMatches, matchRank, cardFacts } from "./
 import { ratingBlocked, ratingOf } from "./rules/rating.js";
 import { english, t, GLYPHS } from "./i18n.js";
 import { SIZES } from "./sizes.js";
+import { FIRST_RUN_SETTINGS } from "./first-run.js";
 
 // 跟 app.js 同一份（成品上小牌的來源、尺寸、尺度的字）。
 const SRC_ZH = { implies: "附帶", bind: "附帶", era_anchor: "時代", repair: "補位", must_draw: "必抽", preset: "組合", fixed: "固定" };
@@ -85,7 +86,7 @@ const bare = (tag) => parseWeighted(String(tag ?? "")).tag.toLowerCase().replace
 
 /** 抽牌的設定：跟網頁一樣，沒存過就是全年齡。 */
 function settingsOf(state) {
-  return sanitizeSettings((state && state.settings) || { rating: "general" }, data);
+  return sanitizeSettings((state && state.settings) || FIRST_RUN_SETTINGS, data);
 }
 
 function stateOut(settings, pins, bans, weights) {

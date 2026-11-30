@@ -90,6 +90,7 @@ import { createHires, openHiresPicker, openFacePicker, paintHiresVeil, hiresBusy
 import { reviewFuseTransfer } from "./fuse-transfer.js";
 import { transferLabel } from "./transfer.js";
 import * as S from "./store.js";
+import { FIRST_RUN_SETTINGS } from "./first-run.js";
 import { recordUses } from "./usage.js";
 import { getSfx } from "./sfx.js";
 import { mountDiscord, openRouteFromShot } from "./discord-link.js";
@@ -212,7 +213,7 @@ async function boot() {
   }
 
   const stored = S.loadSettings();
-  settings = sanitizeSettings(stored || { rating: "general" }, data);
+  settings = sanitizeSettings(stored || FIRST_RUN_SETTINGS, data);
   // 池子不存：重新整理就是空的。從別的房間回來（同一個分頁）拿回剛才那一池（store.js 的 loadTab）。
   // 交接過來的：疊印台、作品冊帶的是一整組，換成那一組；卡冊帶的是幾張單牌，加進剛才那一池。
   // 自製牌可能還沒讀回來（不擋開頁）：先留著，讀回來再補成員（onCustomChanged）。

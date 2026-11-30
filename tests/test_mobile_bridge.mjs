@@ -36,6 +36,7 @@ globalThis.fetch = async (url) => {
 
 const dir = existsSync(new URL("../web6/mobile-bridge.js", import.meta.url)) ? "../web6/" : "../web/";
 const B = await import(new URL(dir + "mobile-bridge.js", import.meta.url));
+const { FIRST_RUN_SETTINGS } = await import(new URL(dir + "first-run.js", import.meta.url));
 const E = await import(new URL("../web/engine.js", import.meta.url));
 const { drawWithSeed, withEffectiveHeats } = await import(new URL("../web/draw-with-seed.js", import.meta.url));
 const { HARD_BANNED } = await import(new URL("../web/card-art.js", import.meta.url));
@@ -64,7 +65,8 @@ if (EN) {
 }
 
 const empty = { settings: null, pins: [], bans: [], weights: {} };
-ok("沒存過設定：全年齡（general）", meta.defaults.rating === "general" && meta.defaults.heatCellsV === 1, JSON.stringify({ rating: meta.defaults.rating, heatCellsV: meta.defaults.heatCellsV }));
+// 沒存過設定：跟網頁第一次打開一樣（first-run.js：全年齡、人物不限、每段 0）。
+ok("沒存過設定：全年齡、人物不限、每段 0（跟網頁第一次一樣）", meta.defaults.rating === "general" && meta.defaults.heatCellsV === 1 && meta.defaults.girl === true && meta.defaults.boy === true && ["feature", "clothing", "pose", "env"].every((k) => meta.defaults.counts[k] === 0), JSON.stringify({ rating: meta.defaults.rating, girl: meta.defaults.girl, boy: meta.defaults.boy, counts: meta.defaults.counts }));
 ok(
   "尺度清單是四個尺度格（id、label、on、blocked、why）",
   meta.heats.map((h) => h.id).join() === "activity,tease,flash,sex" && meta.heats.every((h) => typeof h.label === "string" && typeof h.on === "boolean" && typeof h.blocked === "boolean" && typeof h.why === "string"),
@@ -75,7 +77,7 @@ ok(
 {
   const seeds = [1, 42, 9001, 123456789];
   const r = B.draw(empty, { n: seeds.length, seeds });
-  const s = withEffectiveHeats(E.sanitizeSettings({ rating: "general" }, data));
+  const s = withEffectiveHeats(E.sanitizeSettings(FIRST_RUN_SETTINGS, data));
   const same = seeds.every((seed, i) => r.shots[i] && r.shots[i].positive === drawWithSeed(lex, s, new Set(), new Set(HARD_BANNED), seed).positive);
   ok("同一顆種子跟網頁抽出來一樣", same, r.shots.map((x) => x.positive).join("\n     "));
 }

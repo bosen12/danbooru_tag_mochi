@@ -70,6 +70,7 @@ import { createHires, openHiresPicker, openFacePicker, paintHiresVeil, hiresBusy
 import { transferredBed } from "./fuse-transfer.js";
 import { transferLabel, reviewTransfer } from "./transfer.js";
 import * as S from "./store.js";
+import { FIRST_RUN_SETTINGS } from "./first-run.js";
 import { recordUses, tagsOfPositive } from "./usage.js";
 import { REGISTERS, REGISTER_ROLE, emptyBed, sanitizeBed, placeCard, removeCard, relationsOf } from "./fuse-bed.js";
 import { createSfx } from "./fuse-sfx.js";
@@ -258,7 +259,7 @@ async function boot() {
     return;
   }
   // 疊印台的規則自己一份，跟墨池分開。第一次打開（還沒有自己的）先沿用墨池那一份當起點。
-  settings = sanitizeSettings(S.loadFuseSettings() || S.loadSettings() || { rating: "general" }, data);
+  settings = sanitizeSettings(S.loadFuseSettings() || S.loadSettings() || FIRST_RUN_SETTINGS, data);
   bans = new Set(S.loadBans().filter((t) => lib.byTag.has(t)));
   bed = emptyBed();
   // 從別的房間回來（同一個分頁、不是重新整理）：卡池、四張試印、選中的那張照剛才的樣子（store.js 的 loadTab）。
