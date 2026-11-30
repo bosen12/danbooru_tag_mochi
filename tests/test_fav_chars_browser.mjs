@@ -62,7 +62,7 @@ async function open(opts={}){
   }
 }
 async function openOnce({width=1440,height=900,reduced=false,isMobile=false,tab}={}){
-  const page=await browser.newPage({viewport:{width,height},isMobile,hasTouch:isMobile,reducedMotion:reduced?'reduce':'no-preference'});
+  const page=await browser.newPage({ colorScheme: "dark", viewport:{width,height},isMobile,hasTouch:isMobile,reducedMotion:reduced?'reduce':'no-preference'});
   try{return await load(page,{reduced,tab});}catch(e){await page.close();throw e;}
 }
 async function load(page,{reduced,tab}){

@@ -117,7 +117,7 @@ const ok = (name, cond, detail = "") => {
 };
 
 async function openPage(url, { viewport = { width: 1440, height: 900 }, mobile = false, reduced = false, pointer = null, init = null } = {}) {
-  const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, locale: "zh-TW" });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport, isMobile: mobile, hasTouch: mobile, locale: "zh-TW" });
   await context.addInitScript(() => {
     localStorage.setItem("mochi.tour.declined.v1", "99");
     localStorage.setItem("mochi.language.v1", "zh-Hant");

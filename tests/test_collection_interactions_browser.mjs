@@ -68,7 +68,7 @@ async function waitFor(condition) { for (let i = 0; i < 100; i++) { if (conditio
 async function test(name, run, reducedMotion = 'reduce') {
   if (process.env.COLLECTION_SCENARIO && !name.includes(process.env.COLLECTION_SCENARIO)) return;
   decks = [{ id: 'old', name: 'Same', tags: ['red hair'], weights: {} }]; holdGets = false; heldGets = []; failGets = false; holdWrites = false; heldWrites = []; writes = []; deferProcessing = false; heldProcessing = []; failNextWrite = false; imageMode = 'failure'; heldImages = [];
-  const context = await browser.newContext({ locale: 'zh-TW', reducedMotion, viewport: { width: 1280, height: 1000 } });
+  const context = await browser.newContext({ colorScheme: "dark",  locale: 'zh-TW', reducedMotion, viewport: { width: 1280, height: 1000 } });
   await context.route('https://**/*', r => r.abort());
   await context.addInitScript(() => {
     // 2026-10-27：卡冊的卡盒改成偏好卡牌（墨池同一份）＋牌上的「＋」送去墨池。

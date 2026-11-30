@@ -69,7 +69,7 @@ const errors = [];
 
 try {
   for (const [label, viewport] of [["電腦", { width: 1440, height: 900 }], ["手機", { width: 390, height: 844 }]]) {
-    const context = await browser.newContext({ viewport, isMobile: label === "手機", hasTouch: label === "手機" });
+    const context = await browser.newContext({ colorScheme: "dark",  viewport, isMobile: label === "手機", hasTouch: label === "手機" });
     await context.route(/\/api\/(?:gen|interrupt)(?:\?|$)/, (r) => r.abort());
     await context.addInitScript(() => {
       localStorage.setItem("mochi.tour.declined.v1", "99");

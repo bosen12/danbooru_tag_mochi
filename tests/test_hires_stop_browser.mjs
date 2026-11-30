@@ -115,7 +115,7 @@ const ok = (name, cond, detail = "") => {
 const errors = [];
 
 try {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1440, height: 900 } });
   await context.addInitScript(() => {
     localStorage.setItem("mochi.tour.declined.v1", "99");
     localStorage.setItem("mochi.language.v1", "zh-Hant");

@@ -471,6 +471,8 @@ function setSettings(patch) {
   const prev = settings;
   settings = sanitizeSettings({ ...settings, ...patch }, data);
   saveSettings(prev);
+  // 空池的說明照「每段抽幾個是不是全 0」寫：數字換了要跟著換。
+  if (!pool.size && ["feature", "clothing", "pose", "env"].some((k) => prev.counts?.[k] !== settings.counts?.[k])) renderPool();
   workVersion++;
   // 群組勾選所有裝置共用（group-picks-sync.js）：這台改了就送上去。
   if (picksKey(prev.groups) !== picksKey(settings.groups)) groupPicksSync?.push();
@@ -2355,6 +2357,9 @@ function fadeOutPoolEmpty(well) {
   };
 }
 
+/** 長相、服裝、姿勢、場景都設 0（引擎只放合成池的牌，加上人物和畫質字）。 */
+const allCountsZero = () => ["feature", "clothing", "pose", "env"].every((k) => !(Number(settings?.counts?.[k]) > 0));
+
 function renderPool(fresh) {
   updatePickerFoot();
   const well = $("pool-well");
@@ -2391,7 +2396,11 @@ function renderPool(fresh) {
         // 觸控裝置沒有「拖」這個第一直覺：寫點一下就放（拖也還是可以）。
         el("b", {}, pickerMode() ? "按上面的「挑牌」選牌放進來" : "點字盒的牌放進來，也可以拖曳"),
         // 一行就好：兩句操作說明（點字盒也能放、點 × 拿出來）做了就會發現，寫在這裡只是把合成池撐高。
-        el("span", {}, "放進來的字，每一張圖都一定有；其他格子引擎補。"),
+        // 每段抽幾個都是 0（第一次打開的預設）：引擎不補長相、服裝、姿勢、場景，按下去只有人物和畫質字 ——
+        // 這裡先說清楚，免得以為壞了（2026-11-30）。
+        allCountsZero()
+          ? el("span", {}, "放進來的字，每一張圖都一定有。現在每段抽幾個都是 0：引擎不另外補牌，要它補就到「更多規則」把那一段調上去。")
+          : el("span", {}, "放進來的字，每一張圖都一定有；其他格子引擎補。"),
         // 手機上看詳情只有長按（沒有右鍵、沒有懸停），寫在第一次要放牌的這裡。
         matchMedia("(hover: none)").matches ? el("span", {}, "長按一張牌放開，可以看它的詳情。") : null,
         starters.length ? el("div", { class: "quick-starters" },

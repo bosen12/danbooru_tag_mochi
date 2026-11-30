@@ -141,7 +141,7 @@ const ok = (name, cond, detail = "") => {
 };
 
 async function newPage(viewport, mobile = false) {
-  const context = await browser.newContext({ viewport, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce" });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport, isMobile: mobile, hasTouch: mobile, reducedMotion: "reduce" });
   await context.route(/\/api\/(?:gen|interrupt)(?:\?|$)/, (r) => r.abort());
   await context.addInitScript(() => {
     localStorage.setItem("mochi.tour.declined.v1", "99");

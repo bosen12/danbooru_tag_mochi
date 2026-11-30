@@ -43,7 +43,7 @@ async function open(opts={}){
   }
 }
 async function openOnce(opts){
-  const page=await browser.newPage({viewport:{width:opts.width||1280,height:opts.height||860},isMobile:!!opts.isMobile,hasTouch:!!opts.isMobile,reducedMotion:opts.reduced?'reduce':'no-preference'});
+  const page=await browser.newPage({ colorScheme: "dark", viewport:{width:opts.width||1280,height:opts.height||860},isMobile:!!opts.isMobile,hasTouch:!!opts.isMobile,reducedMotion:opts.reduced?'reduce':'no-preference'});
   try{return await load(page);}catch(e){await page.close();throw e;}
 }
 async function load(page){

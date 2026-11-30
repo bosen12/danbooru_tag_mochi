@@ -219,7 +219,7 @@ const browser = await chromium.launch({
 });
 
 async function newPage({ motion = "reduce", width = 1280, height = 800 } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, reducedMotion: motion });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport: { width, height }, reducedMotion: motion });
   await context.addInitScript(() => {
     localStorage.setItem("mochi.tour.seen.v1", "true");
     localStorage.setItem("mochi.settings.v1", JSON.stringify({ rating: "general", ratingFree: false }));

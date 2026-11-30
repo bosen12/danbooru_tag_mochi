@@ -68,7 +68,7 @@ const step = async (name, fn) => {
   try { await fn(); console.log('PASS', name); } catch (e) { fails++; console.log('FAIL', name, String(e.message || e).split('\n')[0]); }
 };
 try {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1280, height: 900 } });
   await ctx.addInitScript(() => {
     localStorage.setItem('mochi.screensaver.v1', JSON.stringify({ idle: 0 }));
     for (const r of ['mochi', 'fuse', 'book', 'album']) localStorage.setItem(`mochi.tour.${r}.v1`, '1');

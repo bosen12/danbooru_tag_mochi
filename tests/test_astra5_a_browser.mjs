@@ -98,7 +98,7 @@ const ok = (name, cond, detail = "") => {
 const errors = [];
 async function context({ width = 1440, height = 900, lang = "zh-Hant", init } = {}) {
   const phone = width < 500;
-  const c = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, serviceWorkers: "block" });
+  const c = await browser.newContext({ colorScheme: "dark",  viewport: { width, height }, hasTouch: phone, isMobile: phone, serviceWorkers: "block" });
   await c.route(/\/api\/interrupt(?:\?|$)/, (r) => r.abort());
   await c.addInitScript((lang) => {
     if (location.protocol !== "http:") return; // about:blank 讀不了 localStorage

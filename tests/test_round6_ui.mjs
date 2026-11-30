@@ -77,7 +77,7 @@ const ok = (name, cond, detail = "") => {
 const labels = (page, sel) => page.locator(sel).evaluateAll((ns) => ns.map((n) => n.textContent.trim()));
 
 try {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   await context.route(/\/api\/(?:gen|interrupt)(?:\?|$)/, (r) => r.abort());
   await context.addInitScript(() => {
     localStorage.setItem("mochi.tour.declined.v1", "99");

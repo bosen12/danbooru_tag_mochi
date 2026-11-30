@@ -63,6 +63,7 @@ const copy = String.raw`
 一格抽好幾張時|When a level draws several cards
 一格抽好幾張時怎麼挑|How to pick several cards in one level
 自動：姿勢設 0，這一格不抽|Auto: pose count is 0, so this level is not drawn
+姿勢設 0，這一格不抽|Pose count is 0, so this level is not drawn
 現在的設定下抽不到（分級、人物、時代）|Not available with the current rating, cast or era
 勾的小分類在現在的設定下都抽不到（分級、人物或時代擋掉）：這格會空著。|None of the ticked sub-categories are available with the current rating, cast or era, so this level stays empty.
 自由補抽時由引擎補基本姿勢格。|The engine fills the basic pose slots in free draw mode.
@@ -576,6 +577,7 @@ Comfy 未連|Comfy offline
 點字盒的牌放進來|Click a library card to pin it here.
 把字拖進來|Drop a card here
 放進來的字，每一張圖都一定有；其他格子引擎補。|Pinned cards appear in every image. The engine fills the other slots.
+放進來的字，每一張圖都一定有。現在每段抽幾個都是 0：引擎不另外補牌，要它補就到「更多規則」把那一段調上去。|Pinned cards appear in every image. Every section count is 0, so the engine adds nothing else. To let it fill a section, raise that count under More rules.
 長按一張牌放開，可以看它的詳情。|Press and hold a card to see its details.
 點開看詳情；滾輪或 +／− 調份量|Click for details. Scroll or use + / − to change weight.
 沒有符合的牌|No matching cards
@@ -1460,7 +1462,7 @@ ComfyUI 沒有回報 checkpoint|ComfyUI returned no checkpoints.
 手機上字盒收在這顆「挑牌」裡：所有的牌（髮色、服裝、姿勢、場景…）都在裡面。|Browse cards opens your library of hair, outfits, poses and scenes.
 點一張牌，它就收進下面的合成池。上面可以打字找，或按花色篩選。|Click a card to pin it. Search or filter by category to find more.
 放進來的牌，每一張圖都一定會有。點牌看詳情；滑鼠停在牌上滾輪（或按 ＋／−）調份量，數字在牌的右下角。不要了再點一次字盒裡那張。|Pinned cards appear in every image. Click for details; scroll or use + / − to adjust weight. Click the library card again to remove it.
-尺度、時代、人物、尺寸、姿勢參考；「更多規則」裡是每段抽幾張、角色。灰掉的尺度要先在頂欄把分級換成敏感或色情。不確定就先用預設。|Set content level, era, cast, size and pose reference; More rules has card counts and characters. Greyed-out content levels need Sensitive or Explicit in the top bar first. Defaults are a good starting point.
+時代、人物、尺寸、姿勢參考；「更多規則」裡是每段抽幾張、姿勢的尺度格、角色。一開始每段都是 0，只抽合成池的牌；想讓引擎補長相、服裝、姿勢、場景，就把那一段調上去。灰掉的尺度格要先在頂欄把分級換成敏感或色情。|Set era, cast, size and pose reference; More rules has card counts, the pose content levels and characters. Every section count starts at 0, so only your pool cards are drawn; raise a section's count to let the engine fill it. Greyed-out content levels need Sensitive or Explicit in the top bar first.
 頂欄右邊可以換底模（畫風的基礎）、加 LoRA。不確定就先用預設的。|Choose your checkpoint and LoRA in the header. Start with the defaults if you're unsure.
 群組：指定從哪幾組抽|Groups: choose which sets to draw from
 貼上提示詞|Paste a prompt
@@ -1472,9 +1474,9 @@ ComfyUI 沒有回報 checkpoint|ComfyUI returned no checkpoints.
 頂欄的印章是墨池助手（實驗功能）：用一句話說想要的畫面，它幫你配牌、改規則、勾群組、抽一輪；每一步都看得到，寫入的可以復原。Ctrl+/ 開關。|The seal in the header is the Ink Pool assistant (beta): describe the picture you want and it pins cards, adjusts rules, picks groups and draws a round. Every step is shown and changes can be undone. Ctrl+/ opens and closes it.
 視窗底部的偏好卡牌：常用的牌收在這裡，點一下就放上卡池。跟墨池、卡冊和每台裝置共用同一份。|Favorite cards sit in the tray at the bottom: click one to add it to the layers. Ink Pool, Card Book and every device share the same set.
 「牌組」把卡池取名存起來，或套用存過的牌組；跟墨池共用。只存牌，不存規則。|Decks saves your layers under a name, or applies a saved deck; shared with Ink Pool. It stores cards only, not rules.
-「更多規則」裡，每段張數旁邊那顆疊牌圖示是群組。長相、服裝、姿勢、場景各自可以建好幾組牌（在卡冊上方的書架建）；勾了哪幾組，那一段就只從那幾組抽，可以選整組一起或混著抽。沒勾就照常隨機。|In More rules, the stacked-cards icon next to each section's count is Groups. Features, outfits, poses and scenes can each have several card groups (build them on the shelf at the top of Card Book). Tick some and that section draws only from them, either one group per image or mixed. Tick none and it stays random.
+「更多規則」裡，每段張數旁邊那顆疊牌圖示是群組。長相、服裝、姿勢、場景各自可以建好幾組牌（在卡冊上方的書架建）；勾了哪幾組，那一段就只從那幾組抽，可以選整組一起或混著抽。沒勾就照常隨機。姿勢的群組面板裡還能勾每個尺度格抽哪些小分類、每張抽幾張。|In More rules, the stacked-cards icon next to each section's count is Groups. Features, outfits, poses and scenes can each have several card groups (build them on the shelf at the top of Card Book). Tick some and that section draws only from them, either one group per image or mixed. Tick none and it stays random. The pose group panel also sets which sub-categories each content level draws from and how many cards per image.
 上方的書架是卡片群組：長相、服裝、姿勢、場景各自可以建好幾組牌。按「＋」建一組，再點牌加進去；點一疊只看那組的牌，標頭有「在墨池用這組」。墨池抽牌時就能指定從哪幾組抽。|The shelf at the top holds your card groups: features, outfits, poses and scenes can each have several. Press + to start one, then click cards to add them. Click a stack to see only that group; its header has Use in Mochi, so Ink Pool can draw from the groups you pick.
-按下去：引擎照規則補齊其他牌，送 ComfyUI 畫。「一次」可以一次印好幾張；「只抽牌」只看抽到什麼、不畫。|Draw & generate fills the remaining cards and sends the prompt to ComfyUI. Set Batch for multiple images, or Draw only to inspect cards first.
+按下去：合成池的牌加上引擎照「每段抽幾個」補的牌，送 ComfyUI 畫。「一次」可以一次印好幾張；「只抽牌」只看抽到什麼、不畫。|Draw & generate sends your pool cards, plus whatever the engine adds for each section count, to ComfyUI. Set Batch for multiple images, or Draw only to inspect cards first.
 畫好的會出現在這下面：點開看大圖、☆ 收藏進作品冊、Hires 放大、不要的撤下。印的時候頂欄也看得到進度。|Results appear below. Open an image, save it to Gallery, upscale with Hires, or discard it. Progress also appears in the header.
 疊印台：一層層疊牌，先看四張試印再付印。卡冊：每張牌用過幾次、成就。作品冊：收藏的、印過的每一張。每個房間都有自己的導覽。|Fuse Bed lets you layer cards and choose from four proofs. Card Book tracks usage. Gallery stores images and history. Each page has its own tour.
 挑幾張牌、按「抽並生圖」試試看吧！之後想再看一次，按頂欄的「導覽」。|Pin a few cards and press Draw & generate. You can restart this tour from the header.
@@ -2499,8 +2501,8 @@ Hires 好了：{0}×{1}|Upscale ready · {0}×{1}
 自動：姿勢 {0} 個（自由補），張數不限|Auto: {0} poses (free draw), no limit
 自動：姿勢 {0} 個（選格），挑到這格時 1 張|Auto: {0} poses (slot picks), 1 card when this level is picked
 {0}（尺度格有調過）|{0} (content levels customized)
-每張固定 {0} 張|Exactly {0} per image
-每張隨機 {0}～{1} 張|{0}–{1} per image, at random
+挑到這格時每張 {0} 張|{0} per image when this level is picked
+挑到這格時每張隨機 {0}～{1} 張|{0}–{1} per image at random when this level is picked
 {0}的比對方式|How {0} match
 拿掉 {0}|Remove {0!}
 最多 {0} 個|Up to {0}

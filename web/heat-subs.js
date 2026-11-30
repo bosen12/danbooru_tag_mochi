@@ -142,6 +142,15 @@ export function heatSubsBox({ settings, setSettings, options }) {
     return n >= skeletonCap("pose") ? `自動：姿勢 ${n} 個（自由補），張數不限` : `自動：姿勢 ${n} 個（選格），挑到這格時 1 張`;
   }
 
+  /**
+   * 設了範圍時實際會怎樣：姿勢 0 這一格根本不抽；不然是「挑到這格時」——選格模式要這格被挑到，
+   * 自由補每張也只挑一個亮著的尺度格（2026-11-30 檢查：姿勢 0 還寫「每張固定 2 張」，實測 40 張一張都沒有）。
+   */
+  function rangeHint(lo, hi) {
+    if (!(Number(settings().counts?.pose) > 0)) return "姿勢設 0，這一格不抽";
+    return lo === hi ? `挑到這格時每張 ${lo} 張` : `挑到這格時每張隨機 ${lo}～${hi} 張`;
+  }
+
   function toggleAuto(cell) {
     const on = !heatCountOf(settings(), cell);
     // 自動 → 指定：從 1～1 開始（跟選格模式原本一樣），再自己往上調。
@@ -165,7 +174,7 @@ export function heatSubsBox({ settings, setSettings, options }) {
       s.minus.disabled = auto || v <= 1;
       s.plus.disabled = auto || v >= HEAT_COUNT_MAX;
     }
-    const hint = auto ? autoHint() : lo === hi ? `每張固定 ${lo} 張` : `每張隨機 ${lo}～${hi} 張`;
+    const hint = auto ? autoHint() : rangeHint(lo, hi);
     p.hint.textContent = hint;
     swapIn(p.hint, hint);
     if (swapped && motion()) {

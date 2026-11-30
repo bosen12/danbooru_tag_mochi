@@ -128,7 +128,7 @@ test.after(async () => {
 });
 
 async function openPage(t, enabled) {
-  const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1500, height: 900 }, reducedMotion: "reduce", serviceWorkers: "block" });
   t.after(() => context.close());
   const blocked = [];
   await context.route("**/*", (route) => {

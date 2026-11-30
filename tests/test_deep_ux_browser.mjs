@@ -67,7 +67,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
 const errors = [];
 async function newPage(viewport, extra = {}) {
-  const context = await browser.newContext({ viewport, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'], ...extra });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport, reducedMotion: 'reduce', permissions: ['clipboard-read', 'clipboard-write'], ...extra });
   // 生圖、中斷一律擋：測試絕不送東西給 ComfyUI。
   await context.route(/\/api\/(gen|gen\/cancel|interrupt)(\?|$)/, (route) => {
     blocked.push(route.request().url());

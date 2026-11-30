@@ -95,7 +95,7 @@ try {
   // A fresh clone has no downloaded card manifest. The intro must still
   // initialize and show its text-card demonstration before setup finishes.
   {
-    const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 960 } });
+    const context = await browser.newContext({ colorScheme: "dark",  locale: 'en-US', viewport: { width: 1440, height: 960 } });
     await context.route('https://**/*', (r) => r.abort());
     await context.route('**/cards/manifest.json', (r) => r.fulfill({ contentType: 'application/json', body: '{}' }));
     for (const route of ['/intro.html', '/tutorial.html']) {
@@ -141,7 +141,7 @@ try {
   }
   // 工具列、空清單與各家參數使用隔離資料，涵蓋後端的新欄位。
   for (const width of [390, 1440]) {
-    const context = await browser.newContext({ locale: 'en-US', viewport: { width, height: 960 }, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ colorScheme: "dark",  locale: 'en-US', viewport: { width, height: 960 }, reducedMotion: 'reduce' });
     const models = [
       { file: 'illustrious.safetensors', ckpt_name: 'illustrious.safetensors', title: 'Illustrious', format: 'illustrious', base_model: 'NoobAI' },
       { file: 'krea2.safetensors', ckpt_name: 'unet:krea2.safetensors', title: 'Krea 2', format: 'krea2', base_model: 'Krea 2' },
@@ -202,7 +202,7 @@ try {
     }
   }
   for (const width of [320, 390, 1440]) {
-    const context = await browser.newContext({ locale: 'en-US', viewport: { width, height: 960 }, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ colorScheme: "dark",  locale: 'en-US', viewport: { width, height: 960 }, reducedMotion: 'reduce' });
     await context.route('https://**/*', (r) => r.abort());
     await context.addInitScript(() => localStorage.setItem('mochi.settings.v1', JSON.stringify({ rating: 'general', n: 1 })));
     for (const route of ['/', '/fuse.html', '/book.html', '/album.html', '/parse.html']) {
@@ -350,7 +350,7 @@ try {
     }
     await context.close();
   }
-  const context = await browser.newContext({ locale: 'zh-TW' });
+  const context = await browser.newContext({ colorScheme: "dark",  locale: 'zh-TW' });
   await context.route('https://**/*', (r) => r.abort());
   const page = await context.newPage(); await page.goto(origin + '/');
   assert.equal(await page.locator('html').getAttribute('lang'), 'zh-Hant');

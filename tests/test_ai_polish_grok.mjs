@@ -209,7 +209,7 @@ async function readText(locator) {
 }
 
 async function openSettings({ lang = "zh-Hant", viewport = { width: 1280, height: 800 }, motion = "no-preference", status } = {}) {
-  const context = await browser.newContext({ viewport, reducedMotion: motion, locale: lang === "en" ? "en-US" : "zh-TW" });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport, reducedMotion: motion, locale: lang === "en" ? "en-US" : "zh-TW" });
   await context.addInitScript(({ lang, status }) => {
     try { localStorage.setItem("mochi.language.v1", lang); } catch { /* 測試環境有 storage */ }
     window.__status = status;

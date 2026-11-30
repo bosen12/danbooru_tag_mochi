@@ -67,7 +67,7 @@ const ok = (name, cond, detail = "") => {
 };
 
 async function newPage() {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1440, height: 900 } });
   await context.route(/\/api\/(?:gen|interrupt)(?:\?|$)/, (r) => r.abort());
   await context.addInitScript(() => {
     localStorage.setItem("mochi.tour.declined.v1", "99");

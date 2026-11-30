@@ -60,7 +60,7 @@ try {
   }
   browser = await chromium.launch({ headless: true });
   const open = async (path, { lang = 'zh', settings = { rating: 'sensitive', n: 1 } } = {}) => {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 960 }, permissions: ['clipboard-read', 'clipboard-write'], locale: lang === 'en' ? 'en-US' : 'zh-TW' });
+    const ctx = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1440, height: 960 }, permissions: ['clipboard-read', 'clipboard-write'], locale: lang === 'en' ? 'en-US' : 'zh-TW' });
     await ctx.addInitScript(([s, lang]) => {
       localStorage.setItem('mochi.tour.seen.v1', 'true');
       localStorage.setItem('mochi.community.asked.v1', '1');

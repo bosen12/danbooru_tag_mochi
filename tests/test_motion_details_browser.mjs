@@ -46,7 +46,7 @@ async function check(name, fn) {
 }
 try {
   for (const lang of ['zh-Hant', 'en']) for (const reduced of [false, true]) for (const mobile of [false, true]) {
-    const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 960 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
+    const context = await browser.newContext({ colorScheme: "dark",  viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 960 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
     await context.addInitScript(lang => { localStorage.setItem('mochi.tour.seen.v1', 'true'); localStorage.setItem('mochi.language.v1', lang); }, lang);
     const page = await context.newPage(); page.on('pageerror', e => errors.push(e.message));
     const label = `${lang}/${reduced ? 'reduced' : 'normal'}-${mobile ? 'mobile' : 'desktop'}`;

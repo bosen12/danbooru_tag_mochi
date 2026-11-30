@@ -42,7 +42,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 let browser;
 const failures = [];
 async function scenario(name, options, run) {
-  const context = await browser.newContext(options);
+  const context = await browser.newContext({ colorScheme: "dark", ...options });
   const errors = [];
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const page = await context.newPage();

@@ -51,7 +51,7 @@ try {
   for (const locale of ['en-US', 'zh-TW']) for (const action of ['install', 'patch']) {
     snap = { started: true, active: true, restart: false, items: [{ id: 'lora', title: 'LoRA Manager', state: 'ask', action, text: texts[action], answers: ['yes', 'no', 'never'] }] };
     answers = [];
-    const context = await browser.newContext({ locale, viewport: { width: 390, height: 844 } });
+    const context = await browser.newContext({ colorScheme: "dark",  locale, viewport: { width: 390, height: 844 } });
     await context.route('https://**/*', r => r.abort());
     await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     const page = await context.newPage(), errors = [];
@@ -80,7 +80,7 @@ try {
     ...waitTitles.map((title, i) => ({ id: 'w' + i, title, state: 'wait', text: '等 ComfyUI 開起來' })),
   ] });
   const openPage = async (locale) => {
-    const context = await browser.newContext({ locale, viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext({ colorScheme: "dark",  locale, viewport: { width: 1440, height: 900 } });
     await context.route('https://**/*', r => r.abort());
     await context.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
     const page = await context.newPage(), errors = [];

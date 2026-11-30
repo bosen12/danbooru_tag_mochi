@@ -44,7 +44,7 @@ assert.ok(manifest.icons.some((i) => i.sizes === '512x512' && i.purpose === 'mas
 assert.deepEqual(manifest.shortcuts.map((s) => s.url), ['fuse.html', 'book.html', 'album.html', 'parse.html']);
 
 const profile = mkdtempSync(resolve(tmpdir(), 'mochi-pwa-'));
-const ctx = await chromium.launchPersistentContext(profile, { headless: true, viewport: { width: 1280, height: 900 } });
+const ctx = await chromium.launchPersistentContext(profile, { headless: true, colorScheme: "dark", viewport: { width: 1280, height: 900 } });
 try {
   await ctx.addInitScript(() => { localStorage.setItem('mochi.tour.seen.v1', 'true'); localStorage.setItem('mochi.community.asked.v1', '1'); });
   for (const path of ['', 'fuse.html', 'book.html', 'album.html', 'parse.html', 'about.html']) {

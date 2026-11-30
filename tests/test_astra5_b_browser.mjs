@@ -238,7 +238,7 @@ function work(id, rating, extra = {}) {
   };
 }
 
-const browserContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "no-preference", locale: "zh-TW" });
+const browserContext = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1280, height: 900 }, reducedMotion: "no-preference", locale: "zh-TW" });
 await browserContext.addInitScript(() => {
   const orig = Element.prototype.animate;
   window.__tileDeals = 0;

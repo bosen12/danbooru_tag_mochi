@@ -149,7 +149,7 @@ async function scenario(name, check, { reducedMotion = "reduce", isLocal = true 
   local = isLocal;
   chats.length = 0;
   try {
-    context = await browser.newContext({ viewport: { width: 1500, height: 900 }, reducedMotion, serviceWorkers: "block" });
+    context = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1500, height: 900 }, reducedMotion, serviceWorkers: "block" });
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url());
       return url.origin === origin && !blockedApi(url.pathname) ? route.continue() : route.abort();

@@ -132,7 +132,7 @@ const ok = (name, cond, detail = "") => {
 };
 
 async function newPage({ viewport = { width: 1440, height: 900 }, lang = "zh-Hant", open = true } = {}) {
-  const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
+  const context = await browser.newContext({ colorScheme: "dark",  viewport, reducedMotion: "reduce" });
   await context.route(/\/api\/(?:gen|interrupt)(?:\?|$)/, (r) => r.abort());
   await context.addInitScript(
     ({ lang, open }) => {

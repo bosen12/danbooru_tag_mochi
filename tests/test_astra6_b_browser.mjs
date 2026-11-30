@@ -293,7 +293,7 @@ function work(id, rating, extra = {}) {
   };
 }
 
-const browserContext = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "no-preference", locale: "zh-TW" });
+const browserContext = await browser.newContext({ colorScheme: "dark",  viewport: { width: 1280, height: 900 }, reducedMotion: "no-preference", locale: "zh-TW" });
 await browserContext.addInitScript(() => {
   window.__prompts = [];
   window.prompt = (msg) => {
