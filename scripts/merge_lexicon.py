@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -6562,6 +6563,103 @@ def apply_blocks(unique: list[dict]) -> None:
                 bl.append(g)
 
 
+# 顏色／花紋／材質 × 款式（2026-11-30 專案主：「西裝上衣和夾克顏色、各種帽子和帽子顏色」）。
+# 「黑夾克」講的是夾克的顏色，「西裝上衣」講的是夾克的款式：同一件東西的兩面，使用者一起釘不該互擠。
+# 寫成親戚（kin）：只管使用者釘的牌，那一格照舊只佔一件，隨機補牌不會因此多補一件。
+# 照舊互斥：兩個顏色（黑夾克＋白夾克）、不同種東西（黑夾克＋大衣、黑帽子＋髮飾）、沒穿／拿著的牌。
+ATTR_COLORS = [
+    "black", "white", "red", "blue", "green", "yellow", "purple", "pink", "brown", "grey", "orange", "aqua",
+    "beige", "gold", "silver", "light blue", "dark blue", "light brown", "dark green", "light purple",
+    "multicolored", "two-tone", "gradient", "rainbow", "transparent", "see-through",
+]
+ATTR_PATTERNS = [
+    "striped", "vertical-striped", "horizontal-striped", "plaid", "checkered", "polka dot", "print", "floral print",
+    "animal print", "leopard print", "camouflage", "argyle", "houndstooth", "pinstripe", "frilled", "lace-trimmed",
+    "fur-trimmed", "ribbon-trimmed", "torn", "latex", "leather", "denim", "pleated",
+]
+# 名詞是總稱的：哪些款式算它的一種（款式名或它附帶鏈上的牌符合就算）。
+ATTR_GENERIC = {
+    "headwear": re.compile(r"(^|\s)(hat|cap|beret|beanie|bonnet|helmet|headwear|hood|kepi|fedora|tricorne|bicorne|sombrero|turban|crown|tiara|veil|bandana|headscarf)$|hat$"),
+    "footwear": re.compile(r"(shoes|boots|boot|sandals|heels|slippers|sneakers|loafers|footwear|geta|zouri|mary janes|pumps|clogs)$"),
+    "legwear": re.compile(r"(thighhighs|socks|pantyhose|kneehighs|leggings|legwear|stockings|tights|leg warmers)$"),
+}
+# 名字黏在一起也算那個名詞的一種（sundress、miniskirt、overcoat、nightgown、t-shirt、top hat 以外的 tophat…）。
+# suit 不收：swimsuit、bunnysuit 不是西裝。
+ATTR_COMPOUND = {"dress", "skirt", "coat", "gown", "shirt", "hat"}
+# 不是在穿那件東西的牌（沒穿、拿著、脫下來的），名字結尾一樣也不算同一件。
+ATTR_NOT_WORN = re.compile(r"^(no |holding |unworn |carrying |adjusting |removing |taking off |hand on |hands on )")
+
+
+def _attr_of(tag: str):
+    for w in sorted(ATTR_COLORS + ATTR_PATTERNS, key=len, reverse=True):
+        if tag.startswith(w + " "):
+            return w in ATTR_COLORS, tag[len(w) + 1:]
+    return None
+
+
+def apply_attr_kin(unique: list[dict]) -> int:
+    """顏色／花紋牌和它那件東西的款式牌寫成親戚（見上面的說明）。回傳寫了幾對。"""
+    by = {t["tag"]: t for t in unique}
+    kin0 = {t["tag"]: set(t.get("kin") or []) for t in unique}
+    chains: dict[str, set[str]] = {}
+
+    def chain(tag: str) -> set[str]:
+        if tag not in chains:
+            out: set[str] = set()
+            todo = [tag]
+            while todo:
+                it = by.get(todo.pop()) or {}
+                for d in (it.get("implies") or []) + (it.get("bind") or []):
+                    if d not in out:
+                        out.add(d)
+                        todo.append(d)
+            chains[tag] = out
+        return chains[tag]
+
+    def kind_of(s: str, noun: str) -> bool:
+        if ATTR_NOT_WORN.match(s):
+            return False
+        if s == noun or noun in chain(s):
+            return True
+        if noun in kin0.get(s, ()) or s in kin0.get(noun, ()):
+            return True
+        g = ATTR_GENERIC.get(noun)
+        if g and (g.search(s) or any(g.search(x) for x in chain(s))):
+            return True
+        if s.endswith(" " + noun):
+            return True
+        return noun in ATTR_COMPOUND and s.endswith(noun) and len(s) > len(noun)
+
+    members: dict[str, list[str]] = {}
+    for t in unique:
+        for g in {t.get("mutex"), *(t.get("mutexExtra") or [])} - {None}:
+            members.setdefault(g, []).append(t["tag"])
+    pairs = 0
+    for a in unique:
+        at = _attr_of(a["tag"])
+        if not at or a.get("section") != "clothing":
+            continue
+        is_color, noun = at
+        sibs: set[str] = set()
+        for g in {a.get("mutex"), *(a.get("mutexExtra") or [])} - {None}:
+            sibs.update(members.get(g, ()))
+        for s in sorted(sibs):
+            if s == a["tag"] or s in chain(a["tag"]) or a["tag"] in chain(s):
+                continue  # 同一條附帶鏈本來就能一起釘
+            if s in (a.get("kin") or []) or a["tag"] in (by[s].get("kin") or []):
+                continue
+            st = _attr_of(s)
+            if st is None:
+                ok = kind_of(s, noun)
+            else:
+                # 顏色配花紋／材質（黑夾克＋條紋夾克）：名詞是同一種東西才算；兩個顏色、兩個花紋照舊互斥。
+                ok = st[0] != is_color and (st[1] == noun or kind_of(st[1], noun) or kind_of(noun, st[1]))
+            if ok:
+                a.setdefault("kin", []).append(s)
+                pairs += 1
+    return pairs
+
+
 def add_alt_names(unique: list[dict]) -> list[dict]:
     """同一個概念的另一個名字（scripts/alt_names.json）：照原卡複製一份、只換字，擺在原卡後面。
 
@@ -7303,6 +7401,8 @@ def main() -> None:
     unique = add_alt_names(unique)
     apply_implies_review(unique)
     apply_blocks(unique)
+    attr_pairs = apply_attr_kin(unique)
+    print(f"顏色／花紋 × 款式寫成親戚：{attr_pairs} 對", file=sys.stderr)
 
     by_sec: dict[str, int] = {}
     for t in unique:
