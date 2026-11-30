@@ -340,6 +340,8 @@ function serShot(s) {
     missing: s.missing,
     era: s.era,
     heat: s.heat,
+    // 成品實際的尺度（app.js makeShot）。舊存檔沒有這欄就不寫，讀回來照提示詞重算。
+    ...(s.shownHeat !== undefined ? { shownHeat: s.shownHeat } : {}),
     width: s.width,
     height: s.height,
     rating: s.rating,
@@ -385,7 +387,7 @@ function serShot(s) {
   };
 }
 
-const SHOT_FIELDS = ["promptId", "seed", "positive", "mine", "drawn", "missing", "era", "heat", "width", "height", "rating", "loras", "ckpt", "workflowId", "sampling", "pose", "image", "albumId", "weights", "swap", "baseImage", "hires", "face", "at"];
+const SHOT_FIELDS = ["promptId", "seed", "positive", "mine", "drawn", "missing", "era", "heat", "shownHeat", "width", "height", "rating", "loras", "ckpt", "workflowId", "sampling", "pose", "image", "albumId", "weights", "swap", "baseImage", "hires", "face", "at"];
 /**
  * 別的分頁改過的那一份（存檔的樣子）套回記憶體裡的成品：套完 serShot(s) 跟它一樣，
  * 下次存檔才不會被當成「這邊改過」又把舊的寫回去。

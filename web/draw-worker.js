@@ -4,7 +4,7 @@
  *
  * 訊息：{ warm: 詞庫網址 } 先載詞庫；索引建好回一次 { ready: true }。
  * { id, lexUrl, settings, pins, banned, seeds, trace } 抽 seeds 那幾張，
- * 回 { id, out: [{ positive, era, heat, sections, eraClash, trace? }] }，出錯回 { id, error }。
+ * 回 { id, out: [{ positive, era, heat, shownHeat, sections, eraClash, trace? }] }，出錯回 { id, error }。
  * 墨池的「只抽牌／抽並生圖」也在這裡抽：抽一張在慢手機上要 150～300ms，以前整段卡在主執行緒。
  */
 import { indexLexicon } from "./engine.js";
@@ -42,7 +42,7 @@ self.onmessage = async (e) => {
     const banned = new Set(m.banned || []);
     const out = (m.seeds || []).map((seed) => {
       const d = drawWithSeed(lex, m.settings, pins, banned, seed, m.trace ? { trace: true } : {});
-      const r = { positive: d.positive, era: d.era, heat: d.heat, sections: d.sections, eraClash: d.eraClash || [] };
+      const r = { positive: d.positive, era: d.era, heat: d.heat, shownHeat: d.shownHeat ?? null, sections: d.sections, eraClash: d.eraClash || [] };
       // 墨池的成品要知道每張牌是誰補進來的（trace.kept 的 source）。
       if (m.trace) r.trace = { kept: ((d.trace && d.trace.kept) || []).map((k) => ({ tag: k.tag, source: k.source })) };
       return r;

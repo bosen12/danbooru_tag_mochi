@@ -10,7 +10,6 @@
  */
 import { indexLexicon, drawOne, defaultSettings, mulberry32, applyPin } from "./engine.js";
 import { ratingBlocked, RATING_LABEL } from "./rules/rating.js";
-import { heatBlockedByRating } from "./scene-policy.js";
 import { buildLibrary, createAssets, cardNode, groupChips, CARD_SUIT_INFO, CARD_SUITS, ERA_ZH } from "./cards.js";
 import { el } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, holdWidth } from "./motion.js";
@@ -402,7 +401,8 @@ async function runDraw() {
   // 全年齡抽到的尺度只在內部用（決定哪些動作能出現），畫面上不寫，免得看起來像全年齡會出性愛。
   // 每一段各自一個 span：英文版逐段翻，不會被一條模板整句吃掉。
   const parts = [RATING_LABEL[drawState.rating]];
-  if (!heatBlockedByRating(d.heat, drawState.rating)) parts.push(`尺度：${HEAT_ZH[d.heat] || d.heat}`);
+  // 實際送出的姿勢牌決定的尺度（2026-11-30）；沒有尺度姿勢就不寫。
+  if (d.shownHeat) parts.push(`尺度：${HEAT_ZH[d.shownHeat] || d.shownHeat}`);
   parts.push(`時代：${ERA_ZH[d.era] || d.era}`, `人數：${d.people}`, "滑鼠停在字上看它從哪來。");
   $("draw-why").replaceChildren(...parts.flatMap((p, i) => (i ? [" · ", el("span", {}, p)] : [el("span", {}, p)])));
   // 動畫：照來源分批進場，左邊的步驟一格格亮。

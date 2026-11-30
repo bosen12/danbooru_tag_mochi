@@ -30,6 +30,7 @@ import {
   skeletonLit,
   stepSkeleton,
   supplementKindKeys,
+  shownHeatOfPrompt,
 } from "./engine.js";
 import { skeletonPicker } from "./skeleton-picker.js";
 import { compareThumb } from "./compare.js";
@@ -111,6 +112,9 @@ for (const type of ["pointerdown", "keydown"]) {
 const LAND_SFX_MS = DUR.long;
 
 const HEAT_ZH = { activity: "活動", tease: "誘惑", flash: "走光", sex: "性愛" };
+// 成品標的尺度：照實際送出的姿勢牌（2026-11-30 專案主）。新成品存了 shownHeat（null＝沒有尺度姿勢、不標）；
+// 舊成品沒有這個欄位，從它的提示詞重算（不再用抽之前定的方向 heat，那個可能跟畫面對不上）。
+const shotHeat = (shot) => (shot.shownHeat !== undefined ? shot.shownHeat : lex ? shownHeatOfPrompt(lex, shot.positive) : null);
 const SRC_ZH = { implies: "附帶", bind: "附帶", era_anchor: "時代", repair: "補位", must_draw: "必抽", preset: "組合", fixed: "固定", group: "群組", related: "補相關" };
 const SECTION_ORDER = ["subject", "feature", "clothing", "pose", "env", "style", "quality"];
 
@@ -4160,6 +4164,8 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
     missing,
     era: drawn.era,
     heat: drawn.heat,
+    // 成品實際的尺度（照送出的姿勢牌算，engine.js shownHeatOf）；null＝沒有任何尺度姿勢，不顯示。
+    shownHeat: drawn.shownHeat ?? null,
     width: snapshot?.width ?? settings.width,
     height: snapshot?.height ?? settings.height,
     rating: snapshot?.rating ?? settings.rating,
@@ -4311,7 +4317,7 @@ function shotNode(shot, deal, { printing = false } = {}) {
       { class: "shot-meta" },
       status,
       el("code", {}, seedUseButton(shot.seed)),
-      el("span", { class: "shot-era" }, [ERA_LABELS[shot.era] || "", heatBlockedByRating(shot.heat, shot.rating) ? "" : HEAT_ZH[shot.heat] || ""].filter(Boolean).join("・")),
+      el("span", { class: "shot-era" }, [ERA_LABELS[shot.era] || "", HEAT_ZH[shotHeat(shot)] || ""].filter(Boolean).join("・")),
       // 「牌・N」放在圖底下這一行（一直看得到）；其他動作在 shot-actions（電腦上疊在圖的下緣，滑過才浮出來）。
       toggle
     ),

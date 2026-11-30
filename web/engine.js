@@ -5093,6 +5093,36 @@ export function reconcile(lex, used, female, male, people, pinned = new Set(), l
  * opts.pins：tags 是疊印台上的釘選，不是抽完的結果。卡司還沒補齊（釘 1girl＋口交，抽的時候會補一個男生），
  * 所以 cast_need 只報補不起來的那種：要只有女生的牌（百合、磨鏡）配上釘住的男生人數牌。
  */
+/**
+ * 成品實際的尺度（2026-11-30 專案主：「用抽到什麼、真的送出什麼來決定尺度」）。
+ * 只看姿勢四組：姿勢牌的 group 是活動／誘惑／走光／性愛，加上性行為格（算性愛）、衣服動作格（算走光）。
+ * 衣著、特徵先不算。取最高級：性愛 > 走光 > 誘惑 > 活動；一張都沒有回 null（不顯示尺度）。
+ * 牌從哪來都算（選格補的、自己釘的、附帶、補相關牌）。
+ */
+export const SHOWN_HEAT_ORDER = ["activity", "tease", "flash", "sex"];
+export function shownHeatOfItem(item) {
+  if (!item || item.section !== "pose") return null;
+  if (item.mutex === "sex_act") return "sex";
+  if (item.mutex === "clothes_action") return "flash";
+  return SHOWN_HEAT_ORDER.includes(item.group) ? item.group : null;
+}
+export function shownHeatOf(lex, tags) {
+  let best = -1;
+  for (const t of tags || []) {
+    const h = shownHeatOfItem(lex.byTag.get(t));
+    if (h) best = Math.max(best, SHOWN_HEAT_ORDER.indexOf(h));
+  }
+  return best < 0 ? null : SHOWN_HEAT_ORDER[best];
+}
+/** 已經組好的提示詞字串（可能有份量括號 (tag:1.2)、跳脫的 \(、LoRA 觸發詞）算實際尺度。舊成品沒存 shownHeat 時用。 */
+export function shownHeatOfPrompt(lex, positive) {
+  const tags = String(positive || "")
+    .split(",")
+    .map((s) => s.trim().replace(/^\(+/, "").replace(/:[\d.]+\)+$/, "").replace(/\)+$/, "").replace(/\\([()])/g, "$1").trim())
+    .filter(Boolean);
+  return shownHeatOf(lex, tags);
+}
+
 export function contradictions(lex, tags, opts = {}) {
   const items = tags.map((t) => lex.byTag.get(t)).filter(Boolean);
   const found = [];
@@ -5255,6 +5285,7 @@ function cancelledDrawResult({ heat, era, female, male, people, seed }) {
       nsfw: [],
     },
     positive: "",
+    shownHeat: null,
     shadowViolations: [],
     conflicts: [],
     eraClash: [],
@@ -5336,6 +5367,7 @@ function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
     mustReport,
     sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
+    shownHeat: shownHeatOf(lex, positive),
     shadowViolations: [],
     conflicts: contradictions(lex, positive),
     heatClash: [],
@@ -9578,6 +9610,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     mustReport,
     sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
+    // 成品實際的尺度（照最後送出的姿勢牌算，見 shownHeatOf）；heat 是抽之前定的方向。
+    shownHeat: shownHeatOf(lex, positive),
     shadowViolations,
     conflicts: contradictions(lex, positive),
     // 2026-11-30 審查 #13：混合的最終模式是 mixed，這裡就照它算（外層還會再覆寫一次時代名）。

@@ -470,6 +470,7 @@ function trialOf(d, i, seed) {
     positive: d.positive || "",
     era: d.era,
     heat: d.heat,
+    shownHeat: d.shownHeat ?? null,
     mine: bed.pins.filter((t) => inPos.has(t)),
     missing: bed.pins.filter((t) => !inPos.has(t)),
     extra,

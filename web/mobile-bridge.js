@@ -425,6 +425,8 @@ function shotOf(drawn, seed, pool, weights, extras, trigger, settings) {
     era: drawn.era,
     eraLabel: t(ERA_LABELS[drawn.era] || drawn.era || ""),
     heat: drawn.heat,
+    // 成品實際的尺度（照送出的姿勢牌算）。
+    shownHeat: drawn.shownHeat ?? null,
     rating: settings.rating,
     width: settings.width,
     height: settings.height,
