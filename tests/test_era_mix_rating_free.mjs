@@ -80,3 +80,58 @@ test("rating free: general draws can include blocked cards, and the image keeps 
     assert.ok(draws(picked, [], 12).every((d) => tail(d, list)), `free on + ${rating}: the prompt tail follows the picked rating`);
   }
 });
+
+// 2026-11-30 審查 #10：必抽要在第一次 mustAllow 之前就是必抽，正常模式才留得下 no nose。
+test("2026-11-30 must-draw passes the normal-mode odd-motif gate", () => {
+  const face = lex.bySub.get("pose:face_part") || [];
+  const bans = new Set(face.map((it) => it.tag).filter((t) => t !== "no nose"));
+  assert.ok(face.some((it) => it.tag === "no nose") && bans.size === face.length - 1, `face_part ${face.length}, banned ${bans.size}`);
+  const base = {
+    rating: "general",
+    heats: ["activity"],
+    counts: { feature: 0, pose: 0, clothing: 0, env: 0 },
+    mustDraw: { "pose:face_part": 1 },
+  };
+  const row = (d) => d.mustReport.find((m) => m.key === "pose:face_part");
+  const normal = eng.drawOne(lex, eng.sanitizeSettings({ ...base, sceneMode: "normal" }, data), new Set(), bans, eng.mulberry32(1), 1);
+  const weird = eng.drawOne(lex, eng.sanitizeSettings({ ...base, sceneMode: "weird" }, data), new Set(), bans, eng.mulberry32(1), 1);
+  assert.equal(row(normal).got, 1);
+  assert.ok(tagsOf(normal).includes("no nose"), normal.positive);
+  assert.ok(![...bans].some((t) => tagsOf(normal).includes(t)), normal.positive);
+  assert.equal(row(weird).got, 1);
+  assert.ok(tagsOf(weird).includes("no nose"), weird.positive);
+});
+
+// 2026-11-30 審查 #13：時代混合的最終模式是 mixed，不該再用內層隨機時代回報衝突。
+test("2026-11-30 mixed era does not report eraClash for hanfu next to a skyscraper", () => {
+  let pins = new Set();
+  for (const t of ["hanfu", "skyscraper"]) pins = eng.applyPin(lex, pins, new Set(), t, { eraMix: true }).pinned;
+  const settings = eng.sanitizeSettings({
+    rating: "general",
+    heats: ["activity"],
+    eras: [...eng.ERAS],
+    eraMix: true,
+    counts: { feature: 0, pose: 0, clothing: 0, env: 0 },
+  }, data);
+  for (const seed of [1, 2, 3, 7]) {
+    const d = eng.drawOne(lex, settings, pins, new Set(), eng.mulberry32(seed), seed);
+    const tags = tagsOf(d);
+    assert.equal(d.era, "mixed", `seed ${seed}`);
+    assert.deepEqual(d.eraClash, [], `seed ${seed}: ${JSON.stringify(d.eraClash)}`);
+    assert.ok(tags.includes("hanfu") && tags.includes("skyscraper"), d.positive);
+  }
+});
+
+test("2026-11-30 a single era still reports a pin from another era", () => {
+  const settings = eng.sanitizeSettings({
+    rating: "general",
+    heats: ["activity"],
+    eras: ["modern"],
+    eraMix: false,
+    counts: { feature: 0, pose: 0, clothing: 0, env: 0 },
+  }, data);
+  const pins = eng.applyPin(lex, new Set(), new Set(), "hanfu").pinned;
+  const d = eng.drawOne(lex, settings, pins, new Set(), eng.mulberry32(1), 1);
+  assert.equal(d.era, "modern");
+  assert.ok(d.eraClash.includes("hanfu"), JSON.stringify(d.eraClash));
+});

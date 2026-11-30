@@ -99,8 +99,8 @@ function chainOf(lex, tag) {
   return out;
 }
 
-/** 拿掉一張。被它帶上來的牌一起拿掉（它們本來就是跟著它來的）。 */
-export function removeCard(bed, tag) {
+/** 拿掉一張。被它帶上來的牌在沒有其他來源時一起拿掉。 */
+export function removeCard(bed, tag, { lex } = {}) {
   if (!bed.pins.includes(tag)) return { bed, events: [] };
   const drop = new Set([tag]);
   let grew = true;
@@ -113,9 +113,17 @@ export function removeCard(bed, tag) {
       }
     }
   }
+  const carried = { ...bed.carried };
+  if (lex && drop.size > 1) {
+    // 和服、羽織共用日式服裝。只從原本就會留下的牌找新來源，避免一起要拿掉的牌互相保留（2026-11-30 GPT Astra 審查）。
+    for (const from of bed.pins.filter((t) => !drop.has(t))) {
+      for (const t of chainOf(lex, from)) {
+        if (t !== tag && drop.delete(t)) carried[t] = from;
+      }
+    }
+  }
   const pins = bed.pins.filter((t) => !drop.has(t));
-  const carried = {};
-  for (const [t, from] of Object.entries(bed.carried)) if (!drop.has(t) && !drop.has(from)) carried[t] = from;
+  for (const [t, from] of Object.entries(carried)) if (drop.has(t) || drop.has(from)) delete carried[t];
   return {
     bed: { pins, carried, ...keepWeights(bed.weights, new Set(pins)) },
     events: [{ kind: "remove", tag, tags: [...drop].filter((t) => bed.pins.includes(t)) }],

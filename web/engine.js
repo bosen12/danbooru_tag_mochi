@@ -79,6 +79,7 @@ import {
   sceneModeOf,
   scenePolicyOf,
   lockSceneOn,
+  heatsAllowedByRating,
 } from "./scene-policy.js";
 
 export {
@@ -3940,7 +3941,9 @@ function chooseCast(lex, settings, pinned, banned, rand, ctx, heat) {
   ctx = ctx || pinContext(lex, pinned);
   const povLock = pinned.has("pov") || pinned.has("pov crotch");
   const forced = [];
-  for (const t of ["1girl", "2girls", "3girls", "4girls", "5girls", "6+girls", "1boy", "2boys", "3boys", "4boys", "6+boys"]) {
+  // 2026-11-30 專案主：釘選人數要含 5boys，以及 1other…6+others。漏了就會另外擲一組人、再補上 solo。
+  // 概括標籤（multiple girls／boys／others）不在這張鎖名單：有精確人數時人數以精確的那張為準。
+  for (const t of ["1girl", "2girls", "3girls", "4girls", "5girls", "6+girls", "1boy", "2boys", "3boys", "4boys", "5boys", "6+boys", "1other", "2others", "3others", "4others", "6+others"]) {
     if (pinned.has(t) && !banned.has(t)) forced.push(t);
   }
   let parts;
@@ -4053,7 +4056,13 @@ function groupCastCtx(lex, settings, ctx, heat, seed) {
 }
 
 function chooseHeat(settings, pinned, lex, rand, ctx) {
-  const enabled = HEATS.filter((h) => settings.heats.includes(h));
+  // 2026-11-30 審查 #5：候選先拿掉分級擋掉的，跟面板同一份（有效尺度 × 分級牆）。
+  // 全年齡的預設「混合」仍由 effectiveHeats 換成活動，這裡不動，直接呼叫 drawOne 的舊結果維持不變。
+  // 其餘組合（自己點了活動＋性愛再切全年齡）不能再擲到走光、性愛。全被擋住時退回誘惑，
+  // 跟下面空清單的退路、以及主站切分級留不住時一樣；權重仍只用留下的那幾檔（0 當 1）。
+  let enabled = HEATS.filter((h) => (settings.heats || []).includes(h));
+  const generalMixed = ratingOf(settings) === "general" && heatPresetOf(enabled) === "mixed";
+  if (!generalMixed) enabled = heatsAllowedByRating(enabled, ratingOf(settings));
   ctx = ctx || pinContext(lex, pinned);
   const fromPins = intersectOrUnion(ctx.heatLists);
   let allowed = enabled.length ? enabled : ["tease"];
@@ -4971,7 +4980,7 @@ function takeFromPool(pool, count, rand, commit, prefer, allow, mPre) {
   return n;
 }
 
-export function reconcile(lex, used, female, male, people, pinned = new Set(), lockScene = true) {
+export function reconcile(lex, used, female, male, people, pinned = new Set(), lockScene = true, userBanned = null) {
   const order = { subject: 0, feature: 1, clothing: 2, pose: 3, env: 4 };
   const items = [...used].map(
     (t) => lex.byTag.get(t) || { tag: t, section: "env", layer: "normal" }
@@ -5062,7 +5071,9 @@ export function reconcile(lex, used, female, male, people, pinned = new Set(), l
   }
 
   if (people > 1) keep = keep.filter((i) => i.tag !== "solo" || pinned.has("solo"));
-  if (people === 1 && !keep.some((i) => i.tag === "solo")) {
+  // 2026-11-30 專案主：廢字簍裡的 solo 不能在收尾補回來。池子裡本來就有的不在這裡拿掉。
+  const soloBlocked = userBanned && userBanned.has && userBanned.has("solo") && !pinned.has("solo");
+  if (people === 1 && !keep.some((i) => i.tag === "solo") && !soloBlocked) {
     const solo = lex.byTag.get("solo");
     if (solo) keep.push(solo);
   }
@@ -5257,12 +5268,12 @@ function cancelledDrawResult({ heat, era, female, male, people, seed }) {
  *
  * 借用 drawOne 的場景那一整套（場地、時代、室內外、日夜、光源、天氣、特效、背景格…），
  * 人物那幾段（長相、衣服、姿勢）張數設 0、情境只開「活動」—— 走光、性愛的強制規則都不會啟動；
- * 抽完再把所有在說人的字拿掉（卡司、傢俱、人群、只限男女的場景字…），前面放 no humans。
- * 背景不是素色的話再帶 scenery（素色背景上沒有人，比較像靜物，不是風景）。
+ * 前面放 no humans，收尾只移除引擎補的人物牌。沒有素色背景時可自動帶 scenery。
  * 尾巴照舊跟滑桿走（「滑桿說了算」那條）。
  */
 function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
-  const keepPins = new Set([...pinned].filter((t) => t !== NO_HUMANS && t !== "scenery" && !isPersonTag(lex, t)));
+  const keepPins = new Set(pinned);
+  keepPins.delete(NO_HUMANS);
   const mustDraw = {};
   for (const [k, v] of Object.entries((settings && settings.mustDraw) || {})) {
     if (k.startsWith("env:") || k.startsWith("quality:")) mustDraw[k] = v;
@@ -5272,23 +5283,48 @@ function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
     lex.data
   );
   inner.mustDraw = mustDraw;
-  const d = drawOne(lex, inner, keepPins, userBanned, rand, seed, { ...(opts || {}), [NO_HUMANS_INNER]: true });
+  // 2026-11-30 專案主：抽牌前解析好的場景群組要沿用，sanitizeSettings 只收存檔設定。
+  if (settings.groupPools?.env) inner.groupPools = { env: settings.groupPools.env };
+  // 2026-11-30 專案主：先擋掉會被無人物收尾拿掉的補牌，免得消耗相關牌或場景名額。
+  const innerBans = new Set([...userBanned, NO_HUMANS, "scenery"]);
+  for (const { tag } of lex.bySection.env) {
+    if (isPersonTag(lex, tag)) innerBans.add(tag);
+  }
+  if (inner.relatedFill.tags) {
+    inner.relatedFill.tags = inner.relatedFill.tags.filter((t) => !isPersonTag(lex, t));
+  }
+  const d = drawOne(lex, inner, keepPins, innerBans, rand, seed, { ...(opts || {}), [NO_HUMANS_INNER]: true });
   if (d.cancelled) return d;
   const sec = d.sections || {};
-  const env = (sec.env || []).filter((t) => !isPersonTag(lex, t));
-  const camera = (sec.pose || []).filter((t) => SCENERY_CAMERA.has(t));
+  // 2026-11-30 專案主：池中牌一律保留，場景規則只管引擎補的牌。
+  const inPool = (t) => keepPins.has(t);
+  const sceneTag = (t) => inPool(t) || !isPersonTag(lex, t);
+  const env = (sec.env || []).filter((t) => t !== "scenery" && sceneTag(t));
+  const pose = (sec.pose || []).filter(sceneTag);
+  const feature = (sec.feature || []).filter(inPool);
+  const clothing = (sec.clothing || []).filter(inPool);
   const solid = env.some((t) => lex.byTag.get(t)?.mutex === "background");
-  const subject = solid ? [NO_HUMANS] : [NO_HUMANS, "scenery"];
+  const pinnedScenery = inPool("scenery") && (sec.env || []).includes("scenery");
+  const autoScenery = !pinnedScenery && !solid && !userBanned.has("scenery") &&
+    !NEVER_DRAW.has("scenery") && !ratingBlocked(lex.byTag.get("scenery"), ratingOf(inner));
+  const subject = [NO_HUMANS];
+  if (pinnedScenery || autoScenery) subject.push("scenery");
+  subject.push(...(sec.subject || []).filter(inPool));
   const nsfw = sec.nsfw || [];
   const style = sec.style || [];
   const quality = sec.quality || [];
-  const positive = [...new Set([...subject, ...camera, ...env, ...nsfw, ...style, ...quality])];
+  const positive = [...new Set([...subject, ...feature, ...clothing, ...pose, ...env, ...nsfw, ...style, ...quality])];
+  // 2026-11-30 專案主：必抽報表照成品計數，收尾拿掉或補上的牌都要反映在 got。
+  const mustReport = (d.mustReport || []).map((m) => {
+    const matches = mustMatcher(lex, m.key, m.section, m.group);
+    return { ...m, got: positive.filter((t) => matches(lex.byTag.get(t))).length };
+  });
   let trace = d.trace;
   if (trace) {
     const final = new Set(positive);
     const kept = (trace.kept || []).filter((e) => final.has(e.tag));
     kept.unshift({ tag: NO_HUMANS, status: "kept", source: "pin", stage: "pin" });
-    if (subject.includes("scenery")) kept.splice(1, 0, { tag: "scenery", status: "kept", source: "implies", stage: "pin", parent: NO_HUMANS });
+    if (autoScenery) kept.splice(1, 0, { tag: "scenery", status: "kept", source: "implies", stage: "pin", parent: NO_HUMANS });
     trace = { ...trace, kept };
   }
   return {
@@ -5297,8 +5333,8 @@ function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
     female: false,
     male: false,
     people: 0,
-    mustReport: (d.mustReport || []).filter((m) => m.section === "env" || m.section === "quality"),
-    sections: { quality, style, subject, feature: [], pose: camera, clothing: [], env, nsfw },
+    mustReport,
+    sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
     shadowViolations: [],
     conflicts: contradictions(lex, positive),
@@ -5322,7 +5358,12 @@ export function drawOne(lex, settings, pinned, userBanned, rand, seed, opts) {
   eraMixDraw = !!(settings && settings.eraMix);
   try {
     const out = drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts);
-    if (eraMixDraw && out && typeof out === "object") out.era = "mixed";
+    if (eraMixDraw && out && typeof out === "object") {
+      out.era = "mixed";
+      // 2026-11-30 審查 #13：時代混合的最終模式是 mixed。衝突照這個算，
+      // 不能沿用內層隨機挑的底層時代（漢服配摩天樓不該報時代衝突）。
+      out.eraClash = eraMismatches(lex, pinned, out.era);
+    }
     return out;
   } finally {
     eraMixDraw = prev;
@@ -5614,7 +5655,12 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         // 附帶讓路（跟 applyPin 同一條）：使用者釘了一張跟根牌是一家的同格牌，這張附帶就不帶。
         if (!pinned.has(d) && settings.pinMutex !== false && yieldsToPinnedKin(lex, origin, d, pinned)) continue;
         // 兩邊都行的場地：使用者已經釘了另一側，就不要把詞庫的室內／室外再補進來。
-        if (keepPlaceSide(tag, d, (other) => pinned.has(other) || used.has(other))) continue;
+        // 那一側自己也在池子裡就照寫（2026-11-30 Astra 審查：互斥關、咖啡廳＋室內＋室外，室內被這裡跳過、
+        // 又因為是咖啡廳帶的當不了根，池子上看得到卻沒寫出）。
+        if (!pinned.has(d) && keepPlaceSide(tag, d, (other) => pinned.has(other) || used.has(other))) continue;
+        // 分級擋掉的附帶不寫（2026-11-30 Astra 審查：全年齡釘黑項圈，被擋的項圈從附帶鏈寫回來）。
+        // 釘選本身在上面 sfw 那段已經濾過；這裡擋的是根牌合法、帶出來的那張不合法。
+        if (sfw && blockedByRating(lex.byTag.get(d))) continue;
         if (banned.has(d) && !pinned.has(d)) continue;
         if (!pinned.has(d) && era && !depAllowed(lex, d, era)) continue;
         const di = lex.byTag.get(d);
@@ -7737,12 +7783,14 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       }
       if (have >= want) continue;
       const indexed = (lex.bySub && lex.bySub.get(key)) || (lex.byGroup && lex.byGroup.get(key));
+      // 2026-11-30 審查 #10：mustAllow 的正常模式例外看來源是不是必抽。
+      // 先篩候選再改來源的話，必抽還被當成隨機，no nose 這類正常模式不自己補的字會被提前淘汰。
+      commitMeta.source = SOURCES.must_draw;
+      commitMeta.stage = STAGES.must_draw;
       const pool = mPool(indexed || lex.bySection[section].filter(inKey)).filter((item) =>
         mustAllow(item)
       );
       const before = new Set(used);
-      commitMeta.source = SOURCES.must_draw;
-      commitMeta.stage = STAGES.must_draw;
       takeFromPool(pool, want - have, rand, commit, null, mustAllow, mPre);
       commitMeta.source = SOURCES.random;
       commitMeta.stage = STAGES.fill;
@@ -9346,7 +9394,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   }
 
   const enteredUsed = tracer.enabled ? new Set(used) : used;
-  const kept = reconcile(lex, used, female, male, people, mustPins(), lockOn);
+  const kept = reconcile(lex, used, female, male, people, mustPins(), lockOn, userBanned);
 
   // NEEDS_CONTEXT 要在 reconcile **之後**再掃一次。
   //
@@ -9402,7 +9450,10 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   for (const t of cast) {
     if (kept.has(t) && !subject.includes(t)) subject.push(t);
   }
-  if (people === 1 && !subject.includes("solo") && (pinned.has("solo") || (!pinned.has("solo focus") && !subject.includes("solo focus")))) subject.push("solo");
+  // 2026-11-30 專案主：廢字簍裡的 solo／solo focus 不能在組提示詞時補回來。釘在池子裡的仍照寫。
+  const soloBlocked = userBanned && userBanned.has && userBanned.has("solo") && !pinned.has("solo");
+  const focusBlocked = userBanned && userBanned.has && userBanned.has("solo focus") && !pinned.has("solo focus");
+  if (people === 1 && !subject.includes("solo") && !soloBlocked && (pinned.has("solo") || (!pinned.has("solo focus") && !subject.includes("solo focus")))) subject.push("solo");
 
   for (const tag of kept) {
     const item = lex.byTag.get(tag);
@@ -9430,7 +9481,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   if (env.some((t) => CROWD_TAGS.has(t))) {
     const i = subject.indexOf("solo");
     if (i >= 0 && !pinned.has("solo")) subject.splice(i, 1);
-    if (people === 1 && !subject.includes("solo focus")) subject.push("solo focus");
+    if (people === 1 && !subject.includes("solo focus") && !focusBlocked) subject.push("solo focus");
   }
   // reconcile 在單人時會補回 solo。釘了單人焦點就是不要再寫 solo。
   if (subject.includes("solo focus") && !pinned.has("solo")) {
@@ -9529,7 +9580,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     positive: positive.join(", "),
     shadowViolations,
     conflicts: contradictions(lex, positive),
-    eraClash: eraMismatches(lex, pinned, era),
+    // 2026-11-30 審查 #13：混合的最終模式是 mixed，這裡就照它算（外層還會再覆寫一次時代名）。
+    eraClash: eraMismatches(lex, pinned, eraMixDraw ? "mixed" : era),
     heatClash: heatMismatches(lex, pinned, settings.heats),
     trace,
   };

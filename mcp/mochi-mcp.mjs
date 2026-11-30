@@ -227,7 +227,9 @@ function explainCard({ tag }) {
     return { found: false, tag: t, note: "詞庫沒有這張牌", near: Array.isArray(near) ? near : [] };
   }
   if (isMinor(t)) throw new Error("不能畫未成年角色");
-  const sib = E.mutexSiblings(lex, t).filter((x) => !isMinor(x));
+  // 解說的是共釘。沿用放牌對隔代附帶的例外，只試互斥，不讓時代或新附帶影響判斷（2026-11-30 GPT Astra 審查）。
+  const sib = E.mutexSiblings(lex, t).filter((x) => !isMinor(x) &&
+    !E.applyPin(lex, new Set([x]), new Set(), t, { eraMix: true, companions: false }).pinned.has(x));
   const implied = (it.implies || []).map(label);
   const impliedBy = items.filter((x) => (x.implies || []).includes(t)).slice(0, 12).map((x) => label(x.tag));
   return {
@@ -238,7 +240,7 @@ function explainCard({ tag }) {
     minRatingZh: E.RATING_LABEL[minRating(it)],
     eraZh: (it.era || []).map((e) => (e === "any" ? "不限" : E.ERA_LABELS[e] || e)),
     mutexGroup: it.mutex || null,
-    mutexWith: { count: sib.length, examples: sib.slice(0, 24).map(label), note: sib.length ? "同一格只能一張：釘了這張，這些就不會同時出現" : "沒有互斥對象" },
+    mutexWith: { count: sib.length, examples: sib.slice(0, 24).map(label), note: sib.length ? "這張後釘時會換下這些互斥牌" : "沒有互斥對象" },
     implies: implied,
     impliedBy,
     binds: (it.bind || []).map(label),
@@ -373,12 +375,13 @@ async function prepare(spec) {
   for (const t of notInLexicon) if (weights[t]) extraW[t] = weights[t];
   const girl = spec.girl ?? true;
   const boy = spec.boy ?? false;
-  const pins = [...new Set(pinsIn.filter((t) => lex.byTag.has(t)))];
+  // 牌組先放，手動牌接著放。保留重釘的順序，讓最後一次放牌也能換下互斥牌（2026-11-30 GPT Astra 審查）。
+  const pins = pinsIn.filter((t) => lex.byTag.has(t));
   // 沒說幾個人：預設一個人（女生優先）。引擎自己抽的話常抽成兩三個人。
   const defaulted = !people(pins) && spec.people !== false ? (girl ? "1girl" : boy ? "1boy" : null) : null;
   if (defaulted) pins.unshift(defaulted);
   // 沒給 eras：釘了江戶的和服卻照預設現代抽，會配上現代的襪子。有共同時代就改成那個；互相衝突就跟網頁一樣改成混合。
-  const eraPlan = planEras(spec, pins);
+  const eraPlan = planEras(spec, [...new Set(pins)]);
   if (eraPlan.note) notes.push(eraPlan.note);
   let settings = E.sanitizeSettings(
     {
@@ -428,7 +431,7 @@ async function prepare(spec) {
     }
   }
   for (const t of bansIn) ({ pinned, userBanned: banned } = E.applyBan(lex, pinned, banned, t));
-  return { pinsIn, bansIn, extras: [...new Set([...extraIn, ...notInLexicon])], notInLexicon, defaulted, settings, pinned, banned, displaced, weights: { ...weights, ...extraW }, notes, eraWarnings: eraPlan.warnings };
+  return { pinsIn: [...new Set(pinsIn)], bansIn, extras: [...new Set([...extraIn, ...notInLexicon])], notInLexicon, defaulted, settings, pinned, banned, displaced, weights: { ...weights, ...extraW }, notes, eraWarnings: eraPlan.warnings };
 }
 
 /** 時代不是 any 的那一份。any、沒標的不當成某個時代。 */

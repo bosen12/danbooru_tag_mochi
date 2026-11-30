@@ -1343,6 +1343,24 @@ test("第 5 項：補牌復原恢復原選格，且會尊重後來換過的選�
   assert.equal(current().counts.feature, 2);
 });
 
+if (front === "../web6/") test("助手調低隨機補牌張數，保留面板點亮的候選格", async () => {
+  const { ctx, change, current } = bridgeFixture();
+  const lit = ["pose:body", "pose:face", "pose:camera", "pose:gaze"];
+  const offGroups = [...current().offGroups, ...skeletonLit({}, "pose").filter((key) => !lit.includes(key))];
+  change({ counts: { ...current().counts, pose: 2 }, skelRandom: ["pose"], offGroups });
+  assert.deepEqual(skeletonLit(current(), "pose"), lit);
+  const panel = stepSkeleton(current(), "pose", 1);
+  const runner = createToolRunner(ctx);
+  const result = await runner.run({ name: "set_section_counts", args: { pose: 1 } }, { turn: turn(ctx.version()) });
+  assert.equal(result.ok, true, result.summary);
+  assert.deepEqual(skeletonLit(current(), "pose"), lit);
+  assert.deepEqual(current().offGroups, panel.offGroups);
+  assert.equal(current().counts.pose, 1);
+  assert.equal((await result.undo()).ok, true);
+  assert.equal(current().counts.pose, 2);
+  assert.deepEqual(skeletonLit(current(), "pose"), lit);
+});
+
 test("第 8 項：確認可取消、保留、套用、失效或失敗", async () => {
   for (const expected of ["cancel", "kept", "applied", "stale", "failed"]) {
     const ctx = world({ cards: beachCards, pool: [{ tag: "dress" }] });

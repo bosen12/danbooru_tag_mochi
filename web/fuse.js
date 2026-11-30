@@ -928,7 +928,7 @@ function explainBlockedHeat(h, btn, rating) {
 /** 拿下一張。viaDrag：拖回字盒的那張由 drag.js 飛回去，這裡只讓它帶上來的牌掀起來。 */
 function remove(tag, { viaDrag = false } = {}) {
   if (!bed.pins.includes(tag)) return;
-  const { bed: next, events } = removeCard(bed, tag);
+  const { bed: next, events } = removeCard(bed, tag, deps());
   // 偏好卡牌裡的牌：托盤先留好位置藏著，影子落地（flyHome 的 onLand）才亮；拖回去的立刻亮。
   for (const t of events[0]?.tags || [tag]) if (hand?.has(t)) hand.arriveAt(t, viaDrag && t === tag ? 0 : 1200);
   const snaps = (events[0]?.tags || [tag]).filter((t) => !(viaDrag && t === tag)).map((t) => plateNode(t)).filter(Boolean).map(snapshot);

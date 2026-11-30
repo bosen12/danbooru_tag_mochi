@@ -1,8 +1,11 @@
 /** Cast / gender / person-count rules. No UI copy. */
 import { REASONS } from "../trace.js";
 
+// 2026-11-30 專案主：5boys 跟 5girls 一樣是精確人數。1other…6+others 是看不出性別的人數，
+// 以前沒進表，釘了會被當成沒有人、再補一個男生和 solo。
 export const FEMALE_COUNT = new Set(["1girl", "2girls", "3girls", "4girls", "5girls", "6+girls", "multiple girls"]);
-export const MALE_COUNT = new Set(["1boy", "2boys", "3boys", "4boys", "6+boys", "multiple boys"]);
+export const MALE_COUNT = new Set(["1boy", "2boys", "3boys", "4boys", "5boys", "6+boys", "multiple boys"]);
+export const OTHER_COUNT = new Set(["1other", "2others", "3others", "4others", "6+others", "multiple others"]);
 export const COUNT_NUM = {
   "1girl": 1,
   "2girls": 2,
@@ -15,8 +18,15 @@ export const COUNT_NUM = {
   "2boys": 2,
   "3boys": 3,
   "4boys": 4,
+  "5boys": 5,
   "6+boys": 6,
   "multiple boys": 2,
+  "1other": 1,
+  "2others": 2,
+  "3others": 3,
+  "4others": 4,
+  "6+others": 6,
+  "multiple others": 2,
 };
 
 export function hasFemale(cast) {
@@ -25,22 +35,34 @@ export function hasFemale(cast) {
 export function hasMale(cast) {
   return cast.some((t) => MALE_COUNT.has(t));
 }
-export function personCount(cast) {
-  let n = 0;
+
+// 2026-11-30 專案主：2girls 跟 multiple girls 是同一批人，加在一起會變成四個人、抽出四個角色。
+// 有精確人數就用精確人數；概括標籤只在沒有精確人數時當至少兩人。牌本身不在這裡拿掉。
+function headcount(cast, keys, summary) {
+  let exact = 0;
+  let sawExact = false;
+  let loose = 0;
   for (const t of cast) {
-    const add = COUNT_NUM[t];
-    if (add) n += add;
+    if (!keys.has(t)) continue;
+    const n = COUNT_NUM[t];
+    if (!n) continue;
+    if (t === summary) loose += n;
+    else {
+      exact += n;
+      sawExact = true;
+    }
   }
-  return n;
+  return sawExact ? exact : loose;
+}
+
+export function personCount(cast) {
+  return headcount(cast, FEMALE_COUNT, "multiple girls")
+    + headcount(cast, MALE_COUNT, "multiple boys")
+    + headcount(cast, OTHER_COUNT, "multiple others");
 }
 
 export function genderCount(cast, female) {
-  const keys = female ? FEMALE_COUNT : MALE_COUNT;
-  let n = 0;
-  for (const t of cast) {
-    if (keys.has(t)) n += COUNT_NUM[t] || 0;
-  }
-  return n;
+  return headcount(cast, female ? FEMALE_COUNT : MALE_COUNT, female ? "multiple girls" : "multiple boys");
 }
 
 export function gateOk(item, female, male) {

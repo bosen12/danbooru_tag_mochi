@@ -5,6 +5,7 @@
 import { drawOne, mulberry32 } from "./engine.js";
 import { heatPresetOf, weightsForHeats } from "./heats.js";
 import { ratingOf } from "./rules/rating.js";
+import { heatsAllowedByRating } from "./scene-policy.js";
 
 /**
  * 這一張實際用的尺度。全年齡、尺度還是預設的「混合」（誘惑＋走光＋性愛，沒自己點過）時，
@@ -13,10 +14,19 @@ import { ratingOf } from "./rules/rating.js";
  * 墨池、疊印台的抽牌和尺度按鈕都用這個，畫面上亮的就是實際抽的。
  */
 export function effectiveHeats(settings) {
+  if (!settings) return [];
   // 看「有效分級」（ratingOf：開了「不限制」就當色情）：不然分級留全年齡、開不限制時，尺度鈕亮著混合，
   // 抽的時候卻被換成活動 —— 畫面上亮的不是實際抽的。
-  if (settings && ratingOf(settings) === "general" && heatPresetOf(settings.heats) === "mixed") return ["activity"];
-  return settings ? settings.heats : [];
+  if (ratingOf(settings) === "general" && heatPresetOf(settings.heats) === "mixed") return ["activity"];
+  const heats = Array.isArray(settings.heats) ? settings.heats : null;
+  if (!heats) return settings.heats;
+  // 2026-11-30 審查 #5：自己點過的組合也要先拿掉分級擋掉的（活動＋性愛、再切全年齡）。
+  // 面板亮的就是這份（app.js 的 aria-pressed：在這份裡、而且沒被分級擋住）。
+  // 勾的全被擋住（全年齡只剩走光、性愛）退回誘惑，跟主站切分級留不住時的退路一樣，鈕上亮的就是這顆。
+  const kept = heatsAllowedByRating(heats, ratingOf(settings));
+  if (kept.length === heats.length) return heats;
+  if (kept.length) return kept;
+  return ["tease"];
 }
 
 /** settings 換成實際的尺度（權重跟著換）；沒變就原樣回傳。 */

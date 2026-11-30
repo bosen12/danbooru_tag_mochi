@@ -5948,16 +5948,22 @@ function indoorOutdoorClash(have) {
   // 2026-10-09 第二次：第三、四輪又多了擁抱和手勢，短少提前到 seed 90123。窗口維持 160。
   // 2026-10-26：姿勢一批把誘惑池加大。同一組種子 160 張短少是 0；放到 2000 張有 7 次，
   // 第一個在 i=252（seed 90352）。窗口放到 600。斷言仍是至少一次，回報仍要跟抽到的數量一致。
-  for (let i = 0; i < 600; i++) {
+  // 2026-11-30：Astra 審查那批（人數、必抽來源、尺度）改完，2000 張短少 3 次（改前 2 次），第一個挪到 i=619。
+  // 固定窗口每次改引擎都可能再撞到（160 → 600 → 1000 調了三次），改成「抽到第一次短少就停」，上限 5000：
+  // 要證明的是「短少這件事還在、短少時回報照實」，不是「前 N 張裡剛好有」。抽過的每一張都驗回報。
+  const MUST_SHORT_CAP = 5000;
+  let drawnForShort = 0;
+  for (let i = 0; i < MUST_SHORT_CAP && sawShort === 0; i++) {
     const d = draw((s) => {
       s.mustDraw = { "pose:tease": 3 };
     }, 90100 + i);
+    drawnForShort += 1;
     const got = groupCount(d, "pose", "tease");
     if (got < 3) sawShort += 1;
     if (d.mustReport[0].got === got) honestWhenShort += 1;
   }
-  eq("must report never lies", honestWhenShort, 600);
-  ok("sex acts really can crowd out a must pose", sawShort > 0, `sawShort=${sawShort}`);
+  eq("must report never lies", honestWhenShort, drawnForShort);
+  ok("sex acts really can crowd out a must pose", sawShort > 0, `${MUST_SHORT_CAP} 張都抽滿（sawShort=${sawShort}）`);
 
   // 互斥絕不破：髮色槽再怎麼必抽也只能有一個。
   let hairClash = 0;

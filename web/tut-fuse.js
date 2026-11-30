@@ -244,7 +244,7 @@ export function buildFuseScene(ctx) {
     return out;
   }
   function remove(tag, t, leave) {
-    const r = removeCard(bed, tag);
+    const r = removeCard(bed, tag, { lex: env.lex });
     bed = r.bed;
     for (const x of r.events[0]?.tags || [tag]) endSpan(x, t, x === tag ? leave || homeOf(x) : { mode: "lift" });
     pinsEv.push({ t: t + 0.05, pins: bed.pins.slice(), carried: { ...bed.carried } });

@@ -3752,7 +3752,8 @@ function assistantCtx() {
       const before = sections.map(countOf);
       let { counts, offGroups } = settings;
       for (const section of sections) {
-        ({ counts, offGroups } = stepSkeleton({ counts, offGroups }, section, map[section]));
+        // 跟面板一樣保留隨機候選，逐段沿用前一步的張數和選格（2026-11-30 GPT Astra 審查）。
+        ({ counts, offGroups } = stepSkeleton({ ...settings, counts, offGroups }, section, map[section]));
         if (restoreOffGroups[section]) {
           // 復原只換這一步改過的段，別段後來換過的格子要留著。
           offGroups = [...offGroups.filter((key) => !key.startsWith(`${section}:`)), ...restoreOffGroups[section]];

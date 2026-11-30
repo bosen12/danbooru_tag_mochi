@@ -128,10 +128,30 @@ const tool = async (name, args) => {
   return { error: !!r.isError, text, data, image: r.content.find((c) => c.type === "image") };
 };
 
+async function cardRegressions() {
+  const spec = { counts: { subject: 0, feature: 0, pose: 0, clothing: 0, env: 0 }, seed: 1 };
+  const repeat = await tool("draw_prompt", { ...spec, pins: ["1girl", "2girls", "1girl"] });
+  const repeatTags = repeat.data.results?.[0]?.positive.split(", ") || [];
+  ok("重複釘同一張：最後一次釘選仍能換回 1girl", !repeat.error && repeatTags.filter((tag) => tag === "1girl").length === 1 && !repeatTags.includes("2girls"), repeat.text);
+  const deck = await tool("draw_prompt", { ...spec, deck: "書房午後", pins: ["bedroom", "library"] });
+  const deckTags = deck.data.results?.[0]?.positive.split(", ") || [];
+  ok("先套牌組再釘牌：手動重釘牌組原有的 library 仍會換下 bedroom", !deck.error && deckTags.includes("library") && !deckTags.includes("bedroom"), deck.text);
+  const duplicates = await tool("check_cards", { tags: ["long hair", "長髮"] });
+  ok("檢查同一張牌的兩種寫法只回報一張", !duplicates.error && duplicates.data.allFit && duplicates.data.kept.length === 1, duplicates.text);
+
+  const explained = await tool("explain_card", { tag: "pom pom beanie" });
+  const hat = await tool("check_cards", { tags: ["pom pom beanie", "hat"] });
+  const siblings = explained.data.mutexWith?.examples || [];
+  const isHat = (label) => label === "hat" || label.endsWith("（hat）");
+  ok("同一附帶鏈的絨球毛帽和帽子可以共釘，解說不列為互斥", !explained.error && !hat.error && hat.data.allFit && hat.data.kept.length === 2 && !siblings.some(isHat), `${explained.text}\n${hat.text}`);
+  ok("互斥解說仍會列出真正互斥的帽子", siblings.length > 0, explained.text);
+}
+
 try {
   const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "0" } });
   ok("initialize：回協定版本、伺服器名稱、說明", init.result?.protocolVersion === "2025-06-18" && init.result.serverInfo.name === "mochi" && /未成年/.test(init.result.instructions));
   mcp.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
+  await cardRegressions();
   const list = (await rpc("tools/list")).result.tools;
   const names = list.map((t) => t.name);
   ok("十一個工具都在、每個都有說明和輸入格式", ["mochi_guide", "search_cards", "explain_card", "check_cards", "draw_prompt", "generate_image", "fix_image", "my_cards", "image_status", "list_models", "recent_images"].every((n) => names.includes(n)) && list.every((t) => t.description && t.inputSchema?.type === "object"), names.join(" "));
