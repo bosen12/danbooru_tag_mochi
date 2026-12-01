@@ -185,6 +185,8 @@ tests/               node tests/test_i18n.mjs
 ```bash
 python scripts/merge_lexicon.py
 python scripts/add_zh.py          # always right after merge: attaches the Chinese names
+python scripts/tag_dates.py       # Card Book "added" date for new cards; existing dates are kept
+<ComfyUI>/python_embeded/python.exe scripts/token_counts.py  # CLIP token count of every tag (web/token_counts.json; needs transformers)
 node scripts/card_art.mjs --write # card art prompts (scripts/card_jobs.json)
 python scripts/bake_card_art.py   # bake only the cards that are missing
 ```
@@ -366,6 +368,8 @@ LoRA 面板的「詳情」在 ComfyUI 的 LoRA Manager 直接打開那一個 LoR
 ```bash
 python scripts/merge_lexicon.py
 python scripts/add_zh.py          # merge 完一定要跑：補上中文名
+python scripts/tag_dates.py       # 卡冊的加入日：只補新牌的，已有的日期不動
+<ComfyUI>/python_embeded/python.exe scripts/token_counts.py  # 每個字的 CLIP token 數（web/token_counts.json；要 transformers）
 node scripts/card_art.mjs --write # 卡面提示詞（scripts/card_jobs.json）
 python scripts/bake_card_art.py   # 只烘缺的卡面
 ```
