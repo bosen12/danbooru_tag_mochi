@@ -16,7 +16,7 @@
 import { el, openSheet, toast, friendlyError } from "./ui.js";
 import { reducedMotion, DUR, CURVE, css, swapIn, enter } from "./motion.js";
 import { cachedGroups, loadGroups, onGroupsChange, pickOf, saveGroup } from "./card-groups.js";
-import { groupSlotKey } from "./engine.js";
+import { groupSlotKey, heatGroupCellsOf } from "./engine.js";
 import { english } from "./i18n.js";
 import { heatSubsBox, heatSubsTuned } from "./heat-subs.js";
 
@@ -153,8 +153,16 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
       );
       swapIn(sum, `${range}|${want}|${tags.length}|${mode}`);
     };
+    // 尺度格的小分類照勾的姿勢群組分「群組」「詞庫」（整組一起、混著抽都一樣：勾的每一組都算，哪一組都可能被抽到）。
+    const cardLex = { byTag: { get: (t) => cardOf(t)?.item } };
+    const poseGroup = () => {
+      const { groups } = pickedOf("pose");
+      // 兩組都放的牌只算一次（抽的時候也是合在一起去重）。
+      const tags = [...new Set((groups || []).flatMap((g) => g.tags))];
+      return { any: !!groups?.length, cells: tags.length ? heatGroupCellsOf(cardLex, tags, settings()) : null };
+    };
     const subsBox = section === "pose" && heatSubs
-      ? heatSubsBox({ settings, setSettings: (patch) => { setSettings(patch); paint("pose"); }, options: heatSubs })
+      ? heatSubsBox({ settings, setSettings: (patch) => { setSettings(patch); paint("pose"); }, options: heatSubs, group: poseGroup })
       : null;
     const sheetBody = el("div", { class: "gp-sheet", dataset: { suit: SECTION_SUIT[section] } }, lead, sum, list, seg.box, subsBox?.box || null, saveBox);
 
@@ -169,6 +177,7 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
       seg.sync();
       renderSave();
       paintSum();
+      subsBox?.sync();
     };
 
     function row(g, on, i, fresh) {
@@ -205,6 +214,8 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
         setPick(section, next, mode);
         seg.sync();
         paintSum();
+        // 勾的群組換了：尺度格哪幾格歸群組、哪幾類是群組的跟著換。
+        subsBox?.sync();
       });
       if (!reducedMotion()) enter(r, { delay: fresh ? 0 : Math.min(i, 8) * 35 });
       return r;

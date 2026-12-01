@@ -24,6 +24,10 @@ const copy = String.raw`
 改回整組|Use whole group
 分級擋掉|Blocked by rating
 這格沒亮|Level off
+群組有牌的格子：標「群組」的小分類從群組抽，預設只勾這些；也可以多勾詞庫的小分類一起抽。其他格子照常從詞庫抽。|Levels your groups have cards for: sub-categories marked Groups are drawn from your groups and are the only ones ticked by default; you can tick lexicon sub-categories too. Other levels draw from the lexicon as usual.
+照群組|From groups
+改回照群組|Back to groups
+群組沒放這格：照常從詞庫抽|No group cards here: drawn from the lexicon as usual
 日常|Everyday
 娛樂表演|Entertainment
 運動|Sports
@@ -2401,6 +2405,65 @@ Danbooru 說明|Danbooru wiki
 相關度：一格（{0}）|Relatedness: one dot ({0})
 相關度：兩格（{0}）|Relatedness: two dots ({0})
 相關度：三格（{0}）|Relatedness: three dots ({0})
+卡片群組（含每段勾的群組）|Card groups (and the groups ticked in each section)
+出圖日誌|Image history
+卡冊的使用次數|Card Book usage counts
+自訂工作流程|Custom workflows
+伺服器設定（ComfyUI 位址、負面提示詞、卡面提示詞）|Server settings (ComfyUI address, negative prompts, card art prompts)
+config.json（埠、路徑等）|config.json (port, paths and so on)
+舊版沒有|Not in the old install
+新版都有了，不用補|This install already has them all
+兩邊都有的設定用舊版的；要重開墨池才會套用|Settings in both take the old value; restart Mochi to apply
+兩邊都有的設定用舊版的|Settings in both take the old value
+卡面正在下載或烘焙，等它做完再搬卡面|Card art is downloading or baking; move card art after it finishes
+從舊版搬資料|Move data from an old install
+偵測|Detect
+偵測中…|Detecting…
+舊版墨池的資料夾|Old Mochi folder
+例如 D:\Mochi-v1.9|e.g. D:\Mochi-v1.9
+裝了新版之後，把舊版的卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊搬過來。貼上舊版墨池的資料夾（有 start.bat、server.py 的那一層），先看看有哪些可以搬。|After installing a new version, move card art, favorite characters, favorite cards, groups, decks, custom cards and the gallery over from the old one. Paste the old Mochi folder (the one with start.bat and server.py) to see what can be moved.
+舊版的資料夾|Old install folder
+要搬哪些|What to move
+舊版：|Old install:
+金鑰|Keys
+要重開|Needs restart
+要搬的項目|Items to move
+墨池的規則（每段抽幾個、尺度格）、成品牆、廢字簍存在瀏覽器裡，不是檔案，這裡搬不了。新版用同一個埠（同一個網址）開，就會自動沿用。|Ink Pool rules (counts per section, content-level cells), the Results wall and the discard tray live in the browser, not in files, so they can't be moved here. Open the new install on the same port (same address) and they carry over automatically.
+換一個資料夾|Choose another folder
+確定要搬嗎？|Move these now?
+要搬：|Moving:
+合併，不是整份蓋掉：兩邊都有的同一個（同一個群組、牌組、作品…）會換成舊版的；新版自己有的留著。|Merged, not replaced: anything in both (the same group, deck, work…) takes the old version; things only in this install stay.
+會動到的檔先備份到旁邊的 import-backup-日期時間 資料夾，搬壞了可以拿回來。|Files that change are first backed up to an import-backup-date-time folder next to them, so you can restore them.
+卡面只補新版沒有的，新版已有的不會被蓋掉。|Card art only fills in what this install lacks; existing card art is never replaced.
+搬的時候先不要在別的分頁改偏好、群組、牌組。|While moving, don't change favorites, groups or decks in other tabs.
+勾了金鑰：舊版的 Discord、Telegram、AI 助手金鑰會換掉新版的。|Keys are ticked: the old Discord, Telegram and AI assistant keys will replace this install's.
+回上一步|Back
+確定，開始搬|Yes, start moving
+搬資料中|Moving data
+搬資料的進度|Moving progress
+準備中…|Preparing…
+正在搬：|Moving:
+搬到一半出錯了|Something went wrong partway
+搬好了（有幾項沒搬）|Done (some items were not moved)
+搬好了|Done
+略過：|Skipped:
+失敗：|Failed:
+原本的檔備份在：|The original files were backed up to:
+重新整理網頁就會看到搬過來的東西。開著的別的墨池分頁也要重新整理。|Reload the page to see what was moved. Reload any other open Mochi tabs too.
+重新整理網頁|Reload page
+換了新版：把舊版的卡面、偏好、群組、牌組、自製牌、作品冊搬過來。|New version? Move card art, favorites, groups, decks, custom cards and the gallery over from the old install.
+選擇舊版資料夾…|Choose old folder…
+請貼上舊版墨池的資料夾路徑。|Paste the path of the old Mochi folder.
+這是現在開著的這一份墨池，請貼上舊版的資料夾。|That's the Mochi you're running now. Paste the old install's folder.
+這個資料夾看起來不是墨池（裡面沒有 server.py）。請貼上舊版墨池的安裝資料夾。|This folder doesn't look like Mochi (no server.py). Paste the old Mochi install folder.
+請至少勾一項要搬的。|Tick at least one item to move.
+勾的項目舊版裡都沒有。|None of the ticked items are in the old install.
+已經在搬了，等它做完。|Already moving; wait for it to finish.
+金鑰（Discord、Telegram）與 AI 助手連線設定|Keys (Discord, Telegram) and AI assistant connection
+兩邊都有的用舊版的；要重開墨池才會套用。AI 助手的金鑰不存在檔案裡，搬完要到 AI 助手設定重新貼上|Anything in both takes the old value; restart Mochi to apply. The AI assistant's key isn't stored in a file, so paste it again in AI assistant settings afterwards
+搬了 config.json 或金鑰：要重開墨池才會套用。關掉墨池的黑色視窗，再雙擊 start.bat。|config.json or keys were moved: restart Mochi to apply them. Close Mochi's black window, then double-click start.bat.
+再搬一次|Move again
+從舊版搬資料只能在墨池這台電腦上操作。|Moving data from an old install only works on the computer running Mochi.
 `;
 
 export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n").map((line) => {
@@ -3281,6 +3344,17 @@ AI 助手用：{0}|AI assistant uses {0!}
 伺服器上的牌組存檔（{0}）樣子不對，也沒有能用的備份。那份改名成 {1} 留著；之後存的會從空的開始。|The deck save on the server ({0!}) has the wrong shape and there is no usable backup. The bad copy was kept as {1!}. Later saves start empty.
 伺服器換不回牌的使用次數的備份（{0}）：{1}|The server couldn't restore the card-usage backup ({0!}): {1!}
 伺服器換不回牌組的備份（{0}）：{1}|The server couldn't restore the deck backup ({0!}): {1!}
+讀不到：{0!}|Can't read: {0!}
+補 {0} 張新版沒有的卡面（{1} MB），已有的不動|Adds {0} card images this install lacks ({1} MB); existing ones stay
+{0} 張，新的 {1} 張|{0} cards, {1} new
+{0} 個：新的 {1} 個、兩邊都有的 {2} 個用舊版的|{0}: {1} new, {2} in both take the old version
+{0} 個，都是新的|{0}, all new
+{0} 個檔：新的 {1} 個、同名的 {2} 個用舊版的|{0} files: {1} new, {2} with the same name take the old version
+{0} 個檔，都是新的|{0} files, all new
+{0} 筆，新的 {1} 筆|{0} entries, {1} new
+{0} 張牌的次數，兩邊都有的取大的|Counts for {0} cards; the larger count wins
+找不到這個資料夾：{0!}|Folder not found: {0!}
+新版的 {0!} 壞了、也沒有能用的備份，這一項不搬：{1!}|This install's {0!} is damaged and has no usable backup, so this item was skipped: {1!}
 `;
 export const templates = parameterized.trim().split("\n").map((line) => {
   const split = line.indexOf("|");

@@ -9600,3 +9600,79 @@ a.btn {
     display: block;
   }
 }
+
+/* 從舊版搬資料（data-import.js）：設定裡一區、一個五步的視窗 */
+.di-section { margin-top: var(--space-sm); padding-top: var(--space-sm); border-top: 1px solid var(--color-rule-2); border-bottom: 0; }
+.di { display: grid; gap: var(--space-sm); }
+.di-lead, .di-note, .di-from { margin: 0; color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.6; }
+.di-note { color: var(--color-muted); font-size: var(--text-xs); }
+.di-note code, .di-from code { display: block; margin-top: 2px; font-size: var(--text-xs); word-break: break-all; color: var(--color-ink); }
+.di-label { display: grid; gap: 6px; font-size: var(--text-sm); color: var(--color-ink-2); }
+.di-path { width: 100%; font-family: var(--font-mono); }
+.di-error { margin: 0; color: var(--color-warn); font-size: var(--text-sm); }
+.di-list { display: grid; gap: 4px; }
+.di-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 8px 10px;
+  border: 1px solid var(--color-rule);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+}
+.di-row[data-on="true"] { border-color: color-mix(in oklch, var(--color-accent) 45%, var(--color-rule)); background: color-mix(in oklch, var(--color-accent) 7%, transparent); }
+.di-row[data-off="true"] { opacity: 0.5; cursor: default; }
+.di-check { margin-top: 3px; }
+.di-row-main { display: grid; gap: 2px; min-width: 0; }
+.di-row-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; color: var(--color-ink); font-size: var(--text-sm); }
+.di-row-sum { color: var(--color-muted); font-size: var(--text-xs); line-height: 1.5; }
+.di-tag { padding: 0 6px; border-radius: 4px; background: var(--color-paper-3); color: var(--color-ink-2); font-size: var(--text-2xs); font-weight: 600; }
+.di-tag-warn { background: color-mix(in oklch, var(--color-warn) 18%, transparent); color: var(--color-ink); }
+.di-warn { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.6; }
+.di-warn-strong { color: var(--color-ink); font-weight: 600; }
+.di-restart { margin: 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in oklch, var(--color-accent) 16%, transparent); color: var(--color-ink); font-size: var(--text-sm); }
+/* 進度條：底一條、填色從左長過去（scaleX，不動版面），搬的時候上面一道光掃過 */
+.di-bar-row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.di-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-ink) 12%, transparent);
+  box-shadow: inset 0 1px 2px color-mix(in oklch, var(--color-ink) 18%, transparent);
+  overflow: hidden;
+}
+.di-bar-fill {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(0);
+  transform-origin: left center;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 70%, var(--color-ink)), var(--color-accent));
+  transition: transform var(--dur-medium) var(--ease-out);
+}
+.di-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, white 45%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: di-sheen var(--dur-breath) var(--ease-in-out) infinite;
+}
+@keyframes di-sheen { to { transform: translateX(100%); } }
+.di-pct { min-width: 3.5em; text-align: right; font-family: var(--font-mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.di-now { color: var(--color-ink-2); font-size: var(--text-sm); min-height: 1.6em; }
+.di-steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.di-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--text-sm); color: var(--color-ink-2); }
+.di-step-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-rule); transition: background-color var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out); }
+.di-step[data-state="run"] .di-step-dot { background: var(--color-accent); transform: scale(1.4); }
+.di-step[data-state="done"] .di-step-dot { background: var(--color-good); }
+.di-step[data-state="skip"] .di-step-dot { background: var(--color-muted); }
+.di-step[data-state="error"] .di-step-dot { background: var(--color-warn); }
+.di-step[data-state="done"] { color: var(--color-ink); }
+.di-step-why { flex-basis: 100%; padding-left: 16px; color: var(--color-muted); font-size: var(--text-xs); }
+@media (prefers-reduced-motion: reduce) {
+  .di-bar-fill, .di-row, .di-step-dot { transition: none; }
+  .di-bar::after { animation: none; display: none; }
+}

@@ -32,6 +32,7 @@ checks = [
     ("test_discord_routes.py", "test_discord_routes.py"),
     ("test_negative_prompts.py", "test_negative_prompts.py"),
     ("test_card_groups.py", "test_card_groups.py"),
+    ("test_data_import.py", "test_data_import.py"),
     ("test_card_groups_engine.mjs", "test_card_groups_engine.mjs"),
     ("test_wall_trim.mjs", "test_wall_trim.mjs"),
     ("test_card_groups_client.mjs", "test_card_groups_client.mjs"),

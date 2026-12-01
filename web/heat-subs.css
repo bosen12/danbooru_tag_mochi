@@ -339,3 +339,16 @@
 @media (prefers-reduced-motion: reduce) {
   .hs .gp-seg-thumb, .hs .gp-seg-btn { transition: none; }
 }
+/* 勾了姿勢群組、這一格歸群組管：群組有的小分類前面一個「群組」小章；詞庫的類沒勾時虛線，看得出是另外可以加的 */
+.hs-src {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: color-mix(in oklch, var(--gp-suit) 32%, transparent);
+  color: var(--color-ink);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 1.55;
+}
+.hs-src[hidden],
+.hs-chip[hidden] { display: none; }
+.hs-row[data-group="true"] .hs-chip[data-src="lexicon"][aria-pressed="false"] { border-style: dashed; }

@@ -79,6 +79,7 @@ import card_decks
 import card_groups
 import card_art_custom
 import custom_cards
+import data_import
 import discord_routes
 import file_lock
 import gen_log
@@ -7491,6 +7492,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/setup":
             self._json(200, {"ok": True, **setup_tasks.snapshot()}, cache_control="no-store")
             return
+        if path == "/api/import/status":
+            if not assistant.is_local(self.client_address[0]):
+                self._json(403, {"ok": False, "error": "從舊版搬資料只能在墨池這台電腦上操作。", "code": "local_only"})
+                return
+            self._json(200, {"ok": True, **data_import.status()}, cache_control="no-store")
+            return
         if path == "/api/paths":
             self._json(200, paths_status(self.client_address[0]), cache_control="no-store")
             return
@@ -7572,6 +7579,23 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/comfy":
             self._apply_comfy_config(payload)
+            return
+        # 從舊版搬資料：先看有什麼（scan），勾好再搬（start，背景跑，進度看 /api/import/status）。
+        if path in ("/api/import/scan", "/api/import/start"):
+            # 會讀寫這台電腦上的資料夾：只收這台電腦的請求（跟 AI 助手設定同一條，看 TCP 對端，不看標頭）。
+            if not assistant.is_local(self.client_address[0]):
+                self._json(403, {"ok": False, "error": "從舊版搬資料只能在墨池這台電腦上操作。", "code": "local_only"})
+                return
+            try:
+                if path == "/api/import/scan":
+                    self._json(200, {"ok": True, **data_import.scan(payload.get("path"))})
+                else:
+                    data_import.start(payload.get("path"), payload.get("items"))
+                    self._json(200, {"ok": True})
+            except data_import.ImportError_ as exc:
+                self._json(400, {"ok": False, "error": str(exc), "code": "invalid"})
+            except RuntimeError:
+                self._json(409, {"ok": False, "error": "已經在搬了，等它做完。", "code": "busy"})
             return
         if path == "/api/usage":
             try:
@@ -8097,6 +8121,36 @@ def boot_comfy_report() -> None:
             print(f"hires    清掉 {len(removed)} 張舊的上傳原圖，input/danbooru_hires 留下最近 {HIRES_INPUT_KEEP} 張", flush=True)
     except Exception as exc:  # noqa: BLE001 —— 開機訊息印不出來不影響伺服器
         print(f"comfy    開機檢查沒做完：{exc}", flush=True)
+
+
+# 從舊版搬資料（data_import.py）：每一項寫到這邊哪個檔，照各模組自己的路徑（測試、沙盒用環境變數導開的也跟著走）。
+# 卡面資料夾可以用 CARD_ART_DIR 導開（測試不能碰真的 web/cards）。
+def _import_busy() -> str:
+    """卡面正在下載、烘焙時不搬卡面（兩邊同時寫 manifest.json 會互蓋）。"""
+    try:
+        for it in setup_tasks.snapshot()["items"]:
+            if it["id"] in ("cards", "bake", "bake_adult", "bake_chars") and it["state"] == "run":
+                return "卡面正在下載或烘焙，等它做完再搬卡面"
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+data_import.configure({
+    "cards": [Path(os.environ.get("CARD_ART_DIR") or ROOT / "web" / "cards")],
+    "fav_chars": [card_decks.FAV_CHARS_PATH],
+    "fav_hand": [card_decks.FAV_HAND_PATH],
+    "groups": [card_groups.GROUPS_PATH, card_groups.PICKS_PATH],
+    "decks": [card_decks.DECKS_PATH],
+    "custom": [custom_cards.CARDS_PATH, custom_cards.FILES_DIR],
+    "album": [recipes.DATA_DIR],
+    "log": [gen_log.LOG_PATH],
+    "usage": [card_usage.USAGE_PATH],
+    "workflows": [workflows.DATA_DIR],
+    "server": [recipes.SETTINGS_PATH, card_art_custom.PATH],
+    "config": [CONFIG_PATH],
+    "secrets": [DC_SECRETS, TG_SECRETS, assistant._config_path()],
+}, busy=_import_busy)
 
 
 def main() -> None:

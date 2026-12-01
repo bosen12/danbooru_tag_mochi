@@ -134,6 +134,8 @@ export function resolveGroupPools(settings, groups, seed, options = null) {
   const groupPools = {};
   const groupNames = {};
   const groupIds = {};
+  // 所有勾的群組的牌（不管這張挑到哪一組）：尺度格的群組格照這份算，跟面板同一份（engine.js heatGroupCellsOf）。
+  const groupPoolsAll = {};
   for (const section of GROUP_SECTIONS) {
     const pick = pickOf(settings, section);
     const ids = only != null ? only[section] || [] : pick.ids;
@@ -150,16 +152,17 @@ export function resolveGroupPools(settings, groups, seed, options = null) {
       use = [chosen[Math.floor(rand() * chosen.length)]];
     }
     groupPools[section] = [...new Set(use.flatMap((g) => g.tags))];
+    groupPoolsAll[section] = [...new Set(chosen.flatMap((g) => g.tags))];
     groupNames[section] = use.map((g) => g.name);
     groupIds[section] = use.map((g) => g.id);
   }
-  return { groupPools, groupNames, groupIds };
+  return { groupPools, groupNames, groupIds, groupPoolsAll };
 }
 
 /** 給引擎的 settings：多了這一張的 groupPools／groupNames／groupIds。沒勾群組就原封不動回傳同一個物件。 */
 export function withGroupPools(settings, groups, seed, options = null) {
   if (!settings?.groups && options?.only == null) return settings;
-  const { groupPools, groupNames, groupIds } = resolveGroupPools(settings, groups, seed, options);
+  const { groupPools, groupNames, groupIds, groupPoolsAll } = resolveGroupPools(settings, groups, seed, options);
   if (!Object.keys(groupPools).length && options?.only == null) return settings;
-  return { ...settings, groupPools, groupNames, groupIds };
+  return { ...settings, groupPools, groupNames, groupIds, groupPoolsAll };
 }

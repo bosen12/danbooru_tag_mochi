@@ -9,6 +9,7 @@
  * 墨池、疊印台、卡冊、作品冊都掛（mountScreensaver）；介紹影片、教學不掛。
  */
 import { labSection } from "./lab.js";
+import { dataImportSection } from "./data-import.js";
 import { el, openSheet } from "./ui.js";
 import { english, t } from "./i18n.js";
 import { reducedMotion, DUR, CURVE, css } from "./motion.js";
@@ -360,7 +361,7 @@ const GEAR =
   '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>';
 
 /**
- * 「設定」（頂欄的齒輪，五個房間都有）：聲音、螢幕保護、實驗功能三區。
+ * 「設定」（頂欄的齒輪，五個房間都有）：聲音、螢幕保護、實驗功能、從舊版搬資料。
  * 以前頂欄一顆月亮（螢幕保護）、一顆喇叭（聲音）各佔一格；常用的工具才留在頂欄，偶爾調一次的收在這裡。
  * 聲音：每個房間原本那顆 #sound-btn 的開關程式照舊（藏起來不顯示），這裡的開關按的就是它，不另外管一份設定。
  */
@@ -420,7 +421,9 @@ function openSettings() {
       row("放哪些牌和圖", SCOPE, "scope", "跟頂端分級：頂端選到哪一級，那一級以下的牌和圖都會出現。"),
       row("要模糊的圖", BLUR, "blur", "生成的圖和牌的插畫都算；模糊的只看得到顏色，牌名照樣看得到。"),
       // 實驗功能的開關（lab.js）：只有掛了實驗功能的房間（墨池主頁）才有這一區
-      labSection()
+      labSection(),
+      // 從舊版搬資料（data-import.js）：先關掉這個視窗再開搬資料的視窗，不疊兩層。
+      dataImportSection(() => sheet.close())
     ),
     {
       foot: [

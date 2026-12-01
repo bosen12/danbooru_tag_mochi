@@ -12,8 +12,13 @@
  * 勾了、但在現在的設定下（分級、人物、時代）一張都抽不到的小分類會標出來；整列都抽不到時列頭說一聲。
  * 「自動」的說明照現在姿勢補幾個寫結果（選格 1 張、自由補不限、0 不抽）。
  *
- * 用法：heatSubsBox({ settings, setSettings, options }) → { box, sync }
+ * 勾了姿勢群組（2026-12-01 專案主：聯集，預設只勾群組的類）：群組有牌的格子，膠囊標「群組」的是群組有的小分類，
+ * 數字寫群組裡幾張；其他的是詞庫的小分類。預設只勾群組的類，可以取消、也可以多勾詞庫的類一起抽（最後一個不能取消）。
+ * 存在 settings.poseHeatGroupSubs（只記差異，engine.js heatGroupCellsOf）。群組沒放牌的格子照舊，列頭寫「群組沒放這格」。
+ *
+ * 用法：heatSubsBox({ settings, setSettings, options, group }) → { box, sync }
  *   options()：heatSubOptionsOf(data) —— { list, counts, items }（墨池、疊印台共用）
+ *   group()：{ any: 勾了姿勢群組沒, cells: heatGroupCellsOf(...) | null }（疊印台沒有群組，不給）
  * heatSubsTuned(settings)：小分類或張數跟預設不一樣（群組膠囊上的小記號）。
  */
 import { el } from "./ui.js";
@@ -31,6 +36,8 @@ import {
   clearHeatCount,
   heatCountMulti,
   skeletonCap,
+  toggleHeatGroupSub,
+  clearHeatGroupSubs,
 } from "./engine.js";
 import { heatSubOptionsOf, heatCardBlocked, heatSubsTuned } from "./heat-subs-data.js";
 
@@ -88,9 +95,12 @@ export function syncHeatSubsBoxes() {
   }
 }
 
-export function heatSubsBox({ settings, setSettings, options }) {
+export function heatSubsBox({ settings, setSettings, options, group }) {
   const rows = new Map();
   const motion = () => !reducedMotion();
+  // 勾了的姿勢群組：這一格歸群組管就回那一格的資料（heatGroupCellsOf），不然 null。
+  const groupState = () => (group ? group() : null);
+  const groupCellOf = (cell) => groupState()?.cells?.[cell] || null;
 
   const stateOf = (cell) => {
     const s = settings();
@@ -193,31 +203,55 @@ export function heatSubsBox({ settings, setSettings, options }) {
     }
   }
 
-  function row(cell, i) {
-    const { list, counts } = options();
-    const chips = (list[cell] || []).map((sub) =>
-      el(
-        "button",
-        { class: "hs-chip", type: "button", dataset: { sub }, "aria-pressed": "false", onclick: (e) => toggle(cell, sub, e.currentTarget) },
-        el("span", { class: "hs-tick", html: TICK }),
-        el("span", { class: "hs-chip-name" }, HEAT_SUB_ZH[sub] || sub),
-        el("b", { class: "hs-chip-n" }, String(counts[cell]?.[sub] || 0))
-      )
+  // 一顆小分類膠囊。「群組」小章平常藏著，這一格歸群組管、這一類是群組有的才露出來。
+  const makeChip = (cell, sub) =>
+    el(
+      "button",
+      { class: "hs-chip", type: "button", dataset: { sub }, "aria-pressed": "false", onclick: (e) => toggle(cell, sub, e.currentTarget) },
+      el("span", { class: "hs-tick", html: TICK }),
+      el("span", { class: "hs-src", hidden: true }, "群組"),
+      el("span", { class: "hs-chip-name" }, HEAT_SUB_ZH[sub] || sub),
+      el("b", { class: "hs-chip-n" }, String(options().counts[cell]?.[sub] || 0))
     );
+
+  /**
+   * 群組有、但平常不列的小分類（詞庫裡不到 5 張的）補一顆；群組的類排在前面。
+   * 平常不列、這次也不是群組的類：藏起來（換了群組或取消勾選群組時）。
+   */
+  function arrangeChips(cell, p, gc) {
+    const base = new Set(options().list[cell] || []);
+    if (gc) {
+      for (const sub of [...gc.subs, ...gc.extra]) {
+        if (p.chips.some((c) => c.dataset.sub === sub)) continue;
+        const chip = makeChip(cell, sub);
+        p.chips.push(chip);
+        p.chipsBox.append(chip);
+      }
+    }
+    const isGroup = (c) => !!gc && gc.subs.has(c.dataset.sub);
+    for (const c of p.chips) c.hidden = !isGroup(c) && !base.has(c.dataset.sub) && !(gc && gc.extra.has(c.dataset.sub));
+    const order = [...p.chips.filter(isGroup), ...p.chips.filter((c) => !isGroup(c))];
+    if (order.some((c, i) => p.chipsBox.children[i] !== c)) p.chipsBox.append(...order);
+  }
+
+  function row(cell, i) {
+    const { list } = options();
+    const chips = (list[cell] || []).map((sub) => makeChip(cell, sub));
     const state = el("span", { class: "hs-state", "aria-live": "polite" });
     const note = el("span", { class: "hs-note" });
     const clear = el("button", { class: "hs-clear", type: "button", onclick: () => clearCell(cell) }, "改回整組");
     const warn = el("p", { class: "hs-warn", role: "status", hidden: true });
     const count = HEAT_COUNT_CELLS.includes(cell) ? countRow(cell) : null;
+    const chipsBox = el("div", { class: "hs-chips", role: "group", "aria-label": `${HEAT_CELL_ZH[cell]}的小分類` }, chips);
     const r = el(
       "div",
       { class: "hs-row", dataset: { cell } },
       el("div", { class: "hs-row-head" }, el("span", { class: "hs-cell" }, HEAT_CELL_ZH[cell]), state, note, clear),
-      el("div", { class: "hs-chips", role: "group", "aria-label": `${HEAT_CELL_ZH[cell]}的小分類` }, chips),
+      chipsBox,
       warn,
       count?.box || null
     );
-    rows.set(cell, { r, chips, state, note, clear, warn, count });
+    rows.set(cell, { r, chips, chipsBox, state, note, clear, warn, count });
     // 進場：往上浮 8px、不縮放，ease-out-cubic。共用的 enter()（縮放＋expo 長尾）最後幾 px 是亞像素慢慢爬，
     // 播完字從合成層回到版面那一下會「跳」一下，看起來像抖（2026-11-30 專案主）。
     if (motion()) {
@@ -234,20 +268,42 @@ export function heatSubsBox({ settings, setSettings, options }) {
   function paint(cell, { wave = false } = {}) {
     const p = rows.get(cell);
     if (!p) return;
-    const { subs, lit, blocked } = stateOf(cell);
+    const { lit, blocked } = stateOf(cell);
+    const gc = groupCellOf(cell);
+    arrangeChips(cell, p, gc);
+    const counts = options().counts[cell] || {};
+    // 歸群組管的格子：勾的是「群組的類 − 取消的 ＋ 多勾的詞庫類」，不會是整組。
+    const subs = gc ? gc.eff : stateOf(cell).subs;
     const whole = subs === null;
+    p.r.dataset.group = gc ? "true" : "false";
     p.r.dataset.whole = whole ? "true" : "false";
     p.r.dataset.lit = lit && !blocked ? "true" : "false";
-    for (const c of p.chips) c.setAttribute("aria-pressed", !whole && subs.has(c.dataset.sub) ? "true" : "false");
-    const n = whole ? 0 : p.chips.filter((c) => subs.has(c.dataset.sub)).length;
-    const text = whole ? "整組" : `${n} / ${p.chips.length}`;
+    for (const c of p.chips) {
+      const sub = c.dataset.sub;
+      const fromGroup = !!gc && gc.subs.has(sub);
+      c.dataset.src = gc ? (fromGroup ? "group" : "lexicon") : "";
+      c.querySelector(".hs-src").hidden = !fromGroup;
+      c.setAttribute("aria-pressed", !whole && subs.has(sub) ? "true" : "false");
+      // 群組的類寫群組裡幾張，其他寫詞庫裡幾張。
+      const n = String(fromGroup ? gc.counts[sub] || 0 : counts[sub] || 0);
+      const nb = c.querySelector(".hs-chip-n");
+      if (nb.textContent !== n) nb.textContent = n;
+    }
+    const shown = p.chips.filter((c) => !c.hidden);
+    const custom = !!gc && (gc.extra.size > 0 || gc.off.size > 0);
+    const text = gc ? (custom ? `${shown.filter((c) => subs.has(c.dataset.sub)).length} / ${shown.length}` : "照群組") : whole ? "整組" : `${shown.filter((c) => subs.has(c.dataset.sub)).length} / ${shown.length}`;
     p.state.textContent = text;
     swapIn(p.state, text);
-    const noteText = blocked ? "分級擋掉" : !lit ? "這格沒亮" : "";
+    const noteText = blocked
+      ? "分級擋掉"
+      : !lit
+        ? "這格沒亮"
+        : !gc && groupState()?.any ? "群組沒放這格：照常從詞庫抽" : "";
     p.note.textContent = noteText;
     p.note.hidden = !noteText;
-    p.clear.hidden = whole;
-    paintReach(cell, p, { subs, blocked });
+    p.clear.textContent = gc ? "改回照群組" : "改回整組";
+    p.clear.hidden = gc ? !custom : whole;
+    paintReach(cell, p, { subs, blocked, gc });
     paintCount(cell);
     // 改回整組：膠囊從左到右亮一遍，看得出「全部都算」。
     if (wave && whole && motion()) {
@@ -268,11 +324,12 @@ export function heatSubsBox({ settings, setSettings, options }) {
    * 抽不抽得到：每顆小分類看它的牌在現在的設定下還剩幾張抽得到，0 張的標起來（虛線、刪除線）。
    * 勾的（或整組）全都抽不到：列底下說原因。整格被分級擋掉時列頭已經寫了，不再一顆一顆標。
    */
-  function paintReach(cell, p, { subs, blocked }) {
+  function paintReach(cell, p, { subs, blocked, gc = null }) {
     const s = settings();
     const items = options().items?.[cell] || {};
     const open = new Map();
     for (const c of p.chips) {
+      // 群組的類也算詞庫同類的牌：群組的牌抽不到時，詞庫同一類會補（GPT Sol 審查：只看群組會誤報「這格會空著」）。
       const list = items[c.dataset.sub] || [];
       let n = 0;
       for (const it of list) {
@@ -297,6 +354,16 @@ export function heatSubsBox({ settings, setSettings, options }) {
   }
 
   function toggle(cell, sub, chip) {
+    const gc = groupCellOf(cell);
+    if (gc) {
+      // 群組格：取消群組的類、多勾詞庫的類；最後一個勾著的不能取消（輕輕晃一下）。
+      const patch = toggleHeatGroupSub(settings(), cell, sub, gc);
+      if (!patch) return nudge(chip);
+      setSettings(patch);
+      paint(cell);
+      if (motion()) chip.animate([{ transform: "scale(0.95)" }, { transform: "none" }], { duration: DUR.short, easing: EASE_CLEAN });
+      return;
+    }
     const wasWhole = heatSubsOf(settings(), cell) === null;
     const patch = toggleHeatSub(settings(), cell, sub);
     if (!patch) return;
@@ -316,6 +383,11 @@ export function heatSubsBox({ settings, setSettings, options }) {
   }
 
   function clearCell(cell) {
+    if (groupCellOf(cell)) {
+      setSettings(clearHeatGroupSubs(settings(), cell));
+      paint(cell);
+      return;
+    }
     setSettings({ poseHeatSubs: { ...(settings().poseHeatSubs || {}), [cell]: [] } });
     paint(cell, { wave: true });
   }
@@ -388,19 +460,22 @@ export function heatSubsBox({ settings, setSettings, options }) {
   if (typeof ResizeObserver === "function") new ResizeObserver(() => place()).observe(seg);
 
   const list = el("div", { class: "hs-rows" }, HEAT_CELLS.map((cell, i) => row(cell, i)));
+  const LEAD = "每張從勾的小分類裡隨機抽；一個都不勾＝整組。勾了群組時，群組的牌優先。";
+  const LEAD_GROUP = "群組有牌的格子：標「群組」的小分類從群組抽，預設只勾這些；也可以多勾詞庫的小分類一起抽。其他格子照常從詞庫抽。";
+  const lead = el("p", { class: "hs-lead" }, LEAD);
   const box = el(
     "section",
     { class: "hs", dataset: { suit: "pose" }, "aria-label": "尺度格的小分類" },
-    el(
-      "div",
-      { class: "hs-head" },
-      el("h3", { class: "hs-title" }, "尺度格的小分類"),
-      el("p", { class: "hs-lead" }, "每張從勾的小分類裡隨機抽；一個都不勾＝整組。勾了群組時，群組的牌優先。")
-    ),
+    el("div", { class: "hs-head" }, el("h3", { class: "hs-title" }, "尺度格的小分類"), lead),
     list,
     spreadBox
   );
   const sync = () => {
+    const text = groupState()?.cells ? LEAD_GROUP : LEAD;
+    if (lead.textContent !== text) {
+      lead.textContent = text;
+      swapIn(lead, text);
+    }
     HEAT_CELLS.forEach((cell) => paint(cell));
     syncSpread();
   };

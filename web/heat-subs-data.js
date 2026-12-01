@@ -42,5 +42,5 @@ export function heatSubsTuned(s) {
     const set = heatSubsOf(settings, c);
     return set === null ? null : [...set].sort();
   });
-  return JSON.stringify(eff(s)) !== JSON.stringify(eff({})) || Object.keys(s?.poseHeatCount || {}).length > 0;
+  return JSON.stringify(eff(s)) !== JSON.stringify(eff({})) || Object.keys(s?.poseHeatCount || {}).length > 0 || Object.keys(s?.poseHeatGroupSubs || {}).length > 0;
 }

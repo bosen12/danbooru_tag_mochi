@@ -176,8 +176,8 @@ export function settingsToWrite(stored, prev, next) {
   return out;
 }
 
-// 設定裡可以「沒有」的欄位：撤回清掉的尺度格記憶、清空的群組勾選。
-const DROPPABLE_SETTINGS = ["posePickKeys", "poseHeatFreeOff", "groups"];
+// 設定裡可以「沒有」的欄位：撤回清掉的尺度格記憶、清空的群組勾選、改回「照群組」的群組格小分類。
+const DROPPABLE_SETTINGS = ["posePickKeys", "poseHeatFreeOff", "groups", "poseHeatGroupSubs"];
 /**
  * 收到別的分頁存的設定：蓋在這邊的上面；對方沒有的可省欄位這邊也拿掉
  * （GPT Sol 第十五輪審查：尺度格記憶；Grok 第十八輪審查：別的分頁清掉群組勾選，這邊還一直從群組抽）。

@@ -212,6 +212,7 @@ Check new tags against Danbooru first with `node scripts/verify_danbooru_tags.mj
 - **The LoRA panel has no previews or trigger words.** Allow the ComfyUI LoRA Manager install in the setup panel, then restart ComfyUI once.
 - **"Could not load the card library".** Open Mochi through `start.bat`, `start.sh` or `server.py`, not by opening the HTML file.
 - **Generation stops half-way.** Raise `client.streamIdleMs` for slow GPUs.
+- **Moving to a new version.** In the new install open **Settings** (the gear in the top bar) → **Move data from an old install**, paste the old Mochi folder and tick what to bring: card art, favorite characters and cards, groups, decks, custom cards, the gallery, history, usage counts, workflows and server settings. Everything is merged: anything in both takes the old version, things only in the new install stay, card art only fills in what's missing, and every file that changes is first backed up to an `import-backup-<date-time>` folder next to it. Keys and `config.json` are unticked by default. A progress bar shows the copy; reload the page afterwards (restart Mochi if you moved `config.json`). Ink Pool rules, the Results wall and the discard tray live in the browser, so open the new install on the same port to keep them.
 - **A new install is missing cards an older one had baked.** Run `card_tool/merge-cards.bat` (or `python card_tool/merge_cards.py OLD NEW`) and paste the two folders (the `web/cards` folder or the whole install). Cards the new install lacks are copied over with their thumbnails and manifest entries; cards it already has are left alone, never-drawn words and banned characters are skipped, and `manifest.json` is backed up first.
 - **No live preview while an image is drawing (ComfyUI Desktop).** Mochi asks ComfyUI for a latent2rgb preview on each image when ComfyUI was not started with its own `--preview-method`. That needs a recent ComfyUI; on an older one, update ComfyUI Desktop or set its preview method in ComfyUI's own server settings. Set `comfy.previewMethod` in `config.json` (`auto`, `latent2rgb`, `taesd`, `none`) to choose yourself.
 
@@ -358,6 +359,7 @@ LoRA 面板的「詳情」在 ComfyUI 的 LoRA Manager 直接打開那一個 LoR
 - **LoRA 面板沒有預覽圖和觸發詞**：在準備面板允許安裝 ComfyUI LoRA Manager，裝好重開 ComfyUI 一次。
 - **「讀不到詞庫」**：用 `start.bat`／`start.sh`／`server.py` 開，不要直接點 HTML。
 - **生圖到一半停掉**：把 `client.streamIdleMs` 調大。
+- **換到新版**：在新版打開頂欄齒輪的「**設定**」→「**從舊版搬資料**」，貼上舊版墨池的資料夾，勾要搬的：卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊、日誌、使用次數、工作流程、伺服器設定。全部用合併的：兩邊都有的用舊版的，新版自己有的留著，卡面只補缺的，動到的檔先備份到旁邊的 `import-backup-日期時間` 資料夾。金鑰和 `config.json` 預設不勾。搬的時候有進度條，搬完重新整理網頁（搬了 `config.json` 要重開墨池）。墨池的規則、成品牆、廢字簍存在瀏覽器裡，新版用同一個埠開就會沿用。
 - **新版少了舊版烤過的卡面**：執行 `card_tool/merge-cards.bat`（或 `python card_tool/merge_cards.py 舊版 新版`），貼上兩邊的資料夾（`web/cards` 或整個墨池資料夾）。新版沒有的卡面連縮圖和 manifest 那一筆一起搬過去；新版有的不動，永遠不抽的字、禁用角色不搬，動手前會先備份 `manifest.json`。
 - **生圖中看不到預覽（ComfyUI Desktop）**：ComfyUI 啟動時沒自己設 `--preview-method` 的話，墨池每一張會請它用 latent2rgb 預覽。這要較新的 ComfyUI；舊版請更新 ComfyUI Desktop，或在 ComfyUI 自己的伺服器設定裡開預覽。想自己決定就設 `config.json` 的 `comfy.previewMethod`（`auto`、`latent2rgb`、`taesd`、`none`）。
 

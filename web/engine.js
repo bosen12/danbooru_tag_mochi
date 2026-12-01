@@ -5507,8 +5507,41 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 過濾牌的時候照「活動」的規則（不露骨），但不強制補活動姿勢。
   let dirIdx = Math.max(-1, ...pickedHeatCells.map((c) => SHOWN_HEAT_ORDER.indexOf(c)), legacyDir ? SHOWN_HEAT_ORDER.indexOf(legacyDir) : -1);
   // 尺度格的小分類（群組面板勾的，2026-11-30 專案主）：每格一個 Set，null＝整組。誘惑預設只有「曖昧情境」。
-  const heatSubs = Object.fromEntries(HEAT_CELLS.map((c) => [c, heatSubsOf(settings, c)]));
-  const teaseSubs = heatSubs.tease;
+  // 勾了姿勢群組、群組有那一格的牌（2026-12-01 專案主：聯集，預設只勾群組的類）：這一格勾的小分類改成
+  // 「群組有的類 − 取消的 ＋ 多勾的詞庫類」（heatGroupCellsOf）。群組有的類照舊群組優先，群組的牌被擋光才用詞庫同類補；
+  // 多勾的詞庫類跟群組的牌一起當候選。誘惑格只在這張挑到誘惑格時換（沒挑到時群組的手持物、小動作照舊是一般動作）。
+  // 哪幾格是群組格、群組有哪些類：照所有勾的姿勢群組（groupPoolsAll，跟面板同一份）算，不是這張挑到的那一組
+  // （GPT Sol 審查：「整組一起」每張只用一組，用那一組重算會把面板上取消的類又打開）。
+  const groupHeat = heatGroupCellsOf(lex, settings.groupPoolsAll?.pose || settings.groupPools?.pose, settings);
+  const normalSubs = Object.fromEntries(HEAT_CELLS.map((c) => [c, heatSubsOf(settings, c)]));
+  const groupCellOn = (c) => !!groupHeat?.[c] && (c !== "tease" || pickedHeatCells.includes("tease"));
+  // 引擎自己隨機補的牌照這一份挑（群組格＝群組的類 − 取消的 ＋ 多勾的詞庫類）。
+  const heatSubs = Object.fromEntries(HEAT_CELLS.map((c) => [c, groupCellOn(c) ? groupHeat[c].eff : normalSubs[c]]));
+  // 這張牌算不算誘惑（張數、上限、成品尺度）：群組格的類再加上原本勾的類 —— 釘的、必抽的誘惑牌照原本的勾選算
+  // （GPT Sol 審查：釘「強調胸部」、群組只有「拿書」，釘的那張不算誘惑，多補一張、成品尺度標成空）。
+  const teaseSubs = groupCellOn("tease") ? (normalSubs.tease === null ? null : new Set([...groupHeat.tease.eff, ...normalSubs.tease])) : normalSubs.tease;
+  // 群組格多勾的詞庫小分類的牌：跟群組的牌一起當候選（沒多勾時是空的，抽法跟以前一樣）。
+  const groupExtraItems = groupHeat && Object.values(groupHeat).some((g) => g.extra.size)
+    ? lex.bySection.pose.filter((it) => groupHeat[it.group]?.extra.has(it.sub) && (it.group !== "tease" || pickedHeatCells.includes("tease")))
+    : [];
+  // 單人才有的性愛動作（自慰…）：多人的圖不從多勾的詞庫類補它們（跟一般補姿勢同一條；GPT Sol 審查）。
+  const extraFitsCast = (it) => !(people >= 2 && SOLO_SEX_TAGS.has(it.tag));
+  // 群組的牌（加上多勾的詞庫類）裡挑：「不同小分類優先」時先隨機挑一個小分類、再從那一類挑一張，
+  // 每一類輪得到（詞庫的類牌多，照牌數抽的話群組的類幾乎輪不到）；「整池隨機」照牌數。沒多勾時跟以前完全一樣。
+  const heatSubKey = (it) => (it.section === "pose" && HEAT_CELLS.includes(it.group) ? it.group + ":" + it.sub : "");
+  const takeBySub = (pool, need, commitFn, allowFn, prefer = null, rng = rand) => {
+    if (!groupExtraItems.length || settings.poseHeatSpread === "pool") return takeFromPool(pool, need, rng, commitFn, prefer, allowFn, mPre);
+    let got = 0;
+    let rest = pool;
+    while (got < need && rest.length) {
+      const keys = [...new Set(rest.map(heatSubKey))];
+      const k = keys[Math.floor(rng() * keys.length)];
+      got += takeFromPool(rest.filter((it) => heatSubKey(it) === k), 1, rng, commitFn, prefer, allowFn, mPre);
+      rest = rest.filter((it) => heatSubKey(it) !== k);
+    }
+    if (got < need) got += takeFromPool(pool, need - got, rng, commitFn, prefer, allowFn, mPre);
+    return got;
+  };
   // 尺度格的張數（設了範圍的格；自動的格不限）：挑到的格這張先擲好目標，之後每個補牌階段（一般補、尺度格補足、
   // 後段再補姿勢）都照這個數當上限；沒挑到的格照最多。以前補足照擲的、上限照最多，擲 1 會出來 2 張（GPT Sol 審查）。
   // 範圍上下一樣時不擲骰。用自己的亂數，不動主亂數。
@@ -5620,12 +5653,19 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 收尾補牌時才打開：這一格群組的牌全被這張圖整理掉（ban 了、也不在牌池），這一格放回詞庫補
   // （GPT Sol 第二十輪審查：群組只有一張「調整眼鏡」被沒戴眼鏡清掉，這一格還鎖著群組，張數補不回來）。
   let groupReleaseExhausted = false;
+  // 尺度格補足（heatTopUp）時打開：這一格群組的牌都已經用了、或抽不到，還欠張數 → 同一個勾著的小分類可以用詞庫的
+  // （GPT Sol 審查：誘惑固定 2 張、群組只有「拿書」一張，第二張以前從詞庫補，聯集之後補不滿）。
+  let heatTopUpOpen = false;
   const groupBlocks = (it) => {
     const g = it && groupGate && groupGate.get(it.section);
     if (!g || g.tags.has(it.tag)) return false;
+    // 群組格裡使用者多勾的詞庫小分類：明講要從詞庫抽，不被群組佔的格子擋。
+    if (it.section === "pose" && groupHeat?.[it.group]?.extra.has(it.sub) && heatSubs[it.group]?.has(it.sub)) return false;
     const key = groupSlotKey(it);
     const members = g.byKey.get(key);
     if (!members) return false;
+    if (heatTopUpOpen && it.section === "pose" && HEAT_CELLS.includes(it.group) && heatSubs[it.group]?.has(it.sub)
+      && members.every((m) => used.has(m.tag) || banned.has(m.tag) || mutexBusy(lex, mutexTaken, m.tag) || !allow(m))) return false;
     const state = groupSlotState.get(key);
     if (state === "claimed") return !(groupReleaseExhausted && members.every((m) => banned.has(m.tag) && !used.has(m.tag)));
     if (state === "failed") return false;
@@ -5948,6 +5988,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       // 附帶字（heatDepCheck）跟主牌同一格時不歸小分類管（3P 帶性交）；別格的附帶字會佔那一格的名額，
       // 照那一格的小分類驗（女上位帶跨坐：走光只勾露出時不能讓跨坐佔掉，2026-12-01 GPT Sol 第四輪審查）。
       const depSameCell = heatDepCheck && heatRootTag && heatOf(lex.byTag.get(heatRootTag)) === h;
+      // 群組格裡取消勾的群組小分類：群組那幾張這張不用。
+      if (!depSameCell && groupHeat?.[item.group]?.off.has(item.sub) && groupGateWantedRef !== null && groupGateWantedRef.has(item.tag)) return false;
       if (!depSameCell && HEAT_CELLS.includes(item.group) && !(groupGateWantedRef !== null && groupGateWantedRef.has(item.tag))) {
         // 尺度格的小分類：引擎自己補的活動、走光、性愛姿勢只從勾的小分類挑；誘惑組沒勾的小分類照舊當一般動作，
         // 只有沒勾的「曖昧情境」不補（它本身就是誘惑）。群組優先：勾了群組的牌不受小分類限制。
@@ -7744,8 +7786,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     const group = groupGate && groupGate.get(section);
     if (group) {
       const groupAllowed = selected ? (item) => offKeysOf(item).some((key) => selected.has(key)) && allow(item) : allow;
-      const own = mPool(group.items).filter((item) => (!extraFilter || extraFilter(item)) && groupAllowed(item));
-      takeFromPool(own, need, rand, commit, null, groupAllowed, mPre);
+      const own = mPool(section === "pose" && groupExtraItems.length ? [...group.items, ...groupExtraItems.filter(extraFitsCast)] : group.items).filter((item) => (!extraFilter || extraFilter(item)) && groupAllowed(item));
+      takeBySub(own, need, commit, groupAllowed);
       need = want - countSection(section);
       if (need <= 0) return;
     }
@@ -8124,6 +8166,16 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       keys.sort((a, b) => Number(isLit(b)) - Number(isLit(a)));
       let placed = 0;
       const charaOwns = (m) => withCharacter && m.section === "feature" && CHARACTER_LOOK_GROUPS.has(m.group);
+      // 群組格多勾的詞庫小分類：先放群組牌的這一步就一起當候選（每一格只給一次，不然一格好幾個群組格子都塞一張詞庫牌）。
+      // 沒多勾時是空的，抽法跟以前一樣。
+      const extraOffered = new Set();
+      const withExtras = (members, fits) => {
+        if (section !== "pose" || !groupExtraItems.length) return members;
+        const cell = members.find((m) => groupHeat?.[m.group]?.extra.size)?.group;
+        if (!cell || extraOffered.has(cell)) return members;
+        extraOffered.add(cell);
+        return [...members, ...groupExtraItems.filter((it) => it.group === cell && extraFitsCast(it) && fits(it))];
+      };
       // 選格（數字比骨架少）：亮著的每一格，從群組裡屬於那一格的牌平均挑一張（不分哪張有互斥），
       // 不然「體型」一格永遠先被胸圍拿走，下乳、背乳輪不到。
       if (selected) {
@@ -8132,8 +8184,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
           if (someUsed((it) => it.section === section && occupies(it) && offKeysOf(it).includes(lk))) continue;
           const members = g.items.filter((m) => offKeysOf(m).includes(lk) && !charaOwns(m));
           if (!members.length) continue;
-          const pool = mPool(members).filter((item) => allow(item));
-          const ok = takeFromPool(pool, 1, groupRand, commit, null, allow, mPre);
+          const pool = mPool(withExtras(members, (it) => offKeysOf(it).includes(lk))).filter((item) => allow(item));
+          const ok = takeBySub(pool, 1, commit, allow, null, groupRand);
           // 這一格放進群組的牌：群組在這格的每一種都算群組的（這格已經滿了）；放不進去：照常補。
           for (const m of members) groupSlotState.set(groupSlotKey(m), ok ? "claimed" : groupSlotState.get(groupSlotKey(m)) || "failed");
           if (ok) placed += 1;
@@ -8170,8 +8222,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
             continue;
           }
         }
-        const pool = mPool(members).filter((item) => allow(item));
-        if (takeFromPool(pool, 1, groupRand, commit, null, allow, mPre)) {
+        const pool = mPool(withExtras(members, () => true)).filter((item) => allow(item));
+        if (takeBySub(pool, 1, commit, allow, null, groupRand)) {
           groupSlotState.set(key, "claimed");
           placed += 1;
         } else {
@@ -8336,21 +8388,22 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 有沒有那段的結果**逐字相同**（400 張都留下 318 張）。原因是通用的
   // fill("clothing") 本來就會把內衣填上，而填不上的那些是被浴場事後脫掉的 ——
   // 在這個位置補也會被脫。真正有效的是下面那條「沒有內衣就把這個字拿掉」。
-  const soloSex = (tag) =>
-    tag === "masturbation" ||
-    tag === "female masturbation" ||
-    tag === "male masturbation" ||
-    tag === "fingering" ||
-    tag === "masturbation through clothes";
+  const soloSex = (tag) => SOLO_SEX_TAGS.has(tag);
   if (heat === "sex" && people >= 2) {
     const acts = lex.bySection.pose.filter(
       (item) => (item.mutex === "sex_act" || item.tag === "sex") && allow(item)
     );
-    takeFromPool(acts, 1, rand, commit, null, allow, mPre);
+    // 群組格多勾的詞庫性愛小分類（口交、愛撫…不一定在 sex_act 這一格）：一起當候選，每一類輪流（takeBySub）。
+    const extraSex = groupExtraItems.filter((it) => it.group === "sex" && !acts.includes(it) && extraFitsCast(it) && allow(it));
+    if (extraSex.length) takeBySub([...acts, ...extraSex], 1, commit, allow);
+    else takeFromPool(acts, 1, rand, commit, null, allow, mPre);
   }
   if (heat === "sex" && people === 1) {
     const acts = lex.bySection.pose.filter((item) => soloSex(item.tag) && allow(item));
-    takeFromPool(acts, 1, rand, commit, null, allow, mPre);
+    // 單人也一樣：群組格多勾的詞庫性愛小分類一起當候選（GPT Sol 審查：單人自慰的保底先用掉名額，多勾的類 0/24）。
+    const extraSex = groupExtraItems.filter((it) => it.group === "sex" && !acts.includes(it) && allow(it));
+    if (extraSex.length) takeBySub([...acts, ...extraSex], 1, commit, allow);
+    else takeFromPool(acts, 1, rand, commit, null, allow, mPre);
   }
   // 身體格以前均權。品質規則之後同一批種子：預設（seed 170000，3000 張）站立劈腿 7.0%、
   // 踮腳 6.9%、走跑跳合計 11.8%，五個動態姿勢合計 25.8%。只開誘惑（seed 180000）
@@ -8386,11 +8439,11 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const intentNow = mustPins();
   if (pickedHeatCells.includes("tease") && !someUsed((it) => it.section === "pose" && (offKeysOf(it).includes("pose:tease") || (it.group === "tease" && intentNow.has(it.tag))))) {
     const gp = groupGate && groupGate.get("pose");
-    const fromGroup = gp ? mPool(gp.items).filter((it) => it.group === "tease" && !(people >= 2 && soloSex(it.tag)) && allow(it)) : [];
-    if (!(fromGroup.length && takeFromPool(fromGroup, 1, rand, commit, null, allow, mPre))) {
+    const fromGroup = gp ? mPool(groupExtraItems.length ? [...gp.items, ...groupExtraItems] : gp.items).filter((it) => it.group === "tease" && !(people >= 2 && soloSex(it.tag)) && allow(it)) : [];
+    if (!(fromGroup.length && takeBySub(fromGroup, 1, commit, allow))) {
       // 跟一般補姿勢同一套額外限制：手的構圖母題正常場景不自己補、多人不補單人的性愛字。
       const situ = mPool(lex.bySection.pose).filter((it) =>
-        it.group === "tease" && (teaseSubs === null || teaseSubs.has(it.sub)) &&
+        it.group === "tease" && (heatSubs.tease === null || heatSubs.tease.has(it.sub)) &&
         !(sceneMode === "normal" && HAND_MOTIF.has(it.tag)) && !(people >= 2 && soloSex(it.tag)) && allow(it));
       takeFromPool(situ, 1, rand, commit, null, allow, mPre);
     }
@@ -8426,11 +8479,15 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       try {
         for (let guard = 0; mine().length < n && guard < 8; guard++) {
           const seenSubs = new Set(mine().map((it) => it.sub));
-          const own = gp ? base(gp.items) : [];
+          const own = gp ? base(groupExtraItems.length ? [...gp.items, ...groupExtraItems] : gp.items) : [];
           const all = base(lex.bySection.pose);
           const fresh = (pool) => pool.filter((it) => !seenSubs.has(it.sub));
           const tries = spread ? [fresh(own), own, fresh(all), all] : [own, all];
-          if (!tries.some((pool) => pool.length && takeFromPool(pool, 1, rand, commitExtra, null, allow, mPre))) break;
+          // 群組的類和多勾的詞庫類一起時，先挑類再挑牌（takeBySub；沒多勾時跟 takeFromPool 一樣）。
+          heatTopUpOpen = true;
+          const got = tries.some((pool) => pool.length && takeBySub(pool, 1, commitExtra, allow));
+          heatTopUpOpen = false;
+          if (!got) break;
         }
       } finally {
         heatExtraKey = null;
@@ -8496,7 +8553,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
           allow(item)
       );
       const garmentFits = (item) => actionGarmentKeys(item.tag).length > 0 && actionFitsWorn(item) === 2;
-      takeFromPool(flashActs, 1, rand, commit, { softTiers: [garmentFits], weights: [10, 1] }, allow, mPre);
+      // 群組格多勾了詞庫的走光小分類：每一類輪流（不然詞庫的類牌多，會壓過群組的類）；沒多勾時照舊。
+      takeBySub(flashActs, 1, commit, allow, { softTiers: [garmentFits], weights: [10, 1] });
     }
     if (!someUsed((it) => it.mutex === "clothes_action" || it.group === "flash")) {
       fillSlot("pose", "clothes_action", [
@@ -10331,6 +10389,8 @@ export function sanitizeSettings(raw, data) {
     poseHeatSubs: raw.poseHeatSubs === undefined ? base.poseHeatSubs : sanitizePoseHeatSubs(raw.poseHeatSubs, data),
     poseHeatCount: sanitizePoseHeatCount(raw.poseHeatCount),
     poseHeatSpread: raw.poseHeatSpread === "pool" ? "pool" : "spread",
+    // 群組格的小分類（勾了姿勢群組時）：只記跟「照群組」不一樣的地方。沒改過就不放。
+    ...(() => { const g = sanitizePoseHeatGroupSubs(raw.poseHeatGroupSubs, data); return Object.keys(g).length ? { poseHeatGroupSubs: g } : {}; })(),
     // 自由補的尺度格亮暗（進選格時記下，回自由補時還原，stepSkeletonKeepHeat）。沒記過就不放。
     ...(Array.isArray(raw.poseHeatFreeOff) ? { poseHeatFreeOff: raw.poseHeatFreeOff.filter((k) => HEAT_CELL_KEYS.includes(k)) } : {}),
     // 上次選格選著的整組格子（離開選格時記下，回選格時照它還原）。
@@ -10524,6 +10584,70 @@ export function heatSubOptions(data, minCount = 5) {
 }
 
 /** 勾／取消一個小分類。全部取消＝空陣列（整組）。回傳 { poseHeatSubs }。 */
+/**
+ * 勾了姿勢群組時，群組有牌的尺度格（2026-12-01 專案主：群組的小分類跟詞庫的小分類聯集，預設只勾群組的類）。
+ * poseTags：姿勢群組的牌（抽牌時是這張的 groupPools.pose；面板上是所有勾的姿勢群組）。
+ * 回傳 { 格: { subs: 群組有的小分類 Set, counts: { 小分類: 群組裡幾張 }, extra: 多勾的詞庫小分類 Set,
+ *   off: 取消勾的群組小分類 Set, eff: 實際勾的 Set } }；群組沒有任何尺度格的牌回 null。
+ * 設定只記差異（settings.poseHeatGroupSubs[格] = { extra, off }）：換了別的群組，多勾的詞庫類照留、取消的只管還在群組裡的。
+ * 不能全部取消：取消到一個都不剩時照預設（群組的類全勾）。
+ */
+/** 單人才會出現的性愛動作（多人的圖不補）。 */
+const SOLO_SEX_TAGS = new Set(["masturbation", "female masturbation", "male masturbation", "fingering", "masturbation through clothes"]);
+
+export function heatGroupCellsOf(lex, poseTags, settings) {
+  if (!poseTags || typeof poseTags[Symbol.iterator] !== "function") return null;
+  let out = null;
+  for (const t of poseTags) {
+    const it = typeof t === "string" ? lex.byTag.get(t) : null;
+    if (!it || it.section !== "pose" || !HEAT_CELLS.includes(it.group) || !it.sub) continue;
+    const g = ((out ||= {})[it.group] ||= { subs: new Set(), counts: {}, tags: new Set() });
+    g.subs.add(it.sub);
+    g.tags.add(it.tag);
+    g.counts[it.sub] = (g.counts[it.sub] || 0) + 1;
+  }
+  if (!out) return null;
+  for (const [cell, g] of Object.entries(out)) {
+    const cfg = settings?.poseHeatGroupSubs?.[cell] || {};
+    g.extra = new Set((Array.isArray(cfg.extra) ? cfg.extra : []).filter((s) => !g.subs.has(s)));
+    g.off = new Set((Array.isArray(cfg.off) ? cfg.off : []).filter((s) => g.subs.has(s)));
+    if (![...g.subs].some((s) => !g.off.has(s)) && !g.extra.size) g.off = new Set();
+    g.eff = new Set([...[...g.subs].filter((s) => !g.off.has(s)), ...g.extra]);
+  }
+  return out;
+}
+
+/**
+ * 群組格勾／取消一個小分類（groupCell＝heatGroupCellsOf(...)[cell]）。群組的類取消記進 off、詞庫的類勾了記進 extra。
+ * 最後一個勾著的不能取消（回 null）。回傳 { poseHeatGroupSubs }。
+ */
+export function toggleHeatGroupSub(settings, cell, sub, groupCell) {
+  if (!HEAT_CELLS.includes(cell) || !groupCell) return null;
+  const on = groupCell.eff.has(sub);
+  if (on && groupCell.eff.size <= 1) return null;
+  // 從畫面上看到的那一份改：現在群組有的類照 groupCell（舊的差異可能被「全部取消＝照預設」蓋掉了，不能讓它復活，
+  // GPT Sol 審查），別的群組的類的差異照留（換回那些群組時還在）。
+  const cfg = settings?.poseHeatGroupSubs?.[cell] || {};
+  const extra = new Set([...(Array.isArray(cfg.extra) ? cfg.extra : []).filter((s) => groupCell.subs.has(s)), ...groupCell.extra]);
+  const off = new Set([...(Array.isArray(cfg.off) ? cfg.off : []).filter((s) => !groupCell.subs.has(s)), ...groupCell.off]);
+  if (groupCell.subs.has(sub)) {
+    if (on) off.add(sub);
+    else off.delete(sub);
+  } else if (on) extra.delete(sub);
+  else extra.add(sub);
+  const next = { ...(settings?.poseHeatGroupSubs || {}) };
+  if (extra.size || off.size) next[cell] = { ...(extra.size ? { extra: [...extra] } : {}), ...(off.size ? { off: [...off] } : {}) };
+  else delete next[cell];
+  return { poseHeatGroupSubs: next };
+}
+
+/** 群組格改回「照群組」（拿掉這一格多勾、取消的）。回傳 { poseHeatGroupSubs }。 */
+export function clearHeatGroupSubs(settings, cell) {
+  const next = { ...(settings?.poseHeatGroupSubs || {}) };
+  delete next[cell];
+  return { poseHeatGroupSubs: next };
+}
+
 export function toggleHeatSub(settings, cell, sub) {
   if (!HEAT_CELLS.includes(cell)) return null;
   const cur = heatSubsOf(settings, cell);
@@ -10594,6 +10718,22 @@ function sanitizePoseHeatCount(raw) {
   for (const cell of HEAT_COUNT_CELLS) {
     if (!Array.isArray(raw[cell])) continue;
     out[cell] = heatCountOf({ poseHeatCount: raw }, cell);
+  }
+  return out;
+}
+
+function sanitizePoseHeatGroupSubs(raw, data) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const valid = data?.tags ? heatSubOptions(data, 1) : null;
+  const out = {};
+  for (const cell of HEAT_CELLS) {
+    const c = raw[cell];
+    if (!c || typeof c !== "object") continue;
+    const ok = valid ? new Set(valid[cell]) : null;
+    const clean = (a) => (Array.isArray(a) ? [...new Set(a.filter((s) => typeof s === "string" && (ok ? ok.has(s) : /^[a-z_]{1,40}$/.test(s))))] : []);
+    const extra = clean(c.extra);
+    const off = clean(c.off);
+    if (extra.length || off.length) out[cell] = { ...(extra.length ? { extra } : {}), ...(off.length ? { off } : {}) };
   }
   return out;
 }
