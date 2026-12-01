@@ -351,7 +351,9 @@ export const SPORT_GEAR_IDENTITY = (() => {
 /** 只看器材的交集。回 null＝沒有器材線索。 */
 export function sportGearIdsOf(tags) {
   let ids = null;
+  const wound = woundArrow(tags);
   for (const t of tags) {
+    if (wound && t === "arrow (projectile)") continue;
     const own = SPORT_GEAR_IDENTITY.get(t);
     if (!own) continue;
     if (ids === null) {
@@ -376,9 +378,17 @@ export function sportOwnedTags(p) {
  * 從一堆 tag 推出還剩哪些運動說得通。
  * 回 null＝完全沒有運動線索，不構成限制；回空集合＝已經自相矛盾。
  */
+// 身上中箭（arrow in body 帶出來的箭）是傷，不是在射箭：不算射箭的器材，不然場地被收成射箭場、
+// 跟釘的購物、消防員湊不出場地（2026-12-02 場地契約測試抓到，舊引擎也有）。
+export function woundArrow(tags) {
+  return typeof tags.has === "function" ? tags.has("arrow in body") : [...tags].includes("arrow in body");
+}
+
 export function sportIdsOf(tags) {
   let ids = null;
+  const wound = woundArrow(tags);
   for (const t of tags) {
+    if (wound && t === "arrow (projectile)") continue;
     const own = SPORT_IDENTITY.get(t);
     if (!own) continue;
     if (ids === null) {

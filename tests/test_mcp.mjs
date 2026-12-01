@@ -259,7 +259,8 @@ try {
   const lsp = ls.data.results?.[0]?.positive || "";
   ok("釘選正規化：後釘的 short_hair 照互斥換掉 long hair（不會兩個都在）", /short hair/.test(lsp) && !/long[ _]hair/i.test(lsp), lsp);
   const lban = await tool("draw_prompt", { pins: ["long hair"], bans: ["長髮"], seed: 4, heats: ["activity"], rating: "general" });
-  ok("禁用也認中文名", !/long hair/.test(lban.data.results?.[0]?.positive || "") || !!lban.error, lban.text?.slice(0, 160));
+  // 比整張牌名：very long hair 是另一張牌，不算（2026-12-02 補牌改成抽到才檢查，seed 4 抽到了 very long hair）。
+  ok("禁用也認中文名", !(lban.data.results?.[0]?.positive || "").split(", ").includes("long hair") || !!lban.error, lban.text?.slice(0, 160));
   const minor = await tool("draw_prompt", { pins: ["loli"] });
   ok("抽牌：未成年擋下（isError）", minor.error && /未成年/.test(minor.text));
   const minorExtra = await tool("draw_prompt", { extra: ["child"] });

@@ -6,6 +6,13 @@ import { REASONS } from "../trace.js";
 export const FEMALE_COUNT = new Set(["1girl", "2girls", "3girls", "4girls", "5girls", "6+girls", "multiple girls"]);
 export const MALE_COUNT = new Set(["1boy", "2boys", "3boys", "4boys", "5boys", "6+boys", "multiple boys"]);
 export const OTHER_COUNT = new Set(["1other", "2others", "3others", "4others", "6+others", "multiple others"]);
+// 精確人數牌（概括的 multiple girls／boys／others 不算）：釘了就鎖住卡司。chooseCast 的鎖名單和五人升級共用這一份，
+// 以前升級另抄一份、漏了 5boys 和 1other…6+others，釘 1other 會被升級成 3girls＋2boys＋1other（2026-12-02 GPT Sol 引擎審查 B）。
+export const EXACT_COUNT = [
+  "1girl", "2girls", "3girls", "4girls", "5girls", "6+girls",
+  "1boy", "2boys", "3boys", "4boys", "5boys", "6+boys",
+  "1other", "2others", "3others", "4others", "6+others",
+];
 export const COUNT_NUM = {
   "1girl": 1,
   "2girls": 2,

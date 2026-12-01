@@ -8,6 +8,7 @@ import {
 import {
   SPORT_ACT_PLACE,
   SPORT_GEAR_IDENTITY,
+  woundArrow,
   SPORT_BUTTONS,
   SPORT_IDENTITY,
   SPORT_MOVE_ACTS,
@@ -49,6 +50,8 @@ import {
 import {
   FEMALE_COUNT,
   MALE_COUNT,
+  OTHER_COUNT,
+  EXACT_COUNT,
   COUNT_NUM,
   hasFemale,
   hasMale,
@@ -1736,6 +1739,7 @@ function sportPlaceOk(item, used) {
 // 補牌補回來的活動在場地定了之後，要受同一個方向的檢查。它唯一排除的是服裝，
 // 所以穿網球服待在客廳可以，把球拍或「打網球」這個動作放進客廳不行。
 function sportGearPlaceOk(item, used, lex) {
+  if (item.tag === "arrow (projectile)" && woundArrow(used)) return true;
   const own = SPORT_GEAR_IDENTITY.get(item.tag);
   if (!own || !own.size) return true;
   const places = new Set(usedPlaces(used, lex));
@@ -1866,9 +1870,10 @@ function actFitsPlaces(act, places, realistic = false) {
   return [...places].every((p) => placeFitsActs(p, new Set([act]), realistic));
 }
 
-function actFitsSomePlaces(act, places, realistic = false) {
+// 兩個呼叫都是正常模式（realistic）。
+function actFitsSomePlaces(act, places) {
   if (!places.size) return true;
-  return [...places].some((p) => placeFitsActs(p, new Set([act]), realistic));
+  return [...places].some((p) => placeFitsActs(p, new Set([act]), true));
 }
 
 /**
@@ -2172,6 +2177,36 @@ const SPORTWEAR_NEEDS = new Set([
   "wrestling outfit", "wrestler", "singlet",
 ]);
 
+// 職業配件要有對應的身分或場地（2026-12-02 GPT Sol 引擎審查 B：以前候選檢查和兩條服裝補牌各抄一份，
+// 護士帽一邊收醫生、一邊只收護士；聽診器一邊收診所、醫院，一邊不收）。照候選檢查那份（實際生效的）合成一份。
+const JOB_ACC_NEEDS = {
+  stethoscope: new Set(["nurse", "doctor", "clinic", "hospital"]),
+  "nurse cap": new Set(["nurse"]),
+  "hard hat": new Set(["construction worker", "construction site"]),
+  "police hat": new Set(["policewoman", "police uniform"]),
+  "lab coat": new Set(["scientist", "laboratory", "doctor"]),
+};
+function jobAccOk(tag, used) {
+  const need = JOB_ACC_NEEDS[tag];
+  if (!need) return true;
+  for (const t of need) if (used.has(t)) return true;
+  return false;
+}
+// 道具的場合（NEEDS_CONTEXT）已經不在了：抽完整理和最後整理共用這一句。
+function contextMissing(tag, tags) {
+  const need = NEEDS_CONTEXT[tag];
+  if (!need) return false;
+  for (const t of tags) if (need.has(t)) return false;
+  return true;
+}
+
+// 護膝、護肘同一種場合（2026-10-23）。
+const PADS_NEEDS = [
+  "playing sports", "exercising", "training", "skiing", "basketball", "volleyball",
+  "skating", "stadium", "school gym", "fitness gym",
+  "wrestling", "wrestling ring", "mixed martial arts",
+];
+
 export const NEEDS_CONTEXT = {
   "beach umbrella": new Set(["beach", "poolside"]),
   innertube: new Set(["swimming", "wading", "floating", "pool", "poolside", "beach", "ocean"]),
@@ -2181,17 +2216,8 @@ export const NEEDS_CONTEXT = {
   ]),
   "swim cap": new Set(["swimming", "diving", "pool", "poolside", "underwater", "ocean"]),
   "boxing gloves": new Set(["boxing", "fitness gym", "stadium", "training", "exercising"]),
-  "knee pads": new Set([
-    "playing sports", "exercising", "training", "skiing", "basketball", "volleyball",
-    "skating", "stadium", "school gym", "fitness gym",
-    "wrestling", "wrestling ring", "mixed martial arts",
-  ]),
-  // 護肘跟護膝同一種場合（2026-10-23）。
-  "elbow pads": new Set([
-    "playing sports", "exercising", "training", "skiing", "basketball", "volleyball",
-    "skating", "stadium", "school gym", "fitness gym",
-    "wrestling", "wrestling ring", "mixed martial arts",
-  ]),
+  "knee pads": new Set(PADS_NEEDS),
+  "elbow pads": new Set(PADS_NEEDS),
   "boxing headgear": new Set(["boxing", "boxing ring", "mixed martial arts", "martial arts", "fitness gym", "training", "exercising"]),
   "championship belt": new Set(["wrestling", "wrestling ring", "arena", "boxing", "boxing ring", "mixed martial arts", "wrestler", "wrestling outfit", "stadium"]),
   microphone: new Set(["singing", "karaoke"]),
@@ -3944,7 +3970,7 @@ function chooseCast(lex, settings, pinned, banned, rand, ctx, heat) {
   const forced = [];
   // 2026-11-30 專案主：釘選人數要含 5boys，以及 1other…6+others。漏了就會另外擲一組人、再補上 solo。
   // 概括標籤（multiple girls／boys／others）不在這張鎖名單：有精確人數時人數以精確的那張為準。
-  for (const t of ["1girl", "2girls", "3girls", "4girls", "5girls", "6+girls", "1boy", "2boys", "3boys", "4boys", "5boys", "6+boys", "1other", "2others", "3others", "4others", "6+others"]) {
+  for (const t of EXACT_COUNT) {
     if (pinned.has(t) && !banned.has(t)) forced.push(t);
   }
   let parts;
@@ -3958,7 +3984,9 @@ function chooseCast(lex, settings, pinned, banned, rand, ctx, heat) {
     const mal = forced.filter((t) => MALE_COUNT.has(t));
     const { table, girl, boy } = castTable(lex, settings, ctx, heat);
     const anyone = settings.girl && settings.boy && girl && boy;
-    const open = anyone && ((fem.length && !mal.length) || (mal.length && !fem.length));
+    // 釘了看不出性別的人數（1other…）：釘的人就是全部，不再替另一個性別補人
+    // （釘 1girl＋2others＋三人行，以前會從人數表抽「1girl, 1boy」、多出一個男生）。
+    const open = anyone && !forced.some((t) => OTHER_COUNT.has(t)) && ((fem.length && !mal.length) || (mal.length && !fem.length));
     const same = (want, got) => want.length === got.length && want.every((t) => got.includes(t));
     const usable = {};
     if (open && !povLock) {
@@ -4841,8 +4869,12 @@ function takeFromPool(pool, count, rand, commit, prefer, allow, mPre) {
   if (mPre && mPre.taken && mPre.taken.size) {
     pool = prefilterPoolByMutex(mPre.idx, mPre.taken, pool).kept;
   }
-  let buckets;
+  // 依隨機順序一張一張吐候選（軟權重＝加權不放回；桶＝前一桶洗完抽乾才輪到下一桶）。
+  let nextItem;
   if (prefer && Array.isArray(prefer.softTiers) && prefer.softTiers.length) {
+    // 封頂（capShare）照「合法的候選」算每張最多佔多少：池子沒先篩 allow 時（2026-12-02 改成抽到才問），
+    // 不合的牌也會算進分母、把封頂撐鬆。有封頂才先篩，其他照抽到才問。
+    if (Number.isFinite(prefer.capShare) && allow) pool = pool.filter((item) => allow(item));
     const tiers = prefer.softTiers;
     const weights = prefer.weights || [];
     // Tier predicates are pure for one takeFromPool call. Cache their result once per candidate;
@@ -4888,10 +4920,10 @@ function takeFromPool(pool, count, rand, commit, prefer, allow, mPre) {
         for (let i = 0; i < candidates.length; i += 1) candidates[i].weight = ws[i];
       }
     }
-    let n = 0;
-    while (n < count && candidates.length) {
-      let total = 0;
-      for (const candidate of candidates) total += candidate.weight;
+    let total = 0;
+    for (const candidate of candidates) total += candidate.weight;
+    nextItem = () => {
+      if (!candidates.length) return null;
       let cursor = rand() * total;
       let index = candidates.length - 1;
       for (let i = 0; i < candidates.length; i += 1) {
@@ -4901,37 +4933,72 @@ function takeFromPool(pool, count, rand, commit, prefer, allow, mPre) {
           break;
         }
       }
-      const [{ item }] = candidates.splice(index, 1);
-      if (allow && !allow(item)) continue;
-      if (commit(item.tag)) n += 1;
-    }
-    return n;
-  } else if (Array.isArray(prefer) && prefer.length) {
-    const seen = new Set();
-    buckets = [];
-    for (const fn of prefer) {
-      const b = [];
-      for (const item of pool) {
-        if (seen.has(item.tag) || !fn(item)) continue;
-        seen.add(item.tag);
-        b.push(item);
-      }
-      buckets.push(b);
-    }
-    buckets.push(pool.filter((item) => !seen.has(item.tag)));
-  } else if (typeof prefer === "function") {
-    buckets = [pool.filter(prefer), pool.filter((item) => !prefer(item))];
+      const [{ item, weight }] = candidates.splice(index, 1);
+      total -= weight;
+      return item;
+    };
   } else {
-    buckets = [pool];
-  }
-  let n = 0;
-  for (const bucket of buckets) {
-    for (const item of shuffle(bucket, rand)) {
-      if (n >= count) break;
-      if (allow && !allow(item)) continue;
-      if (commit(item.tag)) n += 1;
+    let buckets;
+    if (Array.isArray(prefer) && prefer.length) {
+      const seen = new Set();
+      buckets = [];
+      for (const fn of prefer) {
+        const b = [];
+        for (const item of pool) {
+          if (seen.has(item.tag) || !fn(item)) continue;
+          seen.add(item.tag);
+          b.push(item);
+        }
+        buckets.push(b);
+      }
+      buckets.push(pool.filter((item) => !seen.has(item.tag)));
+    } else if (typeof prefer === "function") {
+      buckets = [pool.filter(prefer), pool.filter((item) => !prefer(item))];
+    } else {
+      buckets = [pool];
     }
-    if (n >= count) break;
+    let bi = -1;
+    let order = [];
+    let at = 0;
+    nextItem = () => {
+      while (at >= order.length) {
+        bi += 1;
+        if (bi >= buckets.length) return null;
+        order = shuffle(buckets[bi], rand);
+        at = 0;
+      }
+      return order[at++];
+    };
+  }
+  // 抽到才問 allow（2026-12-02）：呼叫端不再先把整池篩一遍（一張圖要問七千多次）。
+  // 但「先篩再抽」有個性質要保住：開始放牌之前不合的牌，放了別張之後也不會進來
+  // （放了涉水，室內空間才變得合法，最後場地格兩邊都不合、空著——場地契約測試抓到的）。
+  // 所以先照隨機順序往下看，收一批「現在合法」的牌（還沒放任何一張），再從這批照順序放、放之前再問一次。
+  // 這批不夠用時（很少）才往後照現況問。這樣只問到幾十張，抽法跟先篩整池一樣。
+  let n = 0;
+  if (allow) {
+    const ahead = [];
+    const want = Math.max(16, count * 8);
+    let more = true;
+    while (ahead.length < want) {
+      const item = nextItem();
+      if (!item) {
+        more = false;
+        break;
+      }
+      if (allow(item)) ahead.push(item);
+    }
+    for (const item of ahead) {
+      if (n >= count) return n;
+      if (allow(item) && commit(item.tag)) n += 1;
+    }
+    if (!more) return n;
+  }
+  while (n < count) {
+    const item = nextItem();
+    if (!item) break;
+    if (allow && !allow(item)) continue;
+    if (commit(item.tag)) n += 1;
   }
   return n;
 }
@@ -5147,41 +5214,30 @@ export function contradictions(lex, tags, opts = {}) {
   // solo 是畫面上只有一個人。卡司加起來超過一人（1girl＋1boy 也算），或釘了一張
   // 要兩人以上的牌（hetero、fellatio、threesome…），都跟它打架。點名是哪一張。
   if (names.has("solo")) {
-    let heads = 0;
+    const heads = personCount(tags);
     let multi = null;
     for (const t of tags) {
-      if (FEMALE_COUNT.has(t) || MALE_COUNT.has(t)) {
-        heads += COUNT_NUM[t] || 0;
-        if ((COUNT_NUM[t] || 0) > 1 && !multi) multi = t;
-      }
+      if ((FEMALE_COUNT.has(t) || MALE_COUNT.has(t) || OTHER_COUNT.has(t)) && (COUNT_NUM[t] || 0) > 1 && !multi) multi = t;
     }
     const crowdNeed = ["pair", "group", "crowd", "five"];
     const needy = tags.find((t) => t !== "solo" && (lex.byTag.get(t)?.needs || []).some((k) => crowdNeed.includes(k)));
-    const other = multi || (heads > 1 ? tags.find((t) => t !== "1girl" && MALE_COUNT.has(t)) || tags.find((t) => FEMALE_COUNT.has(t) || MALE_COUNT.has(t)) : null) || needy;
+    const other = multi || (heads > 1 ? tags.find((t) => t !== "1girl" && (MALE_COUNT.has(t) || OTHER_COUNT.has(t))) || tags.find((t) => FEMALE_COUNT.has(t) || MALE_COUNT.has(t)) : null) || needy;
     if (other) found.push(["solo_count", "solo", other]);
   }
   if (names.has("solo") && names.has("solo focus")) found.push(["solo_focus", "solo", "solo focus"]);
   // 人數已經寫在卡司上、卻跟某張牌的 needs／gate 對不起來。單獨一張「要兩人」的牌
   // 不算：抽的時候會把人補上。這裡抓的是結果裡已經有 1girl／1boy，人還是不夠或性別錯了。
+  // 人數照 personCount／genderCount：1other…也算人，2girls＋multiple girls 不重複加（2026-12-02 GPT Sol 引擎審查 B：
+  // 1girl＋1boy＋2others＋三人行已經四個人，以前還報三人行缺人）。
   {
-    let girls = 0;
-    let boys = 0;
-    let maleTag = null;
-    let femaleTag = null;
-    for (const t of tags) {
-      if (FEMALE_COUNT.has(t)) {
-        girls += COUNT_NUM[t] || 0;
-        if (!femaleTag) femaleTag = t;
-      }
-      if (MALE_COUNT.has(t)) {
-        boys += COUNT_NUM[t] || 0;
-        if (!maleTag) maleTag = t;
-      }
-    }
+    const girls = genderCount(tags, true);
+    const boys = genderCount(tags, false);
+    const maleTag = tags.find((t) => MALE_COUNT.has(t)) || null;
+    const femaleTag = tags.find((t) => FEMALE_COUNT.has(t)) || null;
     if (girls + boys > 0) {
       const female = girls > 0;
       const male = boys > 0;
-      const peopleN = girls + boys;
+      const peopleN = personCount(tags);
       for (const t of tags) {
         if (t === "solo" || t === "solo focus") continue;
         const item = lex.byTag.get(t);
@@ -5745,9 +5801,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   let cast = chooseCast(lex, settings, pinned, banned, rand, groupCastCtx(lex, settings, ctx, heat, seed), heat);
   // 五人只在「兩邊性別都開、這一抽是性愛、沒有釘人數或特定多人」時，用另一條亂數
   // 低機率換掉卡司。不碰主 rand，沒升級的種子後面的衣服姿勢照舊。
-  const countPinned = ["1girl", "2girls", "3girls", "4girls", "5girls", "6+girls", "1boy", "2boys", "3boys", "4boys", "6+boys"].some((t) =>
-    pinned.has(t)
-  );
+  const countPinned = EXACT_COUNT.some((t) => pinned.has(t));
   if (
     heat === "sex" &&
     settings.girl !== false &&
@@ -6258,7 +6312,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     // 正午的篝火、白天的街燈。天生對稱：光源先進場或白天先進場都擋得住。
     if (DARK_LIGHT.has(item.tag) && hasUsed((t) => DAY_MARK.has(t))) return false;
     if (DAY_MARK.has(item.tag) && hasUsed((t) => DARK_LIGHT.has(t))) return false;
-    if (heat === "flash" && item.tag === "sleeping" && !pinned.has("sleeping")) return false;
+    // 誘惑設了張數（每張至少幾張）時也不自己補睡覺：睡著會把後面的誘惑姿勢全擋掉，固定三張有 2% 變成零張
+    // （2026-12-02 GPT Sol 引擎審查 B，seed 100017 由 sleeping upright 帶進來、100118 直接抽到）。附帶字也走這關。
+    if ((heat === "flash" || heatTargets.tease > 0) && item.tag === "sleeping" && !pinned.has("sleeping")) return false;
     if (used.has("sleeping") && SLEEP_BAD_POSE.has(item.tag)) return false;
     if (item.tag === "sleeping" && hasUsed((t) => SLEEP_BAD_POSE.has(t))) return false;
     if (used.has("sleeping") && SLEEP_BAD_EXPR.has(item.tag)) return false;
@@ -6287,7 +6343,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (EYE_EXTRA.has(item.tag) && hasUsed((t) => EYE_EXTRA.has(t))) return false;
     if (MOUTH_EXTRA.has(item.tag) && hasUsed((t) => MOUTH_EXTRA.has(t))) return false;
     if (used.has("sleeping") && (EYE_EXTRA.has(item.tag) || MOUTH_EXTRA.has(item.tag))) return false;
-    if (used.has("covering own eyes") || hasUsed((t) => CLOSED_EYES.has(t))) {
+    // 閉眼照 used._rev 快取（每個候選都問一次，以前每次重掃 used；2026-12-02 GPT Sol 引擎審查 A）。
+    if (used.has("covering own eyes") || usedHas(used, "_closedEyes", (t) => CLOSED_EYES.has(t))) {
       if (EYE_EXTRA.has(item.tag) || item.mutex === "gaze" || /^looking /.test(item.tag)) return false;
       for (const d of item.implies || []) {
         if (lex.byTag.get(d)?.mutex === "gaze") return false;
@@ -6392,7 +6449,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     // 拳交在有第二個人時可以是對方的手，單人則沒有手可伸。
     if (item.tag === "quadruple amputee" && hasUsed((t) => needsLimbs(lex.byTag.get(t)))) return false;
     if (item.tag === "quadruple amputee" && people < 2 && hasUsed((t) => PARTNER_HAND.has(t))) return false;
-    if (needsLimbs(item) && used.has("quadruple amputee") && item.tag !== "pov hands") return false;
+    if (used.has("quadruple amputee") && needsLimbs(item) && item.tag !== "pov hands") return false;
     if (PARTNER_HAND.has(item.tag) && people < 2 && used.has("quadruple amputee")) return false;
     if (item.tag === "minigirl" && used.has("giantess")) return false;
     if (item.tag === "giantess" && used.has("minigirl")) return false;
@@ -6408,11 +6465,12 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (item.tag === "space" && hasUsed((t) => INDOOR_FURN.has(t))) return false;
     if (INDOOR_FURN.has(item.tag) && used.has("space")) return false;
     // 貞操帶蓋住下體。泛用的「sex」是性交；口交那些字也會暗示它，所以父字已經在場時放行。
-    const beltOpen =
-      hasUsed((t) => chastityCloses(lex.byTag.get(t))) ||
-      (used.has("sex") && !hasUsed((t) => CHASTITY_OK.has(t)));
-    if (item.tag === "chastity belt" && beltOpen) return false;
-    if (chastityCloses(item) && used.has("chastity belt")) return false;
+    // 只有候選是貞操帶時才掃 used（以前每個候選都先算一次 beltOpen；2026-12-02 GPT Sol 引擎審查 A）。
+    if (
+      item.tag === "chastity belt" &&
+      (hasUsed((t) => chastityCloses(lex.byTag.get(t))) || (used.has("sex") && !hasUsed((t) => CHASTITY_OK.has(t))))
+    ) return false;
+    if (used.has("chastity belt") && chastityCloses(item)) return false;
     if (item.tag === "sex" && used.has("chastity belt") && !hasUsed((t) => CHASTITY_OK.has(t))) return false;
     if (SKY_EXTRA.has(item.tag) && hasUsed((t) => SKY_EXTRA.has(t))) return false;
     if ((item.tag === "on bed" || item.tag === "bed sheet") && usedPlaces(used, lex).size && ![...usedPlaces(used, lex)].some((p) => BED_PLACE.has(p))) {
@@ -6936,15 +6994,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     ) {
       return false;
     }
-    if (item.tag === "stethoscope" && !hasUsed((t) => t === "nurse" || t === "doctor" || t === "clinic" || t === "hospital")) {
-      return false;
-    }
-    if (item.tag === "hard hat" && !hasUsed((t) => t === "construction worker" || t === "construction site")) {
-      return false;
-    }
-    if (item.tag === "lab coat" && !hasUsed((t) => t === "scientist" || t === "laboratory" || t === "doctor")) {
-      return false;
-    }
+    if (!jobAccOk(item.tag, used)) return false;
     // 整套制服已經自帶外衣，不要再疊第二件。使用者明確釘的不受影響。
     if (item.group === "outer" && !pinned.has(item.tag)) {
       for (const t of used) {
@@ -6970,8 +7020,6 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         }
       }
     }
-    if (item.tag === "police hat" && !used.has("policewoman") && !used.has("police uniform")) return false;
-    if (item.tag === "nurse cap" && !used.has("nurse")) return false;
     if (item.tag === "tsurime" && used.has("tareme")) return false;
     if (item.tag === "tareme" && used.has("tsurime")) return false;
     if (
@@ -7583,9 +7631,6 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       if (used.has("sleeping") && (item.tag === "city" || item.tag === "cityscape" || item.tag === "street")) {
         return false;
       }
-      if ((item.tag === "city" || item.tag === "cityscape" || item.tag === "street") && used.has("sleeping")) {
-        return false;
-      }
       if (
         used.has("sleeping") &&
         (item.mutex === "place" || item.group === "place") &&
@@ -7615,11 +7660,11 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         const jp = jobPlacesOf(jobs);
         if (jp.size) {
           const usable = placesInEra(jp, lex, era);
-          if (!usable.size || !actFitsSomePlaces(item.tag, usable, true)) return false;
+          if (!usable.size || !actFitsSomePlaces(item.tag, usable)) return false;
         }
         if (!jobs.size && used.has("maid")) {
           const usable = placesInEra(JOB_PLACE.maid, lex, era);
-          if (!usable.size || !actFitsSomePlaces(item.tag, usable, true)) return false;
+          if (!usable.size || !actFitsSomePlaces(item.tag, usable)) return false;
         }
       }
       for (const d of item.implies || []) {
@@ -7797,8 +7842,13 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       ))) return false;
       return allow(item);
     } : allow;
+    // 抽到才問 allow（2026-12-02）：以前先把整段幾千張逐張過 allow 再抽，一張圖要問七千多次、只用到八張，
+    // 佔整張八成時間。takeFromPool 放牌前本來就再問一次 allow，不合的跳過換下一張；權重固定，
+    // 「整池加權不放回、抽到不合就丟」跟「先篩再抽」機率分布一樣（3000 張×5 種設定比過，沒有一張牌差到超出誤差），
+    // 只是同一個 seed 抽出的牌不同。長相例外：fillFeatureFlavor 照「這一池」各家族的張數分份量，要先篩。
+    const preFilter = section === "feature" && !selected && sceneMode !== "weird";
     const pool = mPool(lex.bySection[section]).filter((item) =>
-      (!extraFilter || extraFilter(item)) && fillAllowed(item)
+      (!extraFilter || extraFilter(item)) && (!preFilter || fillAllowed(item))
     );
     let prefer = null;
     if (section === "clothing") prefer = clothingPrefer;
@@ -7893,9 +7943,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const fillSlot = (section, mutexName, preferOverride) => {
     if (mutexTaken.has(mutexName)) return;
     const indexed = lex.byMutex && lex.byMutex.get(section + ":" + mutexName);
-    let pool = mPool(indexed || lex.bySection[section].filter((item) => item.mutex === mutexName)).filter(
-      (item) => allow(item)
-    );
+    // 不先篩 allow：takeFromPool 抽到才問（見 fill）。
+    let pool = mPool(indexed || lex.bySection[section].filter((item) => item.mutex === mutexName));
     if (section === "pose" && mutexName === "camera" && people >= 2) {
       pool = pool.filter((item) => item.tag !== "pov" && item.tag !== "pov crotch" && item.tag !== "pov hands");
     }
@@ -7914,7 +7963,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const fillBreastSize = () => {
     if (mutexTaken.has("breast_size")) return;
     const indexed = lex.byMutex && lex.byMutex.get("feature:breast_size");
-    let pool = mPool(indexed || lex.bySection.feature.filter((item) => item.mutex === "breast_size")).filter((item) => allow(item));
+    let pool = mPool(indexed || lex.bySection.feature.filter((item) => item.mutex === "breast_size"));
     if (mPre && mPre.taken && mPre.taken.size) pool = prefilterPoolByMutex(mPre.idx, mPre.taken, pool).kept;
     const candidates = shuffle(pool, rand).map((item) => ({ item, weight: BREAST_WEIGHT[item.tag] ?? 10 }));
     while (candidates.length) {
@@ -7948,9 +7997,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const fillGroup = (section, groupName) => {
     if (someUsed((it) => it.group === groupName)) return;
     const indexed = lex.byGroup && lex.byGroup.get(section + ":" + groupName);
-    const pool = mPool(indexed || lex.bySection[section].filter((item) => item.group === groupName)).filter(
-      (item) => allow(item)
-    );
+    const pool = mPool(indexed || lex.bySection[section].filter((item) => item.group === groupName));
     takeFromPool(pool, 1, rand, commit, null, allow, mPre);
   };
 
@@ -8300,8 +8347,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     const cover = lex.bySection.clothing.filter(
       (item) =>
         (item.layer === "skin" ||
-          (item.layer === "garment" && (item.mutex === "onepiece" || item.mutex === "top" || item.mutex === "bottom"))) &&
-        allow(item)
+          (item.layer === "garment" && (item.mutex === "onepiece" || item.mutex === "top" || item.mutex === "bottom")))
     );
     takeFromPool(cover, 1, rand, commit, clothingPrefer, allow, mPre);
   }
@@ -8323,10 +8369,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       if (!(item.layer === "accessory" || item.layer === "skin")) return false;
       if (!lockOn) return true;
       if (item.layer === "skin") return true;
-      if (item.tag === "stethoscope" || item.tag === "nurse cap") return used.has("nurse") || used.has("doctor");
-      if (item.tag === "hard hat") return used.has("construction worker") || used.has("construction site");
-      if (item.tag === "police hat") return used.has("policewoman") || used.has("police uniform");
-      if (item.tag === "lab coat") return used.has("scientist") || used.has("doctor") || used.has("laboratory");
+      if (JOB_ACC_NEEDS[item.tag]) return jobAccOk(item.tag, used);
       if (nudeAccMutex.has(item.mutex) && !mutexTaken.has(item.mutex)) return true;
       return false;
     });
@@ -8336,8 +8379,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       const pool = lex.bySection.clothing.filter(
         (item) =>
           item.layer === "garment" &&
-          (item.mutex === "onepiece" || item.mutex === "top" || item.mutex === "bottom") &&
-          allow(item)
+          (item.mutex === "onepiece" || item.mutex === "top" || item.mutex === "bottom")
       );
       takeFromPool(pool, 1, rand, commit, clothingPrefer, allow, mPre);
     }
@@ -8364,10 +8406,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       }
       if (lockOn) {
         if (item.layer === "garment" && someUsed((it) => relOf(it).has(item.tag))) return true;
-        if (item.tag === "stethoscope" || item.tag === "nurse cap") return used.has("nurse") || used.has("doctor");
-        if (item.tag === "hard hat") return used.has("construction worker") || used.has("construction site");
-        if (item.tag === "police hat") return used.has("policewoman") || used.has("police uniform");
-        if (item.tag === "lab coat") return used.has("scientist") || used.has("doctor") || used.has("laboratory");
+        if (JOB_ACC_NEEDS[item.tag]) return jobAccOk(item.tag, used);
         // waist 是新加的格子（obi／sash／belt）。腰上的東西以前 mutex 是空的，
         // 於是在這條路徑上一律被擋 —— 江戶的 obi 在 3000 張裡是 0。
         if (wornAccMutex.has(item.mutex) && !mutexTaken.has(item.mutex)) return true;
@@ -8711,6 +8750,34 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       if (usedPlaces(used, lex).size) break;
     }
   }
+  // 還是沒有場地：引擎自己補的活動跟釘的牌（蠟燭、購物…）湊不出一個場地（涉水＋蠟燭）。
+  // 把那個活動拿掉、場地重抽一次；還是抽不到就放回去。釘的、必抽的活動不動。
+  // 新舊引擎都會碰到（場地契約四條各 1500 張，舊的 6 次、改成抽到才檢查後也 6 次），這裡一次收掉。
+  if (real && !usedPlaces(used, lex).size) {
+    const guard = mustPins();
+    const acts = [...used].filter((t) => !guard.has(t) && lex.byTag.get(t)?.mutex === "activity");
+    if (acts.length) {
+      const removed = [];
+      for (const t of acts) {
+        used.delete(t);
+        const freed = [];
+        for (const g of extraMutex(lex.byTag.get(t))) {
+          if (mutexTaken.get(g) === t) {
+            mutexTaken.delete(g);
+            freed.push(g);
+          }
+        }
+        removed.push([t, freed]);
+      }
+      fillSlot("env", "place");
+      if (!usedPlaces(used, lex).size) {
+        for (const [t, freed] of removed) {
+          used.add(t);
+          for (const g of freed) if (!mutexTaken.has(g)) mutexTaken.set(g, t);
+        }
+      }
+    }
+  }
   // 鎖場景＋做菜＝在廚房。要在抽室內外、天氣、雜物之前就換（2026-11-29）：室內外都行的場地（旅館、城堡）
   // 不再綁室內，晚一步換的話，先抽到的室外、太陽、路燈會把廚房擋掉。收尾那邊再叫一次當保險。
   const cookInKitchen = (clearInOut) => {
@@ -8891,15 +8958,6 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
 
   if (lockOn) {
     const places = usedPlaces(used, lex);
-    const needsPlace = (act) =>
-      !!ACT_PLACE[act] ||
-      act === "cooking" ||
-      act === "driving" ||
-      WATER_ACT.has(act) ||
-      act === "horseback riding" ||
-      act === "playing sports" ||
-      act === "exercising" ||
-      act === "training";
     for (const t of [...used]) {
       if (pinned.has(t)) continue;
       const it = lex.byTag.get(t);
@@ -9614,9 +9672,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   {
     // mustPins() 而不是 pinned：必抽抽到的字跟釘選一樣不能被刪掉。
     const guard = mustPins();
-    for (const [tag, need] of Object.entries(NEEDS_CONTEXT)) {
-      if (!used.has(tag) || guard.has(tag)) continue;
-      if ([...used].some((t) => need.has(t))) continue;
+    for (const tag of Object.keys(NEEDS_CONTEXT)) {
+      if (!used.has(tag) || guard.has(tag) || !contextMissing(tag, used)) continue;
       const it = lex.byTag.get(tag);
       used.delete(tag);
       if (it) {
@@ -9697,9 +9754,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     // 掃第二次只會刪掉真的沒有前提的字，所以對其餘十八條也只有好處。
     {
       const guard = mustPins();
-      for (const [tag, need] of Object.entries(NEEDS_CONTEXT)) {
-        if (!kept.has(tag) || guard.has(tag)) continue;
-        if ([...kept].some((t) => need.has(t))) continue;
+      for (const tag of Object.keys(NEEDS_CONTEXT)) {
+        if (!kept.has(tag) || guard.has(tag) || !contextMissing(tag, kept)) continue;
         kept.delete(tag);
       }
     }
