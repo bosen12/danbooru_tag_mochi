@@ -386,6 +386,103 @@ test("group picks: a save that gets 503 is retried on the next read instead of b
   assert.deepEqual(server.file, { feature: { ids: ["g-b"], mode: "whole" } }, "B was sent again and saved");
 });
 
+// ---------- GPT Sol 第二十輪：同一台兩個分頁，清空群組的競賽 ----------
+// 兩個分頁共用一份 localStorage（假的）和伺服器；B 分頁的勾選照跨分頁同步跟著 A（app.js onOtherTab）。
+function twoTabs(server) {
+  const mem = new Map();
+  const store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  const plain = globalThis.fetch;
+  const held = [];
+  let holdPosts = false;
+  let holdGets = false;
+  globalThis.fetch = async (url, opts = {}) => {
+    if (opts.method === "POST" && holdPosts) await new Promise((r) => held.push(r));
+    if (!opts.method && holdGets) {
+      const res = await plain(url, opts); // 伺服器當下就讀了，只是回應晚到
+      const body = await res.json();
+      await new Promise((r) => held.push(r));
+      return { ok: true, json: async () => body };
+    }
+    return plain(url, opts);
+  };
+  return {
+    store,
+    hold: (posts, gets) => ((holdPosts = posts), (holdGets = gets)),
+    release: () => held.splice(0).forEach((r) => r()),
+  };
+}
+const wariza = { pose: { ids: ["g-wariza"], mode: "whole" } };
+
+test("group picks (two tabs): clearing in A, then B reads the server before A's save lands: B keeps the cleared picks", async () => {
+  const server = picksWorld({ file: wariza });
+  const t = twoTabs(server);
+  const { syncGroupPicks } = await loadPicks();
+  let a = wariza, bLocal = wariza;
+  const A = syncGroupPicks({ get: () => a, apply: (p) => (a = p), store: t.store });
+  const B = syncGroupPicks({ get: () => bLocal, apply: (p) => (bLocal = p), store: t.store });
+  await settle();
+  t.hold(true, false);
+  a = {};
+  A.push();
+  bLocal = {}; // 跨分頁同步
+  await B.pull();
+  assert.deepEqual(bLocal, {}, "B must not put the old picks back");
+  t.hold(false, false);
+  t.release();
+  await settle();
+  assert.deepEqual(server.file, {});
+  assert.deepEqual(a, {});
+});
+
+test("group picks (two tabs): B's read that started before A cleared and came back after A's save does not put the old picks back", async () => {
+  const server = picksWorld({ file: wariza });
+  const t = twoTabs(server);
+  const { syncGroupPicks } = await loadPicks();
+  let a = wariza, bLocal = wariza;
+  const A = syncGroupPicks({ get: () => a, apply: (p) => (a = p), store: t.store });
+  const B = syncGroupPicks({ get: () => bLocal, apply: (p) => (bLocal = p), store: t.store });
+  await settle();
+  t.hold(false, true);
+  const reading = B.pull();
+  await sleep(20);
+  t.hold(false, false);
+  a = {};
+  A.push();
+  bLocal = {};
+  await settle();
+  assert.deepEqual(server.file, {}, "A's save landed first");
+  t.release();
+  await reading;
+  await settle();
+  assert.deepEqual(bLocal, {}, "the late read is older than A's change");
+  assert.deepEqual(server.file, {});
+});
+
+test("group picks (two tabs): clearing while A's previous save is still on its way ends with the empty picks on the server", async () => {
+  const server = picksWorld({ file: wariza });
+  const t = twoTabs(server);
+  const { syncGroupPicks } = await loadPicks();
+  let a = wariza, bLocal = wariza;
+  const A = syncGroupPicks({ get: () => a, apply: (p) => (a = p), store: t.store });
+  const B = syncGroupPicks({ get: () => bLocal, apply: (p) => (bLocal = p), store: t.store });
+  await settle();
+  t.hold(true, false);
+  a = { pose: { ids: ["g-other"], mode: "whole" } };
+  A.push();
+  await sleep(350); // 300ms 後送出，卡在路上
+  a = {};
+  A.push(); // 前一份還在路上：排隊
+  bLocal = {};
+  await B.pull();
+  assert.deepEqual(bLocal, {}, "B must not put the old picks back");
+  t.hold(false, false);
+  t.release();
+  await settle();
+  assert.deepEqual(server.posts.at(-1), { picks: {} }, JSON.stringify(server.posts));
+  assert.deepEqual(server.file, {});
+  assert.deepEqual(a, {});
+});
+
 test("favorites: adding then removing quickly, with the add's answer arriving last, does not bring the card back", async () => {
   const w = world({ local: [], synced: true, file: [] });
   const fav = await load();

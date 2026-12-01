@@ -91,6 +91,14 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     for (const section of pills.keys()) paint(section);
   });
 
+  // 開著的群組面板重畫（勾選框、抽法、摘要）：沒開就是 null。
+  let openRender = null;
+  /** 勾選從外面換了（別的分頁、伺服器那份）：膠囊和開著的面板都跟著換（GPT Sol 第二十輪審查：面板還顯示已勾）。 */
+  function refresh() {
+    for (const section of pills.keys()) paint(section);
+    openRender?.();
+  }
+
   function pill(section) {
     const name = el("span", { class: "gp-pill-name", hidden: true, dataset: { noI18n: "" } });
     const more = el("span", { class: "gp-pill-more", hidden: true });
@@ -248,7 +256,9 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
       "到卡冊管理群組"
     );
     const stop = onGroupsChange(() => render());
-    openSheet(`${zh}群組`, sheetBody, { foot: [toBook], onClose: () => { stop(); subsBox?.dispose(); } });
+    openRender = () => render();
+    const mine = openRender;
+    openSheet(`${zh}群組`, sheetBody, { foot: [toBook], onClose: () => { stop(); subsBox?.dispose(); if (openRender === mine) openRender = null; } });
     render();
     if (!cachedGroups()) loadGroups().then(() => render());
     from?.blur?.();
@@ -325,5 +335,5 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     return { box, sync };
   }
 
-  return { pill, paint };
+  return { pill, paint, refresh };
 }

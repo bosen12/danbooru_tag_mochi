@@ -5617,6 +5617,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // failed＝群組先上時這一格群組的牌一張都放不進去（被尺度、分級、時代、性別、封鎖、互斥、相依字擋掉），
   // 照常從詞庫補。其餘（名額不夠沒輪到）：群組還有抽得到的牌就歸群組，否則照常。
   const groupSlotState = new Map();
+  // 收尾補牌時才打開：這一格群組的牌全被這張圖整理掉（ban 了、也不在牌池），這一格放回詞庫補
+  // （GPT Sol 第二十輪審查：群組只有一張「調整眼鏡」被沒戴眼鏡清掉，這一格還鎖著群組，張數補不回來）。
+  let groupReleaseExhausted = false;
   const groupBlocks = (it) => {
     const g = it && groupGate && groupGate.get(it.section);
     if (!g || g.tags.has(it.tag)) return false;
@@ -5624,7 +5627,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     const members = g.byKey.get(key);
     if (!members) return false;
     const state = groupSlotState.get(key);
-    if (state === "claimed") return true;
+    if (state === "claimed") return !(groupReleaseExhausted && members.every((m) => banned.has(m.tag) && !used.has(m.tag)));
     if (state === "failed") return false;
     return members.some((m) => used.has(m.tag) || (!banned.has(m.tag) && !mutexBusy(lex, mutexTaken, m.tag) && allow(m)));
   };
@@ -9688,7 +9691,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         used.delete(t);
         for (const g of extraMutex(lex.byTag.get(t) || {})) if (mutexTaken.get(g) === t) mutexTaken.delete(g);
       }
+      groupReleaseExhausted = true;
       heatTopUp();
+      groupReleaseExhausted = false;
       const added = [...used].some((t) => !seen.has(t));
       kept = finishPass();
       // 補不進新的牌（群組和詞庫都沒有了）：停，留著現在整理好的。

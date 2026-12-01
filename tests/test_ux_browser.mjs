@@ -71,7 +71,8 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.querySelector('.skel-row[data-section="pose"]')?.dataset.open === 'true');
   if (!(await page.locator('.more-rules').evaluate(n => n.open))) await page.locator('.more-rules > summary').click();
-  await page.locator('.skel-row[data-section="pose"] .skel-more summary').click();
+  // 尺度格（2026-11-30）起姿勢列不再有「更多種類」：四個尺度格直接排在「尺度」那一排。其他段才有。
+  if (await page.locator('.skel-row[data-section="pose"] .skel-more summary').count()) await page.locator('.skel-row[data-section="pose"] .skel-more summary').click();
   assert.equal(await page.locator('.skel-row[data-section="pose"] [data-key="pose:sex"]').isVisible(), true);
   assert.match(await page.locator('.skel-guide').innerText(), /自由補抽/);
   await page.locator('.skel-row[data-section="pose"] [data-key="pose:sex"]').click();
@@ -257,7 +258,8 @@ try {
         assert.match(await characterSwitch.getAttribute('title'), lang === 'en' ? /selected gender.*pinned characters stay/ : /「人物」選中的性別.*手動釘的角色照留/);
       }
       if (route === '/fuse.html') await page.locator('#rules-btn').click();
-      for (const section of ['feature', 'clothing', 'pose', 'env']) {
+      // 姿勢列沒有「更多種類」（尺度格直接排出來），只展開其他三段。
+      for (const section of ['feature', 'clothing', 'env']) {
         const more = page.locator(`.skel-row[data-section="${section}"] .skel-more`);
         if (!(await more.evaluate(n => n.open))) await more.locator('summary').click();
       }

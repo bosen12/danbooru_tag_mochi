@@ -384,6 +384,7 @@ async function boot() {
     renderCase();
     // 規則視窗開著：尺度格的小分類、張數跟著換（不然按一下 ＋ 會從看不到的新值往上加）。
     rulesHeat?.sync();
+    rulesSyncBasics?.();
     for (const [k, setValue] of rulesCountSetters) setValue(settings.counts[k]);
     // 每段的選格列（亮暗、隨機開關）都對齊新設定，不只姿勢（GPT Sol 第十七輪審查：長相的隨機開關還顯示關著，一點反而關掉）。
     rulesPicker?.update();
@@ -4458,6 +4459,8 @@ function renderRating() {
 let ratingFreePaint = null;
 let rulesPicker = null;
 let rulesHeat = null;
+// 規則視窗開著時：尺寸、畫面裡有誰、時代、附帶照現在的設定重畫（跨分頁同步用）。
+let rulesSyncBasics = null;
 // 規則視窗開著時每段張數的步進器：別的分頁改了設定，數字跟著換（GPT Sol 第十四輪審查：顯示 1、按 ＋ 從 1 加，蓋掉別的分頁設的 6）。
 const rulesCountSetters = new Map();
 
@@ -4472,6 +4475,7 @@ function segmented(label, options, current, onPick) {
           class: "pressable",
           type: "button",
           role: "radio",
+          dataset: { v },
           "aria-checked": current === v ? "true" : "false",
           onclick: (e) => {
             onPick(v);
@@ -4546,6 +4550,39 @@ function openRules() {
     setSettings(v === "mix" ? { eras: [...ERAS], eraMix: true } : v === "random" ? { eras: [...ERAS], eraMix: false } : { eras: [v], eraMix: false });
   };
   const row = (label, control) => el("div", { class: "rule-row" }, el("span", { class: "rule-label" }, label), control);
+  const whoSeg = segmented(
+    "畫面裡有誰",
+    [
+      ["girl", "女"],
+      ["boy", "男"],
+      ["any", "不限"],
+    ],
+    who,
+    (v) => setSettings({ girl: v !== "boy", boy: v !== "girl" })
+  );
+  const companionsSeg = segmented("附帶", [["on", "帶上"], ["off", "不帶"]], settings.pinCompanions === false ? "off" : "on", (v) => setSettings({ pinCompanions: v === "on" }));
+  const pickSeg = (seg, v) => {
+    // 只看選項按鈕：會滑的底（.seg-thumb）也帶著 data-v（motion.js 抄選到那格的值），不能把它當選項勾。
+    for (const b of seg.querySelectorAll(":scope > button[data-v]")) {
+      const on = b.dataset.v === v;
+      if ((b.getAttribute("aria-checked") === "true") === on) continue;
+      b.setAttribute("aria-checked", on ? "true" : "false");
+      if (on) seat(b);
+    }
+  };
+  // 別的疊印台分頁改了規則：開著的視窗跟著換（GPT Sol 第二十輪審查：以前只有姿勢數字會動）。
+  const syncBasics = () => {
+    const s = SIZES.find((x) => x.w === settings.width && x.h === settings.height) || SIZES[0];
+    if (sizeSel.value !== s.id) {
+      sizeSel.value = s.id;
+      sizeSel.title = sizeTip(s);
+    }
+    const era = settings.eraMix ? "mix" : settings.eras.length === 1 ? settings.eras[0] : "random";
+    if (eraSel.value !== era) eraSel.value = era;
+    pickSeg(whoSeg, settings.girl && settings.boy ? "any" : settings.boy ? "boy" : "girl");
+    pickSeg(companionsSeg, settings.pinCompanions === false ? "off" : "on");
+  };
+  rulesSyncBasics = syncBasics;
   // 數字比骨架少時，那一段在步進器底下展開選格（skeleton-picker.js）。
   const picker = skeletonPicker({ settings: () => settings, save: (patch) => setSettings(patch) });
   rulesPicker = picker;
@@ -4560,24 +4597,12 @@ function openRules() {
       { class: "rules-sheet" },
       el("p", { class: "rules-note" }, "疊印台自己的規則，跟墨池分開。改了之後四張試印會立刻重抽。"),
       row("尺寸", sizeSel),
-      row(
-        "畫面裡有誰",
-        segmented(
-          "畫面裡有誰",
-          [
-            ["girl", "女"],
-            ["boy", "男"],
-            ["any", "不限"],
-          ],
-          who,
-          (v) => setSettings({ girl: v !== "boy", boy: v !== "girl" })
-        )
-      ),
+      row("畫面裡有誰", whoSeg),
       row("時代", eraSel),
       // 姿勢參考：人物照一張圖的姿勢擺（pose.js）。
       row("姿勢參考", poseButton({ recent: () => prints.filter((p) => p.status === "done" && p.image && !p._gone).map((p) => ({ src: viewSrc(p.image), full: p.image })), wf: currentWorkflowId, rating: () => settings.rating, size: () => ({ w: settings.width, h: settings.height }) })),
       // 附帶：開＝釘了一張牌，抽的時候把它附帶的牌一起帶上；關＝你從卡池拿掉的附帶牌不會被抽回來。
-      row("附帶", segmented("附帶", [["on", "帶上"], ["off", "不帶"]], settings.pinCompanions === false ? "off" : "on", (v) => setSettings({ pinCompanions: v === "on" }))),
+      row("附帶", companionsSeg),
       row(
         "每段補幾張",
         el(
@@ -4599,7 +4624,7 @@ function openRules() {
       picker.node,
       heatBox.box
     ),
-    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; heatBox.dispose(); if (rulesHeat === heatBox) rulesHeat = null; rulesCountSetters.clear(); }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
+    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; heatBox.dispose(); if (rulesHeat === heatBox) rulesHeat = null; if (rulesSyncBasics === syncBasics) rulesSyncBasics = null; rulesCountSetters.clear(); }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
   );
 }
 

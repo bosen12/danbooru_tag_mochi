@@ -1,5 +1,61 @@
 # Release notes
 
+## v1.10 — 2026-12-01
+
+Changes since [v1.9.1](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.9.1).
+
+- **Content-level cells.** The content-level box is replaced by four cells in the pose section: Activity < Suggestive < Exposure < Sexual. Each image takes its level from the cell it picks and from the pose cards in your pool; the engine never adds a pose above it. Each print is labelled with the level of the pose cards actually sent, not the direction chosen before drawing. General rating disables Exposure and Sexual.
+  - **Sub-categories** (Ink Pool: the pose group panel; Fuse Bed: bottom of Rules): tick which sub-categories each level draws from. Nothing ticked means the whole level; Suggestive defaults to suggestive situations.
+  - **Cards per image** for Suggestive, Exposure and Sexual, as a range such as 1–2. Auto keeps the original behaviour. With a range, each image rolls its target first, missing cards are added on top of the pose count, and cards removed by later clean-up are refilled. With several cards per image you can prefer different sub-categories or draw from all at random.
+  - Pick mode and free mode remember each other's cells across count changes, rating changes and pose 0, the same way in the browser, on the phone and through MCP.
+  - The changes went through 20 rounds of review (GPT Sol and Grok); each reproduced case is now a regression test. With no range set, draws are identical to before.
+  - If a ticked group's only card for that level is removed by the scene (adjusting eyewear without glasses, shoes in a bubble bath), the cell is refilled from the rest of that sub-category instead of ending up with none.
+- **First open**: every section count starts at 0 and the cast at Any, so a draw uses only the cards in your pool until you raise a count. The theme follows the system. Short hints explain the counts and ranges the first time.
+- **1,097 new cards (10,849 → 11,946)**, mostly common Danbooru tags for clothing, places, poses and features, plus *imminent netorare* and *before netorare* (only when pinned). Cards that are not in the card-art pack v14 show as text cards; the setup panel offers to bake them with your ComfyUI.
+- **Card details**: right-click a card in the library or the Card Book for its Danbooru wiki description (in Traditional Chinese in the Chinese UI; hover for the English original), *Images* and *Wiki* links, and **related cards**: the cards most often tagged with it across the whole Danbooru dataset (about 11.7 million images). Click one to open it in the same window, with a breadcrumb back.
+- **Related fill** (*More rules → Related fill*): add related cards of your pool cards to each image, by minimum relatedness and a maximum count. Right-click a pool card to preview its related cards and bring them into the pool. Off by default; with it off, draws are unchanged.
+- **Implied tags reviewed against Danbooru.** Every "A brings B" pair was measured on the full Danbooru dataset:
+  - Wrong ones were removed or retargeted (shirt collars no longer brings collar, dagger brings knife instead of sword; cowgirl positions bring straddling, not sitting).
+  - Pairs Danbooru rarely tags together were dropped (fellatio no longer brings sex, side ponytail no longer brings ponytail). Pin the other card yourself and it is written.
+  - Places that can be either (onsen, castle, shrine, love hotel, pool, tent…) no longer force indoors or outdoors; the engine picks a side by the Danbooru ratio.
+  - 63 clothing actions now carry their garment (skirt lift carries skirt, pantyhose pull carries pantyhose). Over 65 cards × 200 draws, slot clashes went from 3,791 to 37: no more skirt lift with pants.
+  - Garment variants coexist with them (beret with hat, any bikini with swimsuit), and colour or pattern cards stay with the garment they describe (suit jacket + black jacket).
+- **Everything in your pool is drawn.** Two cards for the same slot both stay and print; end-of-draw rules only remove cards the engine added. Pinning a card never pushes the card itself out, and the **Included** switch now does what it says everywhere (off: pinning adds only the card you picked).
+- **Engine fixes from review**: rating-blocked companions stay out, pool cards without a slot no longer block that slot, 5boys and 1other headcounts, exact counts beat "multiple girls", a banned *solo* stays out, and with a character, cards drawn in other sections no longer bring in looks that would change who it is.
+- **One hard-ban list**, read by the browser, the server and the scripts. The server's copy had been missing 10 words.
+- **Several tabs open**: unticking all groups in one tab no longer comes back from another tab or the server; an open group panel and the Fuse Bed rules dialog follow changes made in another tab.
+- **LoRA**: with a single trigger word, it is shown as fixed text (it is always sent).
+- **Fuse Bed** follows the exclusivity switch and re-homes kept companions. On wide screens the favourites tray no longer covers the action bar.
+- `card_tool/merge-cards.bat` merges card art baked by an older install into a newer one.
+
+### 繁體中文
+
+與 [v1.9.1](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.9.1) 相比：
+
+- **尺度格**：尺度框改成姿勢裡的四個尺度格：活動 < 誘惑 < 走光 < 性愛。每張圖的尺度取它挑到的格子和合成池裡姿勢牌最高的一級，引擎補的姿勢不會比它高。成品標的是實際送出的姿勢牌的尺度，不再是抽之前選的方向。全年齡停用走光、性愛。
+  - **小分類**（墨池在姿勢的群組面板，疊印台在規則底下）：勾每格從哪些小分類抽。一個都不勾就是整組；誘惑預設只抽曖昧情境。
+  - **每張幾張**：誘惑、走光、性愛可以設範圍，例如 1～2。「自動」照原本的抽法。設了範圍時，每張先擲目標張數：少了另外補（不佔姿勢張數），後面整理拿掉的會補回來。一張抽好幾張時，可選不同小分類優先或整池隨機。
+  - 選格和自由補互相記得亮了哪些格，調張數、換分級、姿勢調到 0 都不會亂掉；網頁、手機、MCP 同一套。
+  - 經過 20 輪 GPT Sol／Grok 審查，每個重現的案例都補成回歸測試。沒設範圍時，抽出來的牌跟以前一模一樣。
+  - 勾的群組在這一格只有一張、又被場景拿掉（沒戴眼鏡的「調整眼鏡」、泡泡浴裡的鞋），改從那個小分類其他的牌補，不會變成一張都沒有。
+- **第一次打開**：每段抽幾個都是 0、人物不限，沒調上去之前只用合成池放的牌。顏色跟隨系統。第一次會有簡短說明告訴你張數、範圍怎麼用。
+- **詞庫多 1,097 張（10,849 → 11,946）**：多半是服裝、地點、姿勢、特徵常見的 Danbooru 字，另有「NTR 前夕」「NTR 前的日常」（只在釘了才出現）。卡面包 v14 裡沒有的新牌先顯示文字牌；準備面板會問要不要用你的 ComfyUI 烘。
+- **卡片詳情**：字盒、卡冊的牌按右鍵，看 Danbooru wiki 說明（中文介面顯示繁中，滑鼠停著看英文原文）、「看圖」「說明」連結，以及「**相關的牌**」：用 Danbooru 全站約一千一百七十萬張圖的標籤算出最常一起出現的牌。點了就在同一個視窗換成那張，上面一排可以點回去。
+- **補相關牌**（更多規則 → 補相關牌）：把合成池那幾張牌的相關牌補進每張圖，可設相關度門檻和最多幾張。合成池的牌按右鍵可先看它的相關牌、帶進合成池。預設關著；關著時抽牌不變。
+- **必要附帶照 Danbooru 實際資料重審**：每一組「A 帶 B」都用 Danbooru 全站資料量過：
+  - 意思錯的拿掉或改對（襯衫領子不再帶項圈、匕首改帶小刀而不是劍；女上位類改帶跨坐，不是坐著）。
+  - Danbooru 很少一起標的不再帶（口交不再帶性愛、側馬尾不再帶馬尾）；要的話自己釘那張就會寫上。
+  - 室內室外都可能的地點（溫泉、城堡、神社、情趣旅館、泳池、帳篷…）不再強制，引擎照 Danbooru 的比例挑。
+  - 63 張作用在衣物上的牌帶上那件衣物（掀裙帶裙子、拉褲襪帶褲襪）。65 張牌各抽 200 次，同格衝突從 3,791 次降到 37 次：不會再掀裙配長褲。
+  - 衣物的細分款可以並存（貝雷帽配帽子、各種比基尼配泳裝）；顏色、花紋牌和它形容的衣服留在一起（西裝外套＋黑外套）。
+- **合成池的牌一律進圖**：同一格的兩張都留、都寫；收尾規則只拿掉引擎自己加的牌。釘牌不會把那張牌自己擠掉；「附帶」開關各處都照字面運作（關掉＝釘牌只放你挑的那張）。
+- **審查後的引擎修正**：分級擋掉的附帶不會跑進來；沒有格子的合成池牌不再佔掉那一格；5boys、1other 人數正確；指定人數優先於 multiple girls；禁用的 solo 不會再出現；有角色時，其他段抽的牌不會再帶進改掉角色長相的字。
+- **禁用字只剩一份清單**，網頁、伺服器、腳本共用；伺服器那份原本少了 10 個字。
+- **同時開好幾個分頁**：在一個分頁取消所有群組勾選，不會再被另一個分頁或伺服器的舊勾選蓋回來；開著的群組面板、疊印台的規則視窗會跟著別的分頁改的設定換。
+- **LoRA**：只有一個觸發詞時顯示成固定文字（一律會帶上）。
+- **疊印台**照互斥開關運作，留下的附帶會放回正確的列。寬螢幕的偏好卡牌托盤不再壓到操作列。
+- `card_tool/merge-cards.bat`：把舊安裝烘好的卡面併進新安裝。
+
 ## v1.9.1 — 2026-11-27
 
 Changes since [v1.9](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.9).

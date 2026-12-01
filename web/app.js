@@ -351,6 +351,7 @@ async function boot() {
       settings = sanitizeSettings({ ...settings, groups: picks }, data);
       saveSettings(prev);
       renderRules();
+      groupPicksApi?.refresh();
     },
   });
   // 別的墨池分頁收藏、Hires、印好了：這邊那張跟著換（tab-sync.js 的三方比對，這邊沒動過的才換）。
@@ -367,7 +368,8 @@ async function boot() {
     renderGoBar();
     // 開著的姿勢群組面板（尺度格的小分類、張數）跟著換數字，姿勢膠囊的「調過」小點也是。
     syncHeatSubsBoxes();
-    groupPicksApi?.paint("pose");
+    // 群組膠囊和開著的群組面板（勾選、抽法、摘要）也跟著換。
+    groupPicksApi?.refresh();
     hand?.update();
   });
   S.syncShots({
