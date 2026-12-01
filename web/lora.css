@@ -898,6 +898,10 @@
   border-color: var(--amber);
   background: var(--amber-soft);
 }
+/* 只有一個觸發詞：一律帶上，唯讀，不是可以點的選項 */
+.lm-tw-item.lm-tw-fixed {
+  cursor: default;
+}
 .lm-tw-item input {
   margin-top: 3px;
   accent-color: var(--amber);

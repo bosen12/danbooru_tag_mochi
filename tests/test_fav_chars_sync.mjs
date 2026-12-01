@@ -322,6 +322,8 @@ test("group picks: ticking here sends the whole set; ticking before the server a
   assert.deepEqual(local, { pose: { ids: ["g-new1"], mode: "whole" } }, "not flipped back to the old server copy");
   local = {};
   sync.push();
+  // 全部清空是馬上送的，不等 300ms（Grok 第十九輪審查：空檔裡別的分頁去問伺服器會拿到舊勾選）。
+  assert.deepEqual(server.posts.at(-1), { picks: {} }, "clearing is sent at once");
   await settle();
   assert.deepEqual(server.file, {}, "unticking everything is saved too");
 });

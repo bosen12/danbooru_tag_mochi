@@ -165,8 +165,27 @@ export function whenPrinter(room, fn) {
 export function settingsToWrite(stored, prev, next) {
   if (!stored || typeof stored !== "object" || !prev) return next;
   const out = { ...stored };
-  for (const k of Object.keys(next)) if (JSON.stringify(next[k]) !== JSON.stringify(prev[k])) out[k] = next[k];
+  for (const k of Object.keys(next)) {
+    if (JSON.stringify(next[k]) === JSON.stringify(prev[k])) continue;
+    // 變成 undefined（清空的群組勾選）：存檔裡就是沒有這個欄位。
+    if (next[k] === undefined) delete out[k];
+    else out[k] = next[k];
+  }
+  // 這次拿掉的欄位（改之前有、改之後沒有，例如撤回清掉的尺度格記憶）存檔也拿掉（GPT Sol 第十四輪審查）。
+  for (const k of Object.keys(prev)) if (!(k in next) && prev[k] !== undefined) delete out[k];
   return out;
+}
+
+// 設定裡可以「沒有」的欄位：撤回清掉的尺度格記憶、清空的群組勾選。
+const DROPPABLE_SETTINGS = ["posePickKeys", "poseHeatFreeOff", "groups"];
+/**
+ * 收到別的分頁存的設定：蓋在這邊的上面；對方沒有的可省欄位這邊也拿掉
+ * （GPT Sol 第十五輪審查：尺度格記憶；Grok 第十八輪審查：別的分頁清掉群組勾選，這邊還一直從群組抽）。
+ */
+export function mergeOtherTabSettings(current, incoming) {
+  const merged = { ...current, ...incoming };
+  for (const k of DROPPABLE_SETTINGS) if (incoming[k] === undefined) delete merged[k];
+  return merged;
 }
 
 /** 別的分頁改了 key（storage 事件只在別的分頁寫入時才來）：fn(新的值)。讀不懂就略過。 */

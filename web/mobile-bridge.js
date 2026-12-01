@@ -329,19 +329,23 @@ export function configure(state, patch = {}) {
     const next = stepSkeletonKeepHeat(settings, count[0], count[1]);
     settings = { ...settings, ...next };
   }
+  // 尺寸先套上：尺度格被擋下回傳時，同一次送來的尺寸也要在（Grok 第十八輪審查）。
+  const s = SIZES.find((x) => x.id === size);
+  if (s) settings = { ...settings, width: s.w, height: s.h };
+  if (era === "mix") Object.assign(rest, { eras: [...ERAS], eraMix: true });
+  else if (era === "random") Object.assign(rest, { eras: [...ERAS], eraMix: false });
+  else if (ERAS.includes(era)) Object.assign(rest, { eras: [era], eraMix: false });
+  if (who) Object.assign(rest, { girl: who !== "boy", boy: who !== "girl" });
   if (heat && HEAT_CELLS.includes(heat)) {
+    // 同一次更新裡的其他欄位（分級、選格 offGroups、人物…）先套上，再從合併後的樣子判斷、切換尺度格
+    // （GPT Sol 第十五輪審查：一起送色情＋走光被舊的全年齡擋下；第十七輪：一起送的選格被尺度格算出的 offGroups 蓋掉）。
+    settings = sanitizeSettings({ ...settings, ...rest }, data);
     if (heatCellBlocked(settings, heat)) return { state: stateOut(settings, state.pins || [], state.bans || [], state.weights || {}), refused: t(`${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[heat]}`) };
     // 跟網頁的姿勢選格同一套：選格模式點亮會換掉一格基本格（以前只改亮暗，抽的還是基本格）。姿勢 0 不能用。
     if (!(Number(settings.counts?.pose) > 0)) return { state: stateOut(settings, state.pins || [], state.bans || [], state.weights || {}), refused: t("姿勢補牌數為 0，尺度格尚未啟用。") };
     const toggled = heatCellSwitch(settings, heat, !heatCellsEffective(settings).includes(heat));
     if (toggled) Object.assign(rest, { ...toggled, heatCellsV: 1 });
   }
-  if (era === "mix") Object.assign(rest, { eras: [...ERAS], eraMix: true });
-  else if (era === "random") Object.assign(rest, { eras: [...ERAS], eraMix: false });
-  else if (ERAS.includes(era)) Object.assign(rest, { eras: [era], eraMix: false });
-  if (who) Object.assign(rest, { girl: who !== "boy", boy: who !== "girl" });
-  const s = SIZES.find((x) => x.id === size);
-  if (s) settings = { ...settings, width: s.w, height: s.h };
   settings = sanitizeSettings({ ...settings, ...rest }, data);
   return { state: stateOut(settings, state.pins || [], state.bans || [], state.weights || {}) };
 }

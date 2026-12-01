@@ -1023,7 +1023,18 @@ function selectGenLora(l, fromCard) {
   flyToSeat(fromArt, $("lm-current")?.querySelector?.(".lm-preview img"));
 }
 
+// 觸發詞（照強度、勾選算出來的整串）變了就通知頁面：疊印台試印的尺度依觸發詞算，要跟著重畫。
+// 選 LoRA、清空、照這張再印、強度跨過 0、勾觸發詞都會走到這裡（GPT Sol 第十六、十七輪審查）。
+let lastTriggerText = null;
+function notifyTriggers() {
+  const now = currentTriggerText();
+  if (now === lastTriggerText) return;
+  lastTriggerText = now;
+  if (typeof dispatchEvent === "function" && typeof CustomEvent === "function") dispatchEvent(new CustomEvent("mochi:lora-triggers"));
+}
+
 function renderGenCurrent() {
+  notifyTriggers();
   const btn = $("lora-pick-btn");
   if (!btn) return;
   if (!btn.querySelector("img")) {
@@ -1189,21 +1200,26 @@ function renderLmCurrent() {
     box.appendChild(label);
     const list = document.createElement("div");
     list.className = "lm-tw-list";
+    // 只有一個觸發詞：一律帶上（slotTriggerText 不看勾選），畫成唯讀的字，不給勾選框
+    // （GPT Sol 第十七輪審查：勾選框取消了，付印照樣帶這個詞）。
+    const fixed = tw.length === 1;
     tw.forEach((w, i) => {
-      const item = document.createElement("label");
-      item.className = "lm-tw-item" + (slot.twPicks.has(i) ? " on" : "");
+      const item = document.createElement(fixed ? "div" : "label");
+      item.className = "lm-tw-item" + (fixed ? " on lm-tw-fixed" : slot.twPicks.has(i) ? " on" : "");
       item.style.setProperty("--i", i);
-      const cb = document.createElement("input");
-      cb.type = "checkbox";
-      cb.checked = slot.twPicks.has(i);
-      cb.dataset.i = String(i);
+      const cb = fixed ? null : document.createElement("input");
+      if (cb) {
+        cb.type = "checkbox";
+        cb.checked = slot.twPicks.has(i);
+        cb.dataset.i = String(i);
+      }
       const idx = document.createElement("span");
       idx.className = "lm-tw-idx";
       idx.textContent = i + 1 + ".";
       const txt = document.createElement("span");
       txt.className = "lm-tw-text";
       txt.textContent = w;
-      item.append(cb, idx, txt);
+      item.append(...(cb ? [cb] : []), idx, txt);
       item.addEventListener("mouseenter", () => showTwTip(item, w));
       item.addEventListener("mouseleave", () => hideTwTip(item));
       list.appendChild(item);
@@ -2500,6 +2516,7 @@ export function initLoraPicker({ gallery = false, motion = null } = {}) {
     if (out) out.textContent = slot.strength.toFixed(2);
     const w = $("lm-current").querySelector(".lm-slot-tab.on .lm-slot-tab-w");
     if (w) w.textContent = "×" + slot.strength.toFixed(2);
+    notifyTriggers();
   });
   $("lm-current").addEventListener("change", (e) => {
     if (!e.target.matches("input[type=checkbox]")) return;
@@ -2509,6 +2526,8 @@ export function initLoraPicker({ gallery = false, motion = null } = {}) {
     else twPicks.delete(i);
     const item = e.target.closest(".lm-tw-item");
     if (item) item.classList.toggle("on", e.target.checked);
+    // 觸發詞換了：頁面上依觸發詞算的東西（疊印台試印的尺度）跟著重畫（GPT Sol 第十六輪審查）。
+    notifyTriggers();
   });
   $("keys-btn").addEventListener("click", openHelp);
   $("shortcuts-close").addEventListener("click", closeHelp);

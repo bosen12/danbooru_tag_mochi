@@ -696,6 +696,45 @@ test("the assistant sets a pose scale idempotently and respects rating and stale
   assert.equal(no.ok, false);
   assert.equal(ctx3._settings().counts.feature, 3);
   assert.equal(ctx3._settings().counts.clothing, 5);
+  // 撤回姿勢張數時，尺度格記憶（選格整組、自由補亮暗）一起還原（GPT Sol 第十三輪審查）
+  const ctxMem = world({ cards: beachCards, pool: [] });
+  const memCalls = [];
+  const origCounts = ctxMem.setSectionCounts.bind(ctxMem);
+  const memory = { posePickKeys: ["pose:camera", "pose:activity", "pose:tease"], poseHeatFreeOff: null };
+  ctxMem.setSectionCounts = (patch, off, mem) => {
+    memCalls.push(mem ?? null);
+    const r = origCounts(patch, off);
+    return { ...r, changes: r.changes.map((c) => (c.section === "pose" ? { ...c, fromMemory: memory } : c)) };
+  };
+  const runnerMem = createToolRunner(ctxMem);
+  const poseStep = await runnerMem.run({ name: "set_section_counts", args: { pose: 1 } }, { turn: turn(ctxMem.version()) });
+  assert.equal(poseStep.ok, true);
+  const memUndo = await poseStep.undo();
+  assert.equal(memUndo.ok, true);
+  assert.deepEqual(memCalls.at(-1), memory);
+  // 撤回前記憶已經被使用者改過：不撤回（不蓋掉後來的選格；GPT Sol 第十四輪審查）
+  const ctxMoved = world({ cards: beachCards, pool: [] });
+  const origMoved = ctxMoved.setSectionCounts.bind(ctxMoved);
+  ctxMoved.setSectionCounts = (patch, off, mem) => {
+    const r = origMoved(patch, off);
+    return { ...r, changes: r.changes.map((c) => (c.section === "pose" ? { ...c, fromMemory: memory, toMemory: { posePickKeys: ["pose:activity"], poseHeatFreeOff: null } } : c)) };
+  };
+  const runnerMoved = createToolRunner(ctxMoved);
+  const movedStep = await runnerMoved.run({ name: "set_section_counts", args: { pose: 1 } }, { turn: turn(ctxMoved.version()) });
+  ctxMoved._settings().posePickKeys = ["pose:body", "pose:face", "pose:gaze", "pose:activity"];
+  const movedUndo = await movedStep.undo();
+  assert.equal(movedUndo.ok, false);
+  // 記憶沒被改過（狀態裡的記憶跟 toMemory 一樣）：照常撤回（GPT Sol 第十五輪審查：以前狀態沒給記憶，每次都被當成改過）
+  const ctxSame = world({ cards: beachCards, pool: [] });
+  const origSame = ctxSame.setSectionCounts.bind(ctxSame);
+  ctxSame.setSectionCounts = (patch, off, mem) => {
+    const r = origSame(patch, off);
+    ctxSame._settings().posePickKeys = mem ? mem.posePickKeys : ["pose:activity"];
+    return { ...r, changes: r.changes.map((c) => (c.section === "pose" ? { ...c, fromMemory: memory, toMemory: { posePickKeys: ["pose:activity"], poseHeatFreeOff: null } } : c)) };
+  };
+  const runnerSame = createToolRunner(ctxSame);
+  const sameStep = await runnerSame.run({ name: "set_section_counts", args: { pose: 1 } }, { turn: turn(ctxSame.version()) });
+  assert.equal((await sameStep.undo()).ok, true);
   const ctx4 = world({ cards: beachCards, pool: [] });
   const runner4 = createToolRunner(ctx4);
   const added = await runner4.run({ name: "change_pool", args: { add: ["smile"], weights: { smile: 1.2 } } }, { turn: turn(1) });

@@ -43,7 +43,7 @@ import { zoomFromThumb } from "./zoom.js";
 import { favChars, withFavChars, paintFavChar, paintFavChars, favCharsButton, openFavChars, favZone, dropToFav, flyToFav, heartIcon, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty, favOnlyReason } from "./fav-chars.js";
 import { ratingBlocked, ratingOf, RATING_LABEL } from "./rules/rating.js";
 import { mountRatingFree } from "./rating-free.js";
-import { whenPrinter, settingsToWrite, onOtherTab } from "./tab-sync.js";
+import { whenPrinter, settingsToWrite, onOtherTab, mergeOtherTabSettings } from "./tab-sync.js";
 import { createLibWindow } from "./lib-window.js";
 import { warmDrawWorker, drawInWorker, hasDrawWorker } from "./draw-pool.js";
 import { copyText } from "./copy-text.js";
@@ -357,7 +357,8 @@ async function boot() {
   // 別的分頁（卡冊、作品冊、另一個墨池）改了分級、不限制、時代…：這邊跟著換、重畫，不然之後一存又寫回舊的。
   onOtherTab(S.SETTINGS_KEY, (v) => {
     if (!v || typeof v !== "object") return;
-    settings = sanitizeSettings({ ...settings, ...settingsWithHeatCells(v, data) }, data);
+    // 別的分頁拿掉的尺度格記憶、群組勾選這邊也拿掉（tab-sync.js mergeOtherTabSettings）。
+    settings = sanitizeSettings(mergeOtherTabSettings(settings, settingsWithHeatCells(v, data)), data);
     workVersion++;
     renderRating();
     renderLibrary();
@@ -3485,6 +3486,9 @@ function assistantCtx() {
         n: settings.n,
         counts: { ...settings.counts },
         offGroups: [...(settings.offGroups || [])],
+        // 姿勢的尺度格記憶：撤回姿勢張數時要比對它有沒有被改過（GPT Sol 第十五輪審查：沒給的話每次都當成改過，撤不回去）。
+        posePickKeys: settings.posePickKeys ?? null,
+        poseHeatFreeOff: settings.poseHeatFreeOff ?? null,
         rating: settings.rating,
         ratingFree: !!settings.ratingFree,
         heatCells: poseHeatCellsLit(settings),
@@ -3712,9 +3716,12 @@ function assistantCtx() {
       const to = countOf("pose");
       return { ...result, version: workVersion, change: { section: "pose", from: from.n, to: to.n, fromOffGroups: from.offGroups, toOffGroups: to.offGroups } };
     },
-    setSectionCounts(map, restoreOffGroups = {}) {
+    setSectionCounts(map, restoreOffGroups = {}, restoreMemory = null) {
       const sections = GROUP_SECTIONS.filter((section) => Number.isInteger(map?.[section]));
       const before = sections.map(countOf);
+      // 姿勢的尺度格記憶（選格整組、自由補亮暗）：撤回時一起還原，原本沒有的就拿掉
+      // （GPT Sol 第十三輪審查：助手撤回張數後，選格記憶只剩最後那格）。
+      const memoryBefore = { posePickKeys: settings.posePickKeys ?? null, poseHeatFreeOff: settings.poseHeatFreeOff ?? null };
       let { counts, offGroups } = settings;
       // 整份補丁都要留著（姿勢的尺度格記憶 poseHeatFreeOff、posePickKeys 也在裡面），不能只拿張數和格子
       // （2026-12-01 GPT Sol 第五輪審查：助手調 0 → 1 → 6 後四格全熄）。
@@ -3728,12 +3735,16 @@ function assistantCtx() {
           offGroups = [...offGroups.filter((key) => !key.startsWith(`${section}:`)), ...restoreOffGroups[section]];
         }
       }
+      if (restoreMemory) {
+        extra.posePickKeys = restoreMemory.posePickKeys ?? undefined;
+        extra.poseHeatFreeOff = restoreMemory.poseHeatFreeOff ?? undefined;
+      }
       setSettings({ ...extra, counts, offGroups });
       renderRules();
       const changes = sections.map((section, i) => {
         const from = before[i];
         const to = countOf(section);
-        return { section, from: from.n, to: to.n, fromOffGroups: from.offGroups, toOffGroups: to.offGroups, fromLit: from.lit, toLit: to.lit };
+        return { section, from: from.n, to: to.n, fromOffGroups: from.offGroups, toOffGroups: to.offGroups, fromLit: from.lit, toLit: to.lit, ...(section === "pose" ? { fromMemory: memoryBefore, toMemory: { posePickKeys: settings.posePickKeys ?? null, poseHeatFreeOff: settings.poseHeatFreeOff ?? null } } : {}) };
       });
       return { changes, version: workVersion };
     },

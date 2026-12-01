@@ -38,7 +38,7 @@ import { heatSubsBox, heatSubOptionsOf } from "./heat-subs.js";
 import { compareThumb } from "./compare.js";
 import { ratingBlocked, ratingOf, RATING_LABEL } from "./rules/rating.js";
 import { mountRatingFree } from "./rating-free.js";
-import { makeShelf, whenPrinter, settingsToWrite, onOtherTab } from "./tab-sync.js";
+import { makeShelf, whenPrinter, settingsToWrite, onOtherTab, mergeOtherTabSettings } from "./tab-sync.js";
 import { warmDrawWorker, drawInWorker, hasDrawWorker } from "./draw-pool.js";
 import { searchMiss, searchAlso } from "./lib-hint.js";
 import { watchGone, sweepGone } from "./gone.js";
@@ -297,6 +297,8 @@ async function boot() {
   const early = drawInWorker({ settings: withFavChars(settings), pins: bed.pins, banned: [...bans, ...HARD_BANNED], seeds });
 
   initLoraPicker({ gallery: true, motion: { DUR, CURVE, css } });
+  // 勾了、取消 LoRA 觸發詞：試印小字和付印列的尺度跟著換（trialHeat 會算進觸發詞）。
+  addEventListener("mochi:lora-triggers", () => renderAll());
   initWorkflow({ sampling: true, faceFix: true, gallery: true, motion: { DUR, CURVE, css } });
   discord = mountDiscord(zh, "疊印台", { lib: () => lib });
   pingLoop((st, ok) => {
@@ -375,13 +377,16 @@ async function boot() {
   // 別的疊印台分頁改了規則：這邊跟著換、重抽試印。
   onOtherTab(FK.settings, (v) => {
     if (!v || typeof v !== "object") return;
-    settings = sanitizeSettings({ ...settings, ...settingsWithHeatCells(v, data) }, data);
+    settings = sanitizeSettings(mergeOtherTabSettings(settings, settingsWithHeatCells(v, data)), data);
     renderRating();
     retrial();
     renderAll();
     renderCase();
     // 規則視窗開著：尺度格的小分類、張數跟著換（不然按一下 ＋ 會從看不到的新值往上加）。
     rulesHeat?.sync();
+    for (const [k, setValue] of rulesCountSetters) setValue(settings.counts[k]);
+    // 每段的選格列（亮暗、隨機開關）都對齊新設定，不只姿勢（GPT Sol 第十七輪審查：長相的隨機開關還顯示關著，一點反而關掉）。
+    rulesPicker?.update();
   });
   attachPeek($("case-grid"), ".card[data-tag]", peekInfo);
   attachTilt($("case-grid"));
@@ -1273,7 +1278,7 @@ function printNow({ fresh = false } = {}) {
     positive,
     // 成品尺度沿用抽試印時引擎算的（它知道勾的小分類、群組）；觸發詞、自製牌額外的字另外算，取高的
     // （以前整串提示詞用預設小分類重算，勾了「手持物」時墨池標誘惑、疊印台標空的，GPT Sol 審查）。
-    shownHeat: maxShownHeat(t.shownHeat === undefined ? shownHeatOfPrompt(lex, t.positive) : t.shownHeat, shownHeatOfPrompt(lex, joinTriggerParts([currentTriggerText(), bedExtras()]), heatSubsOf(settings, "tease"))),
+    shownHeat: trialHeat(t),
     width: settings.width,
     height: settings.height,
     rating: settings.rating,
@@ -1858,11 +1863,11 @@ function renderTrials() {
       n.meta,
       el("span", {}, `補 ${t.extra.length}`),
       el("span", {}, ERA_ZH[t.era] || ""),
-      t.shownHeat ? el("span", {}, HEAT_ZH[t.shownHeat]) : null,
+      trialHeat(t) ? el("span", {}, HEAT_ZH[trialHeat(t)]) : null,
       t.missing.length ? el("span", { class: "trial-miss", title: `沒進這張：${t.missing.map(zh).join("、")}` }, `缺 ${t.missing.length}`) : null
     );
     // 換分級、換一批：補幾張、時代、缺幾張換了就淡進來（印製進度重畫時不演）。
-    swapIn(n.meta, `${t.extra.length}|${t.era}|${t.shownHeat}|${t.missing.length}`);
+    swapIn(n.meta, `${t.extra.length}|${t.era}|${trialHeat(t)}|${t.missing.length}`);
     // 牌沒變就不重建：換試印、印製進度都會叫到這裡，不要讓小圖一直重載。
     const show = trialHighlights(t);
     const key = show.join("|");
@@ -2534,6 +2539,15 @@ function refreshInk() {
 }
 
 /** 試印送出去的提示詞：版上調過份量的牌寫成 (tag:1.2)，觸發詞照舊插在人物後面。付印、看 POS、複製都用這一個。 */
+/**
+ * 這張試印（付印）的成品尺度：引擎算的為主，觸發詞、自製牌額外的字照現在勾的誘惑小分類另外算，取高的。
+ * 試印的小字、付印列、付印資料都用這一個（GPT Sol 第十五輪審查：以前只有付印資料算了觸發詞）。
+ */
+function trialHeat(t) {
+  const base = t.shownHeat === undefined ? shownHeatOfPrompt(lex, t.positive) : t.shownHeat;
+  return maxShownHeat(base, shownHeatOfPrompt(lex, joinTriggerParts([currentTriggerText(), bedExtras()]), heatSubsOf(settings, "tease")));
+}
+
 function trialPositive(t) {
   return insertTriggerAfterCast(weightPositive(t.positive, bed.weights), joinTriggerParts([currentTriggerText(), bedExtras()]));
 }
@@ -3407,7 +3421,7 @@ function renderPrintBar() {
   ];
   const detail = [
     ERA_ZH[t.era] || "",
-    HEAT_ZH[t.shownHeat],
+    HEAT_ZH[trialHeat(t)],
     RATING_ZH[settings.rating],
     (SIZES.find((s) => s.w === settings.width && s.h === settings.height) || SIZES[0]).zh,
     // 種子跟墨池共用（seed-control.js）：在墨池點過「seed …」固定了，這裡印 A／B／C／D 都是同一顆，
@@ -4444,6 +4458,8 @@ function renderRating() {
 let ratingFreePaint = null;
 let rulesPicker = null;
 let rulesHeat = null;
+// 規則視窗開著時每段張數的步進器：別的分頁改了設定，數字跟著換（GPT Sol 第十四輪審查：顯示 1、按 ＋ 從 1 加，蓋掉別的分頁設的 6）。
+const rulesCountSetters = new Map();
 
 function segmented(label, options, current, onPick) {
   return el(
@@ -4470,7 +4486,7 @@ function segmented(label, options, current, onPick) {
 }
 
 /** 數字加減（跟墨池規則裡那個同一個樣子，motion.js 讓數字滾動）。 */
-function stepper(label, value, min, max, onChange) {
+function stepper(label, value, min, max, onChange, onMount) {
   let v = value;
   const out = el("output", {}, v);
   const minus = el("button", { class: "pressable", type: "button", "aria-label": `${label}少一張` }, "−");
@@ -4491,6 +4507,11 @@ function stepper(label, value, min, max, onChange) {
     onChange(v);
   };
   sync();
+  // onMount(setValue)：外面（跨分頁同步）改了數字時叫 setValue，加減就從新的數字算。
+  onMount?.((n) => {
+    v = n;
+    sync();
+  });
   return el("span", { class: "stepper" }, el("span", { class: "stepper-label" }, label), minus, out, plus);
 }
 
@@ -4571,14 +4592,14 @@ function openRules() {
             stepper(label, settings.counts[k], 0, 10, (v) => {
               setSettings(stepPickerSkeleton(settings, k, v));
               picker.update(k);
-            })
+            }, (setValue) => rulesCountSetters.set(k, setValue))
           )
         )
       ),
       picker.node,
       heatBox.box
     ),
-    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; heatBox.dispose(); if (rulesHeat === heatBox) rulesHeat = null; }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
+    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; heatBox.dispose(); if (rulesHeat === heatBox) rulesHeat = null; rulesCountSetters.clear(); }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
   );
 }
 

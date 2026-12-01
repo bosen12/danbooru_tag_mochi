@@ -213,6 +213,33 @@ ok(
   const back = B.configure(B.configure(act, { count: ["pose", 6] }).state, { count: ["pose", 1] }).state;
   const backShot = B.draw(back, { n: 1, seeds: [1] }).shots[0];
   ok("姿勢 1 → 6 → 1：活動還選著，成品是活動", B.rules(back).heats.find((h) => h.id === "activity").on === true && backShot.shownHeat === "activity", JSON.stringify([B.rules(back).heats.find((h) => h.id === "activity"), backShot.shownHeat]));
+  // 一次送選格 offGroups＋尺度格：跟分兩次送一樣，選格不被尺度格算出的 offGroups 蓋掉（GPT Sol 第十七輪審查）。
+  {
+    const base1 = B.configure(B.configure(empty, { count: ["feature", 1] }).state, { count: ["pose", 1] }).state;
+    const litFeature = (st) => E.skeletonLit(st.settings, "feature");
+    const toEyes = [...new Set([...(base1.settings.offGroups || []).filter((k) => k !== "feature:eyes"), ...litFeature(base1)])];
+    const together = B.configure(base1, { offGroups: toEyes, heat: "activity" });
+    const apart = B.configure(B.configure(base1, { offGroups: toEyes }).state, { heat: "activity" });
+    const seeds = [1, 2, 3, 4];
+    const pos = (st) => B.draw(st, { n: seeds.length, seeds, pins: ["1girl", "solo"] }).shots.map((s) => s.positive);
+    ok(
+      "一次送選格＋尺度格＝分兩次送（長相換成眼睛、活動亮）",
+      !together.refused && litFeature(together.state).join() === "feature:eyes" && JSON.stringify(litFeature(together.state)) === JSON.stringify(litFeature(apart.state)) && B.rules(together.state).heats.find((h) => h.id === "activity").on === true && JSON.stringify(pos(together.state)) === JSON.stringify(pos(apart.state)),
+      JSON.stringify([litFeature(base1), litFeature(together.state), litFeature(apart.state)])
+    );
+  }
+  // 尺度格被擋下時，同一次送來的尺寸也寫進回傳的狀態（Grok 第十八輪審查）。
+  {
+    const exp6 = B.configure(B.configure(empty, { rating: "explicit" }).state, { count: ["pose", 6] }).state;
+    const one = B.configure(exp6, { size: "portrait", rating: "general", heat: "sex" });
+    const two = B.configure(B.configure(exp6, { size: "portrait", rating: "general" }).state, { heat: "sex" });
+    const zero = B.configure(empty, { size: "portrait", count: ["pose", 1], heat: "flash" });
+    ok(
+      "尺度格被擋下：一次送的尺寸照樣套上（跟分兩次送一樣）",
+      !!one.refused && !!two.refused && !!zero.refused && one.state.settings.width === 832 && one.state.settings.height === 1216 && JSON.stringify(one.state.settings) === JSON.stringify(two.state.settings) && zero.state.settings.width === 832 && zero.state.settings.counts.pose === 1,
+      JSON.stringify([one.state.settings.width, one.state.settings.height, zero.state.settings.width])
+    );
+  }
   const shot = B.draw(free, { n: 1, seeds: [7] }).shots[0];
   ok("成品帶 shownHeat（null 或四格之一，不限定抽到哪張）", shot && (shot.shownHeat === null || ["activity", "tease", "flash", "sex"].includes(shot.shownHeat)), JSON.stringify(shot && shot.shownHeat));
   const m = B.configure(empty, { era: "mix" }).state;

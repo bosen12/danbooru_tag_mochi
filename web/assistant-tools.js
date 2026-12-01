@@ -797,16 +797,21 @@ export function createToolRunner(ctx) {
       const st = await ctx.state();
       const patch = {};
       const off = {};
+      // 姿勢的尺度格記憶也一起還原（app.js 的 setSectionCounts 第三個參數）。
+      let memory = null;
       for (const ch of changes) {
         const current = (st.settings?.offGroups || []).filter((key) => key.startsWith(`${ch.section}:`)).sort();
-        if (st.settings?.counts?.[ch.section] !== ch.to || !sameList(current, [...ch.toOffGroups].sort())) {
+        // 姿勢的尺度格記憶後來被改過（使用者自己又選了格），也算「已經被改過」，不撤回（GPT Sol 第十四輪審查）。
+        const memoryMoved = ch.toMemory && ["posePickKeys", "poseHeatFreeOff"].some((k) => JSON.stringify(st.settings?.[k] ?? null) !== JSON.stringify(ch.toMemory[k] ?? null));
+        if (st.settings?.counts?.[ch.section] !== ch.to || !sameList(current, [...ch.toOffGroups].sort()) || memoryMoved) {
           const reason = fill(TEXT.undoTag, SECTION_ZH[ch.section] || ch.section);
           return { ok: false, reason, summary: reason };
         }
         patch[ch.section] = ch.from;
         off[ch.section] = ch.fromOffGroups;
+        if (ch.fromMemory) memory = ch.fromMemory;
       }
-      await ctx.setSectionCounts(patch, off);
+      await ctx.setSectionCounts(patch, off, memory);
       return { ok: true, restored: true, summary: TEXT.restored };
     });
   }

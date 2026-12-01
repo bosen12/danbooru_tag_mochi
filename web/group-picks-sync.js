@@ -39,6 +39,12 @@ export function syncGroupPicks({ get, apply }) {
 
   function send() {
     clearTimeout(pushT);
+    // 全部清空：馬上送，不等 300ms（Grok 第十九輪審查：這段空檔裡另一個分頁去問伺服器，會把舊勾選套回來）。
+    const now = get();
+    if (!now || !Object.keys(now).length) {
+      flush();
+      return;
+    }
     pushT = setTimeout(flush, 300);
   }
 

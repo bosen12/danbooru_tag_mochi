@@ -5093,6 +5093,9 @@ function promptTagOf(lex, raw) {
   for (let i = 0; i < 8 && s; i++) {
     const plain = s.replace(/\\([()])/g, "$1");
     if (lex.byTag.has(plain)) return plain;
+    // 底線、大小寫寫法（drawing_(action)、Holding_Guitar）也認得（GPT Sol 第十六輪審查）。
+    const spaced = plain.replace(/_/g, " ").toLowerCase();
+    if (lex.byTag.has(spaced)) return spaced;
     const weighted = s.match(/^\((.+):[\d.]+\)$/);
     if (weighted) {
       s = weighted[1].trim();
@@ -5104,7 +5107,7 @@ function promptTagOf(lex, raw) {
     }
     break;
   }
-  return s.replace(/\\([()])/g, "$1");
+  return s.replace(/\\([()])/g, "$1").replace(/_/g, " ").toLowerCase();
 }
 
 /** 兩個成品尺度取高的（null＝沒有）。 */
@@ -7696,7 +7699,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     }
     let n = 0;
     for (const t of used) {
-      if (lex.byTag.get(t)?.section === section && !heatExtraTags.has(t)) n += 1;
+      // 尺度格另外加的牌只從「姿勢」的張數扣掉；它帶進來的道具、衣服照各段原本的算
+      // （GPT Sol 第十三輪審查：拿吉他帶進場景的吉他沒算，場景多補兩張）。
+      if (lex.byTag.get(t)?.section === section && !(section === "pose" && heatExtraTags.has(t))) n += 1;
     }
     return n;
   };
@@ -9190,6 +9195,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       }
     }
   }
+  // 尺度格張數的快照：收尾階段（情境清理、最後整理）開始前的牌池。最後補牌照它比，收尾任何一步拿掉了已算的牌都看得到
+  // （GPT Sol 第十六輪審查：情境清理拿掉沒戴眼鏡的「調整眼鏡」，最後整理前後都少一張，沒補）。
+  const heatBeforeFinish = pickedHeatCells.some((c) => heatTargets[c] > 0) ? new Set(used) : null;
   // ===========================================================================
   // 收尾階段：全部填完、reconcile() 之前。
   //
@@ -9612,63 +9620,80 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   }
 
   const enteredUsed = tracer.enabled ? new Set(used) : used;
-  let kept = reconcile(lex, used, female, male, people, mustPins(), lockOn, userBanned);
+  // 最後整理：reconcile() 加上它之後的幾道清理（NEEDS_CONTEXT 再掃一次、只穿內衣、衣服底下的泳裝）。
+  // 包成一步，收尾補牌之後整套再跑一次（GPT Sol 第十七輪審查：補進來的牌被後面的清理拿掉，就沒再補）。
+  const finishPass = () => {
+    const kept = reconcile(lex, used, female, male, people, mustPins(), lockOn, userBanned);
+    // NEEDS_CONTEXT 要在 reconcile **之後**再掃一次。
+    //
+    // 上面那次掃在 reconcile 之前，該知道的都知道了 —— 但 reconcile 自己還會再刪東西
+    // （最明顯的是 lockScene 會刪掉沒有場地的活動），於是前提在掃完之後才消失，
+    // 道具就變成孤兒。這正是 test_draw_contracts.mjs 契約一開頭描述的那一類：
+    // 「擋在候選階段，但最終 POS 是 reconcile() 之後才定案的」。
+    //
+    // 實測是 desk lamp 露出來的：它的前提多半是 studying／reading 這類活動，
+    // 而那些活動被 lockScene 刪掉之後，檯燈就留在浴缸和餐廳裡。
+    // 掃第二次只會刪掉真的沒有前提的字，所以對其餘十八條也只有好處。
+    {
+      const guard = mustPins();
+      for (const [tag, need] of Object.entries(NEEDS_CONTEXT)) {
+        if (!kept.has(tag) || guard.has(tag)) continue;
+        if ([...kept].some((t) => need.has(t))) continue;
+        kept.delete(tag);
+      }
+    }
+
+    // 「只穿內衣」沒有內衣就是一句空話。
+    //
+    // 浴場與性愛場景會把內衣脫掉（那是對的 —— 沒有人穿內衣泡澡），但那個字留了下來，
+    // 畫面上就變成「只穿內衣」卻一件內衣都沒有。實測釘住它抽 600 張有 114 張這樣，
+    // 全部是現代的浴場（bathing／bubble bath）或性愛場景。
+    //
+    // 以前這裡連明確釘選一起清（場景說了算，卡片標「釘選未入」）。2026-11-30 專案主改成：
+    // 池子裡的牌一律進圖，只清引擎自己補的。
+    // 2026-11-30 專案主：池子裡的牌一律進圖（場景規則只管引擎補的）。釘了「只穿內衣」就照寫。
+    if (kept.has("underwear only") && !mustPins().has("underwear only")) {
+      const stillUnderwear = [...kept].some((t) => lex.byTag.get(t)?.group === "underwear");
+      if (!stillUnderwear) kept.delete("underwear only");
+    }
+    // 衣服底下的泳裝自己不是那件衣服。吊襪帶和過膝襪有互斥格，但不是蓋住它的外衣。
+    if (kept.has("swimsuit under clothes") && !mustPins().has("swimsuit under clothes")) {
+      const outer = [...kept].some((t) => {
+        if (t === "swimsuit under clothes") return false;
+        const it = lex.byTag.get(t);
+        return it && it.section === "clothing" && it.layer === "garment" && UNDERWEAR_ONLY_BAD.has(it.group);
+      });
+      if (!outer) kept.delete("swimsuit under clothes");
+    }
+    return kept;
+  };
+  let kept = finishPass();
   // 最後整理（場景規則：泡泡浴拿掉裸足穿鞋…）拿掉了已經算進尺度格張數的牌，整張低於這張的目標：
   // 把拿掉的從牌池退掉，照範圍補缺的，再整理一次（2026-12-01 GPT Sol 第五輪審查：走光 3～3 有 1/75 張只剩兩張）。
-  // 只有設了範圍、而且真的被整理掉的才走這裡，其他抽牌結果不變。
-  {
-    const short = (tags) => pickedHeatCells.some((c) => heatTargets[c] > 0 && heatCellCards(lex, tags, c, teaseSubs, heatOf).filter((it) => !heatGeneric(it)).length < heatTargets[c]);
-    if (short(kept) && !short(used)) {
+  // 只有設了範圍、而且真的被整理掉的才走這裡，其他抽牌結果不變。補了又被整理掉就再補：
+  // 每趟拿掉的都 ban 掉，直到達標、或補不進新的牌為止（Grok 第十八輪審查：固定三趟，群組裡四張都會被泡泡浴拿掉的領帶牌就補不到）。
+  // 上限 40 趟只是保險：每趟至少 ban 掉一張，牌池有限，一定停得下來。
+  if (heatBeforeFinish) {
+    // 逐格看：這一格被整理掉了牌、而且低於目標，就補（別格本來就不足不影響；GPT Sol 第十四輪審查）。
+    const have = (tags, c) => heatCellCards(lex, tags, c, teaseSubs, heatOf).filter((it) => !heatGeneric(it)).length;
+    const seen = new Set(heatBeforeFinish);
+    for (let round = 0; round < 40; round++) {
+      for (const t of used) seen.add(t);
+      const dropped = pickedHeatCells.some((c) => heatTargets[c] > 0 && have(kept, c) < heatTargets[c] && have(kept, c) < have(seen, c));
+      if (!dropped) break;
+      // 收尾拿掉的牌這張不能再補回來（泡泡浴拿掉的裸足穿鞋又被抽回、再被拿掉，GPT Sol 第十五輪審查）。
+      for (const t of seen) if (!kept.has(t)) banned.add(t);
       for (const t of [...used]) {
         if (kept.has(t)) continue;
         used.delete(t);
         for (const g of extraMutex(lex.byTag.get(t) || {})) if (mutexTaken.get(g) === t) mutexTaken.delete(g);
       }
       heatTopUp();
-      kept = reconcile(lex, used, female, male, people, mustPins(), lockOn, userBanned);
+      const added = [...used].some((t) => !seen.has(t));
+      kept = finishPass();
+      // 補不進新的牌（群組和詞庫都沒有了）：停，留著現在整理好的。
+      if (!added) break;
     }
-  }
-
-  // NEEDS_CONTEXT 要在 reconcile **之後**再掃一次。
-  //
-  // 上面那次掃在 reconcile 之前，該知道的都知道了 —— 但 reconcile 自己還會再刪東西
-  // （最明顯的是 lockScene 會刪掉沒有場地的活動），於是前提在掃完之後才消失，
-  // 道具就變成孤兒。這正是 test_draw_contracts.mjs 契約一開頭描述的那一類：
-  // 「擋在候選階段，但最終 POS 是 reconcile() 之後才定案的」。
-  //
-  // 實測是 desk lamp 露出來的：它的前提多半是 studying／reading 這類活動，
-  // 而那些活動被 lockScene 刪掉之後，檯燈就留在浴缸和餐廳裡。
-  // 掃第二次只會刪掉真的沒有前提的字，所以對其餘十八條也只有好處。
-  {
-    const guard = mustPins();
-    for (const [tag, need] of Object.entries(NEEDS_CONTEXT)) {
-      if (!kept.has(tag) || guard.has(tag)) continue;
-      if ([...kept].some((t) => need.has(t))) continue;
-      kept.delete(tag);
-    }
-  }
-
-  // 「只穿內衣」沒有內衣就是一句空話。
-  //
-  // 浴場與性愛場景會把內衣脫掉（那是對的 —— 沒有人穿內衣泡澡），但那個字留了下來，
-  // 畫面上就變成「只穿內衣」卻一件內衣都沒有。實測釘住它抽 600 張有 114 張這樣，
-  // 全部是現代的浴場（bathing／bubble bath）或性愛場景。
-  //
-  // 以前這裡連明確釘選一起清（場景說了算，卡片標「釘選未入」）。2026-11-30 專案主改成：
-  // 池子裡的牌一律進圖，只清引擎自己補的。
-  // 2026-11-30 專案主：池子裡的牌一律進圖（場景規則只管引擎補的）。釘了「只穿內衣」就照寫。
-  if (kept.has("underwear only") && !mustPins().has("underwear only")) {
-    const stillUnderwear = [...kept].some((t) => lex.byTag.get(t)?.group === "underwear");
-    if (!stillUnderwear) kept.delete("underwear only");
-  }
-  // 衣服底下的泳裝自己不是那件衣服。吊襪帶和過膝襪有互斥格，但不是蓋住它的外衣。
-  if (kept.has("swimsuit under clothes") && !mustPins().has("swimsuit under clothes")) {
-    const outer = [...kept].some((t) => {
-      if (t === "swimsuit under clothes") return false;
-      const it = lex.byTag.get(t);
-      return it && it.section === "clothing" && it.layer === "garment" && UNDERWEAR_ONLY_BAD.has(it.group);
-    });
-    if (!outer) kept.delete("swimsuit under clothes");
   }
 
   const quality = lex.data.quality.slice();
@@ -10363,6 +10388,13 @@ export function stepSkeletonKeepHeat(settings, section, next) {
   const patch = stepSkeleton(settings, section, next);
   if (section !== "pose") return patch;
   const offGroups = settings.offGroups || [];
+  // 選格裡開了隨機、張數在 1～4 之間調：候選照原本亮暗，不補也不切，每張由 skeletonDraw 照新張數抽
+  // （GPT Sol 第十四輪審查：只留走光的隨機 3 → 2 → 3 點亮了身體、表情）。
+  if (!posePickFree(settings) && !posePickFree(patch) && patch.counts.pose > 0 && settings.counts?.pose > 0 && skelRandomOn(settings, section)) {
+    const keys = skeletonKeys(section);
+    const others = (patch.offGroups || []).filter((k) => !keys.includes(k));
+    return { ...patch, offGroups: sanitizeOffGroups([...others, ...offGroups.filter((k) => keys.includes(k))]) };
+  }
   // 選格裡往下調（4 → 3）：先拿掉基本格，選著的尺度格留著（以前照固定順序截，活動排在基本格後面被截掉，
   // 2026-12-01 GPT Sol 第三輪審查）。
   if (!posePickFree(settings) && !posePickFree(patch) && patch.counts.pose > 0 && settings.counts?.pose > 0) {
@@ -10407,7 +10439,11 @@ export function stepSkeletonKeepHeat(settings, section, next) {
       const swapIn = [...litAll].filter((k) => !keptHeat.includes(k)).slice(0, memoHeat.length - keptHeat.length);
       const memoBasic = memo.filter((k) => !POSE_HEAT_CELL.has(k));
       const restored = [...new Set([...keptHeat, ...swapIn, ...memoBasic])];
-      const after = random && restored.length >= n ? restored : [...new Set([...restored, ...POSE_BASIC_KEYS()])].slice(0, random ? Math.max(n, restored.length) : n);
+      // 隨機：還原出來有候選就照那組（候選比張數少也不補基本格，skeletonDraw 照實際候選數抽；
+      // GPT Sol 第十三輪審查：只留走光的隨機往返後多亮身體、表情）。一格都沒有才照優先序補。
+      const after = random
+        ? (restored.length ? restored : POSE_BASIC_KEYS().slice(0, n))
+        : [...new Set([...restored, ...POSE_BASIC_KEYS()])].slice(0, n);
       const others = (patch.offGroups || []).filter((k) => !keys.includes(k));
       return { ...patch, ...remembered, offGroups: sanitizeOffGroups([...others, ...keys.filter((k) => !after.includes(k))]) };
     }

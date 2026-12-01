@@ -229,6 +229,9 @@ try {
   // focus 指定鏡頭、同時要亮性愛：鏡頭先佔，性愛接著佔，不被基本格擠掉（Grok 第十輪審查）
   const focusPlus = await tool("draw_prompt", { heats: ["sex"], rating: "explicit", pins: ["1girl", "1boy"], counts: { feature: 0, pose: 2, clothing: 0, env: 0 }, focus: { pose: ["camera"] }, n: 4, seed: 1 });
   ok("focus 加上 heats：尺度格也佔到格子，成品是性愛", JSON.stringify(focusPlus.data.settings?.heatCells) === '["sex"]' && (focusPlus.data.results || []).length === 4 && focusPlus.data.results.every((row) => row.shownHeat === "sex"), JSON.stringify([focusPlus.data.settings?.heatCells, focusPlus.data.results?.map((row) => row.shownHeat)]));
+  // heats [] 全熄：focus 裡的尺度格不會把它點亮（GPT Sol 第十三輪審查）
+  const offFocus = await tool("draw_prompt", { heats: [], rating: "explicit", pins: ["1girl"], counts: { feature: 0, pose: 2, clothing: 0, env: 0 }, focus: { pose: ["activity"] }, n: 4, seed: 1 });
+  ok("heats 空陣列加 focus 尺度格：照樣全熄", JSON.stringify(offFocus.data.settings?.heatCells) === "[]" && (offFocus.data.results || []).length === 4 && offFocus.data.results.every((row) => row.shownHeat === null), JSON.stringify([offFocus.data.settings?.heatCells, offFocus.data.results?.map((row) => row.shownHeat)]));
   // extra 裡的姿勢牌（姿勢 0）：成品尺度算進去
   const extraAct = await tool("draw_prompt", { heats: ["activity"], rating: "general", pins: ["1girl"], extra: ["drawing (action)"], counts: { feature: 0, pose: 0, clothing: 0, env: 0 }, seed: 1 });
   ok("extra 裡的姿勢牌算進成品尺度", extraAct.data.results?.[0]?.shownHeat === "activity", JSON.stringify(extraAct.data.results?.[0]));

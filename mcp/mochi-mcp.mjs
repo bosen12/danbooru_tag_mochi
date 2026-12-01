@@ -163,7 +163,7 @@ ${skeleton}
 - 情境：運動器材要配得上場地、手被占住就不能再拿東西、全套衣服跟裸體不能並存…
 - 場景模式（sceneMode）：${E.SCENE_MODES.map((m) => `${m}＝${E.SCENE_MODE_LABELS[m]}`).join("、")}。
 - 沒指定尺度和分級時一律全年齡、只亮活動格；使用者要求性感、走光、色情才指定對應的尺度格。
-- 回傳的 settings.heatCells 是這次真的挑得到的姿勢尺度格（姿勢 1～4 的選格模式＝選到格子裡的那幾個，focus 指定的也算；分級擋掉的不佔格子）。每一組 results 的 heat 是這張的方向（可能是 null），shownHeat 是成品實際尺度（送出的姿勢牌裡最高的一級，沒有就是 null）。
+- 回傳的 settings.heatCells：姿勢 1～4 的選格模式＝選到格子裡的尺度格（focus 指定的也算，但明確給了 heats 時只認 heats 裡的；分級擋掉的不佔格子）；自由補（5 以上）＝亮著的尺度格；姿勢 0 不抽尺度姿勢，回傳的是設定裡亮著的格子。每一組 results 的 heat 是這張的方向（可能是 null），shownHeat 是成品實際尺度（送出的姿勢牌裡最高的一級，沒有就是 null）。
 - 禁用角色（${BANNED.size} 個，多半年齡不明）查不到也抽不出來，不要改用英文或 extra 硬塞。
 
 ## 份量與你存的牌
@@ -428,7 +428,9 @@ async function prepare(spec) {
     const usable = (g) => !(section === "pose" && E.HEAT_CELLS.includes(g) && E.heatCellBlocked(settings, g));
     // focus 指定的先佔；姿勢還會接著放這次要亮、沒被擋的尺度格，最後才是基本格（Grok 4.7 第十輪審查：給了 focus
     // 之後同時傳的尺度格被基本格擠掉，成品沒有尺度）。
-    const focusWant = Array.isArray(focus[section]) ? focus[section].map(String) : null;
+    // 明確給了 heats（含 [] 全熄）時，focus 裡不在 heats 的尺度格不算（GPT Sol 第十三輪審查：heats [] 加 focus 活動又亮回來）。
+    const explicitHeats = Array.isArray(spec.heats);
+    const focusWant = Array.isArray(focus[section]) ? focus[section].map(String).filter((g) => !(section === "pose" && explicitHeats && E.HEAT_CELLS.includes(g) && !heatCells.includes(g))) : null;
     const want = (focusWant ? [...focusWant, ...(section === "pose" ? heatCells.filter((c) => !focusWant.includes(c)) : [])] : section === "pose" ? [...heatCells] : []).filter(usable);
     // 姿勢：focus 被濾光（給了被分級擋掉的格、或空陣列）時，照樣用亮著、可用的尺度格先佔，一次算定（同一輪審查：
     // 以前提早離開，最後又把亮格加回去，回報挑得到、實際抽不到）。
@@ -515,7 +517,8 @@ function planEras(spec, pinTags) {
 function warningsOf(p) {
   const out = [...(p.eraWarnings || [])];
   const say = (w, text) => out.push({ kind: w.kind, tags: w.tags || [], note: text });
-  const drawable = (p.heatCells || []).filter((c) => !E.heatCellBlocked(p.settings, c));
+  // 姿勢 0 不抽尺度姿勢：警告照這次真的會用到的尺度格判斷（GPT Sol 第十四輪審查：姿勢 0 還報性愛會拿掉運動）。
+  const drawable = Number(p.settings?.counts?.pose) > 0 ? (p.heatCells || []).filter((c) => !E.heatCellBlocked(p.settings, c)) : [];
   for (const w of E.sportHeatWarnings(lex, p.pinned, drawable)) say(w, "性愛尺度下，運動類的動作會被拿掉");
   for (const w of E.sportPinWarnings(lex, p.pinned)) say(w, "這幾張運動牌不是同一項運動");
   for (const w of E.sportPlacePinWarnings(lex, p.pinned, p.settings)) say(w, "運動器材跟釘的場地配不起來");
