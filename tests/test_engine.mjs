@@ -5230,7 +5230,9 @@ function indoorOutdoorClash(have) {
   let sleepSuit = 0;
   for (let i = 0; i < 40; i++) {
     const h = tagsOf(drawOne(lex, sTeaseN, pinSleep3, new Set(), mulberry32(440360 + i), 440360 + i));
-    if ([...h].some((t) => /\b(bikini|swimsuit)\b/.test(t))) sleepSwim += 1;
+    // 2026-12-02：只算穿在身上的衣物（跟 leftoverSwim 一樣）。比基尼曬痕是特徵、「沒穿的比基尼」是擺在場景的道具，
+    // 以前整串比對會把它們當成穿著泳裝（舊引擎 500 張也有 1 張，補牌改成抽到才檢查後換到這 40 張裡）。
+    if ([...h].some((t) => lex.byTag.get(t)?.section === "clothing" && !t.startsWith("unworn ") && /\b(bikini|swimsuit)\b/.test(t))) sleepSwim += 1;
     if ([...h].some((t) => /\b(wedding dress|evening gown|power armor)\b/.test(t))) sleepSuit += 1;
   }
   eq("normal sleeping never leftover swimsuit", sleepSwim, 0);
@@ -5317,11 +5319,12 @@ function indoorOutdoorClash(have) {
   const pinCarry = applyPin(lex, new Set(), new Set(), "carrying").pinned;
   let carryStand = 0;
   // 2026-11-27：跟打掃同一個理由，40 張剛好是 0（一千多張新字進池、衣服修補改了抽牌池），放大到 80 張。
-  for (let i = 0; i < 80; i++) {
+  // 2026-12-02：站著約 3%（新舊引擎各 500 張：13、17），80 張全沒站的機率約 9%，放大到 200。
+  for (let i = 0; i < 200; i++) {
     const h = tagsOf(drawOne(lex, s, pinCarry, new Set(), mulberry32(440800 + i), 440800 + i));
     if (h.has("standing")) carryStand += 1;
   }
-  ok("pinned carrying can stand", carryStand > 0, `stand=${carryStand}/80`);
+  ok("pinned carrying can stand", carryStand > 0, `stand=${carryStand}/200`);
   const sJob = { ...s, drawJob: true };
   const pinKit = applyPin(lex, new Set(), new Set(), "kitchen").pinned;
   let kitMaid = 0;
@@ -5489,11 +5492,12 @@ function indoorOutdoorClash(have) {
   ok("pinned hiking can stand", hikeStand > 0, `stand=${hikeStand}/80`);
   const pinSkiStand = applyPin(lex, new Set(), new Set(), "skiing").pinned;
   let skiStand = 0;
-  for (let i = 0; i < 40; i++) {
+  // 2026-12-02：站著約 1.6%（新舊引擎各 2000 張：30、35），40 張全沒站的機率超過一半，放大到 300。
+  for (let i = 0; i < 300; i++) {
     const h = tagsOf(drawOne(lex, s, pinSkiStand, new Set(), mulberry32(441920 + i), 441920 + i));
     if (h.has("standing")) skiStand += 1;
   }
-  ok("pinned skiing can stand", skiStand > 0, `stand=${skiStand}/40`);
+  ok("pinned skiing can stand", skiStand > 0, `stand=${skiStand}/300`);
   const pinReadTrain = applyPin(lex, new Set(), new Set(), "reading").pinned;
   let readTrain = 0;
   for (let i = 0; i < 80; i++) {
@@ -5779,7 +5783,8 @@ function indoorOutdoorClash(have) {
     // 2026-11-27：專案主指定 imminent netorare、before netorare 進池（誘惑・情境那一格多兩張），同一格抽到的手勢 heart in heart hands → kissing hand；其他一字不差，仍是 1girl solo、沒有男生。
     // 2026-11-27 第二次：tagcomplete 那批 1065 張進池（.planning/tac-1127），整張換；仍是 1girl solo、沒有男生。
     // 2026-11-28：黑洞、博麗神社、綾波泳池、紅魔館書庫補上場地互斥，眼睛被遮住、魔物娘、怪物男、非人生物、獸化人補上視線／種族互斥，候選池位移，跟 test_draw_baseline 的 seed 42 一起換；仍是 1girl solo、沒有男生。
-    "1girl, solo, very short hair, yellow eyes, pink hair, snake hair, medium breasts, hair flower, fake mustache, webbed hands, dolphin shorts, shorts, halter shirt, shirt, strawberry print panties, print panties, panties, waist apron, female masturbation, on back, profile, looking at mirror, :x, interspecies, window, indoors, twilight, city lights, happy new year, new year, chimera, nsfw, explicit, masterpiece, best quality, amazing quality");
+    // 2026-12-02：補牌改成抽到才問 allow（分布不變、同 seed 的牌換了），這張跟 test_draw_baseline 的 seed 42 一起換；仍是 1girl solo、沒有男生。
+    "1girl, solo, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, swimsuit, multiple bracelets, cropped jacket, jacket, leather, masturbation, head back, bird's eye view, from above, upturned eyes, nose bubble, pirate ship, outdoors, ship, morning, red sun, roots, nsfw, explicit, masterpiece, best quality, amazing quality");
   ok("drawOne exposes shadow diagnostics", Array.isArray(shadowIntegrationDraw.shadowViolations));
 
   const eatProneShadow = validateSupportShadow({
@@ -8223,7 +8228,8 @@ function indoorOutdoorClash(have) {
   const diverse = { ...boy, sceneMode: "diverse" };
   let tusks = 0;
   let humanTusks = 0;
-  for (let i = 0; i < 180; i += 1) {
+  // 2026-12-02：獠牙約 0.6%（新舊引擎各 2000 張：11、12），180 張全沒有的機率約三分之一，放大到 900。
+  for (let i = 0; i < 900; i += 1) {
     const h = tagsOf(drawOne(lex, diverse, new Set(), new Set(), mulberry32(157000 + i), 157000 + i));
     if (h.has("tusks")) {
       tusks += 1;
