@@ -214,3 +214,26 @@ test("a phrase longer than any card name falls back to its shorter pieces (脫�
   assert.ok(shorterTerms("一二三四五六七八九十").length <= 12);
   assert.equal(find("鑫").mode, "none");
 });
+
+// 2026-12-01 專案主：「遮臉」找不到「遮住臉」。中間隔字也算、圈內說法、作品別名、異體字、同義詞的那張排第一。
+test("Chinese search: gaps between characters, slang, series aliases, variant characters", () => {
+  const tags = (q) => find(q).list.map((c) => c.tag);
+  assert.ok(tags("遮臉").includes("covering face"), "遮臉 → 遮住臉");
+  assert.ok(tags("掀衣").includes("clothes lift"), "掀衣 → 掀起衣服");
+  assert.ok(tags("拉裙").includes("skirt pull"), "拉裙 → 拉下裙子");
+  // 連在一起的排在隔字的前面
+  assert.equal(first("遮臉"), "hair over face");
+  // 兩個字以上剛好是同義詞：最像的那張第一
+  assert.equal(first("女僕裝"), "maid");
+  assert.equal(first("沙灘"), "beach");
+  assert.equal(first("半身"), "upper body");
+  assert.equal(first("粉毛"), "pink hair");
+  assert.equal(first("死魚眼"), "empty eyes");
+  assert.equal(first("超商"), "convenience store");
+  // 作品的其他叫法
+  assert.ok(find("海賊王").list.length > 10 && find("海賊王").list.every((c) => c.item?.series === "one piece"));
+  assert.ok(find("崩鐵").list.length > 10);
+  // 異體字
+  assert.equal(first("瑜伽褲"), "yoga pants");
+  assert.ok(tags("劉海").includes("blunt bangs"));
+});

@@ -6,9 +6,11 @@
  * 完全相符的那張常常不在第一（按 Enter 放錯牌）。
  */
 import { toSimplified } from "./t2s.js";
-import { SEARCH_WORDS } from "./search-words.js";
+import { SEARCH_WORDS, SERIES_ALIASES } from "./search-words.js";
 
-export const searchKey = (s) => toSimplified(String(s ?? "").toLowerCase().replace(/_/g, " ")).replace(/\s+/g, " ").trim();
+// 異體字：兩邊都通用的寫法換成同一個（瑜「珈」／瑜「伽」、「瀏」海／「劉」海）。
+const variants = (s) => s.replace(/珈/g, "伽").replace(/浏海/g, "刘海");
+export const searchKey = (s) => variants(toSimplified(String(s ?? "").toLowerCase().replace(/_/g, " "))).replace(/\s+/g, " ").trim();
 
 /** 一段已經 searchKey 過的長字（作品冊、日誌的名字＋提示詞＋牌名）裡，q 的每一段都有（空白分開；簡體、底線照樣對）。 */
 export function hasTerms(key, q) {
@@ -21,7 +23,9 @@ function keysOf(c) {
   let k = keyCache.get(c);
   if (!k) {
     // 角色牌另外對作品：打「航海王」「one piece」就列出那部作品的角色。
-    k = { zh: searchKey(c.zh), tag: searchKey(c.tag), raw: c.tag, extra: c.suit === "chara" ? searchKey(`${c.groupZh || ""} ${c.item?.series || ""}`) : "" };
+    // 作品的其他叫法（海賊王、崩鐵…，search-words.js SERIES_ALIASES）也算。
+    const series = c.item?.series || "";
+    k = { zh: searchKey(c.zh), tag: searchKey(c.tag), raw: c.tag, extra: c.suit === "chara" ? searchKey(`${c.groupZh || ""} ${series} ${(SERIES_ALIASES[series] || []).join(" ")}`) : "" };
     keyCache.set(c, k);
   }
   return k;
@@ -52,9 +56,33 @@ function termsOf(q) {
 // 同義詞（search-words.js）：打的某一段等於鍵，就帶出那幾張（「胖」→ 豐滿、「夕陽」→ 日落）。
 const WORDS = new Map(Object.entries(SEARCH_WORDS).map(([w, tags]) => [searchKey(w), tags]));
 const wordAt = (k, t) => WORDS.get(t)?.indexOf(k.raw) ?? -1;
-const hits = (k, t) => k.zh.includes(t) || k.tag.includes(t) || (!!k.extra && k.extra.includes(t)) || wordAt(k, t) >= 0;
 
 const HAN = /[㐀-鿿]/;
+/**
+ * 中文說法的字依序都在牌名裡、中間最多隔兩個字（2026-12-01 專案主：打「遮臉」找不到「遮住臉」；
+ * 「掀衣」→ 掀起衣服、「拉裙」→ 拉下裙子、「拿刀」→ 拿著小刀）。只給二到四個中文字的說法：一個字什麼都對得上，太長的照原本的拆詞。
+ * 排在連在一起的後面（matchRank 4.2）。
+ */
+function gapHit(zh, t) {
+  const q = [...t];
+  if (q.length < 2 || q.length > 4 || !q.every((ch) => HAN.test(ch))) return false;
+  const z = [...zh];
+  for (let start = 0; start < z.length; start++) {
+    if (z[start] !== q[0]) continue;
+    let i = 1;
+    let last = start;
+    for (let j = start + 1; j < z.length && i < q.length; j++) {
+      if (j - last - 1 > 2) break;
+      if (z[j] === q[i]) {
+        last = j;
+        i++;
+      }
+    }
+    if (i === q.length) return true;
+  }
+  return false;
+}
+const hits = (k, t) => k.zh.includes(t) || k.tag.includes(t) || (!!k.extra && k.extra.includes(t)) || wordAt(k, t) >= 0 || gapHit(k.zh, t);
 // 連在一起的中文中間可以略過的零碎（穿著、在海邊的）。著的簡體是着，兩種都認。
 const SKIP = new Set(["的", "著", "着", "在"]);
 
@@ -97,11 +125,16 @@ export function matchRank(c, q) {
 function rankBy(k, qk) {
   if (!qk) return 0;
   if (k.zh === qk || k.tag === qk) return 0;
+  const w = wordAt(k, qk);
+  // 打的剛好是兩個字以上的同義詞：表上第一張（最像的那張）排在牌名開頭相符的前面
+  // （2026-12-01 走查：「女僕裝」第一張是「女僕裝扮（原作非女僕）」、「沙灘」是沙灘排球、「半身」是半身人）。
+  // 一個字的（胖、肥）意思太廣，照原本：牌名直接有的字排在同義詞前面（過胖在豐滿前面）。
+  if (w === 0 && [...qk].length >= 2) return 0.5;
   if (k.zh.startsWith(qk) || k.tag.startsWith(qk)) return 1;
   if (k.tag.includes(" " + qk) || k.tag.includes("(" + qk)) return 2;
   if (k.zh.includes(qk)) return 3;
   if (k.tag.includes(qk)) return 4;
-  const w = wordAt(k, qk);
+  if (gapHit(k.zh, qk)) return 4.2;
   if (w >= 0) return 4.5 + w / 1000;
   return 5;
 }

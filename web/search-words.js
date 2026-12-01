@@ -110,4 +110,84 @@ export const SEARCH_WORDS = {
   黑白: ["monochrome", "greyscale"],
   q版: ["chibi"],
   帥: ["bishounen"],
+  像素: ["pixel art"],
+  厚塗: ["painterly"],
+
+  // 2026-12-01 走查第二批（226 個說法實測：一張都找不到、或最像的那張不在第一的）
+  // 髮型、髮色的圈內說法
+  丸子頭: ["hair bun", "double bun"],
+  包包頭: ["hair bun", "double bun"],
+  公主切: ["hime cut"],
+  黑長直: ["black hair", "long hair", "straight hair"],
+  粉毛: ["pink hair"],
+  白毛: ["white hair"],
+  黃毛: ["blonde hair"],
+  金毛: ["blonde hair"],
+  紅毛: ["red hair"],
+  藍毛: ["blue hair"],
+  齊劉海: ["blunt bangs"],
+  // 眼睛
+  紅瞳: ["red eyes"],
+  藍瞳: ["blue eyes"],
+  金瞳: ["yellow eyes"],
+  異瞳: ["heterochromia"],
+  星星眼: ["star-shaped pupils", "sparkling eyes"],
+  死魚眼: ["empty eyes", "jitome"],
+  愛心眼: ["heart-shaped pupils"],
+  瞇眼: ["squinting", "narrowed eyes"],
+  流淚: ["tears", "crying"],
+  // 服裝
+  女僕裝: ["maid"],
+  學校泳衣: ["school swimsuit"],
+  露肩: ["bare shoulders", "off shoulder", "off-shoulder dress"],
+  裸體圍裙: ["naked apron"],
+  殺手毛衣: ["virgin killer sweater"],
+  露背毛衣: ["virgin killer sweater"],
+  jk: ["school uniform", "serafuku"],
+  jk制服: ["school uniform", "serafuku"],
+  露臍: ["midriff", "navel"],
+  低胸: ["cleavage"],
+  文胸: ["bra"],
+  // 姿勢
+  跪坐: ["seiza"],
+  鴨子坐: ["wariza"],
+  女孩坐: ["wariza"],
+  翹腳: ["crossed legs"],
+  撩頭髮: ["adjusting hair"],
+  m字腿: ["m legs"],
+  後入: ["doggystyle", "sex from behind"],
+  女上位: ["cowgirl position", "girl on top"],
+  騎乘: ["cowgirl position"],
+  打手槍: ["handjob", "male masturbation"],
+  揉胸: ["grabbing own breast"],
+  抓胸: ["grabbing own breast"],
+  半身: ["upper body", "cowboy shot"],
+  // 場景
+  沙灘: ["beach"],
+  電車: ["train interior", "train"],
+  超商: ["convenience store"],
+  便利店: ["convenience store"],
+  捷運: ["subway", "train interior"],
+  頂樓: ["rooftop"],
+  天台: ["rooftop"],
+  // 身體
+  淚痣: ["mole under eye"],
+  黑皮: ["dark skin", "dark-skinned female"],
+  精靈耳: ["pointy ears"],
+  肉腿: ["thick thighs"],
+  御姐: ["mature female"],
+};
+
+/**
+ * 作品的其他叫法（大陸譯名、簡稱）：打這些字也列出那部作品的角色（cards 的作品名比對，card-search.js）。
+ * 鍵是 character_series.json 的作品鍵（tag 寫法），值是別名。正式中文名、英文名本來就對得到，不用寫。
+ */
+export const SERIES_ALIASES = {
+  "one piece": ["海賊王"],
+  "honkai: star rail": ["崩鐵", "崩壞星穹鐵道", "崩壞：星穹鐵道"],
+  "spy x family": ["間諜過家家"],
+  "chainsaw man": ["電鋸人"],
+  "blue archive": ["碧藍檔案"],
+  "neon genesis evangelion": ["新世紀福音戰士"],
+  "zenless zone zero": ["zzz"],
 };
