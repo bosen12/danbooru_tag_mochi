@@ -66,7 +66,8 @@ const HAN = /[㐀-鿿]/;
 function gapHit(zh, t) {
   const q = [...t];
   if (q.length < 2 || q.length > 4 || !q.every((ch) => HAN.test(ch))) return false;
-  const z = [...zh];
+  // 「的、著、在」不算隔開的字：「抓自己的胸」對「抓胸」只隔兩個字。
+  const z = [...zh].filter((ch) => !SKIP.has(ch));
   for (let start = 0; start < z.length; start++) {
     if (z[start] !== q[0]) continue;
     let i = 1;
@@ -82,7 +83,18 @@ function gapHit(zh, t) {
   }
   return false;
 }
-const hits = (k, t) => k.zh.includes(t) || k.tag.includes(t) || (!!k.extra && k.extra.includes(t)) || wordAt(k, t) >= 0 || gapHit(k.zh, t);
+const directHit = (k, t) => k.zh.includes(t) || k.tag.includes(t) || (!!k.extra && k.extra.includes(t)) || wordAt(k, t) >= 0 || gapHit(k.zh, t);
+/**
+ * 同一個意思、牌名用另一個字寫的（2026-12-01 專案主：打「抓奶」要找到各種抓胸）：
+ * 打的字裡有「奶」，另外把它換成「胸」「乳」再比一次（抓奶 → 抓胸、抓乳；吸奶 → 吸乳；奶頭 → 乳頭）。鍵、值都是簡體。
+ */
+const CHAR_ALT = { 奶: ["胸", "乳"] };
+function altTerms(t) {
+  const out = [];
+  for (const [ch, alts] of Object.entries(CHAR_ALT)) if (t.includes(ch)) for (const a of alts) out.push(t.split(ch).join(a));
+  return out;
+}
+const hits = (k, t) => directHit(k, t) || altTerms(t).some((a) => directHit(k, a));
 // 連在一起的中文中間可以略過的零碎（穿著、在海邊的）。著的簡體是着，兩種都認。
 const SKIP = new Set(["的", "著", "着", "在"]);
 
@@ -136,7 +148,10 @@ function rankBy(k, qk) {
   if (k.tag.includes(qk)) return 4;
   if (gapHit(k.zh, qk)) return 4.2;
   if (w >= 0) return 4.5 + w / 1000;
-  return 5;
+  // 換字（奶 → 胸、乳）才對上的：照換過的那種排，同一級裡排在直接對上的後面。
+  let best = 5;
+  for (const alt of altTerms(qk)) best = Math.min(best, rankBy(k, alt) + 0.05);
+  return best;
 }
 
 function rankList(list, qk) {

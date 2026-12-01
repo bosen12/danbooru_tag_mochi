@@ -176,6 +176,7 @@ export const SEARCH_WORDS = {
   精靈耳: ["pointy ears"],
   肉腿: ["thick thighs"],
   御姐: ["mature female"],
+  奶子: ["breasts"],
 };
 
 /**

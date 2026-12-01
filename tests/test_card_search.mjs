@@ -236,4 +236,9 @@ test("Chinese search: gaps between characters, slang, series aliases, variant ch
   // 異體字
   assert.equal(first("瑜伽褲"), "yoga pants");
   assert.ok(tags("劉海").includes("blunt bangs"));
+  // 「奶」當成「胸」「乳」：抓奶找得到各種抓胸；「的」不算隔開的字（抓別人的胸）
+  const grab = tags("抓奶");
+  for (const t of ["grabbing own breast", "grabbing another's breast", "guided breast grab", "hand grabbing both breasts"]) assert.ok(grab.includes(t), `抓奶 → ${t}`);
+  assert.ok(tags("吸奶").includes("breast sucking"));
+  assert.equal(first("奶頭"), "nipples");
 });
