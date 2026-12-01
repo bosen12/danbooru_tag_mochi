@@ -2,7 +2,7 @@
  * 尺度格的小分類：不碰畫面的部分（墨池、疊印台的 heat-subs.js 用；node 測試直接測這裡）。
  */
 import { ratingBlocked, ratingOf } from "./rules/rating.js";
-import { HEAT_CELLS, heatSubOptions } from "./engine.js";
+import { HEAT_CELLS, heatSubOptions, heatSubsOf } from "./engine.js";
 
 /** 每格能勾的小分類、各幾張牌、各有哪些牌（判斷抽不抽得到）。照詞庫算一次就記著。 */
 const optionsCache = new WeakMap();
@@ -33,14 +33,14 @@ export function heatCardBlocked(it, s) {
   return null;
 }
 
-const DEFAULT_SUBS_KEY = JSON.stringify({ tease: ["pose_situ"] });
-/** 小分類或張數有調過（跟預設不一樣）。 */
+/**
+ * 小分類或張數有調過（跟預設不一樣）。照「實際抽的範圍」比：活動沒設定跟設成空陣列都是整組，不算調過
+ * （2026-12-01 GPT Sol 審查：以前照存的樣子比，兩種寫法一個有小點一個沒有）。
+ */
 export function heatSubsTuned(s) {
-  const subs = {};
-  for (const c of HEAT_CELLS) {
-    const v = s?.poseHeatSubs?.[c];
-    if (Array.isArray(v)) subs[c] = [...v].sort();
-  }
-  if (!s?.poseHeatSubs) subs.tease = ["pose_situ"];
-  return JSON.stringify(subs) !== DEFAULT_SUBS_KEY || Object.keys(s?.poseHeatCount || {}).length > 0;
+  const eff = (settings) => HEAT_CELLS.map((c) => {
+    const set = heatSubsOf(settings, c);
+    return set === null ? null : [...set].sort();
+  });
+  return JSON.stringify(eff(s)) !== JSON.stringify(eff({})) || Object.keys(s?.poseHeatCount || {}).length > 0;
 }

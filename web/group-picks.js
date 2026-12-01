@@ -248,7 +248,7 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
       "到卡冊管理群組"
     );
     const stop = onGroupsChange(() => render());
-    openSheet(`${zh}群組`, sheetBody, { foot: [toBook], onClose: () => stop() });
+    openSheet(`${zh}群組`, sheetBody, { foot: [toBook], onClose: () => { stop(); subsBox?.dispose(); } });
     render();
     if (!cachedGroups()) loadGroups().then(() => render());
     from?.blur?.();

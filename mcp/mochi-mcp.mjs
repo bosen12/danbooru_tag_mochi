@@ -163,7 +163,7 @@ ${skeleton}
 - 情境：運動器材要配得上場地、手被占住就不能再拿東西、全套衣服跟裸體不能並存…
 - 場景模式（sceneMode）：${E.SCENE_MODES.map((m) => `${m}＝${E.SCENE_MODE_LABELS[m]}`).join("、")}。
 - 沒指定尺度和分級時一律全年齡、只亮活動格；使用者要求性感、走光、色情才指定對應的尺度格。
-- 回傳的 settings.heatCells 是這次亮著的姿勢尺度格。每一組 results 的 heat 是這張的方向（可能是 null），shownHeat 是成品實際尺度（送出的姿勢牌裡最高的一級，沒有就是 null）。
+- 回傳的 settings.heatCells 是這次真的挑得到的姿勢尺度格（姿勢 1～4 的選格模式＝選到格子裡的那幾個，focus 指定的也算；分級擋掉的不佔格子）。每一組 results 的 heat 是這張的方向（可能是 null），shownHeat 是成品實際尺度（送出的姿勢牌裡最高的一級，沒有就是 null）。
 - 禁用角色（${BANNED.size} 個，多半年齡不明）查不到也抽不出來，不要改用英文或 extra 硬塞。
 
 ## 份量與你存的牌
@@ -258,7 +258,8 @@ const RANK = { general: 0, sensitive: 1, explicit: 2 };
  * heats 是要亮的姿勢尺度格，不是 settings.heats。
  */
 function contentLevel(spec) {
-  const heats = Array.isArray(spec.heats) && spec.heats.length ? spec.heats : null;
+  // heats: [] 是「全熄」（只補身體、表情、鏡頭、視線），不是沒指定（GPT Sol 審查：以前 [] 變回預設三格）。
+  const heats = Array.isArray(spec.heats) ? spec.heats : null;
   const rating = E.RATINGS.includes(spec.rating) ? spec.rating : null;
   if (!heats && !rating) return { heats: ["activity"], rating: "general", note: "沒指定尺度和分級：全年齡，只亮姿勢的活動格。要更露骨得明確指定尺度格。" };
   if (rating) return { heats, rating, note: null };
@@ -397,7 +398,7 @@ async function prepare(spec) {
   // 沒給 eras：釘了江戶的和服卻照預設現代抽，會配上現代的襪子。有共同時代就改成那個；互相衝突就跟網頁一樣改成混合。
   const eraPlan = planEras(spec, [...new Set(pins)]);
   if (eraPlan.note) notes.push(eraPlan.note);
-  const heatCells = litHeatCells(level);
+  let heatCells = litHeatCells(level);
   // 不寫 settings.heats。尺度只進姿勢的尺度格（下面 applyHeatCells）。
   let settings = E.sanitizeSettings(
     {
@@ -418,18 +419,35 @@ async function prepare(spec) {
   // 四個尺度格不跟這份一起被張數熄掉，亮暗只由 heats 參數決定。
   const focus = spec.focus && typeof spec.focus === "object" ? spec.focus : {};
   const off = [];
+  let posePicked = null;
   for (const [section, list] of Object.entries(E.SKELETON)) {
     const n = Number(settings.counts[section]);
     if (!(n > 0 && n < E.skeletonCap(section))) continue;
-    const want = (focus[section] || []).map(String);
+    // 姿勢選格模式：沒給 focus 時亮著的尺度格先佔格子（跟網頁點亮尺度格會換掉基本格一樣），剩下的照引擎優先序。
+    // 以前只改亮暗，選格模式下抽的還是基本格，回報亮著卻抽不到（GPT Sol 審查）。分級擋掉的尺度格不佔格子（focus 裡的也是）。
+    const usable = (g) => !(section === "pose" && E.HEAT_CELLS.includes(g) && E.heatCellBlocked(settings, g));
+    // focus 指定的先佔；姿勢還會接著放這次要亮、沒被擋的尺度格，最後才是基本格（Grok 4.7 第十輪審查：給了 focus
+    // 之後同時傳的尺度格被基本格擠掉，成品沒有尺度）。
+    const focusWant = Array.isArray(focus[section]) ? focus[section].map(String) : null;
+    const want = (focusWant ? [...focusWant, ...(section === "pose" ? heatCells.filter((c) => !focusWant.includes(c)) : [])] : section === "pose" ? [...heatCells] : []).filter(usable);
+    // 姿勢：focus 被濾光（給了被分級擋掉的格、或空陣列）時，照樣用亮著、可用的尺度格先佔，一次算定（同一輪審查：
+    // 以前提早離開，最後又把亮格加回去，回報挑得到、實際抽不到）。
+    if (section === "pose" && !want.length) want.push(...heatCells.filter(usable));
     if (!want.length) {
-      off.push(...E.stepSkeleton(settings, section, n).offGroups.filter((k) => k.startsWith(section + ":")));
+      const stepped = E.stepSkeleton(settings, section, n).offGroups.filter((k) => k.startsWith(section + ":"));
+      off.push(...stepped);
+      // 姿勢沒有可用的尺度格（都被分級擋掉）：也一次算定，回傳的 heatCells 只列真的挑得到的。
+      if (section === "pose") posePicked = list.map(([g]) => g).filter((g) => !stepped.includes(section + ":" + g));
       continue;
     }
     const keys = list.map(([g]) => g);
-    const lit = [...want.filter((g) => keys.includes(g)), ...keys.filter((g) => !want.includes(g))].slice(0, n);
+    const lit = [...new Set([...want.filter((g) => keys.includes(g)), ...keys.filter((g) => !want.includes(g) && usable(g))])].slice(0, n);
     off.push(...keys.filter((g) => !lit.includes(g)).map((g) => section + ":" + g));
+    if (section === "pose") posePicked = lit;
   }
+  // 選格模式：這次真的會挑到的尺度格就是選到格子裡的那幾個（focus 指定的也算），一次算定，後面不再把其他亮格加回去
+  // （2026-12-01 GPT Sol 第二輪審查：focus.pose 指定誘惑，活動又被加回去搶走那一格）。回傳的 heatCells 也照這個。
+  if (posePicked) heatCells = E.HEAT_CELLS.filter((c) => posePicked.includes(c));
   settings = applyHeatCells({ ...settings, offGroups: E.sanitizeOffGroups(off) }, heatCells);
   // 一張一張釘：後釘的跟先釘的互斥時，先釘的會被換掉（跟墨池網頁一樣）。記下來告訴 AI。
   let pinned = new Set();
@@ -571,13 +589,16 @@ async function drawPrompt(spec) {
     const r = E.drawOne(lex, pi.settings, pi.pinned, pi.banned, E.mulberry32(seed), seed, { trace: true });
     const tags = finishTags(r, pi.extras, pi.weights);
     const { kept, removed } = traceOf(r, pi);
+    // 抽完才加進去的字（extra、自製牌）裡有姿勢牌：成品尺度跟引擎算的取高（跟墨池、疊印台一樣）。
+    const drawnSet = new Set(r.positive.split(", ").map(bareTag));
+    const added = tags.filter((x) => !drawnSet.has(bareTag(x)));
     results.push({
       positive: tags.join(", "),
       tagCount: tags.length,
       drawSeed: seed,
       era: r.era,
       heat: r.heat ?? null,
-      shownHeat: r.shownHeat ?? null,
+      shownHeat: E.maxShownHeat(r.shownHeat ?? null, E.shownHeatOfPrompt(lex, added.join(", "), E.heatSubsOf(pi.settings, "tease"))),
       cards: kept,
       removed,
       droppedPins: pi.pinsIn.filter((t) => lex.byTag.has(t) && !tags.some((x) => bareTag(x) === t)),

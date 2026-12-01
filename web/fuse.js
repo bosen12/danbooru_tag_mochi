@@ -28,6 +28,8 @@ import {
   ERAS,
   ERA_LABELS,
   shownHeatOfPrompt,
+  maxShownHeat,
+  heatSubsOf,
 } from "./engine.js";
 import { drawWithSeed } from "./draw-with-seed.js";
 import { favChars, withFavChars, paintFavChar, paintFavChars, favZone, dropToFav, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty, favOnlyReason } from "./fav-chars.js";
@@ -378,6 +380,8 @@ async function boot() {
     retrial();
     renderAll();
     renderCase();
+    // 規則視窗開著：尺度格的小分類、張數跟著換（不然按一下 ＋ 會從看不到的新值往上加）。
+    rulesHeat?.sync();
   });
   attachPeek($("case-grid"), ".card[data-tag]", peekInfo);
   attachTilt($("case-grid"));
@@ -1267,7 +1271,9 @@ function printNow({ fresh = false } = {}) {
     seed: fresh ? freshSeed : printSeedOf(t),
     fixedSeed: isFixedSeed(),
     positive,
-    shownHeat: shownHeatOfPrompt(lex, positive),
+    // 成品尺度沿用抽試印時引擎算的（它知道勾的小分類、群組）；觸發詞、自製牌額外的字另外算，取高的
+    // （以前整串提示詞用預設小分類重算，勾了「手持物」時墨池標誘惑、疊印台標空的，GPT Sol 審查）。
+    shownHeat: maxShownHeat(t.shownHeat === undefined ? shownHeatOfPrompt(lex, t.positive) : t.shownHeat, shownHeatOfPrompt(lex, joinTriggerParts([currentTriggerText(), bedExtras()]), heatSubsOf(settings, "tease"))),
     width: settings.width,
     height: settings.height,
     rating: settings.rating,
@@ -4572,7 +4578,7 @@ function openRules() {
       picker.node,
       heatBox.box
     ),
-    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; if (rulesHeat === heatBox) rulesHeat = null; }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
+    { onClose: () => { if (rulesPicker === picker) rulesPicker = null; heatBox.dispose(); if (rulesHeat === heatBox) rulesHeat = null; }, foot: [el("button", { class: "btn btn-primary", type: "button", onclick: () => sheet && sheet.close() }, "完成")] }
   );
 }
 

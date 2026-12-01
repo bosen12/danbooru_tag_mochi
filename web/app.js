@@ -30,8 +30,10 @@ import {
   skeletonLit,
   supplementKindKeys,
   shownHeatOfPrompt,
+  maxShownHeat,
+  heatSubsOf,
 } from "./engine.js";
-import { heatSubOptionsOf } from "./heat-subs.js";
+import { heatSubOptionsOf, syncHeatSubsBoxes } from "./heat-subs.js";
 import { skeletonPicker, poseHeatCellsLit, stepPickerSkeleton, settingsWithHeatCells } from "./skeleton-picker.js";
 import { compareThumb } from "./compare.js";
 import { watchGone, sweepGone } from "./gone.js";
@@ -362,6 +364,9 @@ async function boot() {
     renderPool();
     renderRules();
     renderGoBar();
+    // 開著的姿勢群組面板（尺度格的小分類、張數）跟著換數字，姿勢膠囊的「調過」小點也是。
+    syncHeatSubsBoxes();
+    groupPicksApi?.paint("pose");
     hand?.update();
   });
   S.syncShots({
@@ -3711,15 +3716,19 @@ function assistantCtx() {
       const sections = GROUP_SECTIONS.filter((section) => Number.isInteger(map?.[section]));
       const before = sections.map(countOf);
       let { counts, offGroups } = settings;
+      // 整份補丁都要留著（姿勢的尺度格記憶 poseHeatFreeOff、posePickKeys 也在裡面），不能只拿張數和格子
+      // （2026-12-01 GPT Sol 第五輪審查：助手調 0 → 1 → 6 後四格全熄）。
+      let extra = {};
       for (const section of sections) {
         // 跟面板一樣保留隨機候選，逐段沿用前一步的張數和選格（2026-11-30 GPT Astra 審查）。
-        ({ counts, offGroups } = stepPickerSkeleton({ ...settings, counts, offGroups }, section, map[section]));
+        const stepped = stepPickerSkeleton({ ...settings, ...extra, counts, offGroups }, section, map[section]);
+        ({ counts, offGroups, ...extra } = { ...extra, ...stepped });
         if (restoreOffGroups[section]) {
           // 復原只換這一步改過的段，別段後來換過的格子要留著。
           offGroups = [...offGroups.filter((key) => !key.startsWith(`${section}:`)), ...restoreOffGroups[section]];
         }
       }
-      setSettings({ counts, offGroups });
+      setSettings({ ...extra, counts, offGroups });
       renderRules();
       const changes = sections.map((section, i) => {
         const from = before[i];
@@ -4122,7 +4131,9 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
     era: drawn.era,
     heat: drawn.heat,
     // 成品實際的尺度（照送出的姿勢牌算，engine.js shownHeatOf）；null＝沒有任何尺度姿勢，不顯示。
-    shownHeat: trigger ? shownHeatOfPrompt(lex, positive) : drawn.shownHeat ?? null,
+    // 引擎算的（知道勾的小分類、群組）為主；觸發詞裡如果有姿勢牌另外算，取高的。
+    // 後加的字照這張抽的時候的設定算（批次中途改了設定也不變，groupInfo 是抽牌那份設定）。
+    shownHeat: maxShownHeat(drawn.shownHeat ?? null, trigger ? shownHeatOfPrompt(lex, trigger, heatSubsOf(groupInfo || settings, "tease")) : null),
     width: snapshot?.width ?? settings.width,
     height: snapshot?.height ?? settings.height,
     rating: snapshot?.rating ?? settings.rating,

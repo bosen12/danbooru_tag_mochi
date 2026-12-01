@@ -24,7 +24,7 @@ import {
   HEAT_COUNT_MAX,
   heatSubsOf,
   toggleHeatSub,
-  heatCellsLit,
+  heatCellsEffective,
   heatCellBlocked,
   heatCountOf,
   setHeatCount,
@@ -78,13 +78,24 @@ const EASE_CLEAN = "cubic-bezier(0.33, 1, 0.68, 1)";
 // 勾勾的位置一直佔著：沒勾是淡淡的小圓圈，勾了圓圈收掉、畫出勾勾 —— 字不會被推著走（長寬、內距不做過渡）。
 const TICK = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><circle class="hs-ring" cx="6" cy="6" r="3.6"/><path class="hs-check" d="M2.5 6.4 5 8.8 9.6 3.6"/></svg>';
 
+// 開著的面板（墨池的群組面板、疊印台的規則）：別的分頁改了設定時 syncHeatSubsBoxes() 叫它們重畫，
+// 不然畫面還是舊數字，按一下 ＋ 就從看不到的新值往上加（2026-12-01 GPT Sol 審查）。
+const liveBoxes = new Set();
+export function syncHeatSubsBoxes() {
+  for (const b of liveBoxes) {
+    if (b.box.isConnected) b.sync();
+    else liveBoxes.delete(b);
+  }
+}
+
 export function heatSubsBox({ settings, setSettings, options }) {
   const rows = new Map();
   const motion = () => !reducedMotion();
 
   const stateOf = (cell) => {
     const s = settings();
-    return { subs: heatSubsOf(s, cell), lit: heatCellsLit(s).includes(cell), blocked: heatCellBlocked(s, cell) };
+    // 亮不亮照「這份設定實際會挑到」：選格模式亮著但沒選到、姿勢 0，都算沒亮（跟抽牌一樣）。
+    return { subs: heatSubsOf(s, cell), lit: heatCellsEffective(s).includes(cell), blocked: heatCellBlocked(s, cell) };
   };
 
   /** 數字換掉：往上加從下面滑上來，往下減從上面滑下來。 */
@@ -394,5 +405,8 @@ export function heatSubsBox({ settings, setSettings, options }) {
     syncSpread();
   };
   sync();
-  return { box, sync };
+  // dispose：面板關掉時從登錄表拿掉（不然關掉的面板一直留在記憶體裡）。
+  const handle = { box, sync, dispose: () => liveBoxes.delete(handle) };
+  liveBoxes.add(handle);
+  return handle;
 }

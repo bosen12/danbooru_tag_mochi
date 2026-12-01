@@ -13,7 +13,7 @@
  */
 import { el, toast } from "./ui.js";
 import { seat, refuse, reducedMotion } from "./motion.js";
-import { SKELETON, skeletonCap, skeletonLit, stepSkeleton, swapSkeleton, toggleSkeleton, setSkelRandom, skelRandomOn, HEAT_CELLS, heatCellsLit, heatCellBlocked, toggleHeatCell, sanitizeSettings } from "./engine.js";
+import { SKELETON, skeletonCap, skeletonLit, stepSkeleton, swapSkeleton, toggleSkeleton, setSkelRandom, skelRandomOn, HEAT_CELLS, heatCellsLit, heatCellBlocked, toggleHeatCell, sanitizeSettings, heatCellsEffective, heatCellSwitch, stepSkeletonKeepHeat } from "./engine.js";
 import { t } from "./i18n.js";
 
 const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景" };
@@ -29,21 +29,11 @@ const TEASE_NOTE = "誘惑預設只抽曖昧情境。要別的小分類，到「
 
 const freePose = (settings) => Number(settings.counts?.pose) >= skeletonCap("pose");
 
-export function poseHeatCellsLit(settings) {
-  return freePose(settings) ? heatCellsLit(settings) : skeletonLit(settings, "pose").map((key) => POSE_HEAT.get(key)).filter(Boolean);
-}
+// 實際會挑的尺度格：跟手機、MCP、小分類面板同一個（engine.js heatCellsEffective）。
+export const poseHeatCellsLit = (settings) => heatCellsEffective(settings);
 
-export function stepPickerSkeleton(settings, section, next) {
-  const patch = stepSkeleton(settings, section, next);
-  if (section !== "pose" || (!freePose(settings) && !freePose(patch))) return patch;
-  const offGroups = settings.offGroups || [];
-  if (freePose(patch) || !patch.counts.pose) return { ...patch, offGroups: [...offGroups] };
-  // 回到選格時保留尺度候選，空出的位置優先補基本格。
-  const lit = skeletonLit({ ...settings, counts: patch.counts }, section);
-  const missing = Math.max(0, patch.counts.pose - lit.length);
-  const basicToEnable = POSE_BASIC.filter((key) => offGroups.includes(key)).slice(0, missing);
-  return { ...patch, offGroups: offGroups.filter((key) => !basicToEnable.includes(key)) };
-}
+// 調每段張數：跟手機同一套（engine.js stepSkeletonKeepHeat）。
+export const stepPickerSkeleton = (settings, section, next) => stepSkeletonKeepHeat(settings, section, next);
 
 export function settingsWithHeatCells(stored, data) {
   if (!stored || typeof stored !== "object" || stored.heatCellsV === 1) return stored;
@@ -52,16 +42,8 @@ export function settingsWithHeatCells(stored, data) {
   return { ...stored, heatCellsV, offGroups };
 }
 
-function heatCellPatch(settings, cell, on, oldest) {
-  const key = `pose:${cell}`;
-  if (freePose(settings)) return toggleHeatCell(settings, cell);
-  const lit = skeletonLit(settings, "pose");
-  if (skelRandomOn(settings, "pose")) {
-    return toggleSkeleton(settings, "pose", key) ?? swapSkeleton(settings, "pose", POSE_BASIC[0], key);
-  }
-  if (!on) return swapSkeleton(settings, "pose", POSE_BASIC.find((basic) => !lit.includes(basic)), key);
-  return lit.length < settings.counts.pose ? toggleSkeleton(settings, "pose", key) : swapSkeleton(settings, "pose", key, oldest);
-}
+// 點尺度格：跟手機、MCP 同一套（engine.js heatCellSwitch）。
+const heatCellPatch = (settings, cell, on, oldest) => heatCellSwitch(settings, cell, on, oldest);
 
 /**
  * groupKeys(section)：墨池勾了的卡片群組在這一段管到哪幾格（Set，格子的 key 跟這裡的一樣）。
@@ -122,11 +104,18 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
     const more = row.querySelector(".skel-more");
     if (more && lit.some(k => SKELETON[section].slice(COMMON[section]).some(([g]) => k === `${section}:${g}`))) more.open = true;
     // 一開始：優先序越後面的越「舊」，先被換掉。之後按 ＋ 亮起來的算最新。
-    if (!recent[section]) recent[section] = [...lit].reverse();
+    // 姿勢的尺度格排最新：面板重建後再點第二個尺度格，換掉的是基本格，不是已經選著的尺度格
+    // （Grok 4.7 第九輪審查：重畫規則區後點誘惑，活動被換掉）。
+    if (!recent[section]) {
+      const rev = [...lit].reverse();
+      recent[section] = section === "pose" ? [...rev.filter((k) => !POSE_HEAT.has(k)), ...rev.filter((k) => POSE_HEAT.has(k))] : rev;
+    }
     else {
       const keep = recent[section].filter((k) => lit.includes(k));
       for (const k of lit) if (!keep.includes(k)) keep.push(k);
-      recent[section] = keep;
+      // 姿勢：每次對齊都把基本格排在尺度格前面（面板開著時調張數、熄掉一格補回的基本格，也比尺度格「舊」），
+      // 點第二個尺度格換掉的是基本格（Grok 4.7 第十輪審查）。
+      recent[section] = section === "pose" ? [...keep.filter((k) => !POSE_HEAT.has(k)), ...keep.filter((k) => POSE_HEAT.has(k))] : keep;
     }
     if (section === "pose") {
       row.querySelector(".skel-pose-basic").inert = free;

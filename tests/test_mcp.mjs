@@ -220,6 +220,27 @@ try {
   );
   const ratingOnly = await tool("draw_prompt", { rating: "general", pins: ["park"], counts: { feature: 0, pose: 0, clothing: 0, env: 0 }, seed: 1 });
   ok("只給分級、沒給尺度：尺度格用預設（誘惑、走光、性愛）", JSON.stringify(ratingOnly.data.settings?.heatCells) === '["tease","flash","sex"]' && ratingOnly.data.settings?.rating === "general", JSON.stringify(ratingOnly.data.settings?.heatCells));
+  // 選格模式（姿勢 1～4）：亮著的尺度格先佔格子，抽的時候真的挑到（以前回報亮著、抽的還是身體，GPT Sol 審查）。
+  const pickAct = await tool("draw_prompt", { heats: ["activity"], rating: "general", pins: ["1girl"], counts: { feature: 0, pose: 1, clothing: 0, env: 0 }, n: 4, seed: 1 });
+  ok("選格模式亮活動：4 張成品都真的是活動", (pickAct.data.results || []).length === 4 && pickAct.data.results.every((row) => row.heat === "activity" && row.shownHeat === "activity"), JSON.stringify(pickAct.data.results?.map((row) => [row.heat, row.shownHeat])));
+  // focus 只給被分級擋掉的走光：照樣用亮著、可用的活動佔格子（第三輪審查：以前 4 張全沒尺度，回報卻說活動挑得到）
+  const focusBlocked = await tool("draw_prompt", { heats: ["activity"], rating: "general", pins: ["1girl"], counts: { feature: 0, pose: 1, clothing: 0, env: 0 }, focus: { pose: ["flash"] }, n: 4, seed: 1 });
+  ok("focus 只給被擋的格：4 張都是活動、heatCells 是活動", (focusBlocked.data.results || []).length === 4 && focusBlocked.data.results.every((row) => row.shownHeat === "activity") && JSON.stringify(focusBlocked.data.settings?.heatCells) === '["activity"]', JSON.stringify([focusBlocked.data.settings?.heatCells, focusBlocked.data.results?.map((row) => row.shownHeat)]));
+  // focus 指定鏡頭、同時要亮性愛：鏡頭先佔，性愛接著佔，不被基本格擠掉（Grok 第十輪審查）
+  const focusPlus = await tool("draw_prompt", { heats: ["sex"], rating: "explicit", pins: ["1girl", "1boy"], counts: { feature: 0, pose: 2, clothing: 0, env: 0 }, focus: { pose: ["camera"] }, n: 4, seed: 1 });
+  ok("focus 加上 heats：尺度格也佔到格子，成品是性愛", JSON.stringify(focusPlus.data.settings?.heatCells) === '["sex"]' && (focusPlus.data.results || []).length === 4 && focusPlus.data.results.every((row) => row.shownHeat === "sex"), JSON.stringify([focusPlus.data.settings?.heatCells, focusPlus.data.results?.map((row) => row.shownHeat)]));
+  // extra 裡的姿勢牌（姿勢 0）：成品尺度算進去
+  const extraAct = await tool("draw_prompt", { heats: ["activity"], rating: "general", pins: ["1girl"], extra: ["drawing (action)"], counts: { feature: 0, pose: 0, clothing: 0, env: 0 }, seed: 1 });
+  ok("extra 裡的姿勢牌算進成品尺度", extraAct.data.results?.[0]?.shownHeat === "activity", JSON.stringify(extraAct.data.results?.[0]));
+  // focus 指定誘惑：不會被另一個亮著的活動搶走那一格；回傳的 heatCells 是真的挑得到的
+  const focusTease = await tool("draw_prompt", { heats: ["tease", "activity"], rating: "general", pins: ["1girl"], counts: { feature: 0, pose: 1, clothing: 0, env: 0 }, focus: { pose: ["tease"] }, n: 4, seed: 1 });
+  ok("focus 指定誘惑：4 張方向都是誘惑、heatCells 只有誘惑", (focusTease.data.results || []).length === 4 && focusTease.data.results.every((row) => row.heat === "tease") && JSON.stringify(focusTease.data.settings?.heatCells) === '["tease"]', JSON.stringify([focusTease.data.settings?.heatCells, focusTease.data.results?.map((row) => row.heat)]));
+  // heats: [] 沒給分級：全熄，照尺度格推斷全年齡
+  const allOffNoRating = await tool("draw_prompt", { heats: [], pins: ["1girl"], seed: 1 });
+  ok("heats 空陣列、沒給分級：全熄、全年齡", JSON.stringify(allOffNoRating.data.settings?.heatCells) === "[]" && allOffNoRating.data.settings?.rating === "general", JSON.stringify(allOffNoRating.data.settings));
+  // heats: [] 是全熄，不是沒指定。
+  const allOff = await tool("draw_prompt", { heats: [], rating: "explicit", pins: ["1girl"], seed: 1 });
+  ok("heats 給空陣列：四格全熄", JSON.stringify(allOff.data.settings?.heatCells) === "[]" && ["pose:activity", "pose:tease", "pose:flash", "pose:sex"].every((k) => (allOff.data.settings?.offGroups || []).includes(k)), JSON.stringify(allOff.data.settings?.heatCells));
   // 墨池不畫的字從 extra 塞進來：當場擋，不要等到生圖才被伺服器退件。
   const hard = await tool("draw_prompt", { rating: "general", heats: ["activity"], extra: ["pacifier"], seed: 2 });
   ok("extra 帶墨池不畫的字：draw_prompt 就擋下", !!hard.error && /pacifier/.test(hard.text), hard.text?.slice(0, 120));

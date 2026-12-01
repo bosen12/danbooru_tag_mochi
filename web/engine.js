@@ -5065,21 +5065,54 @@ export function shownHeatOfItem(item, teaseSubs = DEFAULT_TEASE_SUBS) {
   if (item.group === "tease") return teaseSubs === null || teaseSubs.has(item.sub) ? "tease" : null;
   return SHOWN_HEAT_ORDER.includes(item.group) ? item.group : null;
 }
-export function shownHeatOf(lex, tags, teaseSubs = DEFAULT_TEASE_SUBS) {
+// classify：引擎抽牌時傳自己的分類（勾了群組的誘惑牌算誘惑），沒給照 shownHeatOfItem。
+export function shownHeatOf(lex, tags, teaseSubs = DEFAULT_TEASE_SUBS, classify = null) {
   let best = -1;
   for (const t of tags || []) {
-    const h = shownHeatOfItem(lex.byTag.get(t), teaseSubs);
+    const it = lex.byTag.get(t);
+    const h = classify ? classify(it) : shownHeatOfItem(it, teaseSubs);
     if (h) best = Math.max(best, SHOWN_HEAT_ORDER.indexOf(h));
   }
   return best < 0 ? null : SHOWN_HEAT_ORDER[best];
 }
 /** 已經組好的提示詞字串（可能有份量括號 (tag:1.2)、跳脫的 \(、LoRA 觸發詞）算實際尺度。舊成品沒存 shownHeat 時用。 */
-export function shownHeatOfPrompt(lex, positive) {
-  const tags = String(positive || "")
-    .split(",")
-    .map((s) => s.trim().replace(/^\(+/, "").replace(/:[\d.]+\)+$/, "").replace(/\)+$/, "").replace(/\\([()])/g, "$1").trim())
-    .filter(Boolean);
-  return shownHeatOf(lex, tags);
+export function shownHeatOfPrompt(lex, positive, teaseSubs = DEFAULT_TEASE_SUBS) {
+  const tags = String(positive || "").split(",").map((s) => promptTagOf(lex, s)).filter(Boolean);
+  return shownHeatOf(lex, tags, teaseSubs);
+}
+
+/**
+ * 提示詞裡的一段還原成詞庫的字：份量 (tag:1.2)、強調括號 ((tag))、跳脫括號 drawing \(action\)、
+ * 名字本身帶括號的 drawing (action) 都認得（2026-11-30 GPT Sol 審查：以前先剝結尾括號，帶括號的牌都算不到）。
+ * 先試原樣（反跳脫後），找不到再剝外層括號；都找不到回剝完的字。
+ */
+function promptTagOf(lex, raw) {
+  let s = String(raw || "").trim();
+  // 一次剝一層（份量 (x:1.2) 或強調 (x)），每一層都先查詞庫：((missionary:1.2))、(drawing (action)) 都認得。
+  // 名字結尾本來就是括號的（drawing (action)）在剝之前就查到了，不會被剝壞（2026-12-01 GPT Sol 第二輪審查）。
+  for (let i = 0; i < 8 && s; i++) {
+    const plain = s.replace(/\\([()])/g, "$1");
+    if (lex.byTag.has(plain)) return plain;
+    const weighted = s.match(/^\((.+):[\d.]+\)$/);
+    if (weighted) {
+      s = weighted[1].trim();
+      continue;
+    }
+    if (s.startsWith("(") && s.endsWith(")") && !s.endsWith("\\)")) {
+      s = s.slice(1, -1).trim();
+      continue;
+    }
+    break;
+  }
+  return s.replace(/\\([()])/g, "$1");
+}
+
+/** 兩個成品尺度取高的（null＝沒有）。 */
+export function maxShownHeat(a, b) {
+  const ia = SHOWN_HEAT_ORDER.indexOf(a);
+  const ib = SHOWN_HEAT_ORDER.indexOf(b);
+  const best = Math.max(ia, ib);
+  return best < 0 ? null : SHOWN_HEAT_ORDER[best];
 }
 
 export function contradictions(lex, tags, opts = {}) {
@@ -5473,11 +5506,28 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 尺度格的小分類（群組面板勾的，2026-11-30 專案主）：每格一個 Set，null＝整組。誘惑預設只有「曖昧情境」。
   const heatSubs = Object.fromEntries(HEAT_CELLS.map((c) => [c, heatSubsOf(settings, c)]));
   const teaseSubs = heatSubs.tease;
+  // 尺度格的張數（設了範圍的格；自動的格不限）：挑到的格這張先擲好目標，之後每個補牌階段（一般補、尺度格補足、
+  // 後段再補姿勢）都照這個數當上限；沒挑到的格照最多。以前補足照擲的、上限照最多，擲 1 會出來 2 張（GPT Sol 審查）。
+  // 範圍上下一樣時不擲骰。用自己的亂數，不動主亂數。
   const heatCaps = {};
-  for (const c of HEAT_CELLS) {
-    const r = heatCountOf(settings, c);
-    if (r) heatCaps[c] = r[1];
+  const heatTargets = {};
+  {
+    const countRand = mulberry32(((Number(seed) >>> 0) ^ 0x2c9b17e3) >>> 0);
+    for (const c of HEAT_CELLS) {
+      const r = heatCountOf(settings, c);
+      if (!r) continue;
+      heatCaps[c] = r[1];
+      if (pickedHeatCells.includes(c)) heatCaps[c] = heatTargets[c] = r[0] === r[1] ? r[0] : r[0] + Math.floor(countRand() * (r[1] - r[0] + 1));
+    }
   }
+  // 尺度格補足時另外加進來的牌（連它帶上來的字）：自由補算「姿勢每段抽幾個」時不算它們，多抽的才是另外加。
+  const heatExtraTags = new Set();
+  // 驗附帶字（牌帶上來的 implies）時是 true：小分類、張數上限只管主牌，附帶字不歸它們管
+  // （「3P」帶「性交」，只勾「多人」時不能因為「性交」不屬於多人就連 3P 一起擋掉，GPT Sol 審查）。
+  let heatDepCheck = false;
+  // 正在 commit 的主牌：驗它帶上來的字時，跟主牌同一格的不另算上限（同格上層字），別格的照那一格的上限
+  // （「女上位」帶「跨坐」算走光：走光 1～1 已經有一張時不能再進來，2026-12-01 GPT Sol 第二輪審查）。
+  let heatRootTag = null;
   for (const t of pinned) {
     if (NEVER_DRAW.has(t)) continue;
     const h = shownHeatOfItem(lex.byTag.get(t), teaseSubs);
@@ -5487,8 +5537,24 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const heat = heatDir || "activity";
   const era = chooseEra(settings, pinned, lex, rand, ctx);
   let allow = () => true;
-  const rawCommit = makeCommit(lex, used, mutexTaken, banned, era, (item) => allow(item),
+  const rawCommitOf = makeCommit(lex, used, mutexTaken, banned, era, (item) => {
+    heatDepCheck = true;
+    try {
+      return allow(item);
+    } finally {
+      heatDepCheck = false;
+    }
+  },
     () => commitMeta.source === SOURCES.must_draw || commitMeta.source === SOURCES.related);
+  const rawCommit = (tag) => {
+    const prev = heatRootTag;
+    heatRootTag = tag;
+    try {
+      return rawCommitOf(tag);
+    } finally {
+      heatRootTag = prev;
+    }
+  };
   // 「不補」＝那一段整段不補（2026-09-25 專案主決定，見 討論區.md）。
   // 以前 counts 只管 fill() 的通用補牌；髮長、瞳色、鏡頭、表情、場地、室內外、晝夜、光源、
   // 最低限度的衣服這些骨架格走 fillSlot／時代錨／修復，完全不看 counts —— 四段都設 0，
@@ -5509,6 +5575,26 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 尺度格多抽的那幾張（見底下「一格抽好幾張」）：選格模式下這一格已經有牌了也放行。
   let heatExtraKey = null;
   const teaseCellItem = (it) => teaseSubs === null || teaseSubs.has(it.sub) || (groupGateWanted() !== null && groupGateWanted().has(it.tag));
+  // 這張牌算哪一格：佔格、補足張數、上限、成品尺度都用這一條（2026-11-30 GPT Sol 審查：以前勾了群組的誘惑牌
+  // 會佔住誘惑格，張數和成品尺度卻不算它）。勾了群組的誘惑牌算誘惑，其他照 shownHeatOfItem。
+  // 只有這張真的挑到誘惑格時才這樣算；沒挑到誘惑格（例如尺度格全熄）時群組裡的手持物、小動作照舊是一般動作，
+  // 不受尺度上限擋（2026-12-01 GPT Sol 第二輪審查：全熄時群組的「拿書」從 8 張 7 張變成 0 張）。
+  const teaseGroupCounts = pickedHeatCells.includes("tease");
+  const heatOf = (it) =>
+    teaseGroupCounts && it && it.section === "pose" && it.group === "tease" && groupGateWantedRef !== null && groupGateWantedRef.has(it.tag)
+      ? "tease"
+      : shownHeatOfItem(it, teaseSubs);
+  // 一格現在有幾張：池裡沒互斥的牌（例如釘的「性交」這種上層字）不佔名額（跟選格的 occupies 同一條），
+  // 被同格牌帶上來的上層字也不另算。allow() 一張圖呼叫上千次：照 used._rev 快取（牌池沒變就不重掃）。
+  // 不佔名額的只有池裡的「泛稱」（HEAT_UMBRELLA：性交、口交、拿著…這種上層詞）；釘的具體牌照算
+  // （第四輪審查：以前沒互斥的釘牌全不算，1～1 會出兩張；第五輪：用「被幾張帶」當門檻會把跨坐也當泛稱，改成明列）。
+  const heatGeneric = (it) => poolTags.has(it.tag) && HEAT_UMBRELLA.has(it.tag);
+  const heatHave = (cell) => {
+    const key = "_heatHave_" + cell;
+    const hit = recall(used, key);
+    if (hit !== undefined) return hit;
+    return remember(used, key, heatCellCards(lex, used, cell, teaseSubs, heatOf).filter((it) => !heatGeneric(it)));
+  };
   const offKeysOf = (it) => {
     const keys = supplementKindKeys(it);
     if (it && it.section === "pose" && it.group === "tease" && !teaseCellItem(it)) return keys.filter((k) => k !== "pose:tease");
@@ -5851,16 +5937,23 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     // 引擎補的姿勢不能比這張的方向高；沒有方向時尺度姿勢都不補，只補身體、表情、鏡頭、視線。釘的不受限。
     // 必抽、補相關牌是使用者明講要的，不受這個上限（跟釘選一樣）。
     if (item.section === "pose" && !pinned.has(item.tag) && commitMeta.source !== SOURCES.must_draw && commitMeta.source !== SOURCES.related) {
-      const h = shownHeatOfItem(item, teaseSubs);
+      const h = heatOf(item);
       if (h && SHOWN_HEAT_ORDER.indexOf(h) > dirIdx) return false;
-      // 尺度格的小分類：引擎自己補的活動、走光、性愛姿勢只從勾的小分類挑；誘惑組沒勾的小分類照舊當一般動作，
-      // 只有沒勾的「曖昧情境」不補（它本身就是誘惑）。群組優先：勾了群組的牌不受小分類限制。
-      if (HEAT_CELLS.includes(item.group) && !(groupGateWantedRef !== null && groupGateWantedRef.has(item.tag))) {
+      // 附帶字（heatDepCheck）跟主牌同一格時不歸小分類管（3P 帶性交）；別格的附帶字會佔那一格的名額，
+      // 照那一格的小分類驗（女上位帶跨坐：走光只勾露出時不能讓跨坐佔掉，2026-12-01 GPT Sol 第四輪審查）。
+      const depSameCell = heatDepCheck && heatRootTag && heatOf(lex.byTag.get(heatRootTag)) === h;
+      if (!depSameCell && HEAT_CELLS.includes(item.group) && !(groupGateWantedRef !== null && groupGateWantedRef.has(item.tag))) {
+        // 尺度格的小分類：引擎自己補的活動、走光、性愛姿勢只從勾的小分類挑；誘惑組沒勾的小分類照舊當一般動作，
+        // 只有沒勾的「曖昧情境」不補（它本身就是誘惑）。群組優先：勾了群組的牌不受小分類限制。
         const subs = heatSubs[item.group];
         if (item.group === "tease" ? subs !== null && item.sub === "pose_situ" && !subs.has("pose_situ") : subs !== null && !subs.has(item.sub)) return false;
       }
-      // 尺度格設了範圍：這一格的牌已經到上限，引擎不再加（自動的格不限）。
-      if (h && heatCaps[h] !== undefined && heatCellCount(lex, used, h, teaseSubs) >= heatCaps[h]) return false;
+      // 尺度格設了範圍：這一格的牌已經到這張的目標（沒挑到的格：最多），引擎不再加（自動的格不限）。
+      // 附帶字跟主牌同一格時不另算（同格上層字），別格的照那一格的上限。
+      if (h && heatCaps[h] !== undefined && heatHave(h).length >= heatCaps[h]) {
+        const rootCell = heatDepCheck && heatRootTag ? heatOf(lex.byTag.get(heatRootTag)) : null;
+        if (!heatDepCheck || rootCell !== h) return false;
+      }
     }
     // 必抽（opts.skipEra）只繞過時代這一關。互斥、尺度、性別、物理支撐照擋。
     if (!(opts && opts.skipEra) && !eraOk(item, era)) return false;
@@ -7603,7 +7696,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     }
     let n = 0;
     for (const t of used) {
-      if (lex.byTag.get(t)?.section === section) n += 1;
+      if (lex.byTag.get(t)?.section === section && !heatExtraTags.has(t)) n += 1;
     }
     return n;
   };
@@ -8298,17 +8391,26 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 已經有的算進去，不夠的另外補，不佔「姿勢每段抽幾個」。互斥、分級、小分類、尺度上限照擋，補不上就少。
   // 多張時「不同小分類優先」先挑還沒出現的小分類，挑不到才同一種；「整池隨機」勾的小分類全部一起抽。群組的牌優先。
   // 範圍都是 1～1 時不擲骰、不動主亂數（舊的抽牌結果不變）。
-  {
+  // 放在走光保底之後才跑（heatTopUp() 在走光那段後面叫）：第一張讓原本照衣服挑的流程先挑，這裡只補缺的
+  // （2026-12-01 GPT Sol 第三輪審查：先從通用池補，走光 1～1 的第一張跳過了照衣服挑，提示詞跟原本差很多）。
+  const heatTopUp = () => {
     const spread = settings.poseHeatSpread !== "pool";
-    const countRand = mulberry32(((Number(seed) >>> 0) ^ 0x2c9b17e3) >>> 0);
+    // 另外加的牌記下來（連它帶上來的字），自由補算姿勢張數時不算它們。
     for (const cell of pickedHeatCells) {
-      const range = heatCountOf(settings, cell);
-      if (!range || range[1] <= 1) continue;
-      const [lo, hi] = range;
-      const n = lo + Math.floor(countRand() * (hi - lo + 1));
-      const ofCell = (it) => it.section === "pose" && shownHeatOfItem(it, teaseSubs) === cell;
-      const mine = () => heatCellCards(lex, used, cell, teaseSubs);
+      const n = heatTargets[cell];
+      if (!(n > 0)) continue;
+      const ofCell = (it) => it.section === "pose" && heatOf(it) === cell;
+      const mine = () => heatHave(cell);
       if (mine().length >= n) continue;
+      // 這一格的第一張是它本來的那一張（算在姿勢張數裡），第二張起才是另外加的
+      // （2026-12-01 GPT Sol 第二輪審查：走光 1～1 的第一張被當成另外加，姿勢多補一個）。
+      const commitExtra = (tag) => {
+        const first = mine().length === 0;
+        const before = new Set(used);
+        const ok = commit(tag);
+        if (ok && !first) for (const t of used) if (!before.has(t)) heatExtraTags.add(t);
+        return ok;
+      };
       const base = (items) => mPool(items).filter((it) =>
         ofCell(it) && !(sceneMode === "normal" && HAND_MOTIF.has(it.tag)) && !(people >= 2 && soloSex(it.tag)) && allow(it));
       const gp = groupGate && groupGate.get("pose");
@@ -8320,13 +8422,13 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
           const all = base(lex.bySection.pose);
           const fresh = (pool) => pool.filter((it) => !seenSubs.has(it.sub));
           const tries = spread ? [fresh(own), own, fresh(all), all] : [own, all];
-          if (!tries.some((pool) => pool.length && takeFromPool(pool, 1, rand, commit, null, allow, mPre))) break;
+          if (!tries.some((pool) => pool.length && takeFromPool(pool, 1, rand, commitExtra, null, allow, mPre))) break;
         }
       } finally {
         heatExtraKey = null;
       }
     }
-  }
+  };
   const stampActProps = () => {
     for (const a of usedActs(used, lex)) {
       const props = ACT_PROP[a] || [];
@@ -8399,6 +8501,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     }
   }
   stampAnchors("env");
+  heatTopUp();
   // 場地也改成軟權重，理由跟燈光那一格一模一樣。
   //
   // fillSlot 的 env 預設偏好是硬桶：時代專屬的抽乾了才輪到 era:["any"]。而場地
@@ -8909,6 +9012,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         const acts = lex.bySection.pose.filter((item) => soloSex(item.tag) && allow(item));
         takeFromPool(acts, 1, rand, commit, null, allow, mPre);
       }
+      // 服裝修復拿掉了已經算進張數的牌（比基尼掀開跟換掉的衣服不合）：再照範圍補一次缺的
+      // （2026-12-01 GPT Sol 第四輪審查：走光 3～3 有 3/22 張只剩兩張）。
+      heatTopUp();
     }
   }
 
@@ -9506,7 +9612,22 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   }
 
   const enteredUsed = tracer.enabled ? new Set(used) : used;
-  const kept = reconcile(lex, used, female, male, people, mustPins(), lockOn, userBanned);
+  let kept = reconcile(lex, used, female, male, people, mustPins(), lockOn, userBanned);
+  // 最後整理（場景規則：泡泡浴拿掉裸足穿鞋…）拿掉了已經算進尺度格張數的牌，整張低於這張的目標：
+  // 把拿掉的從牌池退掉，照範圍補缺的，再整理一次（2026-12-01 GPT Sol 第五輪審查：走光 3～3 有 1/75 張只剩兩張）。
+  // 只有設了範圍、而且真的被整理掉的才走這裡，其他抽牌結果不變。
+  {
+    const short = (tags) => pickedHeatCells.some((c) => heatTargets[c] > 0 && heatCellCards(lex, tags, c, teaseSubs, heatOf).filter((it) => !heatGeneric(it)).length < heatTargets[c]);
+    if (short(kept) && !short(used)) {
+      for (const t of [...used]) {
+        if (kept.has(t)) continue;
+        used.delete(t);
+        for (const g of extraMutex(lex.byTag.get(t) || {})) if (mutexTaken.get(g) === t) mutexTaken.delete(g);
+      }
+      heatTopUp();
+      kept = reconcile(lex, used, female, male, people, mustPins(), lockOn, userBanned);
+    }
+  }
 
   // NEEDS_CONTEXT 要在 reconcile **之後**再掃一次。
   //
@@ -9691,7 +9812,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
     // 成品實際的尺度（照最後送出的姿勢牌算，見 shownHeatOf）；heat 是抽之前定的方向。
-    shownHeat: shownHeatOf(lex, positive, teaseSubs),
+    shownHeat: shownHeatOf(lex, positive, teaseSubs, heatOf),
     shadowViolations,
     conflicts: contradictions(lex, positive),
     // 2026-11-30 審查 #13：混合的最終模式是 mixed，這裡就照它算（外層還會再覆寫一次時代名）。
@@ -10180,6 +10301,10 @@ export function sanitizeSettings(raw, data) {
     poseHeatSubs: raw.poseHeatSubs === undefined ? base.poseHeatSubs : sanitizePoseHeatSubs(raw.poseHeatSubs, data),
     poseHeatCount: sanitizePoseHeatCount(raw.poseHeatCount),
     poseHeatSpread: raw.poseHeatSpread === "pool" ? "pool" : "spread",
+    // 自由補的尺度格亮暗（進選格時記下，回自由補時還原，stepSkeletonKeepHeat）。沒記過就不放。
+    ...(Array.isArray(raw.poseHeatFreeOff) ? { poseHeatFreeOff: raw.poseHeatFreeOff.filter((k) => HEAT_CELL_KEYS.includes(k)) } : {}),
+    // 上次選格選著的整組格子（離開選格時記下，回選格時照它還原）。
+    ...(Array.isArray(raw.posePickKeys) ? { posePickKeys: raw.posePickKeys.filter((k) => typeof k === "string" && k.startsWith("pose:")) } : {}),
     skelRandom: sanitizeSkelRandom(raw.skelRandom),
     skelCands: sanitizeSkelCands(raw.skelCands),
     heatCellsV: 1,
@@ -10212,6 +10337,122 @@ export function toggleHeatCell(settings, cell) {
   if (off.has(key)) off.delete(key);
   else off.add(key);
   return { offGroups: sanitizeOffGroups([...off]) };
+}
+
+const POSE_HEAT_CELL = new Map(HEAT_CELL_KEYS.map((k, i) => [k, HEAT_CELLS[i]]));
+// 尺度格張數裡不算一張的泛稱（池裡放著時）：被一大堆具體牌帶上來的上層詞，本身不是一個動作。
+const HEAT_UMBRELLA = new Set(["sex", "oral", "group sex", "cum", "holding", "holding weapon", "holding food"]);
+const posePickFree = (settings) => Number(settings?.counts?.pose) >= skeletonCap("pose");
+const POSE_BASIC_KEYS = () => SKELETON.pose.map(([g]) => `pose:${g}`).filter((k) => !POSE_HEAT_CELL.has(k));
+
+/**
+ * 這份設定實際會挑的尺度格（墨池、疊印台、手機、MCP、小分類面板共用，2026-11-30 GPT Sol 審查）：
+ * 姿勢 0＝沒有；自由補（姿勢 ≥ 5）＝亮著的尺度格；選格＝選到的格子裡的尺度格（亮著但沒選到的不算）。
+ */
+export function heatCellsEffective(settings) {
+  if (!(Number(settings?.counts?.pose) > 0)) return [];
+  return posePickFree(settings) ? heatCellsLit(settings) : skeletonLit(settings, "pose").map((k) => POSE_HEAT_CELL.get(k)).filter(Boolean);
+}
+
+/**
+ * 調「每段抽幾個」：照 stepSkeleton，姿勢段另外顧尺度格（墨池、疊印台、手機共用，2026-12-01 GPT Sol 第二輪審查：
+ * 手機以前自己算，姿勢 1 選了活動、調到 6 再回 1，活動就不見了）。進出自由補時尺度格的亮暗不動；
+ * 回到選格時保留尺度候選，空出來的位置先補基本格。
+ */
+export function stepSkeletonKeepHeat(settings, section, next) {
+  const patch = stepSkeleton(settings, section, next);
+  if (section !== "pose") return patch;
+  const offGroups = settings.offGroups || [];
+  // 選格裡往下調（4 → 3）：先拿掉基本格，選著的尺度格留著（以前照固定順序截，活動排在基本格後面被截掉，
+  // 2026-12-01 GPT Sol 第三輪審查）。
+  if (!posePickFree(settings) && !posePickFree(patch) && patch.counts.pose > 0 && settings.counts?.pose > 0) {
+    const before = skeletonLit(settings, section);
+    let after = skeletonLit({ ...settings, ...patch }, section);
+    for (const key of before.filter((k) => POSE_HEAT_CELL.has(k) && !after.includes(k))) {
+      const basic = [...after].reverse().find((k) => !POSE_HEAT_CELL.has(k));
+      if (!basic) break;
+      after = [...after.filter((k) => k !== basic), key];
+    }
+    const keys = skeletonKeys(section);
+    const others = (patch.offGroups || []).filter((k) => !keys.includes(k));
+    return { ...patch, offGroups: sanitizeOffGroups([...others, ...keys.filter((k) => !after.includes(k))]) };
+  }
+  // 自由補（和姿勢 0）的尺度格亮暗另外記在 poseHeatFreeOff：進選格時記下，回到自由補時還原，再加上選格裡選著的尺度格。
+  // 選格會把尺度格熄掉（0 → 1 只亮身體），不記的話 0 → 1 → 6 就回不去預設；也不能一律回預設，
+  // 不然使用者自己全熄的，5 → 4 → 5 又全亮（2026-12-01 GPT Sol 第三、四輪審查）。
+  const freeLike = (s) => posePickFree(s) || !(Number(s?.counts?.pose) > 0);
+  const heatOffOf = (keys) => keys.filter((k) => HEAT_CELL_KEYS.includes(k));
+  if (freeLike(settings) && !freeLike(patch)) {
+    const remembered = { poseHeatFreeOff: heatOffOf(offGroups) };
+    // 上次選格選著的整組格子（posePickKeys，離開選格時記下，基本格也記）：回到選格照這個順序還原
+    // （GPT Sol 第五輪、Grok 4.7 第六、七輪審查：選了走光 1 → 6 → 1 變誘惑；自由補裡熄掉的活動又被點回來；
+    // 換上的鏡頭、視線被優先序換掉；從 0 跳回選格時改亮身體）：
+    //   1. 記下的尺度格、現在還亮著的；
+    //   2. 記下的尺度格現在熄了幾格，就用其他還亮著的尺度格補幾格（自由補裡改了亮格，照現在的）；
+    //   3. 記下的基本格（使用者換上的鏡頭、視線照留）；
+    //   4. 還有空位就照優先序補基本格。
+    // 開了隨機的：候選就是記下的那一整組（同樣換掉熄掉的尺度格），不裁成張數，每張由 skeletonDraw 照數字挑
+    // （Grok 4.7 第八輪審查：以前隨機不走記憶，往返後候選多了自由補的尺度格、或從 0 回來只剩身體）。
+    // 從來沒選過格（首次 0 → 1）照 stepSkeleton 只亮身體。
+    if (Array.isArray(settings.posePickKeys)) {
+      const random = skelRandomOn(settings, section);
+      const keys = skeletonKeys(section);
+      const n = patch.counts.pose;
+      // 留不留、拿誰補位，都只看現在亮不亮（被分級擋掉但還亮著的照留、也可以補位，改回色情時還在；
+      // 自由補裡自己關掉的不留，Grok 4.7 第九～十一輪審查）。
+      const litAll = new Set(heatCellsLit(settings).map((c) => `pose:${c}`));
+      const memo = settings.posePickKeys.filter((k) => keys.includes(k));
+      const memoHeat = memo.filter((k) => POSE_HEAT_CELL.has(k));
+      const keptHeat = memoHeat.filter((k) => litAll.has(k));
+      const swapIn = [...litAll].filter((k) => !keptHeat.includes(k)).slice(0, memoHeat.length - keptHeat.length);
+      const memoBasic = memo.filter((k) => !POSE_HEAT_CELL.has(k));
+      const restored = [...new Set([...keptHeat, ...swapIn, ...memoBasic])];
+      const after = random && restored.length >= n ? restored : [...new Set([...restored, ...POSE_BASIC_KEYS()])].slice(0, random ? Math.max(n, restored.length) : n);
+      const others = (patch.offGroups || []).filter((k) => !keys.includes(k));
+      return { ...patch, ...remembered, offGroups: sanitizeOffGroups([...others, ...keys.filter((k) => !after.includes(k))]) };
+    }
+    if (!posePickFree(settings)) return { ...patch, ...remembered }; // 0 → 選格：照 stepSkeleton，記下自由補的亮暗
+    // 自由補 → 選格：保留尺度候選，空出來的位置先補基本格（原本的做法）。
+    const lit = skeletonLit({ ...settings, counts: patch.counts }, section);
+    const missing = Math.max(0, patch.counts.pose - lit.length);
+    const basicToEnable = POSE_BASIC_KEYS().filter((key) => offGroups.includes(key)).slice(0, missing);
+    return { ...patch, ...remembered, offGroups: offGroups.filter((key) => !basicToEnable.includes(key)) };
+  }
+  if (!freeLike(settings) && freeLike(patch)) {
+    // 選格 → 自由補（或姿勢 0）：還原記下的亮暗，選格裡選著的尺度格也亮著。沒記過（舊設定）就照現在的。
+    // 沒記過（舊版存下的選格設定）：選格的熄掉清單是切張數切出來的，不是使用者熄的，自由補用預設亮格
+    // （活動熄、誘惑走光性愛亮），再加上選格裡選著的（Grok 4.7 第九輪審查：舊存檔調回自由補尺度全熄）。
+    const memo = Array.isArray(settings.poseHeatFreeOff) ? settings.poseHeatFreeOff : ["pose:activity"];
+    const pickedCells = heatCellsEffective(settings);
+    // 記下選格選著的整組格子（基本格也記），回選格時照它還原。
+    const rememberedPick = { posePickKeys: skeletonLit(settings, section) };
+    const picked = new Set(pickedCells.map((c) => `pose:${c}`));
+    const heatOff = memo.filter((k) => !picked.has(k));
+    return { ...patch, ...rememberedPick, offGroups: sanitizeOffGroups([...offGroups.filter((k) => !HEAT_CELL_KEYS.includes(k)), ...heatOff]) };
+  }
+  if (!posePickFree(settings) && !posePickFree(patch)) return patch;
+  if (posePickFree(patch) || !patch.counts.pose) return { ...patch, offGroups: [...offGroups] };
+  return patch;
+}
+
+/**
+ * 點亮／熄掉一個尺度格，跟網頁的姿勢選格同一套（以前手機、MCP 只改亮暗，選格模式下抽的還是基本格）：
+ * 自由補直接切；選格模式開了隨機就加減候選；沒開隨機時點亮會換掉一格（格子滿了換掉 oldest，沒給先換基本格），
+ * 熄掉換回一格基本格。姿勢 0 回 null（這時尺度格不能用）。回傳 { offGroups } 之類的設定補丁。
+ */
+export function heatCellSwitch(settings, cell, on, oldest = null) {
+  if (!HEAT_CELLS.includes(cell) || !(Number(settings?.counts?.pose) > 0)) return null;
+  const key = `pose:${cell}`;
+  if (posePickFree(settings)) return toggleHeatCell(settings, cell);
+  const lit = skeletonLit(settings, "pose");
+  const basics = POSE_BASIC_KEYS();
+  if (skelRandomOn(settings, "pose")) return toggleSkeleton(settings, "pose", key) ?? swapSkeleton(settings, "pose", basics[0], key);
+  if (!on) return swapSkeleton(settings, "pose", basics.find((b) => !lit.includes(b)), key);
+  if (lit.length < settings.counts.pose) return toggleSkeleton(settings, "pose", key);
+  // 沒給 oldest（手機、MCP 沒有「先後」紀錄）：先換掉基本格，不要把剛選的尺度格換掉
+  // （Grok 4.7 第八輪：姿勢 2 點了活動、再點誘惑，活動被換掉、身體留著）。網頁有紀錄時照網頁給的。
+  const victim = oldest && lit.includes(oldest) ? oldest : [...lit].reverse().find((k) => basics.includes(k)) || undefined;
+  return swapSkeleton(settings, "pose", key, victim);
 }
 
 /**
@@ -10279,11 +10520,11 @@ export function setHeatCount(settings, cell, end, value) {
  * 一張圖裡某個尺度格有幾張牌（姿勢段、shownHeat 是這一格）。被同格另一張帶上來的上層字不另外算：
  * 「乳交（折疊）」會帶「乳交」，算一張。
  */
-export function heatCellCards(lex, tags, cell, teaseSubs = DEFAULT_TEASE_SUBS) {
+export function heatCellCards(lex, tags, cell, teaseSubs = DEFAULT_TEASE_SUBS, classify = null) {
   const mine = [];
   for (const t of tags) {
     const it = lex.byTag.get(t);
-    if (it && it.section === "pose" && shownHeatOfItem(it, teaseSubs) === cell) mine.push(it);
+    if (it && it.section === "pose" && (classify ? classify(it) : shownHeatOfItem(it, teaseSubs)) === cell) mine.push(it);
   }
   if (mine.length < 2) return mine;
   const implied = new Set();
@@ -10323,7 +10564,11 @@ function sanitizePoseHeatSubs(raw, data) {
   for (const cell of HEAT_CELLS) {
     if (!Array.isArray(raw[cell])) continue;
     const ok = valid ? new Set(valid[cell]) : null;
-    out[cell] = [...new Set(raw[cell].filter((s) => typeof s === "string" && (ok ? ok.has(s) : /^[a-z_]{1,40}$/.test(s))))];
+    const kept = [...new Set(raw[cell].filter((s) => typeof s === "string" && (ok ? ok.has(s) : /^[a-z_]{1,40}$/.test(s))))];
+    // 原本有勾、勾的全都不在了（詞庫改名、舊存檔）：回到這一格的預設，不要靜靜變成整組（抽的範圍變大）。
+    // 使用者自己存的空陣列（＝整組）照留（2026-12-01 GPT Sol 審查）。
+    if (raw[cell].length && !kept.length) continue;
+    out[cell] = kept;
   }
   return out;
 }

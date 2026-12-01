@@ -35,7 +35,12 @@ import {
   HEAT_CELLS,
   heatCellsLit,
   heatCellBlocked,
-  toggleHeatCell,
+  heatCellsEffective,
+  heatCellSwitch,
+  stepSkeletonKeepHeat,
+  maxShownHeat,
+  heatSubsOf,
+  shownHeatOfPrompt,
   RATINGS,
   RATING_LABEL,
   SCENE_MODES,
@@ -131,15 +136,20 @@ export async function boot({ base = "./" } = {}) {
   return meta();
 }
 
-/** 四個姿勢尺度格。on＝這格亮著（不管分級）；blocked＝分級擋掉。 */
+/**
+ * 四個姿勢尺度格。on＝抽的時候真的會挑到（跟網頁同一個 heatCellsEffective：姿勢 0 沒有、選格模式要選到）；
+ * set＝設定裡亮著（不管姿勢張數）；blocked＝分級擋掉。以前 on 只看亮暗，選格模式顯示亮著卻抽不到（GPT Sol 審查）。
+ */
 function heatCellsOf(settings) {
   const lit = new Set(heatCellsLit(settings));
+  const active = new Set(heatCellsEffective(settings));
   return HEAT_CELLS.map((id) => {
     const blocked = heatCellBlocked(settings, id);
     return {
       id,
       label: t(HEAT_ZH[id] || id),
-      on: lit.has(id),
+      on: active.has(id),
+      set: lit.has(id),
       blocked,
       why: blocked ? t(`${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[id]}`) : "",
     };
@@ -315,19 +325,16 @@ export function configure(state, patch = {}) {
   let settings = settingsOf(state);
   const { count, size, heat, era, who, ...rest } = patch || {};
   if (Array.isArray(count) && count.length === 2) {
-    const next = stepSkeleton(settings, count[0], count[1]);
-    // 姿勢張數會重算整段的格子。四個尺度格不跟著熄掉或全亮，亮暗仍由尺度格自己決定。
-    if (count[0] === "pose") {
-      const heatKeys = new Set(HEAT_CELLS.map((c) => `pose:${c}`));
-      const heatOff = (settings.offGroups || []).filter((k) => heatKeys.has(k));
-      next.offGroups = [...(next.offGroups || []).filter((k) => !heatKeys.has(k)), ...heatOff];
-    }
+    // 跟網頁同一套：進出自由補時尺度格亮暗不動，回到選格時保留選到的尺度格（engine.js stepSkeletonKeepHeat）。
+    const next = stepSkeletonKeepHeat(settings, count[0], count[1]);
     settings = { ...settings, ...next };
   }
   if (heat && HEAT_CELLS.includes(heat)) {
     if (heatCellBlocked(settings, heat)) return { state: stateOut(settings, state.pins || [], state.bans || [], state.weights || {}), refused: t(`${RATING_LABEL[settings.rating]}不會出現${HEAT_ZH[heat]}`) };
-    const toggled = toggleHeatCell(settings, heat);
-    if (toggled) Object.assign(rest, { offGroups: toggled.offGroups, heatCellsV: 1 });
+    // 跟網頁的姿勢選格同一套：選格模式點亮會換掉一格基本格（以前只改亮暗，抽的還是基本格）。姿勢 0 不能用。
+    if (!(Number(settings.counts?.pose) > 0)) return { state: stateOut(settings, state.pins || [], state.bans || [], state.weights || {}), refused: t("姿勢補牌數為 0，尺度格尚未啟用。") };
+    const toggled = heatCellSwitch(settings, heat, !heatCellsEffective(settings).includes(heat));
+    if (toggled) Object.assign(rest, { ...toggled, heatCellsV: 1 });
   }
   if (era === "mix") Object.assign(rest, { eras: [...ERAS], eraMix: true });
   else if (era === "random") Object.assign(rest, { eras: [...ERAS], eraMix: false });
@@ -425,6 +432,9 @@ function shotOf(drawn, seed, pool, weights, extras, trigger, settings) {
   }
   // 自製牌的詞庫外字：放在分級、品質字前面（跟 MCP、網頁的自製牌一樣）。
   let positive = weightPositive(drawn.positive, Object.fromEntries(Object.entries(weights).filter(([x]) => pool.has(x))));
+  // 抽完才加進去的字（自製牌的詞庫外字、觸發詞）裡有姿勢牌：成品尺度跟引擎算的取高（跟墨池、疊印台一樣）。
+  // 只算真的插進去的（去重時丟掉的不算），照這次設定的誘惑小分類算。
+  const added = [];
   if (extras.length) {
     const tags = positive.split(",").map((s) => s.trim()).filter(Boolean);
     const tail = new Set([...(data.quality || []), ...(data.nsfwTail || []), ...(data.sfwTail || []), ...(data.sensitiveTail || [])]);
@@ -432,6 +442,7 @@ function shotOf(drawn, seed, pool, weights, extras, trigger, settings) {
     if (at < 0) at = tags.length;
     const add = extras.filter((x) => !tags.some((y) => parseWeighted(y).tag === x.text)).map((x) => (x.w && x.w !== 1 ? `(${x.text}:${x.w})` : x.text));
     tags.splice(at, 0, ...add);
+    added.push(...add);
     positive = tags.join(", ");
   }
   positive = insertTriggerAfterCast(positive, trigger);
@@ -446,7 +457,7 @@ function shotOf(drawn, seed, pool, weights, extras, trigger, settings) {
     eraLabel: t(ERA_LABELS[drawn.era] || drawn.era || ""),
     heat: drawn.heat,
     // 成品實際的尺度（照送出的姿勢牌算）。
-    shownHeat: drawn.shownHeat ?? null,
+    shownHeat: maxShownHeat(drawn.shownHeat ?? null, shownHeatOfPrompt(lex, [...added, trigger || ""].join(", "), heatSubsOf(settings, "tease"))),
     rating: settings.rating,
     width: settings.width,
     height: settings.height,

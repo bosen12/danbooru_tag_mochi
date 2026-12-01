@@ -171,16 +171,21 @@ ok(
 {
   const r = B.configure(empty, { count: ["feature", 1] }).state.settings;
   ok("每段張數：長相 1，其他骨架格熄掉", r.counts.feature === 1 && r.offGroups.some((k) => k.startsWith("feature:")), JSON.stringify(r.offGroups));
-  const g = B.rules(empty);
+  // 尺度格要姿勢有張數才用得到（第一次打開每段 0）：這裡拉到 6（自由補）再看。
+  const free = B.configure(empty, { count: ["pose", 6] }).state;
+  const zero = B.rules(empty).heats;
+  ok("姿勢 0：尺度格都不會挑到（on 全關），設定裡亮著的照寫在 set", zero.every((h) => h.on === false) && zero.filter((h) => h.set).map((h) => h.id).join() === "tease,flash,sex", JSON.stringify(zero));
+  ok("姿勢 0：按尺度格被擋下", !!B.configure(empty, { heat: "tease" }).refused);
+  const g = B.rules(free);
   const byId = Object.fromEntries(g.heats.map((h) => [h.id, h]));
   ok(
     "全年齡：預設亮誘惑、走光、性愛；走光和性愛被分級擋掉",
     g.heats.map((h) => h.id).join() === "activity,tease,flash,sex" && byId.activity.on === false && byId.tease.on === true && byId.tease.blocked === false && byId.flash.on === true && byId.flash.blocked && byId.flash.why.length > 0 && byId.sex.blocked && byId.sex.why.length > 0,
     JSON.stringify(g.heats)
   );
-  const x = B.configure(empty, { heat: "sex" });
+  const x = B.configure(free, { heat: "sex" });
   ok("全年齡：按性愛被擋下，格子沒被改", !!x.refused && B.rules(x.state).heats.find((h) => h.id === "sex").on === true, JSON.stringify(x.refused));
-  const offTease = B.configure(empty, { heat: "tease" });
+  const offTease = B.configure(free, { heat: "tease" });
   ok(
     "按誘惑：熄掉，寫進 pose:tease，不靠 heats",
     !offTease.refused && offTease.state.settings.offGroups.includes("pose:tease") && offTease.state.settings.heatCellsV === 1 && B.rules(offTease.state).heats.find((h) => h.id === "tease").on === false && JSON.stringify(offTease.state.settings.heats) === JSON.stringify(meta.defaults.heats),
@@ -188,11 +193,27 @@ ok(
   );
   const onAct = B.configure(offTease.state, { heat: "activity" });
   ok("按活動：亮起來（pose:activity 拿掉）", !onAct.refused && !onAct.state.settings.offGroups.includes("pose:activity") && B.rules(onAct.state).heats.find((h) => h.id === "activity").on === true);
-  const exp = B.configure(empty, { rating: "explicit" }).state;
+  const exp = B.configure(free, { rating: "explicit" }).state;
   ok("色情：走光、性愛不再被擋", B.rules(exp).heats.filter((h) => h.id === "flash" || h.id === "sex").every((h) => h.blocked === false && h.why === ""));
   const poseUp = B.configure(offTease.state, { count: ["pose", 8] }).state.settings;
   ok("姿勢張數拉高：尺度格維持熄著的誘惑，不跟著全亮", poseUp.counts.pose === 8 && poseUp.offGroups.includes("pose:tease") && !poseUp.offGroups.includes("pose:flash"));
-  const shot = B.draw(empty, { n: 1, seeds: [7] }).shots[0];
+  // 選格模式（姿勢 1）點亮活動：跟網頁一樣換掉基本格，抽的時候真的挑到活動（以前畫面亮著、抽的還是身體）。
+  const pick = B.configure(empty, { count: ["pose", 1] }).state;
+  const act = B.configure(pick, { heat: "activity" }).state;
+  const actShots = B.draw(act, { n: 6, seeds: [1, 2, 3, 4, 5, 6] }).shots;
+  // 驗實際抽到的牌（shownHeat），不只方向：以前畫面亮著、方向是活動，送出的卻只有身體格。
+  ok("選格模式點亮活動：on、6 張成品都真的是活動", B.rules(act).heats.find((h) => h.id === "activity").on === true && actShots.length === 6 && actShots.every((s) => s.heat === "activity" && s.shownHeat === "activity"), JSON.stringify(actShots.map((s) => [s.heat, s.shownHeat])));
+  // 第一次打開只調張數 0 → 1 → 6：預設亮的誘惑、走光、性愛回來（以前選格熄掉後就一直全熄）
+  const reFree = B.configure(B.configure(empty, { count: ["pose", 1] }).state, { count: ["pose", 6] }).state;
+  ok("姿勢 0 → 1 → 6：預設尺度格回來", B.rules(reFree).heats.filter((h) => h.set).map((h) => h.id).join() === "tease,flash,sex", JSON.stringify(B.rules(reFree).heats));
+  // 抽完才加的字（觸發詞）裡有姿勢牌：成品尺度算進去
+  const trig = B.draw(empty, { n: 1, seeds: [1], trigger: "drawing (action)" }).shots[0];
+  ok("觸發詞裡的姿勢牌算進成品尺度", trig.positive.includes("drawing (action)") && trig.shownHeat === "activity", JSON.stringify([trig.positive, trig.shownHeat]));
+  // 調張數 1 → 6 → 1：選到的活動留著（跟網頁同一套），成品照樣是活動。
+  const back = B.configure(B.configure(act, { count: ["pose", 6] }).state, { count: ["pose", 1] }).state;
+  const backShot = B.draw(back, { n: 1, seeds: [1] }).shots[0];
+  ok("姿勢 1 → 6 → 1：活動還選著，成品是活動", B.rules(back).heats.find((h) => h.id === "activity").on === true && backShot.shownHeat === "activity", JSON.stringify([B.rules(back).heats.find((h) => h.id === "activity"), backShot.shownHeat]));
+  const shot = B.draw(free, { n: 1, seeds: [7] }).shots[0];
   ok("成品帶 shownHeat（null 或四格之一，不限定抽到哪張）", shot && (shot.shownHeat === null || ["activity", "tease", "flash", "sex"].includes(shot.shownHeat)), JSON.stringify(shot && shot.shownHeat));
   const m = B.configure(empty, { era: "mix" }).state;
   ok("時代：混合＝全部時代＋eraMix", B.rules(m).era === "mix" && m.settings.eraMix === true);
