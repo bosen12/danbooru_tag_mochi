@@ -1204,6 +1204,22 @@ ComfyUI 重開中，大約半分鐘|ComfyUI is restarting. This takes about half
 下載好了：重新整理網頁就有圖|Downloaded. Reload the page to see the art.
 烘好了：重新整理網頁就有圖|Baked. Reload the page to see the art.
 等 ComfyUI 開起來|Waiting for ComfyUI to start
+內建生圖引擎|Built-in image engine
+這一版內建引擎只支援 NVIDIA 顯示卡（未偵測到 NVIDIA 顯示卡）|This version of the built-in engine requires an NVIDIA GPU. No NVIDIA GPU was detected.
+這一版內建引擎只支援 Windows x64 上的 NVIDIA 顯示卡|This version of the built-in engine requires an NVIDIA GPU on Windows x64.
+請更新 NVIDIA 顯示卡驅動程式，再重新開啟墨池|Update your NVIDIA graphics driver, then restart Mochi.
+這一版內建引擎不支援這張 NVIDIA 顯示卡的架構|This version of the built-in engine does not support your NVIDIA GPU architecture.
+正在準備內建引擎的環境…|Preparing the built-in engine runtime…
+正在安裝引擎的 Python…|Installing Python for the engine…
+正在安裝引擎套件…|Installing engine packages…
+正在確認 CUDA 與引擎能運作…|Checking CUDA and engine imports…
+正在下載預設底模…|Downloading the default checkpoint…
+磁碟空間不足，請騰出空間後重開墨池，詳情在 data/setup.log|Free up disk space and restart Mochi. Details are in data/setup.log.
+安裝內建引擎失敗，重開墨池後可以續傳，詳情在 data/setup.log|Built-in engine setup failed. Restart Mochi to resume. Details are in data/setup.log.
+無法儲存內建引擎設定，請從設定開啟內建引擎，詳情在 data/setup.log|Could not save the engine setting. Turn on the built-in engine in Settings. Details are in data/setup.log.
+內建引擎與底模已準備好，可以生圖了|The built-in engine and checkpoint are ready. You can now generate images.
+已停止安裝內建引擎。重開墨池後可以續傳|Built-in engine setup stopped. Restart Mochi to resume.
+不再問（刪掉 .no-engine-fetch 就會再問）|Will not ask again (delete .no-engine-fetch to be asked)
 ComfyUI 在別台電腦：請在那台裝 LoRA Manager|ComfyUI runs on another computer. Install LoRA Manager there.
 ComfyUI 在別台電腦：這台不動它|ComfyUI runs on another computer. Nothing is installed from here.
 安裝到 ComfyUI 的 custom_nodes|Installing into ComfyUI's custom_nodes
@@ -2197,7 +2213,30 @@ AI 助手設定|AI assistant settings
 墨池助手（Ctrl+/）|Ink Pool assistant (Ctrl+/)
 AI 助手（聊天室）|AI assistant (chat)
 內建生圖引擎（ComfyUI 沒開時自動用）|Built-in image engine (used when ComfyUI is off)
-打開後，ComfyUI 沒開或當掉時，墨池會自己在背景開內建引擎生圖（SDXL 底模＋LoRA；高清修復、修臉、其他底模家族還是要 ComfyUI）；ComfyUI 開了就換回去。要先開過一次 ComfyUI，墨池才知道借用哪個 Python。|When ComfyUI is off or has crashed, Mochi starts its built-in engine in the background and renders with it (SDXL checkpoints and LoRAs; hires fix, face fix and other model families still need ComfyUI). It switches back once ComfyUI is running. Start ComfyUI once first so Mochi knows which Python to borrow.
+打開後，ComfyUI 沒開或當掉時，墨池會自己在背景開內建引擎生圖（SDXL 底模＋LoRA；不開放修臉、姿勢參考，高清修復、其他底模家族還是要 ComfyUI）；ComfyUI 開了就換回去。要先開過一次 ComfyUI，墨池才知道借用哪個 Python。|When ComfyUI is off or has crashed, Mochi starts its built-in engine in the background and renders with it (SDXL checkpoints and LoRAs; face fix and pose reference are not offered, and hires fix and other model families still need ComfyUI). It switches back once ComfyUI is running. Start ComfyUI once first so Mochi knows which Python to borrow.
+內建生圖引擎開了，但這台還沒有可以跑內建引擎的環境：先開一次 ComfyUI（墨池會記下它的 Python），或等準備面板問要不要下載內建引擎|Built-in engine on, but this computer has nothing to run it yet: start ComfyUI once (Mochi remembers its Python), or wait for the setup panel to offer downloading the built-in engine
+內建引擎已連（點一下看顯示卡）|Built-in engine connected (click to see the GPU)
+Comfy 未連，內建引擎沒開起來|Comfy offline, the built-in engine did not start
+Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engine did not start: {0!}
+讀不到內建引擎的狀態：伺服器沒回應|Could not read the built-in engine status: the server did not respond
+使用中（ComfyUI 沒開）|In use (ComfyUI is off)
+啟動中|Starting
+沒開起來|Did not start
+沒在跑（ComfyUI 開著時用 ComfyUI）|Not running (ComfyUI is used while it is on)
+原因|Reason
+顯示卡|GPU
+顯示卡 {0}|GPU {0}
+顯示卡記憶體|Video memory
+{0}（現在可用 {1}）|{0!} ({1!} free now)
+讀不到（引擎沒有回報）|Unknown (the engine did not report it)
+借用的 Python|Borrowed Python
+模型（讀 ComfyUI 的）|Models (read from ComfyUI)
+模型資料夾|Model folder
+內建引擎目前支援 SDXL 底模＋LoRA；不開放修臉、姿勢參考，高清修復、其他底模家族要開 ComfyUI。ComfyUI 一開，墨池會自動換回去。|The built-in engine currently supports SDXL checkpoints and LoRAs. Face fix and pose reference are not offered; hires fix and other model families need ComfyUI. Mochi switches back as soon as ComfyUI is running.
+內建引擎不開放修臉：要修臉請開 ComfyUI|Face fix is not offered on the built-in engine: start ComfyUI to fix faces
+內建引擎不開放姿勢參考：要用姿勢參考請開 ComfyUI|Pose reference is not offered on the built-in engine: start ComfyUI to use it
+內建引擎還不支援高清修復（Hires）：開 ComfyUI 才能用|The built-in engine does not support hires fix yet: start ComfyUI to use it
+找不到可以跑內建引擎的 Python（先開一次 ComfyUI 讓墨池記下來）|No Python that can run the built-in engine was found (start ComfyUI once so Mochi can remember it)
 內建生圖引擎開了：ComfyUI 沒開時會自動改用它|Built-in engine on: it is used automatically when ComfyUI is off
 內建生圖引擎關了|Built-in engine off
 改不了內建引擎的設定：{0!}|Could not change the built-in engine setting: {0!}
@@ -3080,6 +3119,9 @@ ComfyUI 連不上 {0}：先開 ComfyUI；位址不對就點頂欄的 Comfy 燈�
 公開包裡沒有；用你的底模烘 {0} 張，大約 {1} 分鐘|Not in the public pack. Bake {0} cards with your checkpoint, about {1} min
 烘焙中 {0}/{1}|Baking {0}/{1}
 下載 {0}…|Downloading {0!}…
+要安裝墨池內建生圖引擎嗎？引擎約 {0} GB，存到 data/engine-runtime。底模約 {1} GB，存到 data/engine-models/checkpoints。|Install Mochi's built-in image engine? The engine download is about {0!} GB and installs to data/engine-runtime. The checkpoint download is about {1!} GB and goes into data/engine-models/checkpoints.
+正在下載引擎套件 {0}…|Downloading the {0!} package for the engine…
+請從 Civitai 的 WAI v17 發布頁下載底模，存成 data/engine-models/checkpoints/{0}，再從設定開啟內建引擎|Download the checkpoint from the WAI v17 release on Civitai, save it as data/engine-models/checkpoints/{0!}, then turn on the built-in engine in Settings.
 安裝 {0} 的 Python 套件…|Installing Python packages for {0!}…
 {0}（下次啟動接著做）|{0} (resumes next launch)
 已固定成 {0}|Fixed to {0}

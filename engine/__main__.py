@@ -10,6 +10,22 @@ ENGINE_DIR = Path(__file__).resolve().parent
 VENDOR_DIR = ENGINE_DIR / "vendor"
 
 
+def attention_args(core_args):
+    choices = {"--use-sage-attention", "--use-split-cross-attention", "--use-quad-cross-attention",
+               "--use-pytorch-cross-attention", "--use-flash-attention", "--use-ck-attention"}
+    if choices.intersection(core_args):
+        return []
+    # 只看裝了沒有，不 import：sageattention 會連帶載入 torch，要等 configure_compute 先設好
+    # cuda_malloc 等環境變數（ComfyUI main.py 也是先設環境、後載 torch）。
+    import importlib.util
+
+    try:
+        found = importlib.util.find_spec("sageattention") is not None
+    except (ImportError, ValueError):
+        found = False
+    return ["--use-sage-attention"] if found else []
+
+
 def configure_args():
     local = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     local.add_argument("--comfy-root", type=Path, help="Read models and extra_model_paths.yaml from this ComfyUI root.")
@@ -56,12 +72,7 @@ def configure_args():
         defaults += ["--fast", "fp16_accumulation", "autotune"]
     if "--force-fp32" not in core_args:
         defaults.append("--force-fp16")
-    other_attention = {
-        "--use-split-cross-attention", "--use-quad-cross-attention",
-        "--use-pytorch-cross-attention", "--use-flash-attention", "--use-ck-attention",
-    }
-    if not other_attention.intersection(core_args):
-        defaults.append("--use-sage-attention")
+    defaults += attention_args(core_args)
     original_argv = sys.argv[:]
     try:
         sys.argv[1:] = [*defaults, *core_args]

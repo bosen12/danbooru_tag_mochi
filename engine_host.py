@@ -9,14 +9,17 @@ server.comfy_base() 照舊回 ComfyUI 的網址，不探測、不開程序。
 - ComfyUI 又開了，等引擎閒下來（沒有排隊、最後一次用過 60 秒以上）就關掉引擎，把顯示卡讓回去；
 - 一張圖送出之後不換邊（引擎在忙、剛用過都不換），history／view 才拿得到圖。
 
-引擎要一個裝了 torch 的 Python。現在用使用者 ComfyUI 自己的那份：ComfyUI 開著的時候記下它的
+引擎要一個裝了 torch 的 Python。可以借用使用者 ComfyUI 自己的那份：ComfyUI 開著的時候記下它的
 根目錄和 Python（data/engine.json）；之後 ComfyUI 沒開也知道去哪裡找。也可以用環境變數或
-config.json 指定（engine.python、engine.comfyRoot、engine.modelsDir）。
+config.json 指定（engine.python、engine.comfyRoot、engine.modelsDir）。沒有可借用的環境時，使用
+準備面板安裝的 data/engine-runtime 與 data/engine-models。
 """
 from __future__ import annotations
 
 import json
 import os
+import platform
+import re
 import socket
 import subprocess
 import sys
@@ -30,6 +33,7 @@ ENGINE_DIR = ROOT / "engine"
 STATE_PATH = Path(os.environ.get("ENGINE_STATE_PATH") or ROOT / "data" / "engine.json")
 OUTPUT_DIR = Path(os.environ.get("ENGINE_OUTPUT_DIR") or ROOT / "data" / "engine-output")
 LOG_PATH = Path(os.environ.get("ENGINE_LOG_PATH") or ROOT / "data" / "engine.log")
+RUNTIME_READY = ".ready"
 
 # 引擎開好要多久：載入 torch、CUDA，第一次約 10～20 秒
 START_TIMEOUT = float(os.environ.get("ENGINE_START_TIMEOUT") or 120)
@@ -40,6 +44,83 @@ STICKY = float(os.environ.get("ENGINE_STICKY") or 60)
 # ComfyUI 連不連得上，記幾秒
 PROBE_TTL = 3.0
 CREATE_NO_WINDOW = 0x08000000
+
+
+def _probe_command(args: list[str]) -> str:
+    try:
+        done = subprocess.run(args, capture_output=True, timeout=8, check=True,
+                              creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0)
+        return done.stdout.decode("utf-8-sig", errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def gpu_probe(*, run=_probe_command, system=None) -> list[dict]:
+    """Read CUDA capabilities before torch is installed. Other adapters are informational."""
+    system = system or platform.system()
+    if system == "Darwin":
+        return [dict(vendor="Apple", name="Mac", vramMB=None, driver=None, computeCap=None)]
+
+    cards = []
+    query = ["nvidia-smi", "--query-gpu=name,memory.total,driver_version,compute_cap", "--format=csv,noheader"]
+    for line in run(query).splitlines():
+        fields = [field.strip() for field in line.rsplit(",", 3)]
+        if len(fields) != 4 or not fields[0]:
+            continue
+        name, memory, driver, capability = fields
+        amount = re.fullmatch(r"(\d+)\s*(?:MiB)?", memory)
+        cards.append(dict(vendor="NVIDIA", name=name, vramMB=int(amount[1]) if amount else None,
+                          driver=driver, computeCap=capability))
+    if system == "Windows":
+        # PCI vendor IDs avoid matching AMD's or Intel's localized product names.
+        raw = run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                   "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+                   "Get-CimInstance Win32_VideoController | Select-Object Name,PNPDeviceID,DriverVersion | ConvertTo-Json -Compress"])
+        try:
+            adapters = json.loads(raw)
+        except ValueError:
+            adapters = []
+        if isinstance(adapters, dict):
+            adapters = [adapters]
+        for adapter in adapters if isinstance(adapters, list) else []:
+            if not isinstance(adapter, dict):
+                continue
+            pci = str(adapter.get("PNPDeviceID") or "").upper()
+            vendor = next((name for code, name in (("1002", "AMD"), ("8086", "Intel")) if "VEN_" + code in pci), None)
+            if vendor:
+                # Win32_VideoController.AdapterRAM is a 32-bit value and wraps on modern GPUs.
+                cards.append(dict(vendor=vendor, name=adapter.get("Name"), vramMB=None,
+                                  driver=adapter.get("DriverVersion"), computeCap=None))
+    return cards
+
+
+def engine_platform_supported() -> bool:
+    return platform.system() == "Windows" and platform.machine().lower() in ("amd64", "x86_64")
+
+
+def torch_cuda(gpu: dict) -> str:
+    """Pick from the Windows PyTorch 2.11.0 wheels using NVIDIA's toolkit driver floors."""
+    def pair(key):
+        match = re.fullmatch(r"(\d+)\.(\d+)", str(gpu.get(key, "")))
+        return tuple(map(int, match.groups())) if match else (0, 0)
+
+    capability = pair("computeCap")
+    driver = pair("driver")
+    if capability[0] not in (5, 6, 7, 8, 9, 10, 12):
+        raise ValueError("architecture")
+    if capability >= (7, 5) and driver >= (572, 61):
+        return "cu128"
+    if capability < (10, 0) and driver >= (561, 17):
+        return "cu126"
+    raise ValueError("driver")
+
+
+def runtime_python(directory: Path) -> Path:
+    return directory / "venv" / "Scripts" / "python.exe"
+
+
+def runtime_ready(directory: Path) -> bool:
+    return (directory / RUNTIME_READY).is_file() and runtime_python(directory).is_file()
 
 
 def _answers(base: str, timeout: float) -> bool:
@@ -119,17 +200,19 @@ class EngineHost:
         python = str(self._cfg("engine.python", "ENGINE_PYTHON", "") or saved.get("python") or "").strip()
         root = str(self._cfg("engine.comfyRoot", "ENGINE_COMFY_ROOT", "") or saved.get("comfyRoot") or "").strip()
         models = str(self._cfg("engine.modelsDir", "ENGINE_MODELS_DIR", "") or saved.get("modelsDir") or "").strip()
-        if not python or not Path(python).is_file():
-            return None
         if not (ENGINE_DIR / "__main__.py").is_file():
             return None
         if root and not Path(root).is_dir():
             root = ""
         if models and not Path(models).is_dir():
             models = ""
-        if not root and not models:
-            return None
-        return {"python": python, "comfyRoot": root, "modelsDir": models}
+        if python and Path(python).is_file() and (root or models):
+            return {"python": python, "comfyRoot": root, "modelsDir": models}
+        directory = self.state_path.parent / "engine-runtime"
+        standalone_models = self.state_path.parent / "engine-models"
+        if runtime_ready(directory) and standalone_models.is_dir():
+            return {"python": str(runtime_python(directory)), "comfyRoot": "", "modelsDir": str(standalone_models)}
+        return None
 
     def remember_comfy(self, comfy_root: Path | None) -> None:
         """本機 ComfyUI 開著時記下它的根目錄和 Python（背景做，第一次要試 import torch）。"""

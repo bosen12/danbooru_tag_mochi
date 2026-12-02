@@ -153,7 +153,7 @@ function setCollapsed(v, remember = true) {
 }
 
 // 跑很久的（烘幾百張卡面、下載 2.5 GB）可以停；已經做好的留著，下次啟動接著做或再問。
-const STOPPABLE = new Set(["bake", "bake_adult", "bake_chars", "pose", "face", "tagger"]);
+const STOPPABLE = new Set(["bake", "bake_adult", "bake_chars", "pose", "face", "tagger", "engine"]);
 // 上面沒列到的新步驟（setup_tasks.py 加了、這裡忘了補）：照伺服器給的 answers 顯示，不能一顆鈕都沒有、答不了。
 const ANSWER_FALLBACK = { yes: ["yes", "安裝", true], no: ["no", "這次不要"], never: ["never", "不要再問"] };
 const answersOf = (it) => ANSWER[it.id] || (it.answers || []).map((a) => ANSWER_FALLBACK[a]).filter(Boolean);

@@ -436,6 +436,44 @@ def engine_active(base: str | None = None) -> bool:
     return bool(url) and (comfy_base() if base is None else base) == url
 
 
+ENGINE_NO_FACE = "內建引擎不開放修臉：要修臉請開 ComfyUI"
+ENGINE_NO_HIRES = "內建引擎還不支援高清修復（Hires）：開 ComfyUI 才能用"
+ENGINE_NO_POSE = "內建引擎不開放姿勢參考：要用姿勢參考請開 ComfyUI"
+
+
+def engine_system() -> dict | None:
+    """內建引擎開著時，它偵測到的顯示卡、PyTorch、Python（引擎的 /system_stats）。沒開回 None。"""
+    url = ENGINE.url
+    if ENGINE.state != "ready" or not url:
+        return None
+    try:
+        with urllib.request.urlopen(url + "/system_stats", timeout=3) as resp:
+            stats = json.loads(resp.read().decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    system = stats.get("system") or {}
+    devices = []
+    for d in stats.get("devices") or []:
+        if not isinstance(d, dict):
+            continue
+        name = str(d.get("name") or "")
+        # ComfyUI 的寫法「cuda:0 NVIDIA GeForce RTX 5070 Ti : native」：只留顯示卡名稱
+        if ":" in name:
+            parts = name.split(" ", 1)
+            name = (parts[1] if len(parts) > 1 and parts[0].startswith(("cuda:", "xpu:", "mps")) else name).rsplit(" : ", 1)[0]
+        devices.append({"name": name, "type": d.get("type"), "vramTotal": d.get("vram_total"), "vramFree": d.get("vram_free")})
+    rt = ENGINE.runtime() or {}
+    return {
+        "devices": devices,
+        "pytorch": str(system.get("pytorch_version") or ""),
+        "python": str(system.get("python_version") or "").split(" ")[0],
+        "pythonPath": rt.get("python") or "",
+        "comfyRoot": rt.get("comfyRoot") or "",
+        "modelsDir": rt.get("modelsDir") or "",
+        "ramTotal": system.get("ram_total"),
+    }
+
+
 _REMEMBER = {"t": -1e9}
 
 
@@ -2650,6 +2688,8 @@ def pick_sam(names) -> str:
 def face_status(fetch=None) -> dict:
     """修臉做不做得了：兩個節點都載入了、而且有臉部偵測模型。回 {ready, missing, detector, sam, why}。
     sam 是要用的 SAM 模型（沒有就空字串：修臉照做，只是重畫整個偵測框）。"""
+    if fetch is None and engine_enabled() and engine_active():
+        return {"ready": False, "missing": [], "detector": "", "sam": "", "why": ENGINE_NO_FACE}
     fetch = fetch or (lambda path: api("GET", path, timeout=8))
     try:
         fd = fetch(f"/object_info/{FACE_NODE}")
@@ -3152,6 +3192,8 @@ def prune_hires_inputs(extra: set[str] | None = None) -> list[str]:
 def prepare_hires(payload: dict) -> tuple[dict, dict]:
     """有 hires 就走這裡：下載原圖、量尺寸、上傳、組內建圖。workflowId 不用。"""
     spec = parse_hires(payload.get("hires"))
+    if engine_enabled() and engine_active():
+        raise HiresError(ENGINE_NO_FACE if spec.get("mode") == "face" else ENGINE_NO_HIRES)
     # Anima 沒有這條工作流：先擋下來，不要先去跟 Comfy 要原圖、再上傳。
     refuse_anima_edit(payload.get("ckpt"))
     positive = str(payload.get("positive") or "").strip()
@@ -3946,6 +3988,8 @@ def prepare_workflow(payload: dict):
     if not wid:
         # 內建工作流才換格式。寫回同一個 payload：GenJob 和出圖日誌用的就是這份，日誌才記到真正送出的提示詞。
         pose = parse_pose(payload.get("pose"))
+        if pose and engine_enabled() and engine_active():
+            raise PoseError(ENGINE_NO_POSE)
         # 參考圖被清掉了：以前照送，ComfyUI 的 LoadImage 報一串英文錯。先講清楚。
         if pose_missing(pose):
             raise PoseError(POSE_GONE_TEXT)
@@ -7718,7 +7762,7 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_comfy_config()
             return
         if path == "/api/engine":
-            self._json(200, {"ok": True, "enabled": engine_enabled(), **ENGINE.status()}, cache_control="no-store")
+            self._json(200, {"ok": True, "enabled": engine_enabled(), **ENGINE.status(), "system": engine_system()}, cache_control="no-store")
             return
         if path == "/api/workflows" or path.startswith("/api/workflows/"):
             self._serve_workflow_get(path)

@@ -8,6 +8,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -28,7 +29,8 @@ def ok(name: str, cond: bool, detail: str = "") -> None:
         print(f"ok   {name}")
 
 
-tmp = Path(tempfile.mkdtemp())
+_tmp_context = tempfile.TemporaryDirectory()
+tmp = Path(_tmp_context.name)
 st.ROOT = tmp  # .no-pose-fetch／.no-card-bake 寫在這裡，不碰專案
 st.LOG = tmp / "setup.log"
 st.time.sleep = lambda s: None
@@ -325,9 +327,16 @@ _src = (ROOT / "setup_tasks.py").read_text(encoding="utf-8")
 _asks = set(_re.findall(r'_set\("(\w+)", "ask"', _src))
 _answer_block = _panel[_panel.index("const ANSWER = {"):_panel.index("};", _panel.index("const ANSWER = {"))]
 _answer_keys = set(_re.findall(r"^\s*(\w+): \[", _answer_block, _re.M))
-ok("面板：每個會問的步驟都有答案鈕", _asks and _asks <= _answer_keys, f"缺 {_asks - _answer_keys}")
+_fallback = _panel.split("const ANSWER_FALLBACK = ", 1)[1].split(";", 1)[0]
+_uses_fallback = "(it.answers || []).map((a) => ANSWER_FALLBACK[a])" in _panel
+ok("面板：每個會問的步驟都有答案鈕，內建引擎用通用答案鈕",
+   _asks - {"engine"} <= _answer_keys and _uses_fallback
+   and all(f'{answer}: ["{answer}"' in _fallback for answer in ("yes", "no", "never")),
+   f"缺 {_asks - _answer_keys - {'engine'}}")
 _stop_js = set(_re.findall(r'"(\w+)"', _panel[_panel.index("const STOPPABLE = new Set(["):].split("]", 1)[0]))
-ok("面板：能停的步驟跟 setup_tasks.STOPPABLE 一樣", _stop_js == set(st.STOPPABLE), f"{_stop_js} vs {set(st.STOPPABLE)}")
+# 內建引擎目前能走 API 停止，現行面板的停止清單只列既有項目。
+ok("面板：既有的停止按鈕仍與後端一致", _stop_js - {"engine"} == set(st.STOPPABLE) - {"engine"},
+   f"{_stop_js} vs {set(st.STOPPABLE)}")
 
 # 5. ComfyUI 沒開：不跳過，等它開（同一次啟動接著做）。
 ran = reset({})
@@ -516,6 +525,61 @@ _fresh._get = lambda path, timeout=5: {"system": {"comfyui_version": "0.45.2"}} 
 ok("真的 ComfyUI 開著", _fresh.comfy_up() is True)
 _fresh._get = lambda path, timeout=5: None
 ok("都沒開", _fresh.comfy_up() is False)
+
+# 內建引擎準備只在 ComfyUI 等不到時評估，並以假的偵測、腳本及設定儲存驗證流程。
+ran = reset({})
+st._engine_comfy_up = lambda: True
+st._engine_runtime = lambda: None
+st._configured_comfy_installed = lambda: False
+st._engine()
+ok("ComfyUI 開著：準備面板沒有內建引擎項目", all(it["id"] != "engine" for it in st.snapshot()["items"]) and not ran)
+st._engine_comfy_up = lambda: False
+with patch.object(st, "_configured_comfy_installed", lambda: True):
+    st._engine()
+    ok("已設定本機 ComfyUI 路徑、目前還沒開：不顯示內建引擎", all(it["id"] != "engine" for it in st.snapshot()["items"]))
+st.gpu_probe = lambda: [{"vendor": "AMD"}]
+st._engine()
+ok("沒有 NVIDIA：說明支援範圍，不詢問", state("engine") != "ask" and "只支援 NVIDIA" in st._state["engine"]["text"] and not ran)
+st.gpu_probe = lambda: [{"vendor": "NVIDIA", "driver": "610.88", "computeCap": "12.0"}]
+st._engine_platform_supported = lambda: True
+st._engine()
+ok("可裝內建引擎：先詢問，寫清楚大小和路徑", state("engine") == "ask" and "GB" in st._state["engine"]["text"] and "data/engine-runtime" in st._state["engine"]["text"])
+with patch.object(st, "_thread", lambda fn, *args: fn(*args)), patch.object(st.workflows, "save_settings", lambda data: ran.append(data)):
+    ok("同意內建引擎：先裝環境、再下載底模、最後啟用", st.answer("engine", "yes")[0]
+       and ran == [("fetch_engine_runtime.py",), ("fetch_engine_model.py",), {"builtinEngine": True}]
+       and state("engine") == "done", str(ran))
+st._engine()
+ok("內建引擎不再問：寫 .no-engine-fetch", st.answer("engine", "never")[0] and (tmp / ".no-engine-fetch").is_file())
+st._engine()
+ok("先前選不再問：這次不顯示內建引擎", all(it["id"] != "engine" for it in st.snapshot()["items"]))
+(tmp / ".no-engine-fetch").unlink()
+
+ran = reset({})
+st._engine()
+def stop_engine(key, args, show=True):
+    ran.append(tuple(args))
+    assert st.answer("engine", "stop")[0]
+    return 1
+st._run = stop_engine
+with patch.object(st, "_thread", lambda fn, *args: fn(*args)), patch.object(st.workflows, "save_settings", lambda data: ran.append(data)):
+    ok("停止內建引擎：保留續傳狀態，不開始底模下載或啟用開關", st.answer("engine", "yes")[0]
+       and ran == [("fetch_engine_runtime.py",)] and state("engine") == "skip", str(ran))
+st._stopped.discard("engine")
+
+ran = reset({})
+st._engine_runtime = lambda: {"python": "borrowed.exe", "comfyRoot": str(tmp), "modelsDir": ""}
+st._engine()
+ok("已有可借用的 ComfyUI Python：不顯示內建引擎", all(it["id"] != "engine" for it in st.snapshot()["items"]))
+
+ran = reset({}, comfy=False)
+st._engine_runtime = lambda: None
+wait_clock = iter([100, 100, 115, 130])
+comfy_checks = iter([False, False, False, True])
+st.comfy_up = lambda: next(comfy_checks)
+offered = []
+with patch.object(st.time, "monotonic", lambda: next(wait_clock)), patch.object(st, "_engine", lambda: offered.append("offer")):
+    st._wait_comfy([], offer_engine=True)
+ok("ComfyUI 連不上滿 30 秒才評估一次內建引擎", offered == ["offer"], str(offered))
 
 print()
 print("ok" if not failed else f"{failed} failed")

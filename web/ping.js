@@ -4,6 +4,7 @@
  * 第一次畫不演；之後連上播 seat，斷掉播 refuse。onChange(st, ok) 只在狀態真的變了才叫。
  */
 import { watchLink, LINK_LABEL, linkEngine } from "./gen.js";
+import { openEnginePanel } from "./engine-lab.js";
 import { seat, refuse } from "./motion.js";
 import { el } from "./ui.js";
 
@@ -16,6 +17,25 @@ function dress(p) {
   p.prepend(el("b", { class: "ping-name", "aria-hidden": "true" }, "Comfy"));
 }
 
+/**
+ * 正在用內建引擎時，點燈號打開引擎的面板（偵測到的顯示卡）；不然照舊（workflow.js：改 ComfyUI 網址）。
+ * 捕獲階段先攔：同一個元素上，捕獲的監聽比 workflow.js 的冒泡監聽先跑。
+ */
+let viaEngineNow = false;
+function hookEnginePanel(p) {
+  if (p.dataset.enginePanel) return;
+  p.dataset.enginePanel = "1";
+  const go = (e) => {
+    if (!viaEngineNow) return;
+    if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    openEnginePanel();
+  };
+  p.addEventListener("click", go, true);
+  p.addEventListener("keydown", go, true);
+}
+
 export function pingLoop(onChange) {
   let prev = null;
   let prevKey = null;
@@ -25,7 +45,11 @@ export function pingLoop(onChange) {
     const eng = linkEngine();
     const viaEngine = st === "ok" && !!eng?.active;
     const starting = st === "comfy" && eng?.state === "starting";
-    const key = st + (viaEngine ? ":engine" : starting ? ":starting" : "");
+    // 開關開著卻開不起來（找不到 Python、啟動失敗）：燈號照舊是 Comfy 未連，提示寫原因
+    const failed = st === "comfy" && eng?.state === "failed";
+    viaEngineNow = viaEngine;
+    if (p) hookEnginePanel(p);
+    const key = st + (viaEngine ? ":engine" : starting ? ":starting" : failed ? ":failed:" + (eng.error || "") : "");
     if (!p || key === prevKey) return;
     prevKey = key;
     dress(p);
@@ -36,9 +60,9 @@ export function pingLoop(onChange) {
     // 連不到的是墨池的伺服器（不是 ComfyUI）：燈號的名字跟著寫「主機」。以前照樣寫「Comfy ✕」，
     // 電腦版只看得到這兩個字，會以為是 ComfyUI 沒開、跑去重開 ComfyUI。
     p.querySelector(".ping-name").textContent = st === "net" ? "主機" : viaEngine ? "內建" : "Comfy";
-    const label = viaEngine ? "內建引擎已連（ComfyUI 沒開）" : starting ? "Comfy 未連，內建引擎啟動中" : LINK_LABEL[st];
+    const label = viaEngine ? "內建引擎已連（點一下看顯示卡）" : starting ? "Comfy 未連，內建引擎啟動中" : failed ? "Comfy 未連，內建引擎沒開起來" : LINK_LABEL[st];
     p.querySelector("span").textContent = label;
-    p.title = label;
+    p.title = failed && eng.error ? `${label}：${eng.error}` : label;
     if (prev !== null && ok !== wasOk) (ok ? seat : refuse)(p);
     if (prev === st) return; // 只有引擎換手（燈號字樣變了），連線狀態沒變：不叫 onChange
     const back = prev === "net";

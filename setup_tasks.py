@@ -10,6 +10,7 @@
 順序：
   cards       卡面插畫（全年齡包，GitHub Release）—— 不用 ComfyUI，一開機就抓
   pillow      Pillow（LoRA／底模預覽縮成小檔用）：沒裝就用跑伺服器的這個 Python 裝 —— 也是一開機就做
+  engine      ComfyUI 連不上且沒有可用環境：先問要不要裝墨池內建引擎及底模
   ── 等 ComfyUI 開起來 ──
   lora        ComfyUI 的 LoRA Manager：安裝或修補前先問                    （只動這台機器上的 ComfyUI）
   upscale     Hires 放大模型（RealESRGAN_x4plus_anime_6B）                  （同上）
@@ -36,6 +37,14 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import engine_host
+import file_lock
+from engine_host import engine_platform_supported as _engine_platform_supported, gpu_probe, torch_cuda
+from scripts.app_config import cfg
+from scripts.fetch_engine_model import MANUAL_REQUIRED, MODEL_NAME, MODEL_SIZE
+from scripts.fetch_engine_runtime import DISK_FULL, DOWNLOAD_GB
+import workflows
+
 ROOT = Path(__file__).resolve().parent
 SCRIPTS = ROOT / "scripts"
 LOG = ROOT / "data" / "setup.log"
@@ -44,6 +53,7 @@ LOG = ROOT / "data" / "setup.log"
 TITLES = {
     "cards": "卡面插畫",
     "pillow": "預覽縮圖（Pillow）",
+    "engine": "內建生圖引擎",
     "lora": "LoRA Manager",
     "upscale": "Hires 放大模型",
     "pose": "姿勢參考",
@@ -84,7 +94,8 @@ def snapshot() -> dict:
     state：idle 還沒輪到、wait 等 ComfyUI 開、run 進行中、ask 等你回答、restart 等重開 ComfyUI、
     done 好了、skip 不用做（或做不了，text 說為什麼）、error 失敗（下次啟動再試）。"""
     with _lock:
-        items = [{"id": k, "title": TITLES[k], **_state[k]} for k in ORDER]
+        items = [{"id": k, "title": TITLES[k], **_state[k]} for k in ORDER
+                 if k != "engine" or _state[k]["state"] != "idle"]
     restart = any(it["state"] == "restart" for it in items)
     active = any(it["state"] in ("idle", "wait", "run", "ask", "restart") for it in items)
     return {"items": items, "active": active, "restart": restart, "started": _started}
@@ -93,6 +104,10 @@ def snapshot() -> dict:
 # ---------- 跑腳本 ----------
 
 _PROGRESS = [
+    (re.compile(r"^Engine: installing Python$"), "正在安裝引擎的 Python…"),
+    (re.compile(r"^Engine: downloading (torch(?:vision)?)$"), "正在下載引擎套件 {0}…"),
+    (re.compile(r"^Engine: installing packages$"), "正在安裝引擎套件…"),
+    (re.compile(r"^Engine: checking CUDA and imports$"), "正在確認 CUDA 與引擎能運作…"),
     (re.compile(r"^(\d+)%\s+([\d.]+/[\d.]+ [MG]B)"), "下載中 {0}%（{1}）"),
     (re.compile(r"^\[(\d+)/(\d+)\]"), "烘焙中 {0}/{1}"),
     (re.compile(r"^(?:Cloning|Downloading) (.+?)(?: \(zip\))? \.\.\."), "下載 {0}…"),
@@ -137,17 +152,20 @@ def _run(key: str, args: list[str], show: bool = True) -> int:
     """開子程序跑 scripts/ 底下的腳本。show：認得的進度行換成中文，當成畫面上的進度。"""
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "CARD_FETCH_STARTED": "1"}
     # 下載、安裝腳本是另外開的程序：直接給它伺服器找到的 ComfyUI（例如 Desktop 的 8000），不要各自猜。
-    if not env.get("COMFY_API") and _comfy_base:
+    if key != "engine" and not env.get("COMFY_API") and _comfy_base:
         env["COMFY_API"] = _base()
     cmd = [sys.executable, "-u", str(SCRIPTS / args[0]), *args[1:]]
     _log("run " + " ".join(args))
     try:
-        proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", bufsize=1)
+        with _lock:
+            if key == "engine" and key in _stopped:
+                return 1
+            proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", bufsize=1)
+            _procs[key] = proc
     except OSError as err:
         _log(f"{key}: cannot start {args[0]}: {err}")
         return 1
-    _procs[key] = proc
     for line in proc.stdout:
         line = line.strip()
         if not line:
@@ -163,7 +181,9 @@ def _run(key: str, args: list[str], show: bool = True) -> int:
                 if key == "cards" and line.startswith("Card thumbnails ready"):
                     _state[key]["reload"] = True
     code = proc.wait()
-    _procs.pop(key, None)
+    with _lock:
+        if _procs.get(key) is proc:
+            _procs.pop(key)
     return code
 
 
@@ -171,17 +191,25 @@ _last_check = [""]
 # 正在跑的子程序（烘焙、姿勢參考下載可以按「停止」）。
 _procs: dict = {}
 _stopped: set = set()
-STOPPABLE = ("bake", "bake_adult", "bake_chars", "pose", "face", "tagger")
+STOPPABLE = ("bake", "bake_adult", "bake_chars", "pose", "face", "tagger", "engine")
 
 
 def stop(key: str) -> tuple[bool, str]:
     """網頁上按「停止」：已經烘好、下載好的留著，下次啟動會接著做或再問。"""
-    proc = _procs.get(key)
-    if key not in STOPPABLE or proc is None or proc.poll() is not None:
-        return False, "現在沒有在跑"
-    _stopped.add(key)
+    with _lock:
+        proc = _procs.get(key)
+        if key == "engine":
+            if _state[key]["state"] != "run":
+                return False, "現在沒有在跑"
+        elif key not in STOPPABLE or proc is None or proc.poll() is not None:
+            return False, "現在沒有在跑"
+        _stopped.add(key)
     try:
-        proc.terminate()
+        if proc is not None:
+            if key == "engine":
+                engine_host.EngineHost._kill(proc)
+            else:
+                proc.terminate()
     except OSError:
         pass
     if key.startswith("bake"):
@@ -427,15 +455,119 @@ def _pillow() -> None:
     _set("pillow", "skip", _failed("裝不起來（照樣能用，預覽圖給原圖）"))
 
 
-def _wait_comfy(keys: list[str]) -> None:
+ENGINE_WAIT_SEC = 30
+ENGINE_MARKER = ".no-engine-fetch"
+
+
+def _engine_runtime():
+    return engine_host.EngineHost(cfg).runtime()
+
+
+def _configured_comfy_installed() -> bool:
+    root = cfg("engine.comfyRoot", "ENGINE_COMFY_ROOT", "")
+    if root and (Path(root) / "main.py").is_file() and (Path(root) / "comfy").is_dir():
+        return True
+    checkpoint_dir = cfg("comfy.checkpointDir", "COMFY_CKPT_DIR", "")
+    if checkpoint_dir:
+        for parent in Path(checkpoint_dir).parents:
+            if parent.name.lower() == "models":
+                return (parent.parent / "main.py").is_file() and (parent.parent / "comfy").is_dir()
+    return False
+
+
+def _engine_comfy_up() -> bool:
+    """Probe the configured endpoint even when server.comfy_base is routing to the engine."""
+    try:
+        base = (os.environ.get("COMFY_API", "").strip() or workflows.saved_comfy_api()
+                or str(cfg("comfy.api", "", "")).strip() or workflows.detect_comfy_base())
+        with urllib.request.urlopen(base.rstrip("/") + "/system_stats", timeout=1) as response:
+            system = json.load(response).get("system")
+        return isinstance(system, dict) and not system.get("mochi_builtin_engine")
+    except (OSError, ValueError, AttributeError, file_lock.StoreCorrupt):
+        return False
+
+
+def _engine() -> None:
+    if (ROOT / ENGINE_MARKER).exists() or _engine_comfy_up() or _configured_comfy_installed():
+        _set("engine", "idle")
+        return
+    runtime = _engine_runtime()
+    models = ROOT / "data" / "engine-models"
+    if runtime and (runtime["modelsDir"] != str(models) or runtime["comfyRoot"]
+                    or any(path.is_file() for path in (models / "checkpoints").rglob("*.safetensors"))):
+        _set("engine", "idle")
+        return
+    gpu = next((gpu for gpu in gpu_probe() if gpu["vendor"] == "NVIDIA"), None)
+    if not gpu:
+        _set("engine", "error", "這一版內建引擎只支援 NVIDIA 顯示卡（未偵測到 NVIDIA 顯示卡）")
+        return
+    if not _engine_platform_supported():
+        _set("engine", "error", "這一版內建引擎只支援 Windows x64 上的 NVIDIA 顯示卡")
+        return
+    try:
+        torch_cuda(gpu)
+    except ValueError as exc:
+        text = ("請更新 NVIDIA 顯示卡驅動程式，再重新開啟墨池" if str(exc) == "driver" else
+                "這一版內建引擎不支援這張 NVIDIA 顯示卡的架構")
+        _set("engine", "error", text)
+        return
+
+    size_gb = f"{MODEL_SIZE / 1e9:.1f}"
+    _set("engine", "ask", f"要安裝墨池內建生圖引擎嗎？引擎約 {DOWNLOAD_GB} GB，存到 data/engine-runtime。"
+         f"底模約 {size_gb} GB，存到 data/engine-models/checkpoints。", answers=["yes", "no", "never"])
+
+
+def _engine_install() -> None:
+    if _engine_comfy_up():
+        _set("engine", "idle")
+        return
+    for script, message in (("fetch_engine_runtime.py", "正在準備內建引擎的環境…"),
+                            ("fetch_engine_model.py", "正在下載預設底模…")):
+        _set("engine", "run", message)
+        code = _run("engine", [script])
+        if "engine" in _stopped:
+            _set("engine", "skip", "已停止安裝內建引擎。重開墨池後可以續傳")
+            return
+        if code == DISK_FULL:
+            _set("engine", "error", _failed("磁碟空間不足，請騰出空間後重開墨池"))
+            return
+        if code == MANUAL_REQUIRED and script == "fetch_engine_model.py":
+            _set("engine", "error", f"請從 Civitai 的 WAI v17 發布頁下載底模，存成 data/engine-models/checkpoints/{MODEL_NAME}，再從設定開啟內建引擎")
+            return
+        if code:
+            _set("engine", "error", _failed("安裝內建引擎失敗，重開墨池後可以續傳"))
+            return
+    try:
+        with _lock:
+            cancelled = "engine" in _stopped
+            if not cancelled:
+                workflows.save_settings({"builtinEngine": True})
+    except (OSError, file_lock.StoreCorrupt) as exc:
+        _log(f"engine: could not save builtinEngine: {exc}")
+        _set("engine", "error", _failed("無法儲存內建引擎設定，請從設定開啟內建引擎"))
+        return
+    if cancelled:
+        _set("engine", "skip", "已停止安裝內建引擎。重開墨池後可以續傳")
+        return
+    _set("engine", "done", "內建引擎與底模已準備好，可以生圖了")
+
+
+def _wait_comfy(keys: list[str], *, offer_engine=False) -> None:
     """ComfyUI 沒開就一直等：開起來的那一刻接著做，不用再跑一次啟動檔。"""
     shown = False
+    deadline = time.monotonic() + ENGINE_WAIT_SEC
     while not comfy_up():
         if not shown:
             for k in keys:
                 _set(k, "wait", "等 ComfyUI 開起來")
             shown = True
+        if offer_engine and time.monotonic() >= deadline:
+            offer_engine = False
+            _engine()
         time.sleep(5)
+    with _lock:
+        if _state["engine"]["state"] not in ("idle", "run", "done"):
+            _state["engine"] = {"state": "idle", "text": ""}
 
 
 def _lora() -> None:
@@ -737,7 +869,7 @@ def _main() -> None:
     _thread(_cards)
     _thread(_pillow)
     comfy_keys = ["lora", "upscale", "pose", "face", "tagger", "bake", "bake_adult", "bake_chars"]
-    _wait_comfy(comfy_keys)
+    _wait_comfy(comfy_keys, offer_engine=True)
     if comfy_local():
         _lora()
         _upscale()
@@ -761,17 +893,21 @@ def answer(key: str, value: str) -> tuple[bool, str]:
         if cur.get("state") != "ask" or value not in (cur.get("answers") or []):
             return False, "現在不用回答這一項"
         # 領走問題後才開 worker：雙擊或另一分頁不能重複安裝。
+        if key == "engine":
+            _stopped.discard(key)
         _state[key] = {**cur, "state": "run" if value == "yes" else "skip"}
     if value == "yes":
         if key == "lora":
             _thread(_lora_install, cur.get("action", "install"))
+        elif key == "engine":
+            _thread(_engine_install)
         else:
             _thread({"pose": _pose_install, "face": _face_install, "tagger": _tagger_install, "bake_chars": _bake_chars, "bake": _bake_general}.get(key, _bake_adult))
-    elif value == "never" and key in ("pose", "face", "tagger", "lora", "bake_chars"):
+    elif value == "never" and key in ("pose", "face", "tagger", "lora", "bake_chars", "engine"):
         marker = {"pose": ".no-pose-fetch", "face": ".no-face-fetch", "tagger": ".no-tagger-fetch", "lora": ".no-lora-manager-fetch",
-                  "bake_chars": ".no-character-bake"}[key]
+                  "bake_chars": ".no-character-bake", "engine": ENGINE_MARKER}[key]
         try:
-            (ROOT / marker).write_text("", encoding="utf-8")
+            (ROOT / marker).write_bytes(b"")
         except OSError:
             _set(key, "skip", "這次先不要：無法儲存略過設定")
             return False, "無法儲存略過設定，下次啟動會再問"
