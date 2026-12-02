@@ -4,6 +4,7 @@
 勾好再搬。規則：
   - 合併，不是整份蓋掉：兩邊都有的同一筆（同一個群組、牌組、自製牌、作品）用舊版的，新版自己有的照留。
   - 卡面只補新版完全沒有的牌（新版 manifest 有記的都不碰，連縮圖也不蓋；規則借 card_tool/merge_cards.py）。
+    例外：新版那張是舊提示詞、舊版那張已經照新版現在的詞庫重烘：換成舊版的（不然新版會再烘一次）。
     新版正在下載、烘焙卡面時不搬卡面；搬卡面時自己拿著烘焙的鎖（web/cards/.baking），烘焙那邊會等。
   - 每一份檔都在它自己的鎖裡讀、合併、備份、寫（跟各模組同一把 file_lock；日誌用 gen_log 的鎖），
     搬的途中伺服器剛存的東西不會被蓋掉。
@@ -194,17 +195,33 @@ def _cards_plan(old: Path, new: Path):
         banned, chars, lex_tags = mc.hardban(new)
     except SystemExit as exc:
         raise ImportError_(str(exc)) from None
-    take = []
+    try:
+        import card_art_custom
+        custom = card_art_custom.apply
+    except Exception:  # noqa: BLE001
+        custom = lambda jobs: jobs  # noqa: E731
+    cur = mc.current_prompts(new, apply=custom) or {}
+    take, refresh = [], set()
     for tag, entry in old_m.items():
-        if not isinstance(entry, dict) or tag in new_m:
+        if not isinstance(entry, dict):
             continue
+        stale = False
+        if tag in new_m:
+            # 新版那張是舊提示詞（例如公開卡面包比詞庫舊）、舊版這張照現在的詞庫烘過：換成舊版的
+            want = cur.get(tag)
+            mine = new_m[tag]
+            if not (want and not mc.up_to_date(mine, want) and mc.up_to_date(entry, want)):
+                continue
+            stale = True
         key = str(tag).lower()
         if key in banned or key in chars or (lex_tags is not None and key not in lex_tags):
             continue
         files = [f for f in mc.files_of(entry) if f.endswith(".webp") and (old / f).is_file() and _inside(old / f, old)]
         if files and files[0] == entry.get("file"):
             take.append((tag, entry, files))
-    return new_m, take, len(old_m)
+            if stale:
+                refresh.add(tag)
+    return new_m, take, len(old_m), refresh
 
 
 # ---------------------------------------------------------------- 合併規則（純函式，測試直接用）
@@ -328,8 +345,8 @@ def _scan_one(it: dict, root: Path) -> dict:
             if not (srcs[0] / "manifest.json").is_file():
                 info["found"] = False
                 return info
-            _new_m, take, n_old = _cards_plan(srcs[0], dsts[0])
-            info.update(total=n_old, add=len(take), files=sum(len(f) for _, _, f in take),
+            _new_m, take, n_old, refresh = _cards_plan(srcs[0], dsts[0])
+            info.update(total=n_old, add=len(take) - len(refresh), replace=len(refresh), files=sum(len(f) for _, _, f in take),
                         bytes=sum((srcs[0] / rel).stat().st_size for _, _, fs in take for rel in fs))
             busy = _busy() or _baking(dsts[0])
             if busy:
@@ -485,7 +502,7 @@ def _run_cards(srcs, dsts, stamp) -> str:
     lock = cards / ".baking"
     lock.write_text(str(os.getpid()), encoding="utf-8")  # 搬的時候烘焙先等（bake_card_art 看到會略過）
     try:
-        new_m, take, _n = _cards_plan(srcs[0], cards)
+        new_m, take, _n, refresh = _cards_plan(srcs[0], cards)
         if not take:
             return "done"
         if (cards / "manifest.json").is_file():
@@ -497,7 +514,7 @@ def _run_cards(srcs, dsts, stamp) -> str:
         for tag, entry, files in take:
             for rel in files:
                 d = cards / rel
-                if not d.exists():  # 新版已經有的檔不蓋
+                if not d.exists() or tag in refresh:  # 新版已經有的檔不蓋（換成舊版重烘的那幾張除外）
                     _copy_file(srcs[0] / rel, d)
                 _tick()
             new_m[tag] = entry

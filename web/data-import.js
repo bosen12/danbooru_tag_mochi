@@ -39,6 +39,9 @@ export function importSummary(it) {
   switch (it.key) {
     case "cards":
       if (it.busy) return it.busy;
+      // replace：新版是舊提示詞、舊版已經照新詞庫重烘的那幾張（換成舊版的，新版就不用再烘）
+      if (it.add && it.replace) return `補 ${it.add} 張新版沒有的卡面、換掉 ${it.replace} 張新版還是舊提示詞的（${MB(it.bytes)} MB）`;
+      if (it.replace) return `換掉 ${it.replace} 張新版還是舊提示詞的卡面（${MB(it.bytes)} MB），舊版已經照新詞庫烘好`;
       return it.add ? `補 ${it.add} 張新版沒有的卡面（${MB(it.bytes)} MB），已有的不動` : "新版都有了，不用補";
     case "fav_chars":
     case "fav_hand":
@@ -116,7 +119,7 @@ export async function openDataImport() {
         try {
           localStorage.setItem(LAST_KEY, path);
         } catch {}
-        picked = new Set(scanned.items.filter((it) => it.found && it.on && !it.error && !(it.key === "cards" && (it.busy || !it.add))).map((it) => it.key));
+        picked = new Set(scanned.items.filter((it) => it.found && it.on && !it.error && !(it.key === "cards" && (it.busy || !(it.add || it.replace)))).map((it) => it.key));
         stepPick();
       } catch (e) {
         go.disabled = false;
@@ -147,7 +150,7 @@ export async function openDataImport() {
   // ---------- 2. 勾要搬的
   function stepPick() {
     const rows = scanned.items.map((it) => {
-      const usable = it.found && !it.error && !(it.key === "cards" && (it.busy || !it.add));
+      const usable = it.found && !it.error && !(it.key === "cards" && (it.busy || !(it.add || it.replace)));
       const box = el("input", { type: "checkbox", class: "di-check", checked: picked.has(it.key) || null, disabled: !usable || null });
       box.addEventListener("change", () => {
         if (box.checked) picked.add(it.key);

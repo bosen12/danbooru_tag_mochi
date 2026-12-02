@@ -273,6 +273,39 @@ with tempfile.TemporaryDirectory() as tmp:
     ok("卡面：烘焙的鎖還新就略過", st["items"]["cards"]["state"] == "skip" and not (nc / name).exists())
     (nc / ".baking").unlink()
 
+    # 卡面：新版那張是舊提示詞（公開卡面包比詞庫舊）、舊版已經照新版現在的詞庫重烘 → 換成舊版的（2026-12-02 專案主：
+    # 舊版烘好了，新版偵測不到）。兩邊都舊、新版已經是新的：照舊不動。
+    old, new = fresh_pair(tmp, "stale")
+    oc, nc = old / "web" / "cards", new / "web" / "cards"
+    jobs, om, nm0 = [], {}, {}
+    for tag, new_p, old_p in (("smile", "smile, v14", "smile, now"), ("1girl", "1girl, v14", "1girl, v13"), ("long hair", "long hair, now", "long hair, now")):
+        name = tag.replace(" ", "_") + ".webp"
+        jobs.append({"tag": tag, "file": name, "positive": tag + ", now", "rating": "general"})
+        om[tag] = {"file": name, "positive": old_p, "rating": "general"}
+        nm0[tag] = {"file": name, "positive": new_p, "rating": "general"}
+        w(oc / name, "OLD-" + tag)
+        w(oc / "thumb" / name, "OLDTHUMB-" + tag)
+        w(nc / name, "NEW-" + tag)
+        w(nc / "thumb" / name, "NEWTHUMB-" + tag)
+    w(new / "scripts" / "card_jobs.json", jobs)
+    w(oc / "manifest.json", om)
+    w(nc / "manifest.json", nm0)
+    import importlib.util as _iu
+    _spec = _iu.spec_from_file_location("merge_cards_t", ROOT / "card_tool" / "merge_cards.py")
+    mc = _iu.module_from_spec(_spec)
+    _spec.loader.exec_module(mc)
+    *_rest, kept, refresh = mc.plan(oc.resolve(), nc.resolve())
+    ok("雙擊版（merge_cards）：只換新版舊、舊版新的那張", refresh == {"smile"} and kept == 2, f"{refresh} kept={kept}")
+    found = {it["key"]: it for it in di.scan(str(old))["items"]}
+    ok("偵測：要換 1 張、補 0 張", (found["cards"]["add"], found["cards"]["replace"]) == (0, 1), json.dumps(found["cards"]))
+    di.start(str(old), ["cards"])
+    st, _ = wait_done()
+    nm = r(nc / "manifest.json")
+    ok("換成舊版重烘的那張：原圖、縮圖、manifest 都換", (nc / "smile.webp").read_text() == "OLD-smile" and (nc / "thumb" / "smile.webp").read_text() == "OLDTHUMB-smile" and nm["smile"]["positive"] == "smile, now", json.dumps(nm))
+    ok("兩邊都舊、新版已經是新的：不動", (nc / "1girl.webp").read_text() == "NEW-1girl" and nm["1girl"]["positive"] == "1girl, v14" and (nc / "long_hair.webp").read_text() == "NEW-long hair")
+    found = {it["key"]: it for it in di.scan(str(old))["items"]}
+    ok("換完再偵測：沒有要換的", (found["cards"]["add"], found["cards"]["replace"]) == (0, 0), json.dumps(found["cards"]))
+
     # 偵測不修檔：新版的偏好壞了、.bak 是好的，按偵測不能動到它
     old, new = fresh_pair(tmp, "scan")
     w(old / "data" / "fav_chars.json", {"v": 1, "at": 1, "tags": ["makima"]})

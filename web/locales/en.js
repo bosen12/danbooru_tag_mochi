@@ -3383,6 +3383,8 @@ AI 助手用：{0}|AI assistant uses {0!}
 伺服器換不回牌組的備份（{0}）：{1}|The server couldn't restore the deck backup ({0!}): {1!}
 讀不到：{0!}|Can't read: {0!}
 補 {0} 張新版沒有的卡面（{1} MB），已有的不動|Adds {0} card images this install lacks ({1} MB); existing ones stay
+補 {0} 張新版沒有的卡面、換掉 {1} 張新版還是舊提示詞的（{2} MB）|Adds {0} card images this install lacks and replaces {1} made from older prompts ({2} MB)
+換掉 {0} 張新版還是舊提示詞的卡面（{1} MB），舊版已經照新詞庫烘好|Replaces {0} card images made from older prompts ({1} MB); the old install already baked them from the current lexicon
 {0} 張，新的 {1} 張|{0} cards, {1} new
 {0} 個：新的 {1} 個、兩邊都有的 {2} 個用舊版的|{0}: {1} new, {2} in both take the old version
 {0} 個，都是新的|{0}, all new

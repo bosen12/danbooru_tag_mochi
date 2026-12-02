@@ -5,6 +5,9 @@
 
 規則：
 - 新版有的一律用新版（不覆蓋）。新版 manifest 有記、但原圖檔不見的，當成缺。
+- 例外：新版那張是舊提示詞（例如剛下載的公開卡面包比詞庫舊），舊版那張已經照新版現在的詞庫重烘過
+  （提示詞、分級跟新版的 scripts/card_jobs.json＋卡冊自訂提示詞一模一樣）：換成舊版的。
+  不換的話新版的烘焙會把它當成「提示詞改過」再烘一次（2026-12-02 專案主：舊版烘好了，新版偵測不到）。
 - hardban 的字一律不搬：以新版的永遠不抽的字（web/rules/hardban.js）＋禁用角色（web/lexicon.json 的 characterBan）為準。
   舊版可能烤過後來才禁止的牌。
 - 新版詞庫已經沒有的牌不搬（只列出來）。
@@ -19,6 +22,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import re
 import shutil
@@ -94,6 +98,52 @@ def hardban(new_cards: Path) -> tuple[set[str], set[str], set[str] | None]:
     return banned, chars, lex_tags
 
 
+def _custom_apply(root: Path):
+    """新版的卡冊自訂提示詞（card_art_custom.apply）。讀不到就不套（照預設提示詞比）。"""
+    path = root / "card_art_custom.py"
+    if not path.is_file():
+        return None
+    added = str(root) not in sys.path
+    if added:
+        sys.path.insert(0, str(root))  # card_art_custom 會 import 同一層的 file_lock
+    try:
+        spec = importlib.util.spec_from_file_location("mochi_card_art_custom_target", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.apply
+    except Exception:  # noqa: BLE001 —— 自訂檔壞了照預設比，不能讓合併停下來
+        return None
+    finally:
+        if added:
+            sys.path.remove(str(root))
+
+
+def current_prompts(new_cards: Path, apply=None) -> dict | None:
+    """新版現在每張卡該用的提示詞與分級：{牌: (提示詞, 分級)}。
+    照新版自己的 scripts/card_jobs.json，套上新版卡冊改過的自訂提示詞（跟 bake_card_art 判斷要不要烘同一套）。
+    讀不到（不是完整的安裝、太舊的版本沒有這份）回 None：照舊只補新版沒有的。"""
+    root = new_cards.parent.parent
+    try:
+        raw = json.loads((root / "scripts" / "card_jobs.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    jobs = raw if isinstance(raw, list) else raw.get("jobs", []) if isinstance(raw, dict) else []
+    jobs = [dict(j) for j in jobs if isinstance(j, dict) and isinstance(j.get("tag"), str)]
+    if apply is None:
+        apply = _custom_apply(root)
+    if apply:
+        try:
+            apply(jobs)
+        except Exception:  # noqa: BLE001
+            pass
+    return {j["tag"]: (j.get("positive") or "", j.get("rating", "general")) for j in jobs}
+
+
+def up_to_date(entry, cur) -> bool:
+    """manifest 這一筆是不是照現在的提示詞、分級烘的（bake_card_art.pending 的同一個判斷）。"""
+    return isinstance(entry, dict) and bool(cur) and entry.get("positive") == cur[0] and entry.get("rating", "general") == cur[1]
+
+
 def files_of(entry: dict) -> list[str]:
     """這張卡在 cards 資料夾裡的檔（相對路徑）：原圖、thumb、mini。"""
     name = entry.get("file")
@@ -112,15 +162,22 @@ def files_of(entry: dict) -> list[str]:
 def plan(old: Path, new: Path):
     old_m, new_m = load_manifest(old), load_manifest(new)
     banned, chars, lex_tags = hardban(new)
+    cur = current_prompts(new)
     take, skip_ban, skip_gone, skip_nofile, kept = [], [], [], [], 0
+    refresh = set()
     for tag, entry in old_m.items():
         if not isinstance(entry, dict):
             continue
         key = str(tag).lower()
         mine = new_m.get(tag)
+        stale = False
         if isinstance(mine, dict) and isinstance(mine.get("file"), str) and (new / mine["file"]).is_file():
-            kept += 1
-            continue
+            # 新版那張是舊提示詞、舊版這張是照現在的詞庫烘的：換成舊版的（其餘新版有的一律不動）
+            want = (cur or {}).get(tag)
+            if not (want and not up_to_date(mine, want) and up_to_date(entry, want)):
+                kept += 1
+                continue
+            stale = True
         if key in banned or key in chars:
             skip_ban.append(tag)
             continue
@@ -132,18 +189,22 @@ def plan(old: Path, new: Path):
             skip_nofile.append(tag)
             continue
         take.append((tag, entry, [f for f in files if (old / f).is_file()]))
-    return old_m, new_m, take, skip_ban, skip_gone, skip_nofile, kept
+        if stale:
+            refresh.add(tag)
+    return old_m, new_m, take, skip_ban, skip_gone, skip_nofile, kept, refresh
 
 
 def merge(old: Path, new: Path, yes: bool) -> int:
     if old == new:
         raise SystemExit("舊版和新版是同一個資料夾。")
-    old_m, new_m, take, skip_ban, skip_gone, skip_nofile, kept = plan(old, new)
+    old_m, new_m, take, skip_ban, skip_gone, skip_nofile, kept, refresh = plan(old, new)
     say("")
     say(f"舊版 {old}：{len(old_m)} 張")
     say(f"新版 {new}：{len(new_m)} 張")
     say(f"  兩邊都有（用新版，不動）：{kept}")
     say(f"  要從舊版搬過來：{len(take)}")
+    if refresh:
+        say(f"    其中 {len(refresh)} 張新版是舊提示詞、舊版已經照新詞庫重烘：換成舊版的")
     if skip_ban:
         say(f"  不搬（新版禁止的字）：{len(skip_ban)}")
     if skip_gone:
