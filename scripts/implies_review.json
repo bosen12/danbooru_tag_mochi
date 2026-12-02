@@ -9206,7 +9206,8 @@
   "kind": "implies",
   "pct": 52.3,
   "label": "wrong",
-  "reason": "意思錯：行星可以是地表，不在太空（中段審查，Grok＋Opus）"
+  "reason": "意思錯：行星可以是地表，不在太空（中段審查，Grok＋Opus）；但從太空看行星的畫面可以兩張並存（規則體檢 2026-12-02，Grok＋Opus）",
+  "coexist": true
  },
  {
   "child": "earth (planet)",
@@ -9217,7 +9218,8 @@
    "planet"
   ],
   "label": "wrong",
-  "reason": "意思錯：地球可以是地表，不在太空（中段審查，Grok＋Opus）"
+  "reason": "意思錯：地球可以是地表，不在太空（中段審查，Grok＋Opus）；但從太空看行星的畫面可以兩張並存（規則體檢 2026-12-02，Grok＋Opus）",
+  "coexist": true
  },
  {
   "child": "space station",
@@ -9698,5 +9700,13 @@
   "pct": 88.4,
   "label": "keep",
   "reason": "中段審查照舊：畫穿衣男與裸男時男同性戀題材成立"
+ },
+ {
+  "child": "coffee cup",
+  "parent": "coffee",
+  "kind": "implies",
+  "pct": 28,
+  "label": "drop",
+  "reason": "咖啡杯是杯子的種類，不一定裝著咖啡，說明也叫人改用馬克杯或外帶杯，不該附帶咖啡。（Grok 規則體檢 2026-12-02）"
  }
 ]

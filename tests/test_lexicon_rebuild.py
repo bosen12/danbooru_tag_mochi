@@ -42,6 +42,8 @@ try:
     for f in SOURCES:
         shutil.copy2(scripts / f, tmp / "scripts" / f)
     shutil.copytree(ROOT / "web" / "lexicon_parts", tmp / "web" / "lexicon_parts")
+    # 規則體檢審過的決定（親戚、附帶）：merge_lexicon.py 讀 web/ 這份，牌系頁也讀同一份（開源版經 EXTRA_WEB 帶過去）
+    shutil.copy2(ROOT / "web" / "rule_audit_review.json", tmp / "web" / "rule_audit_review.json")
     env = {**os.environ, "PYTHONUTF8": "1"}
     for step in ("merge_lexicon.py", "add_zh.py"):
         r = subprocess.run([sys.executable, str(tmp / "scripts" / step)], cwd=tmp, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)

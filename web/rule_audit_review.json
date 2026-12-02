@@ -1,0 +1,6480 @@
+{
+ "_note": "規則體檢（牌系頁「規則體檢」、tagmap/audit.js）審過的決定。kind：mutex 互斥卻常一起標、missing 像同一件事沒連、weak 附帶很少成立、same 同一個 Danbooru tag。tags 的順序照體檢列出來的（a 是比較常帶著 b 的那張）。merge_lexicon.py 讀這份：mutex／missing 的 kin 寫進 a 的 kin 欄、missing 的 implies 寫進 a 的 implies；weak 的決定照 scripts/implies_review.json（by: implies_review 是從那邊帶過來的，要改附帶去改那邊）；same 只是記錄。",
+ "decisions": [
+  {
+   "kind": "weak",
+   "tags": [
+    "car interior",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 2.5%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "cockpit",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 2.7%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "teacher",
+    "blazer"
+   ],
+   "decision": "keep",
+   "reason": "職業帶出的服裝是刻意設計的組合（Opus 驗收改判）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "vehicle interior",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 4.2%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "bus interior",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 7%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "train interior",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 8.3%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "stripper pole",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 8.8%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "bikini top only",
+    "bottomless"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 11.2%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "lava",
+    "outdoors"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 14.9%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "baking",
+    "cooking"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 15.5%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "freediving",
+    "diving"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 16.6%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "chocolate making",
+    "cooking"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 16.7%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "pov across bed",
+    "pov"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 17.6%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "tree shade",
+    "shade"
+   ],
+   "decision": "keep",
+   "reason": "樹蔭就是蔭影，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "beer can",
+    "beer"
+   ],
+   "decision": "keep",
+   "reason": "啤酒罐裡是啤酒，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "severed head",
+    "guro"
+   ],
+   "decision": "keep",
+   "reason": "斷肢斬首屬於獵奇，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "mixed-sex bathing",
+    "bathing"
+   ],
+   "decision": "keep",
+   "reason": "男女混浴就是在泡澡",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "piledriver (sex)",
+    "on back"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 20.4%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "airplane",
+    "outdoors"
+   ],
+   "decision": "keep",
+   "reason": "這場景多在室外，寫室外有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "heart pendant",
+    "pendant"
+   ],
+   "decision": "keep",
+   "reason": "愛心墜飾是墜飾，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "bathhouse",
+    "bath"
+   ],
+   "decision": "keep",
+   "reason": "錢湯是浴場的一種，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "fallen angel",
+    "angel"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 20.8%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "prison",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "showering",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "sheet ghost",
+    "ghost"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 21.1%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "pink fur",
+    "body fur"
+   ],
+   "decision": "keep",
+   "reason": "有色毛皮就是獸體毛，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "cabbage",
+    "vegetable"
+   ],
+   "decision": "keep",
+   "reason": "高麗菜是蔬菜，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "aquarium",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "severed limb",
+    "guro"
+   ],
+   "decision": "keep",
+   "reason": "斷肢斬首屬於獵奇，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "bathhouse",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "pov doorway",
+    "pov"
+   ],
+   "decision": "keep",
+   "reason": "從門口看入是第一人稱，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "on motorcycle",
+    "outdoors"
+   ],
+   "decision": "keep",
+   "reason": "這場景多在室外，寫室外有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "bath",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "purple fur",
+    "body fur"
+   ],
+   "decision": "keep",
+   "reason": "有色毛皮就是獸體毛，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "clawed gauntlets",
+    "gauntlets"
+   ],
+   "decision": "keep",
+   "reason": "爪形護手是臂鎧，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "sauna",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "laundry basket",
+    "basket"
+   ],
+   "decision": "keep",
+   "reason": "洗衣籃是籃子，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "stained sheets",
+    "after sex"
+   ],
+   "decision": "keep",
+   "reason": "污漬床單多半是事後，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "under covers",
+    "bed"
+   ],
+   "decision": "keep",
+   "reason": "蓋被底下多半在床上，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "sitting on shoulder",
+    "sitting"
+   ],
+   "decision": "keep",
+   "reason": "相關：A 本身就是 B（Danbooru 23.6%）；引擎的規則也看這個字（室內不下雨、鎖場景做菜在廚房…）（Opus）",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "volleyball",
+    "playing sports"
+   ],
+   "decision": "keep",
+   "reason": "打排球就是在做運動",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "note",
+    "paper"
+   ],
+   "decision": "keep",
+   "reason": "小紙條是紙，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "carousel",
+    "outdoors"
+   ],
+   "decision": "keep",
+   "reason": "這場景多在室外，寫室外有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "track uniform",
+    "sportswear"
+   ],
+   "decision": "keep",
+   "reason": "田徑服是運動服，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "peacock feathers",
+    "feathers"
+   ],
+   "decision": "keep",
+   "reason": "孔雀羽是羽毛，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "prison cell",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "headset",
+    "headphones"
+   ],
+   "decision": "keep",
+   "reason": "耳麥是頭戴耳機加麥克風，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "sake bottle",
+    "sake"
+   ],
+   "decision": "keep",
+   "reason": "清酒瓶裡是清酒，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "bridal gauntlets",
+    "gloves"
+   ],
+   "decision": "keep",
+   "reason": "新娘手套是手套，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "ao dai",
+    "vietnamese clothes"
+   ],
+   "decision": "keep",
+   "reason": "奧黛是越南服裝，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "vietnamese dress",
+    "vietnamese clothes"
+   ],
+   "decision": "keep",
+   "reason": "奧黛是越南服裝，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "chinese hairpin",
+    "hairpin"
+   ],
+   "decision": "keep",
+   "reason": "中式髮簪是髮釵，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "ball and chain restraint",
+    "shackles"
+   ],
+   "decision": "keep",
+   "reason": "腳鐐鐵球包含鐐銬，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "striped fur",
+    "body fur"
+   ],
+   "decision": "keep",
+   "reason": "有色毛皮就是獸體毛，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "69",
+    "lying"
+   ],
+   "decision": "keep",
+   "reason": "69式多半躺著進行，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "overall shorts",
+    "shorts"
+   ],
+   "decision": "keep",
+   "reason": "這是短褲的一種，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "lotion bottle",
+    "bottle"
+   ],
+   "decision": "keep",
+   "reason": "瓶子還是瓶子，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "dungeon",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "weapon bag",
+    "bag"
+   ],
+   "decision": "keep",
+   "reason": "武器包是包，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "movie theater",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "shared bathing",
+    "bathing"
+   ],
+   "decision": "keep",
+   "reason": "共浴就是泡澡，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "orange fur",
+    "body fur"
+   ],
+   "decision": "keep",
+   "reason": "有色毛皮就是獸體毛，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "scars all over",
+    "multiple scars"
+   ],
+   "decision": "keep",
+   "reason": "全身疤就是身上多疤",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "bindi",
+    "forehead mark"
+   ],
+   "decision": "keep",
+   "reason": "眉心點是額頭印記，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "carrot",
+    "food"
+   ],
+   "decision": "keep",
+   "reason": "紅蘿蔔多當食物，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "beer bottle",
+    "beer"
+   ],
+   "decision": "keep",
+   "reason": "啤酒瓶裡是啤酒，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "ganguro",
+    "tan"
+   ],
+   "decision": "keep",
+   "reason": "黑辣妹的造型包含曬黑",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "wading pool",
+    "outdoors"
+   ],
+   "decision": "keep",
+   "reason": "這場景多在室外，寫室外有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "convenience store",
+    "indoors"
+   ],
+   "decision": "keep",
+   "reason": "這地方多在室內，寫室內有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "black lips",
+    "lipstick"
+   ],
+   "decision": "keep",
+   "reason": "這種唇色多半是塗的口紅，寫出來沒壞處",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "short hair with long locks",
+    "short hair"
+   ],
+   "decision": "keep",
+   "reason": "這髮型的底是短髮，寫出來有用",
+   "by": "implies_review"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "dating",
+    "couple"
+   ],
+   "decision": "keep",
+   "reason": "約會的雙方就是情侶",
+   "by": "implies_review"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "plaid hat",
+    "plaid headwear"
+   ],
+   "decision": "kin",
+   "reason": "格紋帽子就是格紋頭飾的一種，兩個字寫的是同一頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "lace-trimmed thighhighs",
+    "lace-trimmed legwear"
+   ],
+   "decision": "kin",
+   "reason": "蕾絲邊過膝襪是蕾絲邊襪類的一種，款式和總稱一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sandals",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "涼鞋就是露趾的鞋，兩個字是同一雙鞋的款式和總稱。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "fur-trimmed boots",
+    "fur-trimmed footwear"
+   ],
+   "decision": "kin",
+   "reason": "毛皮滾邊靴是毛邊鞋履的一種，寫的是同一雙靴子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mermaid",
+    "merfolk"
+   ],
+   "decision": "kin",
+   "reason": "人魚是女性的人魚族，專稱加總稱，不是兩個種族。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cellphone",
+    "phone"
+   ],
+   "decision": "kin",
+   "reason": "手機是電話的一種，一起寫還是同一支電話。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "brown hat",
+    "brown headwear"
+   ],
+   "decision": "kin",
+   "reason": "棕帽子是棕色頭飾的一種，同一個顏色，不是兩頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ribbon-trimmed thighhighs",
+    "ribbon-trimmed legwear"
+   ],
+   "decision": "kin",
+   "reason": "緞帶邊過膝襪是緞帶邊襪類的一種，同一雙襪子的款式和總稱。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "butterfly net",
+    "hand net"
+   ],
+   "decision": "kin",
+   "reason": "捕蝶網是手網的一種，拿在手上的是同一張網。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "nun",
+    "habit"
+   ],
+   "decision": "kin",
+   "reason": "修女和修道袍是同一身裝束，畫面上本來就會同時出現。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "on swing",
+    "swing"
+   ],
+   "decision": "kin",
+   "reason": "人在鞦韆上，畫面裡就有那座鞦韆，兩個字是狀態加物件。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "tennis racket",
+    "racket"
+   ],
+   "decision": "kin",
+   "reason": "網球拍是球拍的一種，一起寫還是同一支拍。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "green hat",
+    "green headwear"
+   ],
+   "decision": "kin",
+   "reason": "綠帽子是綠色頭飾的一種，同一個顏色，不是兩頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "standing split",
+    "split"
+   ],
+   "decision": "kin",
+   "reason": "站立劈腿是劈腿的一種姿勢，不是兩個動作。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "gazebo",
+    "pavilion"
+   ],
+   "decision": "kin",
+   "reason": "涼亭是亭臺的一種，寫的是同一座建築。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "grey hat",
+    "grey headwear"
+   ],
+   "decision": "kin",
+   "reason": "灰帽子是灰色頭飾的一種，同一個顏色，不是兩頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "double anal",
+    "multiple anal"
+   ],
+   "decision": "kin",
+   "reason": "雙插肛是多插肛的一種（正好兩根），不是兩種互斥的插入。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "brown background",
+    "sepia background"
+   ],
+   "decision": "kin",
+   "reason": "深褐背景是褐色底的舊稱，詞條要改標棕背景，是同一種底色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "white pupils",
+    "bright pupils"
+   ],
+   "decision": "kin",
+   "reason": "白瞳孔是亮瞳的一種，不是兩種瞳色在搶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "stuffed animal",
+    "stuffed toy"
+   ],
+   "decision": "kin",
+   "reason": "動物玩偶是布偶玩具的一種，抱的是同一個玩偶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "wetsuit",
+    "diving suit"
+   ],
+   "decision": "kin",
+   "reason": "潛水衣是潛水裝的一種，一起寫還是同一套衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "smartphone",
+    "phone"
+   ],
+   "decision": "kin",
+   "reason": "智慧型手機是電話的一種，不是手機和市內電話各一支。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone gloves",
+    "multicolored gloves"
+   ],
+   "decision": "kin",
+   "reason": "雙色手套是多色手套的一種（正好兩色），不是另一套配色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cat ear legwear",
+    "animal ear legwear"
+   ],
+   "decision": "kin",
+   "reason": "貓耳襪是動物耳造型襪的一種，同一雙襪子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cat ear headphones",
+    "animal ear headphones"
+   ],
+   "decision": "kin",
+   "reason": "貓耳耳機是動物耳耳機的一種，戴的是同一副。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "floating earrings",
+    "drop earrings"
+   ],
+   "decision": "keep",
+   "reason": "拿不準：飄浮耳環詞條是沒接在耳朵上的，drop earrings 要人改標飄浮或水滴垂墜，垂墜是掛在耳上，兩種畫法會衝突。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "floating earring",
+    "drop earrings"
+   ],
+   "decision": "keep",
+   "reason": "拿不準：單數的飄浮耳環同樣是沒接在耳朵上的，和 drop earrings 所指的水滴垂墜不是同一種畫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "white hat",
+    "white headwear"
+   ],
+   "decision": "kin",
+   "reason": "白帽子是白色頭戴物的一種，同一個顏色，不是兩頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "star symbol background",
+    "starry background"
+   ],
+   "decision": "keep",
+   "reason": "拿不準：星星背景是廢棄的含糊標，要拆成星空或星形符號，星形底和星空不是同一種背景。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "forest",
+    "nature"
+   ],
+   "decision": "kin",
+   "reason": "森林就是一種自然景，不是兩個地點。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone leotard",
+    "multicolored leotard"
+   ],
+   "decision": "kin",
+   "reason": "雙色緊身連衣褲是多色的一種，同一件衣服的配色說明。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blue hat",
+    "blue headwear"
+   ],
+   "decision": "kin",
+   "reason": "藍帽子是藍色頭飾的一種，同一個顏色，不是兩頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "game controller",
+    "controller"
+   ],
+   "decision": "kin",
+   "reason": "遊戲手把是控制器的一種，拿的是同一支。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "gamepad",
+    "controller"
+   ],
+   "decision": "kin",
+   "reason": "gamepad 和遊戲手把是同一件東西，也是控制器的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hakama skirt",
+    "hakama"
+   ],
+   "decision": "kin",
+   "reason": "袴裙是袴的裙款，專稱加總稱，不是袴裙再加袴褲。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "purple hat",
+    "purple headwear"
+   ],
+   "decision": "kin",
+   "reason": "紫帽子是紫色頭飾的一種，同一個顏色，不是兩頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "red shoes",
+    "red footwear"
+   ],
+   "decision": "kin",
+   "reason": "紅鞋子是紅色鞋履的一種，同一個顏色，不是兩雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone boots",
+    "multicolored boots"
+   ],
+   "decision": "kin",
+   "reason": "雙色靴子是多色靴子的一種，同一雙靴子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spoken ellipsis",
+    "..."
+   ],
+   "decision": "kin",
+   "reason": "對話框刪節號就是刪節號出現在對話裡，是同一個符號。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "fruit print",
+    "food print"
+   ],
+   "decision": "kin",
+   "reason": "水果圖樣是食物印花的一種，同一塊花紋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "german suplex",
+    "suplex"
+   ],
+   "decision": "kin",
+   "reason": "德式背摔是背摔的一種，同一個摔技。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sneakers",
+    "cross-laced footwear"
+   ],
+   "decision": "kin",
+   "reason": "運動鞋多是交叉綁帶鞋，兩個字是款式加綁法，不是兩雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "aqua shoes",
+    "aqua footwear"
+   ],
+   "decision": "kin",
+   "reason": "水藍色鞋子是水色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "winged shoes",
+    "winged footwear"
+   ],
+   "decision": "kin",
+   "reason": "帶翅膀的鞋是帶翼鞋履的一種，同一雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "red hat",
+    "red headwear"
+   ],
+   "decision": "kin",
+   "reason": "紅帽子是紅色頭飾的一種，同一個顏色，不是兩頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "roller skates",
+    "skates"
+   ],
+   "decision": "kin",
+   "reason": "四輪溜冰鞋是溜冰鞋的一種，不是輪鞋和冰刀各一雙。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "american flag print",
+    "flag print"
+   ],
+   "decision": "kin",
+   "reason": "美國國旗圖樣是國旗印花的一種，同一塊花紋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "multicolored shoes",
+    "multicolored footwear"
+   ],
+   "decision": "kin",
+   "reason": "多色鞋子是多色鞋履的一種，同一雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone bikini",
+    "multicolored bikini"
+   ],
+   "decision": "kin",
+   "reason": "雙色比基尼是多色比基尼的一種，同一套泳裝。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone footwear",
+    "multicolored footwear"
+   ],
+   "decision": "kin",
+   "reason": "雙色鞋履是多色鞋履的一種，同一雙鞋的配色說明。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pink hat",
+    "pink headwear"
+   ],
+   "decision": "kin",
+   "reason": "粉紅色帽子是粉紅色頭飾的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "black hat",
+    "black headwear"
+   ],
+   "decision": "kin",
+   "reason": "黑帽子是黑色頭飾的一種，同一個顏色，不是兩頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone jacket",
+    "multicolored jacket"
+   ],
+   "decision": "kin",
+   "reason": "雙色夾克是多色夾克的一種，同一件外套。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "flower field",
+    "field"
+   ],
+   "decision": "kin",
+   "reason": "花田是田野的一種，不是兩個地點。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "front-tie bikini top",
+    "front-tie top"
+   ],
+   "decision": "kin",
+   "reason": "前綁比基尼上衣是前綁上衣的一種，同一件上衣。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone shoes",
+    "multicolored shoes"
+   ],
+   "decision": "kin",
+   "reason": "雙色鞋子是多色鞋子的一種，同一雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "orange shoes",
+    "orange footwear"
+   ],
+   "decision": "kin",
+   "reason": "橘鞋子是橘色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "same-sex bathing",
+    "shared bathing"
+   ],
+   "decision": "kin",
+   "reason": "同性共浴是共浴的一種，不是兩種洗澡場面。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone shoes",
+    "two-tone footwear"
+   ],
+   "decision": "kin",
+   "reason": "雙色鞋子是雙色鞋履的一種，同一個顏色配置。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone coat",
+    "multicolored coat"
+   ],
+   "decision": "kin",
+   "reason": "雙色大衣是多色大衣的一種，同一件外套。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "under-rim eyewear",
+    "semi-rimless eyewear"
+   ],
+   "decision": "kin",
+   "reason": "下框眼鏡是半框眼鏡的一種（框只留在下緣）。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "aqua hat",
+    "aqua headwear"
+   ],
+   "decision": "kin",
+   "reason": "水藍色帽子是水藍色頭飾的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "policewoman",
+    "police"
+   ],
+   "decision": "kin",
+   "reason": "女警是警察的一種打扮，一起寫是同一個身分。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "purple shoes",
+    "purple footwear"
+   ],
+   "decision": "kin",
+   "reason": "紫鞋子是紫色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone bodysuit",
+    "multicolored bodysuit"
+   ],
+   "decision": "kin",
+   "reason": "雙色連身緊身衣是多色的一種，同一件衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "varia suit",
+    "power suit (metroid)"
+   ],
+   "decision": "kin",
+   "reason": "變異服是銀河戰士動力服加了防護的那一款，不是兩套盔甲。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "backless dress",
+    "backless outfit"
+   ],
+   "decision": "kin",
+   "reason": "露背洋裝是露背裝的一種，同一件衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pink shoes",
+    "pink footwear"
+   ],
+   "decision": "kin",
+   "reason": "粉鞋子是粉紅色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "black shoes",
+    "black footwear"
+   ],
+   "decision": "kin",
+   "reason": "黑鞋子是黑色鞋履的一種，同一個顏色，不是兩雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "white shoes",
+    "white footwear"
+   ],
+   "decision": "kin",
+   "reason": "白鞋子是白色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "on back",
+    "lying"
+   ],
+   "decision": "kin",
+   "reason": "仰躺是躺著的一種，不是站和躺各一個。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mismatched gloves",
+    "asymmetrical gloves"
+   ],
+   "decision": "kin",
+   "reason": "左右顏色不同的手套就是一種不對稱手套，專稱加總稱。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blue shoes",
+    "blue footwear"
+   ],
+   "decision": "kin",
+   "reason": "藍鞋子是藍色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "platform sandals",
+    "platform footwear"
+   ],
+   "decision": "kin",
+   "reason": "厚底涼鞋是厚底鞋履的一種，同一雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "orange hat",
+    "orange headwear"
+   ],
+   "decision": "kin",
+   "reason": "橘色帽子是橘色頭飾的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "flight attendant",
+    "travel attendant"
+   ],
+   "decision": "kin",
+   "reason": "空服員是乘務員的一種，同一個職業。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "green shoes",
+    "green footwear"
+   ],
+   "decision": "kin",
+   "reason": "綠鞋子是綠色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "under kotatsu",
+    "under table"
+   ],
+   "decision": "kin",
+   "reason": "暖桌就是矮桌，人在暖桌下也就是在桌子底下，不是兩個地方。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ukiyo-e",
+    "nihonga"
+   ],
+   "decision": "kin",
+   "reason": "浮世繪是日本傳統畫風的一種，兩個風格詞一起寫不互相拆台。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "diving mask on head",
+    "diving mask"
+   ],
+   "decision": "kin",
+   "reason": "推到頭上的就是那副潛水鏡，第二個字不是另一副戴在臉上。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped shorts",
+    "striped shorts"
+   ],
+   "decision": "kin",
+   "reason": "直條紋短褲是條紋短褲的一種，方向是條紋的說明。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "obi",
+    "sash"
+   ],
+   "decision": "kin",
+   "reason": "和服腰帶是腰封的一種，系的是同一條。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pink blood",
+    "colored blood"
+   ],
+   "decision": "kin",
+   "reason": "粉紅色血液是有色血液的一種，不是兩種血色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "yellow shoes",
+    "yellow footwear"
+   ],
+   "decision": "kin",
+   "reason": "黃鞋子是黃色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "anal object insertion",
+    "object insertion"
+   ],
+   "decision": "kin",
+   "reason": "肛門塞物是異物插入的一種，不是再加一個部位。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "maid bikini",
+    "unconventional maid"
+   ],
+   "decision": "kin",
+   "reason": "女僕比基尼是非典型女僕裝的一種，同一套打扮。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ace of hearts",
+    "ace (playing card)"
+   ],
+   "decision": "kin",
+   "reason": "紅心 A 是撲克牌 A 的一種，同一張牌。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "earrings",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "耳環是珠寶的一種，戴的是同一副首飾加總稱。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "1990s (style)",
+    "retro artstyle"
+   ],
+   "decision": "keep",
+   "reason": "既有設計：2026-09-10 畫風規則刻意定的：復古畫風和 1990s 畫風同格，後釘的擠掉先釘的（test_engine「retro pin drops 1990s」）（Grok 原判 kin：1990 年代畫風是復古畫風的一個年代，不是兩個時代各畫一次。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "applying own makeup",
+    "applying makeup"
+   ],
+   "decision": "kin",
+   "reason": "自己上妝是化妝的一種，同一個動作。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "loose necktie",
+    "holding necktie"
+   ],
+   "decision": "keep",
+   "reason": "拿不準：拿著領帶是含糊舊標，可指抓著、調整或拿未穿上的，跟單純寬鬆著穿不是同一件事，一起寫可能變成手裡另拿一條。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "stirrup legwear",
+    "toeless legwear"
+   ],
+   "decision": "kin",
+   "reason": "踩腳襪腳趾是露出的，是露趾襪的一種，款式加總稱不是兩雙襪子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "brown shoes",
+    "brown footwear"
+   ],
+   "decision": "kin",
+   "reason": "棕鞋子是棕色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "grey shoes",
+    "grey footwear"
+   ],
+   "decision": "kin",
+   "reason": "灰鞋子是灰色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "plugsuit (evangelion)",
+    "mecha pilot suit"
+   ],
+   "decision": "kin",
+   "reason": "福音戰士插栓服是機甲駕駛服的一種，同一套衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "plugsuit",
+    "mecha pilot suit"
+   ],
+   "decision": "kin",
+   "reason": "插栓服就是那套機甲駕駛服，專稱加總稱。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hand on own cheek",
+    "hand on own face"
+   ],
+   "decision": "kin",
+   "reason": "手托臉頰就是手摸在自己臉上，同一個手勢。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "argyle pantyhose",
+    "argyle legwear"
+   ],
+   "decision": "kin",
+   "reason": "菱格紋褲襪是菱格紋襪類的一種，同一雙襪子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped dress",
+    "striped dress"
+   ],
+   "decision": "kin",
+   "reason": "直條紋洋裝是條紋洋裝的一種，方向是條紋的說明。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "okobo",
+    "platform sandals"
+   ],
+   "decision": "kin",
+   "reason": "女用木屐詞條就定義成日式厚底涼鞋，是同一雙鞋的專名和總稱。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bara",
+    "muscular male"
+   ],
+   "decision": "kin",
+   "reason": "薔薇向是畫風、筋肉男是體格，兩張都釘是要同一個人又壯又是這個畫風。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "eyes out of frame",
+    "head out of frame"
+   ],
+   "decision": "kin",
+   "reason": "眼出框是頭出框的一種裁法，詞條寫明是子集，不是兩種構圖。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "strawberry print",
+    "fruit print"
+   ],
+   "decision": "kin",
+   "reason": "草莓圖樣是水果圖樣的一種，同一塊花紋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "completely unamused",
+    "unamused"
+   ],
+   "decision": "kin",
+   "reason": "完全無言是無言的加強，同一種表情，不是兩種臉。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "strapless leotard",
+    "playboy bunny"
+   ],
+   "decision": "kin",
+   "reason": "兔女郎的衣服就是無肩帶緊身衣，兩張都釘是要這一套裝扮。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding poke ball",
+    "poke ball (basic)"
+   ],
+   "decision": "kin",
+   "reason": "一個是手持的動作、一個是紅白球，一起寫就是手裡拿著紅白精靈球。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "furry female",
+    "furry"
+   ],
+   "decision": "kin",
+   "reason": "女獸人是獸化人的一種，同一個角色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped kimono",
+    "striped kimono"
+   ],
+   "decision": "kin",
+   "reason": "直條紋和服是條紋和服的一種，方向是條紋的說明。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vaginal object insertion",
+    "object insertion"
+   ],
+   "decision": "kin",
+   "reason": "陰道塞物是異物插入的一種，不是再加一個部位。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "furry male",
+    "furry"
+   ],
+   "decision": "kin",
+   "reason": "男獸人是獸化人的一種，同一個角色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "kine",
+    "mallet"
+   ],
+   "decision": "kin",
+   "reason": "杵是搗麻糬用的木槌狀器具，詞條把它算成木槌的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "kyuubi",
+    "kitsune"
+   ],
+   "decision": "kin",
+   "reason": "九尾狐是妖狐的一種，不是兩種狐狸。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "single kneehigh",
+    "single sock"
+   ],
+   "decision": "kin",
+   "reason": "單邊及膝襪是單邊襪子的一種長度，還是只穿一隻。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "braiding hair",
+    "hairdressing"
+   ],
+   "decision": "kin",
+   "reason": "編頭髮是幫人整理頭髮的一種，同一個動作。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped skirt",
+    "striped skirt"
+   ],
+   "decision": "kin",
+   "reason": "直條紋裙子是條紋裙的一種，方向是條紋的說明。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "banknote",
+    "money"
+   ],
+   "decision": "kin",
+   "reason": "紙鈔是錢的一種，不是紙鈔和硬幣各一套。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "brown boots",
+    "brown footwear"
+   ],
+   "decision": "kin",
+   "reason": "棕靴子是棕色鞋履的一種，同一個顏色的同一雙靴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "grey boots",
+    "grey footwear"
+   ],
+   "decision": "kin",
+   "reason": "灰靴子是灰色鞋履的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "yellow hat",
+    "yellow headwear"
+   ],
+   "decision": "kin",
+   "reason": "黃帽子是黃色頭飾的一種，同一個顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hand on own chest",
+    "hands on own breasts"
+   ],
+   "decision": "keep",
+   "reason": "單手按胸口的詞條寫明不揉不抓，雙手捧胸是捧住胸部的另一種姿勢，手數和動作一起寫會矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "kiseru",
+    "smoking pipe"
+   ],
+   "decision": "kin",
+   "reason": "煙管是日式的細長菸斗，是菸斗的一種，不是兩支煙具。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone veil",
+    "blue veil"
+   ],
+   "decision": "kin",
+   "reason": "雙色是款式、藍色是顏色，同一塊面紗可以又雙色又帶藍。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "crotchless panties",
+    "crotchless"
+   ],
+   "decision": "kin",
+   "reason": "開襠內褲是開襠衣物的一種，同一件內褲。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "evil grin",
+    "evil smile"
+   ],
+   "decision": "kin",
+   "reason": "露齒的獰笑是邪笑的一種，同一張臉。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "thong panties",
+    "thong"
+   ],
+   "decision": "kin",
+   "reason": "T 字內褲是丁字褲的一種，同一件底褲。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "completely nude",
+    "nude"
+   ],
+   "decision": "kin",
+   "reason": "全裸是裸體的更嚴格一種，身上連襪子飾品都不留，兩個字一起寫是在把裸體說得更乾淨。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hand on another's cheek",
+    "hand on another's face"
+   ],
+   "decision": "kin",
+   "reason": "手撫對方頰是手撫對方臉的一種，臉頰就是臉的一部分，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ace of spades",
+    "ace (playing card)"
+   ],
+   "decision": "kin",
+   "reason": "黑桃A是撲克牌A的一種花色，一起寫是在指定那張牌。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "female goblin",
+    "goblin"
+   ],
+   "decision": "kin",
+   "reason": "女哥布林是哥布林的一種，兩個字是種族和性別，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "doggystyle",
+    "sex from behind"
+   ],
+   "decision": "kin",
+   "reason": "背後位是從後插入的一種體位，一起寫是在把體位說清楚。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sunbeam",
+    "light rays"
+   ],
+   "decision": "kin",
+   "reason": "陽光光柱是光束的一種，一起寫仍是同一道光。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone shoes",
+    "multicolored footwear"
+   ],
+   "decision": "kin",
+   "reason": "雙色鞋子是多色鞋履裡剛好兩色的那一種，一起寫是在指定顏色數。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "black boots",
+    "black footwear"
+   ],
+   "decision": "kin",
+   "reason": "黑靴子是黑色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "naked paint",
+    "painted clothes"
+   ],
+   "decision": "keep",
+   "reason": "只塗顏料是不畫成衣服的身體彩繪，彩繪衣服是把顏料畫成衣服，兩者是互相排除的畫法，寫在一起會矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "argyle thighhighs",
+    "argyle legwear"
+   ],
+   "decision": "kin",
+   "reason": "菱格紋過膝襪是菱格紋襪類的一種長度，一起寫是同一雙襪子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "inline skates",
+    "roller skates"
+   ],
+   "decision": "kin",
+   "reason": "直排輪鞋是輪鞋的一種，輪子排成一直線，一起寫是在指定輪子的排法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped pants",
+    "striped pants"
+   ],
+   "decision": "kin",
+   "reason": "直條紋長褲是條紋長褲的一種方向，花紋和褲型是同一件褲子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "teddy bear",
+    "stuffed animal"
+   ],
+   "decision": "kin",
+   "reason": "泰迪熊是動物玩偶的一種，一起寫是在指定熊。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "green boots",
+    "green footwear"
+   ],
+   "decision": "kin",
+   "reason": "綠色靴子是綠色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "fake phone screenshot",
+    "fake screenshot"
+   ],
+   "decision": "kin",
+   "reason": "假手機圖是假截圖的一種載體，一起寫仍是同一張假畫面。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "white boots",
+    "white footwear"
+   ],
+   "decision": "kin",
+   "reason": "白靴子是白色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blue boots",
+    "blue footwear"
+   ],
+   "decision": "kin",
+   "reason": "藍靴子是藍色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "multicolored shoes",
+    "two-tone footwear"
+   ],
+   "decision": "kin",
+   "reason": "多色鞋子再加雙色鞋履，合起來就是剛好兩色的鞋，兩個字寫的是同一雙。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone boots",
+    "two-tone footwear"
+   ],
+   "decision": "kin",
+   "reason": "雙色靴子是雙色鞋履的一種，一起寫是同一雙靴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mini top hat",
+    "mini hat"
+   ],
+   "decision": "kin",
+   "reason": "迷你禮帽是迷你帽的一種帽型，一起寫是在指定禮帽。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "table humping",
+    "crotch rub"
+   ],
+   "decision": "kin",
+   "reason": "往桌子磨蹭是磨蹭下體的一種，一起寫是在指定磨的是桌子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "earbuds",
+    "earphones"
+   ],
+   "decision": "kin",
+   "reason": "貼在耳外的小耳機屬於耳機這一類，一起寫是同一副耳機的款式。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "yellow boots",
+    "yellow footwear"
+   ],
+   "decision": "kin",
+   "reason": "黃色靴子是黃色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "centaur",
+    "taur"
+   ],
+   "decision": "kin",
+   "reason": "半人馬是馬身的人身獸軀，一起寫是在指定下半身是馬。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spoken exclamation mark",
+    "!"
+   ],
+   "decision": "kin",
+   "reason": "對話框驚嘆號就是驚嘆號畫在對話框裡，是同一個符號的呈現方式。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "purple boots",
+    "purple footwear"
+   ],
+   "decision": "kin",
+   "reason": "紫色靴子是紫色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "multicolored boots",
+    "multicolored footwear"
+   ],
+   "decision": "kin",
+   "reason": "多色靴子是多色鞋履的一種，一起寫是同一雙靴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "eighth note",
+    "musical note"
+   ],
+   "decision": "kin",
+   "reason": "八分音符是音符的一種，一起寫是在指定音值。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "centauroid",
+    "taur"
+   ],
+   "decision": "kin",
+   "reason": "半人馬型是鹿或羊下半身的人身獸軀，一起寫仍是同一種獸身。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bara",
+    "muscular"
+   ],
+   "decision": "kin",
+   "reason": "筋肉男畫風本來就要肌肉發達的身體，兩個字一起是同一種體格。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "half up braid",
+    "french braid"
+   ],
+   "decision": "kin",
+   "reason": "半綁編髮是辮子繞在後腦的位置，法式辮是編法，可以是同一頭半綁的法式辮。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "crown braid",
+    "french braid"
+   ],
+   "decision": "kin",
+   "reason": "皇冠辮是繞在頭頂的辮，常常用法式辮編成，位置和編法一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "orange boots",
+    "orange footwear"
+   ],
+   "decision": "kin",
+   "reason": "橘色靴子是橘色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "calligraphy brush",
+    "paintbrush"
+   ],
+   "decision": "kin",
+   "reason": "毛筆是用來寫字作畫的圓頭畫筆，屬於畫筆的一種，一起寫是在指定毛筆。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spoken squiggle",
+    "squiggle"
+   ],
+   "decision": "kin",
+   "reason": "對話框波浪線就是把那道波浪符號放進對話框，是同一個符號。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "domino mask",
+    "eye mask"
+   ],
+   "decision": "kin",
+   "reason": "多米諾面具是蓋住眼周的眼罩面具，一起寫是在指定面具款式。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "robot animal",
+    "non-humanoid robot"
+   ],
+   "decision": "kin",
+   "reason": "機器動物是非人形機器人的一種，一起寫是在指定動物外形。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "strawberry print",
+    "food print"
+   ],
+   "decision": "kin",
+   "reason": "草莓圖樣是食物印花的一種，一起寫是同一塊花紋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pink boots",
+    "pink footwear"
+   ],
+   "decision": "kin",
+   "reason": "粉靴子是粉紅色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hood down",
+    "hood"
+   ],
+   "decision": "kin",
+   "reason": "兜帽放下表示衣服上有兜帽而且是放下的，兩個字一起才把狀態說完。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cat hat",
+    "animal hat"
+   ],
+   "decision": "kin",
+   "reason": "貓耳帽是動物帽子的一種，一起寫是在指定貓。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sleeves past fingers",
+    "sleeves past wrists"
+   ],
+   "decision": "kin",
+   "reason": "袖子長過指尖就一定也過了手腕，是更長的那一種袖長，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "desi",
+    "asian"
+   ],
+   "decision": "keep",
+   "reason": "南亞人和東亞人是不同族裔，Danbooru 的 asian 指東亞面孔，寫在一起五官會互相打架，共現高是標註把南亞也標成 asian。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "turtleneck sweater",
+    "turtleneck"
+   ],
+   "decision": "keep",
+   "reason": "既有設計：2026-09-28 第三輪衣服審查刻意定的：高領衫和高領毛衣一次只留一件（test_engine「turtleneck clashes with a turtleneck sweater」）（Grok 原判 kin：高領毛衣是高領衫的一種，一起寫是同一件上衣。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "multicolored hat",
+    "multicolored headwear"
+   ],
+   "decision": "kin",
+   "reason": "多色帽子是多色頭飾的一種，一起寫是同一頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped jacket",
+    "striped jacket"
+   ],
+   "decision": "kin",
+   "reason": "直條紋夾克是條紋夾克的一種方向，花紋和外套是同一件。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "tengu-geta",
+    "geta"
+   ],
+   "decision": "kin",
+   "reason": "天狗木屐是單齒的高木屐，是木屐的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "weightlifting",
+    "exercising"
+   ],
+   "decision": "kin",
+   "reason": "重訓是鍛鍊的一種，一起寫是在指定練的是重量。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "weightlifting",
+    "exercise"
+   ],
+   "decision": "kin",
+   "reason": "重訓是鍛鍊的一種，一起寫是在指定練的是重量。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hakama short skirt",
+    "hakama skirt"
+   ],
+   "decision": "kin",
+   "reason": "袴短裙是袴裙的短版，一起寫是同一件袴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "backpack",
+    "bag"
+   ],
+   "decision": "kin",
+   "reason": "背包是包的一種，一起寫是在指定雙肩包。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "eyewear on head",
+    "sunglasses"
+   ],
+   "decision": "kin",
+   "reason": "眼鏡推上額頭再加太陽眼鏡，是把太陽眼鏡推到頭上，畫面上常見，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "magatama necklace",
+    "magatama"
+   ],
+   "decision": "kin",
+   "reason": "勾玉項鍊是把勾玉串成項鍊，一起寫是同一條飾品。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cowgirl position",
+    "girl on top"
+   ],
+   "decision": "kin",
+   "reason": "騎乘位是女上的一種體位，一起寫是在把姿勢說清楚。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "!!",
+    "!"
+   ],
+   "decision": "kin",
+   "reason": "雙驚嘆號是驚嘆號的加強，畫面上仍是驚嘆符號，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spoken question mark",
+    "?"
+   ],
+   "decision": "kin",
+   "reason": "對話框問號就是問號畫在對話框裡，是同一個符號。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "super saiyan 1",
+    "super saiyan"
+   ],
+   "decision": "kin",
+   "reason": "超級賽亞人1就是第一階段的超級賽亞人，一起寫是在指定變身階段。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "shibuya (tokyo)",
+    "tokyo (city)"
+   ],
+   "decision": "kin",
+   "reason": "澀谷是東京裡的一區，一起寫是在指定東京的這個地點。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding cat",
+    "holding animal"
+   ],
+   "decision": "kin",
+   "reason": "抱著貓是抱著動物的一種，一起寫是在指定貓。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped pantyhose",
+    "striped pantyhose"
+   ],
+   "decision": "kin",
+   "reason": "直條紋連褲襪是條紋褲襪的一種方向，花紋和襪型是同一雙。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "1980s (style)",
+    "retro artstyle"
+   ],
+   "decision": "kin",
+   "reason": "1980年代畫風是復古畫風的一種年代，一起寫是在把復古收到八十年代。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "okobo",
+    "platform footwear"
+   ],
+   "decision": "kin",
+   "reason": "女用木屐是整塊厚底的木屐，屬於厚底鞋履的一種，一起寫是在指定木屐。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "untied bikini top",
+    "untied bikini"
+   ],
+   "decision": "kin",
+   "reason": "比基尼上衣鬆開是解開的比基尼的上半部，一起寫是同一件泳裝的狀態。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "jersey maid",
+    "unconventional maid"
+   ],
+   "decision": "kin",
+   "reason": "運動服女僕是非典型女僕的一種，一起寫是在指定運動服款。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "female butler",
+    "butler"
+   ],
+   "decision": "kin",
+   "reason": "女管家是管家的一種，一起寫是角色和性別，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "headwear with attached mittens",
+    "character hood"
+   ],
+   "decision": "kin",
+   "reason": "連手套的帽子和角色兜帽可以是同一頂帽子的配件和造型，使用者兩張都釘就是要角色帽再綴手掌套。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "red boots",
+    "red footwear"
+   ],
+   "decision": "kin",
+   "reason": "紅靴子是紅色鞋履的一種，一起寫是同一雙鞋的款式和顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "teardrop earrings",
+    "drop earrings"
+   ],
+   "decision": "kin",
+   "reason": "水滴耳環是垂墜耳環的一種形狀，一起寫是同一對耳環。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "anal object insertion",
+    "anal"
+   ],
+   "decision": "kin",
+   "reason": "肛門異物插入是肛門插入的一種，一起寫是在指定放進去的是物品。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "lace-up boots",
+    "cross-laced footwear"
+   ],
+   "decision": "kin",
+   "reason": "綁帶靴的鞋帶通常就是交叉綁，款式和綁法是同一雙靴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped shirt",
+    "striped shirt"
+   ],
+   "decision": "kin",
+   "reason": "直條紋襯衫是條紋襯衫的一種方向，花紋和上衣是同一件。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "multicolored boots",
+    "two-tone footwear"
+   ],
+   "decision": "kin",
+   "reason": "多色靴子再加雙色鞋履，合起來就是剛好兩色的靴子，兩個字寫的是同一雙。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "shared food",
+    "pocky kiss"
+   ],
+   "decision": "kin",
+   "reason": "Pocky接吻就是兩人共吃同一條零食直到嘴唇碰上，是共食的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mini crown",
+    "crown"
+   ],
+   "decision": "kin",
+   "reason": "迷你王冠是戴在頭側的小皇冠，是皇冠的一種，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "remote control",
+    "controller"
+   ],
+   "decision": "kin",
+   "reason": "遙控器是用來遠端操作機器的控制器，一起寫是在指定這種手持控制器。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "recorder",
+    "flute"
+   ],
+   "decision": "keep",
+   "reason": "直笛（recorder）和長笛（flute）是不同樂器，一起寫會畫錯；共現高是 Danbooru 把直笛也標成 flute（Grok 原判 kin：直笛在樂器分類上是笛的一種，一起寫是在指定直笛。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "torn jeans",
+    "torn pants"
+   ],
+   "decision": "kin",
+   "reason": "破損的牛仔褲是破損的長褲的一種布料，一起寫是同一條褲子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "swim briefs",
+    "male swimwear"
+   ],
+   "decision": "kin",
+   "reason": "三角泳褲是男用泳裝的一種，一起寫是在指定三角款。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "front-hook bra",
+    "open bra"
+   ],
+   "decision": "kin",
+   "reason": "前扣是胸罩的扣法，敞開是穿著狀態，一起寫是一件被打開的前扣胸罩。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "front-hook bra",
+    "undone bra"
+   ],
+   "decision": "kin",
+   "reason": "前扣是胸罩的扣法，解開是穿著狀態，一起寫是一件被解開的前扣胸罩。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "convenience store",
+    "shop"
+   ],
+   "decision": "kin",
+   "reason": "便利商店是商店的一種，一起寫是在指定店型。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "inline skates",
+    "skates"
+   ],
+   "decision": "kin",
+   "reason": "直排輪鞋是溜冰鞋的一種，一起寫是在指定直排輪。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone boots",
+    "multicolored footwear"
+   ],
+   "decision": "kin",
+   "reason": "雙色靴子是多色鞋履裡剛好兩色的靴子，一起寫是同一雙靴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hairpin",
+    "hair ornament"
+   ],
+   "decision": "kin",
+   "reason": "髮釵是髮飾的一種，一起寫是在指定釵。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hanetsuki",
+    "paddle"
+   ],
+   "decision": "kin",
+   "reason": "打羽子板用的板子就是一種板拍，一起寫是在指定羽子板。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "red hakama",
+    "hakama skirt"
+   ],
+   "decision": "kin",
+   "reason": "紅色是顏色、袴裙是裙型的袴，巫女紅袴就是這兩件事疊在同一件衣服上。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "beach",
+    "ocean"
+   ],
+   "decision": "kin",
+   "reason": "海邊畫面本來就帶著海，岸和水面是同一處風景，兩個字一起寫得成。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "uneven gloves",
+    "asymmetrical gloves"
+   ],
+   "decision": "kin",
+   "reason": "長短不一的手套是不對稱手套的一種，一起寫是同一副手套。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hooded cloak",
+    "cloak"
+   ],
+   "decision": "kin",
+   "reason": "連帽斗篷是披風的一種，一起寫是在指定有帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "poolside",
+    "pool"
+   ],
+   "decision": "kin",
+   "reason": "泳池邊就是站在泳池旁邊，兩個字一起是人在池邊、池子還在畫面裡。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "maid",
+    "apron"
+   ],
+   "decision": "kin",
+   "reason": "女僕裝通常搭配圍裙，兩個字是這套衣服和那條圍裙，使用者兩張都釘就是要這個搭配。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "en pointe",
+    "ballet"
+   ],
+   "decision": "kin",
+   "reason": "足尖站是芭蕾的站法，一起寫是穿足尖鞋的芭蕾，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "necklace",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "項鍊是珠寶的一種，一起寫是在指定項鍊。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "platform shoes",
+    "platform footwear"
+   ],
+   "decision": "kin",
+   "reason": "厚底鞋是厚底鞋履的一種，一起寫是同一雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cat hood",
+    "animal hood"
+   ],
+   "decision": "kin",
+   "reason": "貓耳兜帽是動物兜帽的一種，一起寫是在指定貓。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hasu no sora school uniform",
+    "sailor dress"
+   ],
+   "decision": "kin",
+   "reason": "蓮之空女學院制服是水手領洋裝，一起寫是在指定這套水手服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "stuffed rabbit",
+    "stuffed animal"
+   ],
+   "decision": "kin",
+   "reason": "兔子玩偶是動物玩偶的一種，一起寫是在指定兔子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "beach volleyball",
+    "volleyball"
+   ],
+   "decision": "kin",
+   "reason": "沙灘排球是打排球的一種場地，一起寫是同一項運動。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "male penetrated",
+    "anal"
+   ],
+   "decision": "kin",
+   "reason": "男性被插入在畫面上幾乎就是肛交，一起寫是在說明插入的是肛門。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hakama short skirt",
+    "hakama"
+   ],
+   "decision": "kin",
+   "reason": "袴短裙是袴的短裙型，一起寫是同一件袴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sunflower field",
+    "flower field"
+   ],
+   "decision": "kin",
+   "reason": "向日葵田是花田的一種，一起寫是在指定向日葵。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "quarter note",
+    "beamed eighth notes"
+   ],
+   "decision": "kin",
+   "reason": "四分音符和連結八分音符常一起飄在同一團音符裡，使用者兩張都釘就是要兩種符號都出現。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "braided hair rings",
+    "hair rings"
+   ],
+   "decision": "kin",
+   "reason": "編髮環是髮環的一種編法，一起寫是同一組髮飾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spoken interrobang",
+    "!?"
+   ],
+   "decision": "kin",
+   "reason": "對話框驚疑號就是驚嘆問號畫在對話框裡，是同一個符號。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    ":d",
+    "smile"
+   ],
+   "decision": "kin",
+   "reason": "開心張嘴是張大的笑，屬於微笑的一種表情，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "santa dress",
+    "santa costume"
+   ],
+   "decision": "kin",
+   "reason": "聖誕洋裝是聖誕裝的一種，一起寫是在指定洋裝款。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "on side",
+    "lying"
+   ],
+   "decision": "kin",
+   "reason": "側躺是躺著的一種方向，一起寫是同一個姿勢。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "platform boots",
+    "platform footwear"
+   ],
+   "decision": "kin",
+   "reason": "厚底靴是厚底鞋履的一種，一起寫是同一雙靴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "beamed eighth notes",
+    "eighth note"
+   ],
+   "decision": "kin",
+   "reason": "連結八分音符就是把八分音符用橫樑連起來，是八分音符的一種排法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "peplos",
+    "roman clothes"
+   ],
+   "decision": "keep",
+   "reason": "佩普洛斯是古希臘連身裙，和古羅馬服裝寫在一起會把衣服畫錯時代，共現只是標註把希臘羅馬混在一起。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mermaid",
+    "monster girl"
+   ],
+   "decision": "kin",
+   "reason": "人魚是魔物娘的一種，一起寫是在指定魚尾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "table tennis paddle",
+    "paddle"
+   ],
+   "decision": "kin",
+   "reason": "桌球拍是板拍的一種，一起寫是在指定桌球。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "broken weapon",
+    "broken"
+   ],
+   "decision": "kin",
+   "reason": "斷裂的武器是損壞的物品的一種，一起寫是在指定斷的是武器。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "like and retweet",
+    "twitter strip game"
+   ],
+   "decision": "kin",
+   "reason": "推特脫衣遊戲就是用按讚和轉推來脫衣服，兩個字是同一個梗的介面和玩法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "like and retweet",
+    "twitter strip game (meme)"
+   ],
+   "decision": "kin",
+   "reason": "括號裡的寫法就是同一個推特脫衣遊戲，按讚並轉推是這個梗的介面，一起寫得成。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pointing at viewer",
+    "pointing"
+   ],
+   "decision": "kin",
+   "reason": "指向觀眾是指向的一種方向，一起寫是在指定指著看圖的人。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "triangle choke",
+    "scissorhold"
+   ],
+   "decision": "keep",
+   "reason": "三角絞是腿繞成三角形鎖喉，剪刀腳是兩腿交叉夾住，腿的形狀不同，寫在一起會畫成另一種鎖技。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "untied bikini bottom",
+    "untied bikini"
+   ],
+   "decision": "kin",
+   "reason": "比基尼下身鬆開是解開的比基尼的下半部，一起寫是同一件泳裝的狀態。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "submission hold",
+    "wrestling"
+   ],
+   "decision": "kin",
+   "reason": "關節技是摔角裡的一種壓制，一起寫是在指定用的是關節技。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "breasts squeezed together",
+    "hands on own breasts"
+   ],
+   "decision": "kin",
+   "reason": "胸部擠在一起最常見就是自己用手捧著擠，兩個字是動作和用手，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "licking penis",
+    "fellatio"
+   ],
+   "decision": "kin",
+   "reason": "舔陰莖是不把整根含進嘴裡的口交，屬於口交的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped background",
+    "striped background"
+   ],
+   "decision": "kin",
+   "reason": "直條紋背景是條紋背景的一種方向，一起寫是同一面背景。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "necktie grab",
+    "holding necktie"
+   ],
+   "decision": "kin",
+   "reason": "抓住對方領帶就是拿著那條領帶的一種動作，一起寫是在指定抓的是別人的領帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "stuffed rabbit",
+    "stuffed toy"
+   ],
+   "decision": "kin",
+   "reason": "兔子玩偶是布偶玩具的一種，一起寫是在指定兔子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "highleg one-piece swimsuit",
+    "competition swimsuit"
+   ],
+   "decision": "kin",
+   "reason": "高衩連身泳衣再加競技泳裝，是在要高衩的比賽用水著，剪裁和用途寫在一起得成。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "merfolk",
+    "monster girl"
+   ],
+   "decision": "kin",
+   "reason": "人魚族是魔物娘的一種，兩個字一起寫是在指人魚少女。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "diagonal-striped background",
+    "striped background"
+   ],
+   "decision": "kin",
+   "reason": "斜條紋是條紋背景的一種排法，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mechanical pencil",
+    "pencil"
+   ],
+   "decision": "kin",
+   "reason": "自動鉛筆是鉛筆的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spoken musical note",
+    "musical note"
+   ],
+   "decision": "kin",
+   "reason": "說話音符就是拿音符當說話符號，本來就是音符。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bracelet",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "手鍊是珠寶首飾的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "desk lamp",
+    "lamp"
+   ],
+   "decision": "kin",
+   "reason": "檯燈是燈的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "multiple rings",
+    "ring"
+   ],
+   "decision": "kin",
+   "reason": "多枚戒指是在說戒指的數量，一起寫就是戴著好幾枚。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    ";p",
+    ":p"
+   ],
+   "decision": "kin",
+   "reason": ";p 是眨眼再吐舌，:p 是吐舌，前者包含後者的嘴，表情不衝突。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "rabbit hood",
+    "animal hood"
+   ],
+   "decision": "kin",
+   "reason": "兔耳兜帽是動物兜帽的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "female orc",
+    "orc"
+   ],
+   "decision": "kin",
+   "reason": "女半獸人是獸人的女性，兩個字一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped thighhighs",
+    "striped thighhighs"
+   ],
+   "decision": "kin",
+   "reason": "直條紋過膝襪是條紋過膝襪的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped thighhighs",
+    "horizontal-striped thighhighs"
+   ],
+   "decision": "keep",
+   "reason": "直條紋和橫條紋方向相反，寫進同一雙襪子會矛盾；共現全滿是橫條紋這個標被併進條紋總稱，不是兩種方向真的同時出現。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "plectrum",
+    "guitar"
+   ],
+   "decision": "kin",
+   "reason": "撥片和吉他是一起用的，兩個字都釘就是要拿撥片彈吉他。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "plectrum",
+    "electric guitar"
+   ],
+   "decision": "kin",
+   "reason": "撥片配電吉他是同一畫面，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "planet",
+    "space"
+   ],
+   "decision": "kin",
+   "reason": "太空裡看見行星是常見畫面，背景和天體可以一起寫。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "surgical mask",
+    "mouth mask"
+   ],
+   "decision": "kin",
+   "reason": "醫用口罩是口罩的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "eye contact",
+    "looking at another"
+   ],
+   "decision": "kin",
+   "reason": "對視是看向對方、而且兩邊目光對上的那種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "object insertion",
+    "anal"
+   ],
+   "decision": "kin",
+   "reason": "一起寫是肛門塞進異物，插入方式和部位相容。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "white apron",
+    "maid"
+   ],
+   "decision": "kin",
+   "reason": "女僕裝通常配白圍裙，款式和配件一起寫是同一套。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pinafore dress",
+    "sleeveless dress"
+   ],
+   "decision": "kin",
+   "reason": "背心裙是無袖洋裝的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sailor swimsuit (idolmaster)",
+    "sailor bikini"
+   ],
+   "decision": "kin",
+   "reason": "學園水手泳裝主要是水手領兩截泳裝，和水手比基尼一起寫是在指那套兩截款。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pov crotch",
+    "pov"
+   ],
+   "decision": "kin",
+   "reason": "胯下第一人稱是第一人稱視角的一種機位。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "magatama earrings",
+    "magatama"
+   ],
+   "decision": "kin",
+   "reason": "勾玉耳環就是做成耳環的勾玉，兩個字是同一件飾品。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "beamed eighth notes",
+    "musical note"
+   ],
+   "decision": "kin",
+   "reason": "連結八分音符是音符的一種寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "licking penis",
+    "oral"
+   ],
+   "decision": "kin",
+   "reason": "舔陰莖是口部愛撫的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "on stomach",
+    "lying"
+   ],
+   "decision": "kin",
+   "reason": "趴著是躺姿的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "dappled sunlight",
+    "sunlight"
+   ],
+   "decision": "kin",
+   "reason": "樹影斑駁是陽光穿過葉子的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hasu no sora school uniform",
+    "winter uniform"
+   ],
+   "decision": "kin",
+   "reason": "蓮之空制服和冬季制服一起寫，是指定那套冬服，不是兩套互斥的衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mirror selfie",
+    "selfie"
+   ],
+   "decision": "kin",
+   "reason": "鏡子自拍是自拍的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "red bodysuit",
+    "mecha pilot suit"
+   ],
+   "decision": "kin",
+   "reason": "紅緊身衣可以就是機甲駕駛服的顏色，顏色加款式是同一件衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "the pose",
+    "on stomach"
+   ],
+   "decision": "kin",
+   "reason": "那個翹腳姿勢就是趴著把腳抬起來，包含趴著。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cathedral",
+    "church"
+   ],
+   "decision": "kin",
+   "reason": "大教堂是教堂的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding fruit",
+    "holding food"
+   ],
+   "decision": "kin",
+   "reason": "拿著水果是拿著食物的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sports court",
+    "school gym"
+   ],
+   "decision": "kin",
+   "reason": "學校體育館裡就是一塊綜合球場，兩個字是同一處室內場地。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "full nelson",
+    "reverse suspended congress"
+   ],
+   "decision": "kin",
+   "reason": "背面懸空常常用鎖頸把人抱起來，抱法和體位是同一個畫面。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sunflower field",
+    "field"
+   ],
+   "decision": "kin",
+   "reason": "向日葵田是田野的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bike shorts under skirt",
+    "bike shorts"
+   ],
+   "decision": "kin",
+   "reason": "裙下穿單車短褲就是穿著自行車短褲的一種穿法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "adjusting necktie",
+    "holding necktie"
+   ],
+   "decision": "kin",
+   "reason": "整理領帶時手抓著領帶，是拿著領帶裡正在戴著整理的那種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "soles",
+    "barefoot"
+   ],
+   "decision": "kin",
+   "reason": "一起寫是赤腳把腳底朝向畫面，沒有鞋子，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "adjusting gloves",
+    "adjusting clothes"
+   ],
+   "decision": "kin",
+   "reason": "調整手套是整理衣服的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sunbeam",
+    "sunlight"
+   ],
+   "decision": "kin",
+   "reason": "陽光光柱是陽光的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    ";q",
+    ":q"
+   ],
+   "decision": "kin",
+   "reason": ";q 是眨眼再向上吐舌，:q 是向上吐舌，前者包含後者。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped socks",
+    "striped socks"
+   ],
+   "decision": "kin",
+   "reason": "直條紋襪子是條紋襪子的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "kita high school uniform",
+    "winter uniform"
+   ],
+   "decision": "kin",
+   "reason": "北高制服和冬季制服一起寫，是指定那套冬服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "paizuri under clothes",
+    "paizuri"
+   ],
+   "decision": "kin",
+   "reason": "隔衣乳交是乳交的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "naval uniform",
+    "military uniform"
+   ],
+   "decision": "kin",
+   "reason": "海軍制服是軍服的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "grabbing own breast",
+    "breast hold"
+   ],
+   "decision": "kin",
+   "reason": "抓自己的胸是舊標捧胸裡用手揉抓的那種，兩個字都是手在自己胸上。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "amusement park",
+    "ferris wheel"
+   ],
+   "decision": "kin",
+   "reason": "摩天輪常立在遊樂園裡，場所和設施可以一起寫。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "merman",
+    "monster boy"
+   ],
+   "decision": "kin",
+   "reason": "人魚男是怪物男的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spitroast",
+    "double penetration"
+   ],
+   "decision": "kin",
+   "reason": "兩端夾擊是雙重插入的一種，一邊用嘴、一邊從後面進入。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "grabbing own breast",
+    "hands on own breasts"
+   ],
+   "decision": "kin",
+   "reason": "抓自己的胸是「雙手在自己胸上」這個舊說法裡的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "playstation controller",
+    "gamepad"
+   ],
+   "decision": "kin",
+   "reason": "PS手把是遊戲手把的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "millennium cheerleader outfit (blue archive)",
+    "cheerleader"
+   ],
+   "decision": "kin",
+   "reason": "千年啦啦隊服就是一套啦啦隊服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blue fire",
+    "fire"
+   ],
+   "decision": "kin",
+   "reason": "藍火是火的一種顏色，顏色加火不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "speed lines",
+    "motion lines"
+   ],
+   "decision": "kin",
+   "reason": "速度線是動態線的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "duel",
+    "battle"
+   ],
+   "decision": "kin",
+   "reason": "決鬥是戰鬥的一種，一對一對打。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "love letter",
+    "letter"
+   ],
+   "decision": "kin",
+   "reason": "情書是信的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ace (playing card)",
+    "card"
+   ],
+   "decision": "kin",
+   "reason": "撲克牌A是卡片的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding candy",
+    "holding food"
+   ],
+   "decision": "kin",
+   "reason": "拿著糖果歸在拿著食物底下，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sneakers",
+    "shoes"
+   ],
+   "decision": "kin",
+   "reason": "運動鞋是鞋子的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "chiton",
+    "greco-roman clothes"
+   ],
+   "decision": "kin",
+   "reason": "希頓袍是希臘羅馬服飾的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "quarter note",
+    "eighth note"
+   ],
+   "decision": "kin",
+   "reason": "四分音符和八分音符常印在同一段譜上，兩個符號可以同時在畫面裡。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cowboy",
+    "cowboy western"
+   ],
+   "decision": "kin",
+   "reason": "牛仔是這身打扮，西部牛仔是西部場面，人站在那個場面裡兩個字都成立。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    ";d",
+    ":d"
+   ],
+   "decision": "kin",
+   "reason": ";d 是眨眼張嘴笑，:d 是張嘴笑，前者包含後者的嘴型。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "thought bubble",
+    "speech bubble"
+   ],
+   "decision": "kin",
+   "reason": "思考泡泡是泡泡框的一種，一起寫就是一個想法泡泡。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "handbag",
+    "bag"
+   ],
+   "decision": "kin",
+   "reason": "手提包是包的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spiked armlet",
+    "spiked bracelet"
+   ],
+   "decision": "kin",
+   "reason": "尖刺臂環戴上臂、尖刺手環戴手腕，兩件可以同時戴。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "riding pokemon",
+    "riding"
+   ],
+   "decision": "kin",
+   "reason": "騎乘寶可夢是騎乘的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "missionary",
+    "vaginal"
+   ],
+   "decision": "kin",
+   "reason": "正常位加上陰道插入，是把體位和進入方式講清楚，不衝突。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "earth (planet)",
+    "space"
+   ],
+   "decision": "kin",
+   "reason": "從太空看地球是常見畫面，星球和太空可以一起寫。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "off-shoulder shirt",
+    "off shoulder"
+   ],
+   "decision": "kin",
+   "reason": "露肩襯衫是露肩裝的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cooperative fellatio",
+    "licking penis"
+   ],
+   "decision": "kin",
+   "reason": "兩人一起口交時常常有人在舔，兩個動作可以出現在同一畫面。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone bowtie",
+    "orange bowtie"
+   ],
+   "decision": "kin",
+   "reason": "雙色領結可以其中一色是橘色，顏色和雙色是同一條領結。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hands on own chest",
+    "breast hold"
+   ],
+   "decision": "kin",
+   "reason": "按胸口是雙手貼著胸口、不揉，舊標捧胸把這種也算進去。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "shark hood",
+    "animal hood"
+   ],
+   "decision": "kin",
+   "reason": "鯊魚兜帽是動物兜帽的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "badminton racket",
+    "racket"
+   ],
+   "decision": "kin",
+   "reason": "羽球拍是球拍的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hands on own chest",
+    "hands on own breasts"
+   ],
+   "decision": "kin",
+   "reason": "按胸口就是雙手貼在自己胸口，和舊標「雙手在胸上」是同一類姿勢。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "platform sandals",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "厚底涼鞋通常露趾，是露趾鞋履的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "paint palette",
+    "paintbrush"
+   ],
+   "decision": "kin",
+   "reason": "調色盤和畫筆是畫畫時一起出現的兩樣工具。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "palette (object)",
+    "paintbrush"
+   ],
+   "decision": "kin",
+   "reason": "調色盤和畫筆一起用，兩個字不衝突。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "lighting cigarette",
+    "lighter"
+   ],
+   "decision": "kin",
+   "reason": "點菸時手上常拿打火機，動作和道具可以一起寫。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "loafers",
+    "shoes"
+   ],
+   "decision": "kin",
+   "reason": "樂福鞋是鞋子的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spoken anger vein",
+    "anger vein"
+   ],
+   "decision": "kin",
+   "reason": "對話框青筋就是把怒筋符號放進說話，本來就是怒筋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "standing sex",
+    "sex from behind"
+   ],
+   "decision": "kin",
+   "reason": "站著從後面進入是常見組合，姿勢和方向一起寫得成。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "official alternate hairstyle",
+    "official alternate costume"
+   ],
+   "decision": "kin",
+   "reason": "官方替換造型常常髮型和衣服一起換，兩個字可以同時成立。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "zouri",
+    "sandals"
+   ],
+   "decision": "kin",
+   "reason": "草履是日式涼鞋的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bamboo forest",
+    "forest"
+   ],
+   "decision": "kin",
+   "reason": "竹林是森林的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "himeya company uniform",
+    "aria company uniform"
+   ],
+   "decision": "keep",
+   "reason": "姬屋和水星領航是《水星領航員》兩家公司的不同制服，同一人穿兩套會矛盾；同圖共現多半是兩個角色各穿一套。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "doyagao",
+    "smug"
+   ],
+   "decision": "kin",
+   "reason": "ドヤ顏就是得意臉，兩種說法指同一個表情。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "merman",
+    "merfolk"
+   ],
+   "decision": "kin",
+   "reason": "人魚男是人魚族的男性，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bun with braided base",
+    "french braid"
+   ],
+   "decision": "keep",
+   "reason": "基部編髮髻是辮子繞在髮髻根部，不是從頭頂編起的法式辮；共現全滿是舊標註把各種辮子都標成 french braid。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pool ladder",
+    "pool"
+   ],
+   "decision": "kin",
+   "reason": "泳池扶梯裝在泳池邊，場所和設施一起寫得成。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bass clef",
+    "treble clef"
+   ],
+   "decision": "kin",
+   "reason": "低音譜號和高音譜號常同時印在大譜表上，兩個符號可以一起出現。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "girl on top",
+    "vaginal"
+   ],
+   "decision": "kin",
+   "reason": "女上加上陰道插入，是把體位和進入方式講清楚，不衝突。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blood on hand",
+    "blood"
+   ],
+   "decision": "kin",
+   "reason": "手上的血是血出現的位置，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blood on hands",
+    "blood"
+   ],
+   "decision": "kin",
+   "reason": "手上的血是血出現的位置，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cowgirl position",
+    "vaginal"
+   ],
+   "decision": "kin",
+   "reason": "騎乘位多半是陰道插入，一起寫是同一個體位。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "light rays",
+    "sunlight"
+   ],
+   "decision": "kin",
+   "reason": "光束加上陽光，就是太陽光柱，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "non-humanoid robot",
+    "robot"
+   ],
+   "decision": "kin",
+   "reason": "非人形機器人是機械體的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "traditional nun",
+    "habit"
+   ],
+   "decision": "kin",
+   "reason": "傳統修女穿的就是修道袍，兩個字是同一套衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "dixie cup hat",
+    "military hat"
+   ],
+   "decision": "kin",
+   "reason": "海軍水兵帽是軍帽的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "policeman",
+    "police"
+   ],
+   "decision": "kin",
+   "reason": "男警官是警察的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "black sandals",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "黑涼鞋在這套標註裡就是露趾的，顏色加露趾是同一雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "zouri",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "草履是露趾的日式鞋，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "santa bikini",
+    "santa costume"
+   ],
+   "decision": "kin",
+   "reason": "聖誕老人比基尼是聖誕裝的比基尼款。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "art brush",
+    "paintbrush"
+   ],
+   "decision": "kin",
+   "reason": "美術筆是畫筆的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "double penetration",
+    "anal"
+   ],
+   "decision": "kin",
+   "reason": "雙重插入常常含肛交，一起寫是在指有肛門的那種，不衝突。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "steam locomotive",
+    "train"
+   ],
+   "decision": "kin",
+   "reason": "蒸汽火車是列車的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cross-laced footwear",
+    "shoes"
+   ],
+   "decision": "kin",
+   "reason": "交叉綁帶鞋履加上鞋子，是在指綁帶鞋而不是靴子，兩個字不衝突。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "heattech leotard",
+    "ribbed leotard"
+   ],
+   "decision": "kin",
+   "reason": "高領熱感緊身衣本身是羅紋材質，和羅紋緊身衣一起寫是同一件。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "??",
+    "?"
+   ],
+   "decision": "kin",
+   "reason": "雙問號是問號的加重，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spoken heart",
+    "heart"
+   ],
+   "decision": "kin",
+   "reason": "對話愛心就是把愛心放進說話，本來就是愛心符號。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "reverse spitroast",
+    "sitting on face"
+   ],
+   "decision": "kin",
+   "reason": "反向兩端夾擊時常有一邊坐在臉上，兩個動作可以是同一場面。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "playstation controller",
+    "controller"
+   ],
+   "decision": "kin",
+   "reason": "PS手把是控制器的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bra pull",
+    "clothes pull"
+   ],
+   "decision": "kin",
+   "reason": "拉下胸罩是拉扯衣服的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "dark elf",
+    "elf"
+   ],
+   "decision": "kin",
+   "reason": "黑暗精靈是精靈的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "chinese hairpin",
+    "hair stick"
+   ],
+   "decision": "kin",
+   "reason": "中式髮簪是髮簪的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "grin",
+    "smile"
+   ],
+   "decision": "keep",
+   "reason": "既有設計：2026-09-28 第三輪表情審查刻意定的：咧嘴笑不是微笑、兩張同格互斥（test_engine「grin clashes with smile」）（Grok 原判 kin：咧嘴笑是露齒的微笑，是微笑的一種。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "single drill",
+    "drill ponytail"
+   ],
+   "decision": "kin",
+   "reason": "單邊鑽髮可以是一條鑽捲馬尾，一起寫是在指定單邊那條。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "platform heels",
+    "platform footwear"
+   ],
+   "decision": "kin",
+   "reason": "厚底高跟鞋是厚底鞋履的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "harpy",
+    "monster girl"
+   ],
+   "decision": "kin",
+   "reason": "鳥身女妖是魔物娘的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "wariza",
+    "sitting"
+   ],
+   "decision": "kin",
+   "reason": "割坐是坐姿的一種，屁股著地、小腿分向兩邊。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "w-sitting",
+    "sitting"
+   ],
+   "decision": "kin",
+   "reason": "w-sitting 就是割坐的英文叫法，是坐著的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "beamed sixteenth notes",
+    "eighth note"
+   ],
+   "decision": "kin",
+   "reason": "連結十六分音符和八分音符常出現在同一段譜，兩個符號可以同時在。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "roman clothes",
+    "greco-roman clothes"
+   ],
+   "decision": "kin",
+   "reason": "古羅馬服裝是希臘羅馬服飾的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pink petals",
+    "falling petals"
+   ],
+   "decision": "kin",
+   "reason": "粉紅色是花瓣的顏色、飄落是同一批花瓣的動態，兩個字一起寫就是粉紅花瓣正在落下。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "irrumatio",
+    "fellatio"
+   ],
+   "decision": "kin",
+   "reason": "強制口交是口交的一種，一起寫是在指定口交時由對方抽送。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "deepthroat",
+    "fellatio"
+   ],
+   "decision": "kin",
+   "reason": "深喉是口交含到喉嚨的一種，兩個字一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ring",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "戒指是珠寶的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "rabbit hat",
+    "animal hat"
+   ],
+   "decision": "kin",
+   "reason": "兔子帽是動物帽子的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding polearm",
+    "holding weapon"
+   ],
+   "decision": "kin",
+   "reason": "拿著長柄武器是持武器的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding flute",
+    "holding instrument"
+   ],
+   "decision": "kin",
+   "reason": "長笛是樂器，拿著長笛就是拿著樂器。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "power suit (metroid)",
+    "power armor"
+   ],
+   "decision": "kin",
+   "reason": "銀河戰士的動力服本身就是一種動力裝甲。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "lamia",
+    "monster girl"
+   ],
+   "decision": "kin",
+   "reason": "蛇人是魔物娘的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "wolf boy",
+    "furry male"
+   ],
+   "decision": "kin",
+   "reason": "兩個字一起寫是要全身獸化的狼男，不是兩種互相排斥的種族。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pool ladder",
+    "poolside"
+   ],
+   "decision": "kin",
+   "reason": "泳池扶梯就裝在泳池邊，物件和地點是同一處場景。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bikini armor",
+    "armor"
+   ],
+   "decision": "kin",
+   "reason": "比基尼鎧甲是鎧甲的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "unworn necktie",
+    "holding necktie"
+   ],
+   "decision": "kin",
+   "reason": "領帶脫下來拿在手上是同一條領帶的狀態和動作，不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "purple serafuku",
+    "tracen school uniform"
+   ],
+   "decision": "kin",
+   "reason": "特雷森學園制服就是紫色水手服，顏色款式和校名是同一套衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mecha pilot suit",
+    "bodysuit"
+   ],
+   "decision": "kin",
+   "reason": "機甲駕駛服的定義就是駕駛員穿的緊身衣。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "over-rim eyewear",
+    "semi-rimless eyewear"
+   ],
+   "decision": "kin",
+   "reason": "上框眼鏡是半框眼鏡的一種，只有上緣有框。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "on car",
+    "car"
+   ],
+   "decision": "kin",
+   "reason": "人在車上本來就有一輛車，兩個字是人和車的關係。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "playing piano",
+    "playing instrument"
+   ],
+   "decision": "kin",
+   "reason": "彈鋼琴是演奏樂器的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "business suit",
+    "suit"
+   ],
+   "decision": "kin",
+   "reason": "商務套裝是套裝的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "turtleneck shirt",
+    "turtleneck"
+   ],
+   "decision": "kin",
+   "reason": "高領襯衫是高領衫的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "single gauntlet",
+    "gauntlets"
+   ],
+   "decision": "kin",
+   "reason": "單邊護手甲是只戴一隻的臂鎧，數量和物件不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "high heel sandals",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "高跟涼鞋是露趾鞋，跟高和露趾是同一雙鞋的兩個面向。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding fish",
+    "holding animal"
+   ],
+   "decision": "kin",
+   "reason": "拿著魚算抱著動物的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "arms under breasts",
+    "breast hold"
+   ],
+   "decision": "kin",
+   "reason": "雙臂托胸是舊標「捧胸」裡用雙臂從下面托住胸部的那種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sailor senshi uniform",
+    "magical girl"
+   ],
+   "decision": "kin",
+   "reason": "水手戰士制服就是魔法少女的水手服，衣服和角色類型一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bamboo forest",
+    "nature"
+   ],
+   "decision": "kin",
+   "reason": "竹林是大自然場景的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "angel's 24 uniform (blue archive)",
+    "blue apron"
+   ],
+   "decision": "kin",
+   "reason": "天使24制服本身就包含藍色圍裙，圍裙是這套制服的一部分。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "untied panties",
+    "side-tie panties"
+   ],
+   "decision": "kin",
+   "reason": "鬆開的內褲就是側邊綁繩解開的綁帶內褲，狀態和款式是同一件。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blue hakama",
+    "hakama skirt"
+   ],
+   "decision": "kin",
+   "reason": "藍色和袴裙是同一條袴的顏色與剪裁。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "black skin",
+    "colored skin"
+   ],
+   "decision": "kin",
+   "reason": "黑膚是有色皮膚的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "joy-con",
+    "gamepad"
+   ],
+   "decision": "kin",
+   "reason": "Joy-Con 分離手把是一種手把。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bridal legwear",
+    "toeless legwear"
+   ],
+   "decision": "kin",
+   "reason": "新娘襪的定義就是露出腳跟和腳趾的露趾襪。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "stuffed cat",
+    "stuffed animal"
+   ],
+   "decision": "kin",
+   "reason": "貓玩偶是動物玩偶的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "mary janes",
+    "shoes"
+   ],
+   "decision": "kin",
+   "reason": "瑪麗珍鞋是鞋子的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "squatting cowgirl position",
+    "girl on top"
+   ],
+   "decision": "kin",
+   "reason": "蹲姿騎乘是女上位的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "deepthroat",
+    "oral"
+   ],
+   "decision": "kin",
+   "reason": "深喉是口部愛撫的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "irrumatio",
+    "oral"
+   ],
+   "decision": "kin",
+   "reason": "強制口交是口部愛撫的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bishop (chess)",
+    "trading card"
+   ],
+   "decision": "keep",
+   "reason": "西洋棋主教是棋子，收藏卡片是另一種物件；共現高是惡魔高校把棋子職階標在卡圖上。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "japan national police",
+    "policewoman"
+   ],
+   "decision": "kin",
+   "reason": "日本警察裡的女警是同一個人的單位和性別，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blood splatter",
+    "blood"
+   ],
+   "decision": "kin",
+   "reason": "血液飛濺是血的一種畫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "tiger boy",
+    "furry male"
+   ],
+   "decision": "kin",
+   "reason": "兩個字一起寫是要全身獸化的虎男，不是兩種互相排斥的種族。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "red track suit",
+    "tracen training uniform"
+   ],
+   "decision": "kin",
+   "reason": "特雷森訓練服就是紅白運動套裝，紅色運動套裝在說它的顏色和款式。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone veil",
+    "white veil"
+   ],
+   "decision": "kin",
+   "reason": "雙色是花紋、白色是其中一色，同一條面紗的兩個面向。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "dress shirt",
+    "collared shirt"
+   ],
+   "decision": "kin",
+   "reason": "禮服襯衫是有領襯衫的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "quarter note",
+    "musical note"
+   ],
+   "decision": "kin",
+   "reason": "四分音符是音符的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "uneven legwear",
+    "single thighhigh"
+   ],
+   "decision": "kin",
+   "reason": "長短襪常是一隻過膝襪配另一種長度，一起寫是在指定其中一隻。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ace of hearts",
+    "card"
+   ],
+   "decision": "kin",
+   "reason": "紅心A是一種卡片。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "kitsune",
+    "fox girl"
+   ],
+   "decision": "kin",
+   "reason": "妖狐在這種畫裡多半就是狐娘，兩個字是同一種角色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding popsicle",
+    "holding food"
+   ],
+   "decision": "kin",
+   "reason": "冰棒是食物，拿著冰棒就是拿著食物。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "backwards hat",
+    "baseball cap"
+   ],
+   "decision": "kin",
+   "reason": "反戴的帽子多半是棒球帽，戴法和帽型是同一頂帽子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "platform footwear",
+    "sandals"
+   ],
+   "decision": "kin",
+   "reason": "厚底和涼鞋可以是同一雙厚底涼鞋，鞋底和鞋型不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "nib pen (object)",
+    "pen"
+   ],
+   "decision": "kin",
+   "reason": "沾水筆是筆的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "platform footwear",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "厚底和露趾是同一雙鞋的鞋底與鞋頭，例如厚底涼鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vaginal object insertion",
+    "vaginal"
+   ],
+   "decision": "kin",
+   "reason": "陰道塞物是陰道插入的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "armored dress",
+    "armor"
+   ],
+   "decision": "kin",
+   "reason": "鎧甲洋裝是帶鎧甲的洋裝，鎧甲是這件衣服的一部分。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "single sock",
+    "single thighhigh"
+   ],
+   "decision": "keep",
+   "reason": "單邊短襪和單邊過膝襪是不同長度，寫在一起會讓同一隻腳的襪子長度矛盾；共現多半是把過膝襪誤標成襪子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "two-tone bowtie",
+    "white bowtie"
+   ],
+   "decision": "kin",
+   "reason": "雙色是花紋、白色是其中一色，同一個領結的兩個面向。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "red brooch",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "紅胸針是珠寶的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "green brooch",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "綠胸針是珠寶的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "brooch",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "胸針是珠寶的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blue brooch",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "藍胸針是珠寶的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ninja mask",
+    "mouth mask"
+   ],
+   "decision": "kin",
+   "reason": "忍者面罩是蓋住口鼻的面罩的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "queen (chess)",
+    "trading card"
+   ],
+   "decision": "keep",
+   "reason": "西洋棋皇后是棋子，收藏卡片是另一種物件；共現高是惡魔高校把棋子職階標在卡圖上。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "blood on weapon",
+    "blood"
+   ],
+   "decision": "kin",
+   "reason": "武器上的血是血出現的一種位置。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "off-shoulder sweater",
+    "off shoulder"
+   ],
+   "decision": "kin",
+   "reason": "露肩毛衣是露肩裝的一種，領型和毛衣是同一件衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spitroast",
+    "fellatio"
+   ],
+   "decision": "kin",
+   "reason": "兩端夾擊的一端就是口交，口交是這個體位的一部分。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "rook (chess)",
+    "trading card"
+   ],
+   "decision": "keep",
+   "reason": "西洋棋城堡是棋子，收藏卡片是另一種物件；共現高是惡魔高校把棋子職階標在卡圖上。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "braided ponytail",
+    "braid"
+   ],
+   "decision": "kin",
+   "reason": "辮子馬尾是辮子的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "stuffed cat",
+    "stuffed toy"
+   ],
+   "decision": "kin",
+   "reason": "貓玩偶是布偶玩具的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "pink slippers",
+    "pink footwear"
+   ],
+   "decision": "kin",
+   "reason": "粉紅色拖鞋是粉紅色鞋履的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "shorts under skirt",
+    "bike shorts"
+   ],
+   "decision": "kin",
+   "reason": "裙裡的短褲常常就是自行車短褲，穿法和短褲種類一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "okobo",
+    "sandals"
+   ],
+   "decision": "kin",
+   "reason": "女用木屐是木底涼鞋的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "facing away",
+    "from behind"
+   ],
+   "decision": "kin",
+   "reason": "背對是從後方看、而且不回頭的那種，視角和臉的方向一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "flip-flops",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "夾腳拖是露趾鞋的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vertical-striped bikini",
+    "striped bikini"
+   ],
+   "decision": "kin",
+   "reason": "直條紋比基尼是條紋比基尼的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "wrestler",
+    "wrestling outfit"
+   ],
+   "decision": "kin",
+   "reason": "摔角手穿著摔角服是同一個人和那套衣服，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sakuragaoka high school uniform",
+    "winter uniform"
+   ],
+   "decision": "kin",
+   "reason": "櫻丘高中制服有冬季款，一起寫是要那套的冬季制服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "loafers",
+    "socks"
+   ],
+   "decision": "kin",
+   "reason": "樂福鞋通常配襪子一起穿，鞋子和襪子不是兩種互斥的鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "hakama shorts",
+    "hakama"
+   ],
+   "decision": "kin",
+   "reason": "短袴是袴的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "okobo",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "女用木屐是露趾的木屐，露趾是這雙鞋的鞋頭。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding bow (music)",
+    "holding instrument"
+   ],
+   "decision": "kin",
+   "reason": "拿著琴弓時通常也拿著提琴，弓和樂器一起出現不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "short jumpsuit",
+    "jumpsuit"
+   ],
+   "decision": "kin",
+   "reason": "短版連身褲是連身褲的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "spitroast",
+    "oral"
+   ],
+   "decision": "kin",
+   "reason": "兩端夾擊包含口部愛撫，口部是這個體位的一端。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "1970s (style)",
+    "retro artstyle"
+   ],
+   "decision": "kin",
+   "reason": "1970年代畫風是復古畫風的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "bedroom",
+    "bed"
+   ],
+   "decision": "kin",
+   "reason": "臥室和床是同一場景的房間和家具，一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "brown sandals",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "棕涼鞋是露趾鞋，顏色和露趾是同一雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "joy-con",
+    "controller"
+   ],
+   "decision": "kin",
+   "reason": "Joy-Con 分離手把是一種控制器。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "g-string",
+    "thong panties"
+   ],
+   "decision": "kin",
+   "reason": "細繩丁字褲是更窄的T字內褲，細繩是這種內褲的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "beamed sixteenth notes",
+    "musical note"
+   ],
+   "decision": "kin",
+   "reason": "連結十六分音符是音符的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "vest",
+    "shirt"
+   ],
+   "decision": "kin",
+   "reason": "馬甲穿在襯衫外面，兩件一起穿不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "peplos",
+    "greco-roman clothes"
+   ],
+   "decision": "kin",
+   "reason": "佩普洛斯是希臘羅馬服飾的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cat ear panties",
+    "side-tie panties"
+   ],
+   "decision": "kin",
+   "reason": "貓耳內褲常常是側邊綁帶的款式，耳形和綁帶是同一件內褲。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "sabaton",
+    "greaves"
+   ],
+   "decision": "kin",
+   "reason": "甲靴罩腳、脛甲罩小腿，是一套腿甲的上下兩件，一起穿不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "reverse spitroast",
+    "cunnilingus"
+   ],
+   "decision": "kin",
+   "reason": "反向兩端夾擊的口部那端就是舔陰。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "tabi",
+    "sandals"
+   ],
+   "decision": "kin",
+   "reason": "足袋配涼鞋或草履是同一套穿法，襪子和鞋子一起穿。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ace of spades",
+    "card"
+   ],
+   "decision": "kin",
+   "reason": "黑桃A是一種卡片。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "heart-shaped eyewear",
+    "eyewear on head"
+   ],
+   "decision": "kin",
+   "reason": "愛心眼鏡推到頭上，形狀和位置是同一副眼鏡。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "tooth earrings",
+    "multiple earrings"
+   ],
+   "decision": "kin",
+   "reason": "牙齒耳環可以同時戴好幾只，造型和數量一起寫不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "tabi",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "足袋常配露趾的草履，足袋和露趾鞋是一起穿的。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "ornate ring",
+    "wedding ring"
+   ],
+   "decision": "kin",
+   "reason": "華麗戒指常常就是婚戒，裝飾和用途是同一枚戒指。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "fourth east high school uniform",
+    "pinafore dress"
+   ],
+   "decision": "kin",
+   "reason": "第四東高中制服本身就是背心裙，校名和款式是同一套衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "walker (robot)",
+    "non-humanoid robot"
+   ],
+   "decision": "kin",
+   "reason": "行走機甲指的就是用腿走路的非人形機器人。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "multicolored thighhighs",
+    "multicolored legwear"
+   ],
+   "decision": "kin",
+   "reason": "多色過膝襪是多色襪類的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "standing doggystyle",
+    "standing sex"
+   ],
+   "decision": "kin",
+   "reason": "站立後入是站立性交的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "kobeya uniform",
+    "blue apron"
+   ],
+   "decision": "kin",
+   "reason": "神戶屋制服的圍裙是藍白格紋，藍色圍裙是在說這條圍裙的顏色，跟整套制服不矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "brown sandals",
+    "brown footwear"
+   ],
+   "decision": "kin",
+   "reason": "棕涼鞋是棕色鞋履的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "female pov",
+    "pov"
+   ],
+   "decision": "kin",
+   "reason": "女性第一人稱是第一人稱視角的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "naked apron",
+    "apron"
+   ],
+   "decision": "kin",
+   "reason": "裸圍裙是只圍一條圍裙，圍裙是這身穿著的那件衣服。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "player 2",
+    "alternate color"
+   ],
+   "decision": "kin",
+   "reason": "二號玩家就是格鬥遊戲裡的替換配色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "taur",
+    "monster girl"
+   ],
+   "decision": "kin",
+   "reason": "人身獸軀的女性是魔物娘的一種，兩個字一起寫是同一個人。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "au ra",
+    "dragon girl"
+   ],
+   "decision": "kin",
+   "reason": "奧拉族女性是帶角鱗的龍娘造型，種族和龍娘一起寫是同一個人。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "plant girl",
+    "monster girl"
+   ],
+   "decision": "kin",
+   "reason": "植物娘是魔物娘的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "riverbank",
+    "river"
+   ],
+   "decision": "kin",
+   "reason": "河岸就在河邊，岸和河是同一處風景。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "penguin hood",
+    "animal hood"
+   ],
+   "decision": "kin",
+   "reason": "企鵝連帽是動物兜帽的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "off-shoulder one-piece swimsuit",
+    "casual one-piece swimsuit"
+   ],
+   "decision": "kin",
+   "reason": "露肩連身泳衣通常就是休閒款連身泳裝，領型和用途是同一件。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "cropped shirt",
+    "crop top"
+   ],
+   "decision": "kin",
+   "reason": "短版襯衫是短版上衣的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "male maid",
+    "maid"
+   ],
+   "decision": "kin",
+   "reason": "男性女僕就是穿女僕裝的男性，性別和女僕裝是同一個人。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "perpendicular paizuri",
+    "paizuri"
+   ],
+   "decision": "kin",
+   "reason": "垂直乳交是乳交的一種角度。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "colored blood",
+    "blood"
+   ],
+   "decision": "kin",
+   "reason": "有色血液是血的一種顏色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "qipao",
+    "dress"
+   ],
+   "decision": "kin",
+   "reason": "旗袍是洋裝的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "armlet",
+    "jewelry"
+   ],
+   "decision": "kin",
+   "reason": "臂環是珠寶的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "holding bow (weapon)",
+    "holding weapon"
+   ],
+   "decision": "kin",
+   "reason": "拿著弓是持武器的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "white sandals",
+    "toeless footwear"
+   ],
+   "decision": "kin",
+   "reason": "白涼鞋是露趾鞋，顏色和露趾是同一雙鞋。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "mutex",
+   "tags": [
+    "reverse cowgirl position",
+    "girl on top"
+   ],
+   "decision": "kin",
+   "reason": "反向騎乘是女上位裡背對對方的一種。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "hand between own legs",
+    "arm between legs"
+   ],
+   "decision": "kin",
+   "reason": "手放自己腿間時手臂就夾在腿間，是同一姿勢的上位標，但手臂夾腿沒有誘惑格，不能附帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "disembodied hand",
+    "disembodied limb"
+   ],
+   "decision": "implies",
+   "reason": "浮空手就是浮空肢體的一種，釘了手一定要寫出肢體這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "drinking glass",
+    "ice cream cup"
+   ],
+   "decision": "keep",
+   "reason": "冰淇淋杯是含意不明的舊標，wiki 要人改看成玻璃杯或聖代杯，跟玻璃杯不是同一件事。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "feathered wings",
+    "pegasus wings"
+   ],
+   "decision": "keep",
+   "reason": "飛馬翅膀的 wiki 叫人改用飛馬或羽毛翅膀，羽毛翅膀也包括天使和鳥翼，不該連成同一件事。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "kumada masaru",
+    "uzuki sayaka"
+   ],
+   "decision": "keep",
+   "reason": "熊田勝和卯月沙耶香是兩個常一起出現的不同角色。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "diarmuid ua duibhne (lancer) (fate)",
+    "diarmuid ua duibhne (fate)"
+   ],
+   "decision": "kin",
+   "reason": "角色牌不加附帶：引擎對角色有人數、角色格的處理，附帶另一張角色牌可能變成兩個角色（Grok 原判 implies：槍階迪爾穆德是 Fate 迪爾穆德的一種職階，應寫出角色總標。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "between legs",
+    "hand between legs"
+   ],
+   "decision": "kin",
+   "reason": "手放腿間是從腿間穿過的一種，但腿間也可以是尾巴或物品，不能附帶成手。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "reverse bunnysuit",
+    "reverse outfit"
+   ],
+   "decision": "implies",
+   "reason": "逆兔女郎的定義就是一種逆衣，應寫出逆衣這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "fertilization",
+    "ovum"
+   ],
+   "decision": "implies",
+   "reason": "受精圖就是精子靠近卵子的剖面，畫面裡一定有卵子。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "hands in own hair",
+    "hands in hair"
+   ],
+   "decision": "implies",
+   "reason": "雙手插進自己頭髮是雙手埋進頭髮的一種，應寫出這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "chipmunk girl",
+    "chipmunk ears"
+   ],
+   "decision": "kin",
+   "reason": "花栗鼠娘通常帶著花栗鼠耳，但是說明也把松鼠耳和尾巴算進特徵，不必自動寫出耳朵。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "d-pad hair ornament",
+    "d-pad"
+   ],
+   "decision": "kin",
+   "reason": "十字鍵髮飾就是十字鍵造型的同一件飾品，但十字鍵牌只有現代，涵蓋不了髮飾的任何時代，不能附帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "spider web",
+    "silk"
+   ],
+   "decision": "kin",
+   "reason": "蜘蛛網就是節肢動物吐的絲，但絲這張牌的時代只有古中國、江戶和維多利亞，涵蓋不了蜘蛛網，不能附帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "breathing fire",
+    "breath weapon"
+   ],
+   "decision": "implies",
+   "reason": "噴火是吐息攻擊的一種，應寫出吐息這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "koinobori",
+    "windsock"
+   ],
+   "decision": "kin",
+   "reason": "鯉魚旗是鯉魚形的風向袋，但風向袋只有現代，涵蓋不了江戶，不能附帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "lightning bolt symbol",
+    "bolt"
+   ],
+   "decision": "keep",
+   "reason": "bolt 含意不明，可能是螺栓、閃電或弩箭，和閃電符號共現只是消歧，寫在一起會矛盾。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "panther girl",
+    "panther ears"
+   ],
+   "decision": "kin",
+   "reason": "黑豹娘通常有黑豹耳，是同一種生物的種族和耳朵，但不是每張都一定露出耳朵，不必自動寫出。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "police uniform",
+    "police"
+   ],
+   "decision": "keep",
+   "reason": "警服是衣服、警察是職業，穿制服可以只是變裝，不是同一件事。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "akanbe",
+    "eyelid pull"
+   ],
+   "decision": "implies",
+   "reason": "扮鬼臉就是拉下眼瞼再吐舌，應寫出拉眼瞼這個動作。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "mp3 player",
+    "digital media player"
+   ],
+   "decision": "implies",
+   "reason": "MP3 隨身聽是數位播放器的一種，應寫出這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "cat lingerie",
+    "cat cutout"
+   ],
+   "decision": "kin",
+   "reason": "貓咪內衣的定義就是胸口貓頭形鏤空，兩個字是同一套衣服，但貓形鏤空沒有誘惑格，不能附帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "box",
+    "carton"
+   ],
+   "decision": "keep",
+   "reason": "carton 含意不明，飲料盒、紙箱、蛋盒都算，說明反而叫人改用箱子，不該跟箱子連在一起。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "holding fireworks",
+    "sparkler"
+   ],
+   "decision": "kin",
+   "reason": "仙女棒是拿在手上的一種煙火，但拿煙火也可以是別種煙火，不能附帶成仙女棒。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "oripathy lesion (arknights)",
+    "material growth"
+   ],
+   "decision": "implies",
+   "reason": "礦石病病灶就是皮膚上長出的源石，屬於異質生長，應寫出這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "gogeta",
+    "metamoran vest"
+   ],
+   "decision": "keep",
+   "reason": "悟吉塔是角色、賽亞人背心是衣服，不是每次都穿，背心也不只他穿。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "gogeta (dragon ball)",
+    "metamoran vest"
+   ],
+   "decision": "keep",
+   "reason": "悟吉達是角色、賽亞人背心是衣服，不是每次都穿，背心也不只他穿。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "mitsudomoe (shape)",
+    "tomoe (symbol)"
+   ],
+   "decision": "implies",
+   "reason": "三巴紋就是三個巴紋排成圓，應寫出巴紋這個符號。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "fighter jet",
+    "jet"
+   ],
+   "decision": "implies",
+   "reason": "戰鬥機是噴射飛機的一種，jet 是戰鬥機和客機的上位詞，應寫出。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "dog ears",
+    "komainu ears"
+   ],
+   "decision": "keep",
+   "reason": "狛犬耳是說明叫人改用狗耳或獅耳的含意不明舊標，不是每一對狗耳都是狛犬耳。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "poking another's breast",
+    "breast poke"
+   ],
+   "decision": "implies",
+   "reason": "戳別人的胸是戳胸的一種，應寫出戳胸這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "fake mustache",
+    "fake facial hair"
+   ],
+   "decision": "kin",
+   "reason": "假鬍鬚這張牌限定男性，假鬍子不限（女生戴假鬍子很常見）；附帶會讓女生的圖抽不到假鬍子，記成親戚就好（Grok 原判 implies：假鬍子是假鬍鬚的一種，應寫出假鬍鬚這個上位詞。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "pee",
+    "peeing"
+   ],
+   "decision": "kin",
+   "reason": "尿液和正在尿尿是同一場面的液體和動作，但有尿不一定正在尿，不必自動寫出。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "heart-shaped chocolate",
+    "heart-shaped food"
+   ],
+   "decision": "implies",
+   "reason": "愛心巧克力是愛心形食物的一種，應寫出這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "racecar",
+    "race vehicle"
+   ],
+   "decision": "implies",
+   "reason": "賽車是競速載具的一種，應寫出載具這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "wide sleeves",
+    "very long sleeves"
+   ],
+   "decision": "keep",
+   "reason": "very long sleeves 是被拆開的含意不明舊標，說明叫人改用袖子超過手指或寬袖，寬不等於超長。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "squirrel tail",
+    "squirrel ears"
+   ],
+   "decision": "keep",
+   "reason": "松鼠尾巴和松鼠耳是不同部位，常一起出現只因為都是松鼠特徵。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "bondage",
+    "bdsm"
+   ],
+   "decision": "implies",
+   "reason": "束縛是 BDSM 的一種，應寫出 BDSM 這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "joseph joestar (young)",
+    "joseph joestar"
+   ],
+   "decision": "kin",
+   "reason": "角色牌不加附帶：引擎對角色有人數、角色格的處理，附帶另一張角色牌可能變成兩個角色（Grok 原判 implies：年輕的喬瑟夫是喬瑟夫的一個年齡階段，應寫出角色總標。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "necktie between breasts",
+    "clothes between breasts"
+   ],
+   "decision": "kin",
+   "reason": "領帶夾在乳溝是衣服夾在胸間的一種，但衣服夾胸沒有誘惑格，不能附帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "mouth insertion",
+    "tentacle in mouth"
+   ],
+   "decision": "kin",
+   "reason": "觸手入口是口中插入的一種，但口中插入也可以是別的非陰莖物體，不能附帶成觸手。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "innertube",
+    "swim ring"
+   ],
+   "decision": "implies",
+   "reason": "泳圈是游泳圈裡的充氣戲水圈，應寫出游泳圈這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "blue innertube",
+    "swim ring"
+   ],
+   "decision": "implies",
+   "reason": "藍色泳圈是游泳圈的一種，應寫出游泳圈這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "pink innertube",
+    "swim ring"
+   ],
+   "decision": "implies",
+   "reason": "粉色泳圈是游泳圈的一種，應寫出游泳圈這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "clitoral piercing",
+    "pussy piercing"
+   ],
+   "decision": "implies",
+   "reason": "陰蒂穿孔是陰部穿環的一種，應寫出陰部穿環這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "clitoris piercing",
+    "pussy piercing"
+   ],
+   "decision": "implies",
+   "reason": "陰蒂穿孔是陰部穿環的一種，應寫出陰部穿環這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "panties",
+    "underwear"
+   ],
+   "decision": "kin",
+   "reason": "內褲在抽牌裡極常見，附帶內衣褲等於每張都多寫一個字；記成親戚就好（Grok 原判 implies：內褲是內衣褲的一種，應寫出內衣褲這個上位詞。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "on throne",
+    "throne"
+   ],
+   "decision": "kin",
+   "reason": "坐在王座上就有王座，但王座牌的時代少了古希臘和江戶，不能附帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "sitting on throne",
+    "throne"
+   ],
+   "decision": "kin",
+   "reason": "坐王座就有王座，但王座牌的時代少了古希臘和江戶，不能附帶。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "artoria pendragon (swimsuit ruler) (first ascension) (fate)",
+    "artoria pendragon (swimsuit ruler) (fate)"
+   ],
+   "decision": "kin",
+   "reason": "角色牌不加附帶：引擎對角色有人數、角色格的處理，附帶另一張角色牌可能變成兩個角色（Grok 原判 implies：泳裝 Ruler 的一破是泳裝 Ruler 阿爾托莉雅的一個階段，應寫出角色總標。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "old man",
+    "old"
+   ],
+   "decision": "implies",
+   "reason": "老年男性一定是老年人，應寫出老年這個上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "fingernails",
+    "nail"
+   ],
+   "decision": "keep",
+   "reason": "nail 含意不明，可能是手指甲、腳趾甲或五金釘，不能當成指甲的上位詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "hex maniac (pokemon xy)",
+    "hex maniac (pokemon)"
+   ],
+   "decision": "kin",
+   "reason": "角色牌不加附帶：引擎對角色有人數、角色格的處理，附帶另一張角色牌可能變成兩個角色（Grok 原判 implies：XY 的靈異迷是靈異迷這個訓練家的一種造型，應寫出角色總標。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "eye black",
+    "wakan tanka"
+   ],
+   "decision": "keep",
+   "reason": "眼下黑油是妝容，瓦坎·坦卡只是常畫這個妝的角色，兩件不同的東西。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "missing",
+   "tags": [
+    "holding lollipop",
+    "holding candy"
+   ],
+   "decision": "kin",
+   "reason": "引擎把「拿著糖果」也算一隻手上的東西，附帶會讓手上東西多的圖擠掉棒棒糖（基準矩陣 13 → 8 張），記成親戚就好（Grok 原判 implies：拿棒棒糖是拿糖果的一種，應寫出拿糖果這個上位詞。）",
+   "by": "grok-4.7 → Opus 改判"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "mole",
+    "mole on body"
+   ],
+   "decision": "flag",
+   "reason": "mole on body 的說明叫人改用更具體的痣位置，這張籠統寫法已被併掉，模型可能不認得，建議實測。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "blue background",
+    "light blue background"
+   ],
+   "decision": "keep",
+   "reason": "淺藍背景和藍背景都是正常的顏色詞，各自有意義，模型認得這兩個寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "black bikini",
+    "black bikini bottom"
+   ],
+   "decision": "keep",
+   "reason": "整套黑比基尼和只有下裝都是正常、有區別的寫法，模型認得這兩個詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "brooch",
+    "red brooch",
+    "blue brooch",
+    "green brooch"
+   ],
+   "decision": "keep",
+   "reason": "胸針總稱和紅、藍、綠三個顏色都是正常有意義的寫法，照舊就好。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "curtain",
+    "curtains",
+    "red curtains"
+   ],
+   "decision": "flag",
+   "reason": "red curtains 已廢棄，說明叫人改用 curtains 或 stage curtains，模型可能不認得這張廢棄寫法，建議實測。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "striped thighhighs",
+    "horizontal-striped thighhighs"
+   ],
+   "decision": "flag",
+   "reason": "horizontal-striped thighhighs 的說明叫人改看 striped thighhighs，這個連字號舊寫法已被併掉，模型可能不認得，建議實測。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "pouch",
+    "black pouch"
+   ],
+   "decision": "keep",
+   "reason": "小袋和黑色小袋是總稱與顏色，兩個都是正常有意義的寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "innertube",
+    "blue innertube",
+    "pink innertube"
+   ],
+   "decision": "keep",
+   "reason": "泳圈和藍、粉兩個顏色都是正常有意義的寫法，模型認得這些詞。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "pasties",
+    "black pasties"
+   ],
+   "decision": "keep",
+   "reason": "乳貼和黑色乳貼是總稱與顏色，兩個都是正常有意義的寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "blindfold",
+    "black blindfold"
+   ],
+   "decision": "keep",
+   "reason": "眼罩和黑眼罩是總稱與顏色，兩個都是正常有意義的寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "sleeve cuffs",
+    "black sleeve cuffs",
+    "white sleeve cuffs"
+   ],
+   "decision": "keep",
+   "reason": "袖口和黑、白兩個顏色都是正常有意義的寫法，照舊就好。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "undershirt",
+    "white undershirt"
+   ],
+   "decision": "keep",
+   "reason": "內搭衫和白內搭衫是總稱與顏色，兩個都是正常有意義的寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "floating earring",
+    "floating earrings"
+   ],
+   "decision": "keep",
+   "reason": "單數和複數都是正常英文，都是沒連在耳朵上的飄浮耳環，兩個寫法都說得通。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "holding head",
+    "holding another's head"
+   ],
+   "decision": "flag",
+   "reason": "holding head 和 holding another's head 都是含意不明的廢棄寫法，說明都叫人改用 head grab 或 holding detached head，模型可能不認得，建議實測。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "on bench",
+    "sitting on bench"
+   ],
+   "decision": "keep",
+   "reason": "兩張都是正常說法，都是人在長椅上、不限坐著，模型認得這兩個寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "on throne",
+    "sitting on throne"
+   ],
+   "decision": "keep",
+   "reason": "兩張都是正常說法，都是人在王座上，模型認得這兩個寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "daisy",
+    "daisy (flower)"
+   ],
+   "decision": "flag",
+   "reason": "daisy 被併進 daisy (flower)，單獨寫會和瑪利歐的黛西公主撞名，模型可能認錯，建議實測。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "mechabare",
+    "mechanical parts"
+   ],
+   "decision": "flag",
+   "reason": "mechanical parts 的說明叫人改看 mechabare，英文這張是被併掉的寫法，模型可能只認得 mechabare，建議實測。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "open bra",
+    "undone bra"
+   ],
+   "decision": "keep",
+   "reason": "兩張都是正常英文，都是扣子打開的胸罩，模型認得這兩個寫法。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "floating headgear",
+    "floating hair ornament"
+   ],
+   "decision": "flag",
+   "reason": "floating hair ornament 的說明正文和 floating headgear 相同，而且寫明它是頭飾、只是看起來像髮飾，這個寫法可能是被併掉的別名，建議實測。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "same",
+   "tags": [
+    "gothic",
+    "goth girl"
+   ],
+   "decision": "flag",
+   "reason": "goth girl 的說明叫人改看 goth fashion，是被併掉的寫法，模型可能不認得 goth girl，建議實測。",
+   "by": "grok-4.7"
+  },
+  {
+   "kind": "weak",
+   "tags": [
+    "coffee cup",
+    "coffee"
+   ],
+   "decision": "drop",
+   "reason": "咖啡杯是杯子的種類，不一定裝著咖啡，說明也叫人改用馬克杯或外帶杯，不該附帶咖啡。",
+   "by": "grok-4.7"
+  }
+ ]
+}

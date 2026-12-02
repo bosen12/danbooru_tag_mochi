@@ -6542,6 +6542,51 @@ def apply_implies_review(unique: list[dict]) -> None:
                     bl.append(g)
 
 
+RULE_AUDIT_REVIEW = ROOT / "web" / "rule_audit_review.json"
+
+
+def apply_rule_audit(unique: list[dict]) -> tuple[int, int]:
+    """牌系「規則體檢」審過的決定（web/rule_audit_review.json，2026-12-02 專案主：全部交給 Grok 審）。
+
+    - mutex／missing 判 kin：寫進 tags[0] 的 kin 欄。只影響使用者自己釘的牌（engine.js pinCompatible）：
+      兩張一起釘不互擠；引擎自己補牌照舊一格一張。
+    - missing 判 implies：tags[0] 附帶 tags[1]。
+    - keep、flag、weak 的決定只是記錄（weak 照 implies_review.json，要改附帶去改那邊）。
+    牌對不上現在的詞庫就停：默默略過等於沒修。回傳（親戚幾對, 附帶幾條）。
+    """
+    if not RULE_AUDIT_REVIEW.exists():
+        return 0, 0
+    rows = json.loads(RULE_AUDIT_REVIEW.read_text(encoding="utf-8")).get("decisions") or []
+    by = {t["tag"]: t for t in unique}
+    allowed = {"mutex": {"kin", "keep"}, "missing": {"implies", "kin", "keep"}, "weak": {"keep", "drop", "wrong", "free"}, "same": {"keep", "flag"}}
+    bad = []
+    for r in rows:
+        kind, tags, decision = r.get("kind"), r.get("tags") or [], r.get("decision")
+        where = f"{kind} {' / '.join(map(str, tags))}"
+        if kind not in allowed or decision not in allowed[kind]:
+            bad.append(f"{where}：不認得的決定 {decision}")
+        elif len(tags) < 2 or (kind != "same" and len(tags) != 2):
+            bad.append(f"{where}：tags 不對")
+        elif decision in ("kin", "implies") and any(t not in by for t in tags):
+            bad.append(f"{where}：牌不在詞庫")
+    if bad:
+        raise SystemExit("rule_audit_review.json 對不上現在的詞庫：\n  " + "\n  ".join(bad))
+    kins = implies = 0
+    for r in rows:
+        if r["kind"] not in ("mutex", "missing") or r["decision"] not in ("kin", "implies"):
+            continue
+        a, b = r["tags"]
+        field = "kin" if r["decision"] == "kin" else "implies"
+        lst = by[a].setdefault(field, [])
+        if b not in lst:
+            lst.append(b)
+            if field == "kin":
+                kins += 1
+            else:
+                implies += 1
+    return kins, implies
+
+
 def apply_blocks(unique: list[dict]) -> None:
     """BLOCKS 寫進 blocks 欄（保留格），KIN_EXTRA 寫進 kin 欄（親戚）。牌或格名對不上就停：默默略過等於沒修。"""
     by = {t["tag"]: t for t in unique}
@@ -7403,6 +7448,8 @@ def main() -> None:
     apply_blocks(unique)
     attr_pairs = apply_attr_kin(unique)
     print(f"顏色／花紋 × 款式寫成親戚：{attr_pairs} 對", file=sys.stderr)
+    audit_kin, audit_implies = apply_rule_audit(unique)
+    print(f"規則體檢：親戚 {audit_kin} 對、附帶 {audit_implies} 條", file=sys.stderr)
 
     by_sec: dict[str, int] = {}
     for t in unique:

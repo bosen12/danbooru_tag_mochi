@@ -9260,7 +9260,11 @@
       ],
       "group": "body_m",
       "sub": "bm_build",
-      "zh": "筋肉男"
+      "zh": "筋肉男",
+      "kin": [
+        "muscular male",
+        "muscular"
+      ]
     },
     {
       "tag": "chest hair",
@@ -9590,7 +9594,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "仰躺"
+      "zh": "仰躺",
+      "kin": [
+        "lying"
+      ]
     },
     {
       "tag": "on side",
@@ -9610,7 +9617,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "側躺"
+      "zh": "側躺",
+      "kin": [
+        "lying"
+      ]
     },
     {
       "tag": "on stomach",
@@ -9630,7 +9640,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "趴著"
+      "zh": "趴著",
+      "kin": [
+        "lying"
+      ]
     },
     {
       "tag": "squatting",
@@ -9690,7 +9703,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "割坐"
+      "zh": "割坐",
+      "kin": [
+        "sitting"
+      ]
     },
     {
       "tag": "w-sitting",
@@ -9711,7 +9727,10 @@
       "group": "body",
       "sub": "body",
       "zh": "割坐",
-      "altOf": "wariza"
+      "altOf": "wariza",
+      "kin": [
+        "sitting"
+      ]
     },
     {
       "tag": "seiza",
@@ -10675,7 +10694,10 @@
       ],
       "group": "tease",
       "sub": "pose_sign",
-      "zh": "指向觀眾"
+      "zh": "指向觀眾",
+      "kin": [
+        "pointing"
+      ]
     },
     {
       "tag": "v",
@@ -10878,7 +10900,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "對視"
+      "zh": "對視",
+      "kin": [
+        "looking at another"
+      ]
     },
     {
       "tag": "looking at another",
@@ -11143,7 +11168,10 @@
       ],
       "group": "camera",
       "sub": "cam_angle",
-      "zh": "背對"
+      "zh": "背對",
+      "kin": [
+        "from behind"
+      ]
     },
     {
       "tag": "ass focus",
@@ -11971,7 +11999,10 @@
       ],
       "group": "flash",
       "sub": "flash_lift",
-      "zh": "拉下胸罩"
+      "zh": "拉下胸罩",
+      "kin": [
+        "clothes pull"
+      ]
     },
     {
       "tag": "clothing aside",
@@ -12271,7 +12302,10 @@
         "female",
         "pair"
       ],
-      "zh": "隔衣乳交"
+      "zh": "隔衣乳交",
+      "kin": [
+        "paizuri"
+      ]
     },
     {
       "tag": "fellatio",
@@ -12320,7 +12354,11 @@
         "male",
         "pair"
       ],
-      "zh": "深喉"
+      "zh": "深喉",
+      "kin": [
+        "fellatio",
+        "oral"
+      ]
     },
     {
       "tag": "cunnilingus",
@@ -12510,7 +12548,11 @@
         "female",
         "pair"
       ],
-      "zh": "騎乘位"
+      "zh": "騎乘位",
+      "kin": [
+        "girl on top",
+        "vaginal"
+      ]
     },
     {
       "tag": "reverse cowgirl position",
@@ -12536,7 +12578,10 @@
         "female",
         "pair"
       ],
-      "zh": "反向騎乘"
+      "zh": "反向騎乘",
+      "kin": [
+        "girl on top"
+      ]
     },
     {
       "tag": "doggystyle",
@@ -12561,7 +12606,10 @@
         "male",
         "pair"
       ],
-      "zh": "背後位"
+      "zh": "背後位",
+      "kin": [
+        "sex from behind"
+      ]
     },
     {
       "tag": "standing doggystyle",
@@ -12586,7 +12634,10 @@
         "male",
         "pair"
       ],
-      "zh": "站立後入"
+      "zh": "站立後入",
+      "kin": [
+        "standing sex"
+      ]
     },
     {
       "tag": "missionary",
@@ -12612,7 +12663,10 @@
         "female",
         "pair"
       ],
-      "zh": "正常位"
+      "zh": "正常位",
+      "kin": [
+        "vaginal"
+      ]
     },
     {
       "tag": "mating press",
@@ -12663,7 +12717,10 @@
         "male",
         "pair"
       ],
-      "zh": "站立性交"
+      "zh": "站立性交",
+      "kin": [
+        "sex from behind"
+      ]
     },
     {
       "tag": "amazon position",
@@ -12987,7 +13044,12 @@
         "group",
         "2male"
       ],
-      "zh": "兩端夾擊"
+      "zh": "兩端夾擊",
+      "kin": [
+        "double penetration",
+        "fellatio",
+        "oral"
+      ]
     },
     {
       "tag": "double penetration",
@@ -13011,7 +13073,10 @@
         "group",
         "2male"
       ],
-      "zh": "雙重插入"
+      "zh": "雙重插入",
+      "kin": [
+        "anal"
+      ]
     },
     {
       "tag": "grinding",
@@ -13511,7 +13576,11 @@
         "male",
         "pair"
       ],
-      "zh": "強制口交"
+      "zh": "強制口交",
+      "kin": [
+        "fellatio",
+        "oral"
+      ]
     },
     {
       "tag": "anilingus",
@@ -13559,7 +13628,8 @@
       ],
       "zh": "鎖頸體位",
       "kin": [
-        "standing"
+        "standing",
+        "reverse suspended congress"
       ],
       "blocks": [
         "body_pose"
@@ -13627,7 +13697,10 @@
       ],
       "group": "nude",
       "sub": "nude",
-      "zh": "全裸"
+      "zh": "全裸",
+      "kin": [
+        "nude"
+      ]
     },
     {
       "tag": "zenra",
@@ -14012,7 +14085,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "女僕"
+      "zh": "女僕",
+      "kin": [
+        "apron"
+      ]
     },
     {
       "tag": "miko",
@@ -14830,7 +14906,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "三角泳褲"
+      "zh": "三角泳褲",
+      "kin": [
+        "male swimwear"
+      ]
     },
     {
       "tag": "lingerie",
@@ -14932,7 +15011,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "內褲"
+      "zh": "內褲",
+      "kin": [
+        "underwear"
+      ]
     },
     {
       "tag": "thong",
@@ -15494,7 +15576,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "涼鞋"
+      "zh": "涼鞋",
+      "kin": [
+        "toeless footwear"
+      ]
     },
     {
       "tag": "boots",
@@ -15636,7 +15721,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "耳環"
+      "zh": "耳環",
+      "kin": [
+        "jewelry"
+      ]
     },
     {
       "tag": "necklace",
@@ -15656,7 +15744,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "項鍊"
+      "zh": "項鍊",
+      "kin": [
+        "jewelry"
+      ]
     },
     {
       "tag": "jewelry",
@@ -15696,7 +15787,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "手鍊"
+      "zh": "手鍊",
+      "kin": [
+        "jewelry"
+      ]
     },
     {
       "tag": "navel piercing",
@@ -15885,7 +15979,10 @@
       ],
       "group": "onepiece",
       "sub": "op_only",
-      "zh": "裸圍裙"
+      "zh": "裸圍裙",
+      "kin": [
+        "apron"
+      ]
     },
     {
       "tag": "naked towel",
@@ -15967,7 +16064,10 @@
       ],
       "group": "place",
       "sub": "pl_home",
-      "zh": "臥室"
+      "zh": "臥室",
+      "kin": [
+        "bed"
+      ]
     },
     {
       "tag": "bed",
@@ -16631,7 +16731,10 @@
       ],
       "group": "place",
       "sub": "pl_water",
-      "zh": "海邊"
+      "zh": "海邊",
+      "kin": [
+        "ocean"
+      ]
     },
     {
       "tag": "ocean",
@@ -16675,7 +16778,10 @@
       ],
       "group": "place",
       "sub": "pl_bath",
-      "zh": "泳池邊"
+      "zh": "泳池邊",
+      "kin": [
+        "pool"
+      ]
     },
     {
       "tag": "street",
@@ -16765,7 +16871,10 @@
       ],
       "group": "place",
       "sub": "pl_nature",
-      "zh": "森林"
+      "zh": "森林",
+      "kin": [
+        "nature"
+      ]
     },
     {
       "tag": "city",
@@ -17788,7 +17897,11 @@
       ],
       "group": "place",
       "sub": "pl_nature",
-      "zh": "竹林"
+      "zh": "竹林",
+      "kin": [
+        "forest",
+        "nature"
+      ]
     },
     {
       "tag": "rice paddy",
@@ -18192,7 +18305,11 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "運動鞋"
+      "zh": "運動鞋",
+      "kin": [
+        "cross-laced footwear",
+        "shoes"
+      ]
     },
     {
       "tag": "business suit",
@@ -18213,7 +18330,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "商務套裝"
+      "zh": "商務套裝",
+      "kin": [
+        "suit"
+      ]
     },
     {
       "tag": "chinese clothes",
@@ -18323,7 +18443,10 @@
       ],
       "group": "onepiece",
       "sub": "era_cn",
-      "zh": "旗袍"
+      "zh": "旗袍",
+      "kin": [
+        "dress"
+      ]
     },
     {
       "tag": "china dress",
@@ -18841,7 +18964,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "腰帶（和服）"
+      "zh": "腰帶（和服）",
+      "kin": [
+        "sash"
+      ]
     },
     {
       "tag": "geta",
@@ -19303,7 +19429,10 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "連帽斗篷"
+      "zh": "連帽斗篷",
+      "kin": [
+        "cloak"
+      ]
     },
     {
       "tag": "tabard",
@@ -21044,7 +21173,10 @@
         "pair",
         "female"
       ],
-      "zh": "女上"
+      "zh": "女上",
+      "kin": [
+        "vaginal"
+      ]
     },
     {
       "tag": "tongue",
@@ -21614,7 +21746,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "戒指"
+      "zh": "戒指",
+      "kin": [
+        "jewelry"
+      ]
     },
     {
       "tag": "tree",
@@ -21682,7 +21817,8 @@
       ],
       "zh": "蹲姿騎乘",
       "kin": [
-        "cowgirl position"
+        "cowgirl position",
+        "girl on top"
       ]
     },
     {
@@ -21730,7 +21866,10 @@
       "needs": [
         "female"
       ],
-      "zh": "胸部擠在一起"
+      "zh": "胸部擠在一起",
+      "kin": [
+        "hands on own breasts"
+      ]
     },
     {
       "tag": "pov crotch",
@@ -21752,7 +21891,10 @@
       ],
       "group": "camera",
       "sub": "cam_angle",
-      "zh": "胯下第一人稱"
+      "zh": "胯下第一人稱",
+      "kin": [
+        "pov"
+      ]
     },
     {
       "tag": "threesome",
@@ -22160,7 +22302,11 @@
       "needs": [
         "female"
       ],
-      "zh": "抓自己的胸"
+      "zh": "抓自己的胸",
+      "kin": [
+        "breast hold",
+        "hands on own breasts"
+      ]
     },
     {
       "tag": "short sleeves",
@@ -22844,7 +22990,11 @@
       "needs": [
         "female"
       ],
-      "zh": "陰道塞物"
+      "zh": "陰道塞物",
+      "kin": [
+        "object insertion",
+        "vaginal"
+      ]
     },
     {
       "tag": "looking at mirror",
@@ -23471,7 +23621,11 @@
         "male",
         "pair"
       ],
-      "zh": "舔陰莖"
+      "zh": "舔陰莖",
+      "kin": [
+        "fellatio",
+        "oral"
+      ]
     },
     {
       "tag": "penis out",
@@ -25086,7 +25240,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "修女服"
+      "zh": "修女服",
+      "kin": [
+        "habit"
+      ]
     },
     {
       "tag": "wet hair",
@@ -26011,7 +26168,10 @@
       ],
       "group": "top",
       "sub": "top_knit",
-      "zh": "露肩毛衣"
+      "zh": "露肩毛衣",
+      "kin": [
+        "off shoulder"
+      ]
     },
     {
       "tag": "pool ladder",
@@ -26031,7 +26191,11 @@
       ],
       "group": "place",
       "sub": "pl_bath",
-      "zh": "泳池扶梯"
+      "zh": "泳池扶梯",
+      "kin": [
+        "pool",
+        "poolside"
+      ]
     },
     {
       "tag": "open bodysuit",
@@ -26317,7 +26481,8 @@
         "ribbed bodysuit",
         "sleeveless bodysuit",
         "torn bodysuit",
-        "turtleneck bodysuit"
+        "turtleneck bodysuit",
+        "mecha pilot suit"
       ]
     },
     {
@@ -26717,7 +26882,10 @@
         "male",
         "female"
       ],
-      "zh": "垂直乳交"
+      "zh": "垂直乳交",
+      "kin": [
+        "paizuri"
+      ]
     },
     {
       "tag": "brown coat",
@@ -26807,7 +26975,10 @@
       "needs": [
         "female"
       ],
-      "zh": "禮服襯衫"
+      "zh": "禮服襯衫",
+      "kin": [
+        "collared shirt"
+      ]
     },
     {
       "tag": "beach towel",
@@ -27125,7 +27296,10 @@
       "needs": [
         "female"
       ],
-      "zh": "雙臂托胸"
+      "zh": "雙臂托胸",
+      "kin": [
+        "breast hold"
+      ]
     },
     {
       "tag": "red one-piece swimsuit",
@@ -28009,7 +28183,10 @@
       ],
       "group": "top",
       "sub": "top_tank",
-      "zh": "馬甲"
+      "zh": "馬甲",
+      "kin": [
+        "shirt"
+      ]
     },
     {
       "tag": "pink sports bra",
@@ -28695,7 +28872,10 @@
       ],
       "group": "acc",
       "sub": "acc_carry",
-      "zh": "手提包"
+      "zh": "手提包",
+      "kin": [
+        "bag"
+      ]
     },
     {
       "tag": "long skirt",
@@ -28934,7 +29114,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "髮釵"
+      "zh": "髮釵",
+      "kin": [
+        "hair ornament"
+      ]
     },
     {
       "tag": "pelvic curtain",
@@ -28976,7 +29159,10 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "希頓袍"
+      "zh": "希頓袍",
+      "kin": [
+        "greco-roman clothes"
+      ]
     },
     {
       "tag": "peplos",
@@ -29000,7 +29186,10 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "佩普洛斯"
+      "zh": "佩普洛斯",
+      "kin": [
+        "greco-roman clothes"
+      ]
     },
     {
       "tag": "himation",
@@ -29211,7 +29400,11 @@
       ],
       "group": "era",
       "sub": "era_jp",
-      "zh": "草履"
+      "zh": "草履",
+      "kin": [
+        "sandals",
+        "toeless footwear"
+      ]
     },
     {
       "tag": "bonnet",
@@ -29576,7 +29769,8 @@
       "kind": "horse",
       "zh": "半人馬",
       "kin": [
-        "monster boy"
+        "monster boy",
+        "taur"
       ]
     },
     {
@@ -29709,7 +29903,8 @@
       ],
       "zh": "蛇人",
       "kin": [
-        "monster boy"
+        "monster boy",
+        "monster girl"
       ]
     },
     {
@@ -29859,7 +30054,10 @@
       "needs": [
         "male"
       ],
-      "zh": "黑暗精靈"
+      "zh": "黑暗精靈",
+      "kin": [
+        "elf"
+      ]
     },
     {
       "tag": "dwarf",
@@ -29928,7 +30126,11 @@
       "needs": [
         "male"
       ],
-      "zh": "人魚男"
+      "zh": "人魚男",
+      "kin": [
+        "monster boy",
+        "merfolk"
+      ]
     },
     {
       "tag": "wolf boy",
@@ -29952,7 +30154,10 @@
         "male"
       ],
       "kind": "wolf",
-      "zh": "狼男"
+      "zh": "狼男",
+      "kin": [
+        "furry male"
+      ]
     },
     {
       "tag": "cat boy",
@@ -30120,7 +30325,10 @@
         "male"
       ],
       "kind": "tiger",
-      "zh": "虎男"
+      "zh": "虎男",
+      "kin": [
+        "furry male"
+      ]
     },
     {
       "tag": "lion boy",
@@ -30395,7 +30603,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "old"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -31331,7 +31541,11 @@
         "group",
         "2male"
       ],
-      "zh": "反向兩端夾擊"
+      "zh": "反向兩端夾擊",
+      "kin": [
+        "sitting on face",
+        "cunnilingus"
+      ]
     },
     {
       "tag": "bathing",
@@ -31712,7 +31926,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "swim ring"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -32736,7 +32952,10 @@
       "needs": [
         "female"
       ],
-      "zh": "女警"
+      "zh": "女警",
+      "kin": [
+        "police"
+      ]
     },
     {
       "tag": "flight attendant",
@@ -32759,7 +32978,10 @@
       "needs": [
         "female"
       ],
-      "zh": "空服員"
+      "zh": "空服員",
+      "kin": [
+        "travel attendant"
+      ]
     },
     {
       "tag": "idol",
@@ -33267,7 +33489,8 @@
       ],
       "zh": "異物插入",
       "kin": [
-        "sex"
+        "sex",
+        "anal"
       ]
     },
     {
@@ -33784,7 +34007,10 @@
       ],
       "group": "place",
       "sub": "pl_fun",
-      "zh": "遊樂園"
+      "zh": "遊樂園",
+      "kin": [
+        "ferris wheel"
+      ]
     },
     {
       "tag": "ferris wheel",
@@ -33850,7 +34076,10 @@
       ],
       "group": "place",
       "sub": "pl_shop",
-      "zh": "便利商店"
+      "zh": "便利商店",
+      "kin": [
+        "shop"
+      ]
     },
     {
       "tag": "supermarket",
@@ -34502,7 +34731,10 @@
       ],
       "group": "place",
       "sub": "pl_sport",
-      "zh": "綜合球場"
+      "zh": "綜合球場",
+      "kin": [
+        "school gym"
+      ]
     },
     {
       "tag": "bunk bed",
@@ -34682,7 +34914,10 @@
       ],
       "group": "other",
       "sub": "obj_sport",
-      "zh": "網球拍"
+      "zh": "網球拍",
+      "kin": [
+        "racket"
+      ]
     },
     {
       "tag": "baseball bat",
@@ -34742,7 +34977,10 @@
       ],
       "group": "other",
       "sub": "obj_sport",
-      "zh": "羽球拍"
+      "zh": "羽球拍",
+      "kin": [
+        "racket"
+      ]
     },
     {
       "tag": "table tennis paddle",
@@ -34762,7 +35000,10 @@
       ],
       "group": "other",
       "sub": "obj_sport",
-      "zh": "桌球拍"
+      "zh": "桌球拍",
+      "kin": [
+        "paddle"
+      ]
     },
     {
       "tag": "baseball mitt",
@@ -34963,7 +35204,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "手機"
+      "zh": "手機",
+      "kin": [
+        "phone"
+      ]
     },
     {
       "tag": "cigarette",
@@ -35084,7 +35328,10 @@
       ],
       "group": "other",
       "sub": "obj_tech",
-      "zh": "手把"
+      "zh": "手把",
+      "kin": [
+        "controller"
+      ]
     },
     {
       "tag": "gamepad",
@@ -35105,7 +35352,10 @@
       "group": "other",
       "sub": "obj_tech",
       "zh": "手把",
-      "altOf": "game controller"
+      "altOf": "game controller",
+      "kin": [
+        "controller"
+      ]
     },
     {
       "tag": "paintbrush",
@@ -35145,7 +35395,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "煙管"
+      "zh": "煙管",
+      "kin": [
+        "smoking pipe"
+      ]
     },
     {
       "tag": "smoking pipe",
@@ -35206,7 +35459,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "毛筆"
+      "zh": "毛筆",
+      "kin": [
+        "paintbrush"
+      ]
     },
     {
       "tag": "quill",
@@ -35562,7 +35818,11 @@
       ],
       "group": "activity",
       "sub": "act_sport",
-      "zh": "重訓"
+      "zh": "重訓",
+      "kin": [
+        "exercising",
+        "exercise"
+      ]
     },
     {
       "tag": "rape",
@@ -35898,7 +36158,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "bdsm"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -36547,7 +36809,11 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "樂福鞋"
+      "zh": "樂福鞋",
+      "kin": [
+        "shoes",
+        "socks"
+      ]
     },
     {
       "tag": "magical girl",
@@ -36611,7 +36877,10 @@
       ],
       "group": "acc",
       "sub": "acc_carry",
-      "zh": "背包"
+      "zh": "背包",
+      "kin": [
+        "bag"
+      ]
     },
     {
       "tag": "beret",
@@ -36970,7 +37239,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "瑪麗珍鞋"
+      "zh": "瑪麗珍鞋",
+      "kin": [
+        "shoes"
+      ]
     },
     {
       "tag": "knee boots",
@@ -37105,7 +37377,8 @@
       "sub": "hair_shape",
       "zh": "辮子馬尾",
       "kin": [
-        "ponytail"
+        "ponytail",
+        "braid"
       ]
     },
     {
@@ -37192,7 +37465,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "站立劈腿"
+      "zh": "站立劈腿",
+      "kin": [
+        "split"
+      ]
     },
     {
       "tag": "tiptoes",
@@ -37829,7 +38105,10 @@
       ],
       "group": "light",
       "sub": "light",
-      "zh": "檯燈"
+      "zh": "檯燈",
+      "kin": [
+        "lamp"
+      ]
     },
     {
       "tag": "camera",
@@ -39132,7 +39411,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "潛水衣"
+      "zh": "潛水衣",
+      "kin": [
+        "diving suit"
+      ]
     },
     {
       "tag": "jersey",
@@ -39196,7 +39478,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "開襠內褲"
+      "zh": "開襠內褲",
+      "kin": [
+        "crotchless"
+      ]
     },
     {
       "tag": "blindfold",
@@ -39627,7 +39912,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "鏡子自拍"
+      "zh": "鏡子自拍",
+      "kin": [
+        "selfie"
+      ]
     },
     {
       "tag": "lifting own clothes",
@@ -42050,7 +42338,9 @@
       ],
       "mutex": "onepiece",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "reverse outfit"
+      ],
       "layer": "garment",
       "era": [
         "modern"
@@ -43855,7 +44145,10 @@
         "female"
       ],
       "kind": "fox",
-      "zh": "妖狐"
+      "zh": "妖狐",
+      "kin": [
+        "fox girl"
+      ]
     },
     {
       "tag": "mermaid",
@@ -43878,7 +44171,11 @@
       "needs": [
         "female"
       ],
-      "zh": "人魚"
+      "zh": "人魚",
+      "kin": [
+        "merfolk",
+        "monster girl"
+      ]
     },
     {
       "tag": "harpy",
@@ -43903,7 +44200,10 @@
       "needs": [
         "female"
       ],
-      "zh": "鳥身女妖"
+      "zh": "鳥身女妖",
+      "kin": [
+        "monster girl"
+      ]
     },
     {
       "tag": "denim",
@@ -44198,7 +44498,10 @@
       "needs": [
         "female"
       ],
-      "zh": "袴裙"
+      "zh": "袴裙",
+      "kin": [
+        "hakama"
+      ]
     },
     {
       "tag": "leather jacket",
@@ -44535,7 +44838,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "腳底"
+      "zh": "腳底",
+      "kin": [
+        "barefoot"
+      ]
     },
     {
       "tag": "no shoes",
@@ -44836,7 +45142,10 @@
       "needs": [
         "female"
       ],
-      "zh": "細繩丁字褲"
+      "zh": "細繩丁字褲",
+      "kin": [
+        "thong panties"
+      ]
     },
     {
       "tag": "strapless bra",
@@ -44944,7 +45253,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "對話愛心"
+      "zh": "對話愛心",
+      "kin": [
+        "heart"
+      ]
     },
     {
       "tag": "slime (substance)",
@@ -45202,7 +45514,10 @@
       ],
       "group": "style",
       "sub": "style_era",
-      "zh": "1980s 畫風"
+      "zh": "1980s 畫風",
+      "kin": [
+        "retro artstyle"
+      ]
     },
     {
       "tag": "pussy peek",
@@ -45363,7 +45678,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "ovum"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -46000,7 +46317,10 @@
         "group",
         "2male"
       ],
-      "zh": "雙插肛"
+      "zh": "雙插肛",
+      "kin": [
+        "multiple anal"
+      ]
     },
     {
       "tag": "double vaginal",
@@ -47872,7 +48192,10 @@
       "needs": [
         "female"
       ],
-      "zh": "背心裙"
+      "zh": "背心裙",
+      "kin": [
+        "sleeveless dress"
+      ]
     },
     {
       "tag": "halloween costume",
@@ -47915,7 +48238,10 @@
       "needs": [
         "female"
       ],
-      "zh": "比基尼鎧甲"
+      "zh": "比基尼鎧甲",
+      "kin": [
+        "armor"
+      ]
     },
     {
       "tag": "gothic lolita",
@@ -47986,7 +48312,10 @@
       "needs": [
         "female"
       ],
-      "zh": "露背洋裝"
+      "zh": "露背洋裝",
+      "kin": [
+        "backless outfit"
+      ]
     },
     {
       "tag": "swimsuit under clothes",
@@ -48309,7 +48638,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "機甲駕駛服"
+      "zh": "機甲駕駛服",
+      "kin": [
+        "bodysuit"
+      ]
     },
     {
       "tag": "uncensored",
@@ -49569,7 +49901,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "泰迪熊"
+      "zh": "泰迪熊",
+      "kin": [
+        "stuffed animal"
+      ]
     },
     {
       "tag": "selfie stick",
@@ -49674,7 +50009,8 @@
       "sub": "acc_face",
       "zh": "眼鏡推上額頭",
       "kin": [
-        "glasses"
+        "glasses",
+        "sunglasses"
       ]
     },
     {
@@ -49718,7 +50054,10 @@
       "mutexExtra": [
         "ear_audio"
       ],
-      "zh": "耳機"
+      "zh": "耳機",
+      "kin": [
+        "earphones"
+      ]
     },
     {
       "tag": "bandaged arm",
@@ -49931,7 +50270,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "智慧型手機"
+      "zh": "智慧型手機",
+      "kin": [
+        "phone"
+      ]
     },
     {
       "tag": "salute",
@@ -50156,7 +50498,10 @@
       ],
       "group": "tease",
       "sub": "pose_act",
-      "zh": "從腿間穿過"
+      "zh": "從腿間穿過",
+      "kin": [
+        "hand between legs"
+      ]
     },
     {
       "tag": "outstretched hand",
@@ -50731,7 +51076,10 @@
       ],
       "group": "tease",
       "sub": "pose_hand",
-      "zh": "手托臉頰"
+      "zh": "手托臉頰",
+      "kin": [
+        "hand on own face"
+      ]
     },
     {
       "tag": "hand on own chin",
@@ -51267,7 +51615,10 @@
       ],
       "group": "place",
       "sub": "pl_nature",
-      "zh": "花田"
+      "zh": "花田",
+      "kin": [
+        "field"
+      ]
     },
     {
       "tag": "wheat field",
@@ -51575,7 +51926,10 @@
       "group": "place",
       "sub": "pl_history",
       "zh": "大教堂",
-      "outShare": 0.47
+      "outShare": 0.47,
+      "kin": [
+        "church"
+      ]
     },
     {
       "tag": "cave interior",
@@ -52689,7 +53043,10 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "古羅馬服裝"
+      "zh": "古羅馬服裝",
+      "kin": [
+        "greco-roman clothes"
+      ]
     },
     {
       "tag": "mexican clothes",
@@ -52818,7 +53175,11 @@
       ],
       "group": "era",
       "sub": "era_jp",
-      "zh": "足袋"
+      "zh": "足袋",
+      "kin": [
+        "sandals",
+        "toeless footwear"
+      ]
     },
     {
       "tag": "okobo",
@@ -52843,7 +53204,11 @@
       ],
       "zh": "女用木屐",
       "kin": [
-        "geta"
+        "geta",
+        "platform sandals",
+        "platform footwear",
+        "sandals",
+        "toeless footwear"
       ]
     },
     {
@@ -53302,7 +53667,11 @@
       ],
       "group": "place",
       "sub": "pl_nature",
-      "zh": "向日葵田"
+      "zh": "向日葵田",
+      "kin": [
+        "flower field",
+        "field"
+      ]
     },
     {
       "tag": "summer festival",
@@ -53647,7 +54016,10 @@
       ],
       "group": "skin",
       "sub": "skin_tone",
-      "zh": "黑膚"
+      "zh": "黑膚",
+      "kin": [
+        "colored skin"
+      ]
     },
     {
       "tag": "ink wash painting",
@@ -53749,7 +54121,10 @@
       ],
       "group": "tease",
       "sub": "pose_act",
-      "zh": "調整手套"
+      "zh": "調整手套",
+      "kin": [
+        "adjusting clothes"
+      ]
     },
     {
       "tag": "spinning",
@@ -54828,7 +55203,10 @@
       ],
       "group": "place",
       "sub": "pl_landmark",
-      "zh": "行星"
+      "zh": "行星",
+      "kin": [
+        "space"
+      ]
     },
     {
       "tag": "lake",
@@ -54872,7 +55250,10 @@
       ],
       "group": "place",
       "sub": "pl_landmark",
-      "zh": "地球"
+      "zh": "地球",
+      "kin": [
+        "space"
+      ]
     },
     {
       "tag": "lava",
@@ -56200,7 +56581,10 @@
       ],
       "group": "place",
       "sub": "pl_street",
-      "zh": "涼亭"
+      "zh": "涼亭",
+      "kin": [
+        "pavilion"
+      ]
     },
     {
       "tag": "pedestrian bridge",
@@ -56402,7 +56786,10 @@
       ],
       "group": "place",
       "sub": "pl_water",
-      "zh": "河岸"
+      "zh": "河岸",
+      "kin": [
+        "river"
+      ]
     },
     {
       "tag": "wetland",
@@ -56713,7 +57100,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "蒸汽火車"
+      "zh": "蒸汽火車",
+      "kin": [
+        "train"
+      ]
     },
     {
       "tag": "rowboat",
@@ -57078,7 +57468,10 @@
       ],
       "group": "place",
       "sub": "pl_landmark",
-      "zh": "澀谷"
+      "zh": "澀谷",
+      "kin": [
+        "tokyo (city)"
+      ]
     },
     {
       "tag": "kyoto (city)",
@@ -58315,7 +58708,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "手撫對方頰"
+      "zh": "手撫對方頰",
+      "kin": [
+        "hand on another's face"
+      ]
     },
     {
       "tag": "feeding",
@@ -59196,7 +59592,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "胸針"
+      "zh": "胸針",
+      "kin": [
+        "jewelry"
+      ]
     },
     {
       "tag": "anklet",
@@ -59342,7 +59741,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "綁帶靴"
+      "zh": "綁帶靴",
+      "kin": [
+        "cross-laced footwear"
+      ]
     },
     {
       "tag": "suspender skirt",
@@ -60407,7 +60809,10 @@
       ],
       "group": "effect",
       "sub": "fx_glow",
-      "zh": "藍火"
+      "zh": "藍火",
+      "kin": [
+        "fire"
+      ]
     },
     {
       "tag": "glitch",
@@ -60893,7 +61298,10 @@
       "mutexExtra": [
         "pupil_tone"
       ],
-      "zh": "白瞳孔"
+      "zh": "白瞳孔",
+      "kin": [
+        "bright pupils"
+      ]
     },
     {
       "tag": "multicolored eyes",
@@ -62529,7 +62937,10 @@
         "hood_up",
         "hood_on"
       ],
-      "zh": "兜帽放下"
+      "zh": "兜帽放下",
+      "kin": [
+        "hood"
+      ]
     },
     {
       "tag": "single thighhigh",
@@ -63495,7 +63906,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "black headwear"
       ]
     },
     {
@@ -63601,7 +64013,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "white headwear"
       ]
     },
     {
@@ -63707,7 +64120,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "red headwear"
       ]
     },
     {
@@ -63813,7 +64227,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "blue headwear"
       ]
     },
     {
@@ -63919,7 +64334,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "brown headwear"
       ]
     },
     {
@@ -64025,7 +64441,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "green headwear"
       ]
     },
     {
@@ -64493,7 +64910,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "臂環"
+      "zh": "臂環",
+      "kin": [
+        "jewelry"
+      ]
     },
     {
       "tag": "bridal gauntlets",
@@ -64965,7 +65385,10 @@
         "sleeve_len",
         "bare_long"
       ],
-      "zh": "袖過指"
+      "zh": "袖過指",
+      "kin": [
+        "sleeves past wrists"
+      ]
     },
     {
       "tag": "puffy detached sleeves",
@@ -65013,7 +65436,11 @@
       ],
       "group": "bottom",
       "sub": "bot_skirt",
-      "zh": "袴短裙"
+      "zh": "袴短裙",
+      "kin": [
+        "hakama skirt",
+        "hakama"
+      ]
     },
     {
       "tag": "shorts under skirt",
@@ -65040,7 +65467,8 @@
       "sub": "bot_skirt",
       "zh": "裙裡短褲",
       "kin": [
-        "shorts"
+        "shorts",
+        "bike shorts"
       ]
     },
     {
@@ -65173,7 +65601,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "長短襪"
+      "zh": "長短襪",
+      "kin": [
+        "single thighhigh"
+      ]
     },
     {
       "tag": "stirrup legwear",
@@ -65193,7 +65624,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "踩腳襪"
+      "zh": "踩腳襪",
+      "kin": [
+        "toeless legwear"
+      ]
     },
     {
       "tag": "bobby socks",
@@ -65325,7 +65759,11 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "厚底涼鞋"
+      "zh": "厚底涼鞋",
+      "kin": [
+        "platform footwear",
+        "toeless footwear"
+      ]
     },
     {
       "tag": "platform shoes",
@@ -65347,7 +65785,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "厚底鞋"
+      "zh": "厚底鞋",
+      "kin": [
+        "platform footwear"
+      ]
     },
     {
       "tag": "platform boots",
@@ -65369,7 +65810,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "厚底靴"
+      "zh": "厚底靴",
+      "kin": [
+        "platform footwear"
+      ]
     },
     {
       "tag": "rubber boots",
@@ -65668,7 +66112,10 @@
       ],
       "group": "onepiece",
       "sub": "op_dress",
-      "zh": "鎧甲洋裝"
+      "zh": "鎧甲洋裝",
+      "kin": [
+        "armor"
+      ]
     },
     {
       "tag": "track suit",
@@ -65732,7 +66179,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "插栓服"
+      "zh": "插栓服",
+      "kin": [
+        "mecha pilot suit"
+      ]
     },
     {
       "tag": "plugsuit",
@@ -65755,7 +66205,10 @@
       "group": "onepiece",
       "sub": "op_body",
       "zh": "插栓服",
-      "altOf": "plugsuit (evangelion)"
+      "altOf": "plugsuit (evangelion)",
+      "kin": [
+        "mecha pilot suit"
+      ]
     },
     {
       "tag": "dress flower",
@@ -65937,7 +66390,10 @@
       ],
       "group": "top",
       "sub": "top_shirt",
-      "zh": "露肩襯衫"
+      "zh": "露肩襯衫",
+      "kin": [
+        "off shoulder"
+      ]
     },
     {
       "tag": "sleeveless turtleneck",
@@ -66065,7 +66521,10 @@
         "day_night",
         "bg_blur"
       ],
-      "zh": "棕背景"
+      "zh": "棕背景",
+      "kin": [
+        "sepia background"
+      ]
     },
     {
       "tag": "orange background",
@@ -67290,7 +67749,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "半綁編髮"
+      "zh": "半綁編髮",
+      "kin": [
+        "french braid"
+      ]
     },
     {
       "tag": "crown braid",
@@ -67312,7 +67774,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "皇冠辮"
+      "zh": "皇冠辮",
+      "kin": [
+        "french braid"
+      ]
     },
     {
       "tag": "low twin braids",
@@ -67737,7 +68202,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_detail",
-      "zh": "編髮環"
+      "zh": "編髮環",
+      "kin": [
+        "hair rings"
+      ]
     },
     {
       "tag": "asymmetrical bangs",
@@ -68513,7 +68981,10 @@
       ],
       "group": "camera",
       "sub": "cam_frame",
-      "zh": "眼出框"
+      "zh": "眼出框",
+      "kin": [
+        "head out of frame"
+      ]
     },
     {
       "tag": "fake screenshot",
@@ -68553,7 +69024,10 @@
       ],
       "group": "camera",
       "sub": "cam_frame",
-      "zh": "假手機圖"
+      "zh": "假手機圖",
+      "kin": [
+        "fake screenshot"
+      ]
     },
     {
       "tag": "viewfinder",
@@ -68695,7 +69169,10 @@
       ],
       "group": "face",
       "sub": "face_mouth",
-      "zh": "開心張嘴"
+      "zh": "開心張嘴",
+      "kin": [
+        "smile"
+      ]
     },
     {
       "tag": ":o",
@@ -68755,7 +69232,10 @@
       ],
       "group": "face",
       "sub": "face_eyes",
-      "zh": "眨眼笑"
+      "zh": "眨眼笑",
+      "kin": [
+        ":d"
+      ]
     },
     {
       "tag": ":p",
@@ -69839,7 +70319,8 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "chocolate"
+        "chocolate",
+        "heart-shaped food"
       ],
       "layer": "normal",
       "era": [
@@ -70699,7 +71180,8 @@
       "mutex": "effect",
       "bind": [],
       "implies": [
-        "fire"
+        "fire",
+        "breath weapon"
       ],
       "layer": "normal",
       "era": [
@@ -72414,7 +72896,10 @@
       "group": "race",
       "sub": "race_fantasy",
       "kind": "horse",
-      "zh": "半人馬型"
+      "zh": "半人馬型",
+      "kin": [
+        "taur"
+      ]
     },
     {
       "tag": "robot",
@@ -72486,7 +72971,10 @@
         "animal_ear"
       ],
       "kind": "fox",
-      "zh": "九尾狐"
+      "zh": "九尾狐",
+      "kin": [
+        "kitsune"
+      ]
     },
     {
       "tag": "lips",
@@ -72922,7 +73410,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "傳統修女"
+      "zh": "傳統修女",
+      "kin": [
+        "habit"
+      ]
     },
     {
       "tag": "cowboy western",
@@ -74425,7 +74916,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "下框眼鏡"
+      "zh": "下框眼鏡",
+      "kin": [
+        "semi-rimless eyewear"
+      ]
     },
     {
       "tag": "rimless eyewear",
@@ -76166,7 +76660,10 @@
       "mutexExtra": [
         "hand_g"
       ],
-      "zh": "拿著長柄"
+      "zh": "拿著長柄",
+      "kin": [
+        "holding weapon"
+      ]
     },
     {
       "tag": "holding bottle",
@@ -76387,7 +76884,10 @@
       "mutexExtra": [
         "hand_g"
       ],
-      "zh": "拿著水果"
+      "zh": "拿著水果",
+      "kin": [
+        "holding food"
+      ]
     },
     {
       "tag": "holding fork",
@@ -76489,7 +76989,10 @@
       "mutexExtra": [
         "hand_g"
       ],
-      "zh": "拿著糖果"
+      "zh": "拿著糖果",
+      "kin": [
+        "holding food"
+      ]
     },
     {
       "tag": "holding bow (weapon)",
@@ -76514,7 +77017,10 @@
       "mutexExtra": [
         "hand_g"
       ],
-      "zh": "拿著弓"
+      "zh": "拿著弓",
+      "kin": [
+        "holding weapon"
+      ]
     },
     {
       "tag": "holding paper",
@@ -76685,7 +77191,10 @@
       "mutexExtra": [
         "hand_g"
       ],
-      "zh": "拿著冰棒"
+      "zh": "拿著冰棒",
+      "kin": [
+        "holding food"
+      ]
     },
     {
       "tag": "holding controller",
@@ -76858,7 +77367,10 @@
       "mutexExtra": [
         "hand_g"
       ],
-      "zh": "抱著貓"
+      "zh": "抱著貓",
+      "kin": [
+        "holding animal"
+      ]
     },
     {
       "tag": "holding ball",
@@ -77832,7 +78344,11 @@
         "both_arms",
         "hand_g"
       ],
-      "zh": "按胸口"
+      "zh": "按胸口",
+      "kin": [
+        "breast hold",
+        "hands on own breasts"
+      ]
     },
     {
       "tag": "groping motion",
@@ -78949,7 +79465,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "breast poke"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -80690,7 +81208,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "disembodied limb"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -83039,7 +83559,10 @@
       ],
       "group": "style",
       "sub": "style_tech",
-      "zh": "浮世繪"
+      "zh": "浮世繪",
+      "kin": [
+        "nihonga"
+      ]
     },
     {
       "tag": "chibi",
@@ -83284,7 +83807,10 @@
       ],
       "group": "light",
       "sub": "light",
-      "zh": "光束"
+      "zh": "光束",
+      "kin": [
+        "sunlight"
+      ]
     },
     {
       "tag": "sunbeam",
@@ -83304,7 +83830,11 @@
       ],
       "group": "light",
       "sub": "light",
-      "zh": "陽光光柱"
+      "zh": "陽光光柱",
+      "kin": [
+        "light rays",
+        "sunlight"
+      ]
     },
     {
       "tag": "dappled sunlight",
@@ -83324,7 +83854,10 @@
       ],
       "group": "light",
       "sub": "light",
-      "zh": "樹影斑駁"
+      "zh": "樹影斑駁",
+      "kin": [
+        "sunlight"
+      ]
     },
     {
       "tag": "silhouette",
@@ -83566,7 +84099,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "速度線"
+      "zh": "速度線",
+      "kin": [
+        "motion lines"
+      ]
     },
     {
       "tag": "emphasis lines",
@@ -83917,7 +84453,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "德式背摔"
+      "zh": "德式背摔",
+      "kin": [
+        "suplex"
+      ]
     },
     {
       "tag": "submission hold",
@@ -83940,7 +84479,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "關節技"
+      "zh": "關節技",
+      "kin": [
+        "wrestling"
+      ]
     },
     {
       "tag": "armlock",
@@ -84463,7 +85005,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "摔角手"
+      "zh": "摔角手",
+      "kin": [
+        "wrestling outfit"
+      ]
     },
     {
       "tag": "referee",
@@ -85511,7 +86056,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "情書"
+      "zh": "情書",
+      "kin": [
+        "letter"
+      ]
     },
     {
       "tag": "map",
@@ -86373,7 +86921,10 @@
       ],
       "group": "other",
       "sub": "obj_tech",
-      "zh": "遙控器"
+      "zh": "遙控器",
+      "kin": [
+        "controller"
+      ]
     },
     {
       "tag": "tablet pc",
@@ -88083,7 +88634,10 @@
       ],
       "group": "other",
       "sub": "obj_build",
-      "zh": "蜘蛛網"
+      "zh": "蜘蛛網",
+      "kin": [
+        "silk"
+      ]
     },
     {
       "tag": "pavement",
@@ -88557,7 +89111,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "jet"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -89136,7 +89692,10 @@
       ],
       "group": "furniture",
       "sub": "furniture",
-      "zh": "在鞦韆上"
+      "zh": "在鞦韆上",
+      "kin": [
+        "swing"
+      ]
     },
     {
       "tag": "on table",
@@ -89521,7 +90080,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "說話音符"
+      "zh": "說話音符",
+      "kin": [
+        "musical note"
+      ]
     },
     {
       "tag": "squiggle",
@@ -89581,7 +90143,10 @@
       ],
       "group": "background",
       "sub": "background",
-      "zh": "斜條紋背景"
+      "zh": "斜條紋背景",
+      "kin": [
+        "striped background"
+      ]
     },
     {
       "tag": "plaid background",
@@ -89641,7 +90206,10 @@
       ],
       "group": "background",
       "sub": "background",
-      "zh": "直條紋背景"
+      "zh": "直條紋背景",
+      "kin": [
+        "striped background"
+      ]
     },
     {
       "tag": "3d background",
@@ -90657,7 +91225,8 @@
       "sub": "era_jp",
       "zh": "紅袴",
       "kin": [
-        "hakama pants"
+        "hakama pants",
+        "hakama skirt"
       ]
     },
     {
@@ -91021,7 +91590,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "black footwear"
       ]
     },
     {
@@ -91055,7 +91625,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "white footwear"
       ]
     },
     {
@@ -91089,7 +91660,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "brown footwear"
       ]
     },
     {
@@ -91123,7 +91695,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "red footwear"
       ]
     },
     {
@@ -91171,7 +91744,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "black footwear"
       ]
     },
     {
@@ -91219,7 +91793,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "white footwear"
       ]
     },
     {
@@ -91267,7 +91842,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "brown footwear"
       ]
     },
     {
@@ -91299,7 +91875,8 @@
         "high heel sandals",
         "platform sandals",
         "print footwear",
-        "single sandal"
+        "single sandal",
+        "toeless footwear"
       ]
     },
     {
@@ -91322,7 +91899,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "夾腳拖"
+      "zh": "夾腳拖",
+      "kin": [
+        "toeless footwear"
+      ]
     },
     {
       "tag": "pumps",
@@ -92127,7 +92707,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "無肩帶緊身衣"
+      "zh": "無肩帶緊身衣",
+      "kin": [
+        "playboy bunny"
+      ]
     },
     {
       "tag": "white leotard",
@@ -92242,7 +92825,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "高衩連身泳衣"
+      "zh": "高衩連身泳衣",
+      "kin": [
+        "competition swimsuit"
+      ]
     },
     {
       "tag": "naval uniform",
@@ -92262,7 +92848,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "海軍制服"
+      "zh": "海軍制服",
+      "kin": [
+        "military uniform"
+      ]
     },
     {
       "tag": "white jacket",
@@ -93016,7 +93605,10 @@
       ],
       "group": "top",
       "sub": "top_shirt",
-      "zh": "短版襯衫"
+      "zh": "短版襯衫",
+      "kin": [
+        "crop top"
+      ]
     },
     {
       "tag": "polo shirt",
@@ -93438,7 +94030,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "T字內褲"
+      "zh": "T字內褲",
+      "kin": [
+        "thong"
+      ]
     },
     {
       "tag": "bow bra",
@@ -93700,7 +94295,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "迷你王冠"
+      "zh": "迷你王冠",
+      "kin": [
+        "crown"
+      ]
     },
     {
       "tag": "headpiece",
@@ -95777,7 +96375,10 @@
       "needs": [
         "male"
       ],
-      "zh": "男性女僕"
+      "zh": "男性女僕",
+      "kin": [
+        "maid"
+      ]
     },
     {
       "tag": "unconventional maid",
@@ -95903,7 +96504,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "植物娘"
+      "zh": "植物娘",
+      "kin": [
+        "monster girl"
+      ]
     },
     {
       "tag": "fish girl",
@@ -96023,7 +96627,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "人魚族"
+      "zh": "人魚族",
+      "kin": [
+        "monster girl"
+      ]
     },
     {
       "tag": "fins",
@@ -96551,7 +97158,10 @@
       ],
       "group": "camera",
       "sub": "cam_angle",
-      "zh": "女性第一人稱視角"
+      "zh": "女性第一人稱視角",
+      "kin": [
+        "pov"
+      ]
     },
     {
       "tag": "facing to the side",
@@ -96811,7 +97421,10 @@
       ],
       "group": "face",
       "sub": "face_mood",
-      "zh": "邪惡獰笑"
+      "zh": "邪惡獰笑",
+      "kin": [
+        "evil smile"
+      ]
     },
     {
       "tag": "wiping tears",
@@ -97139,7 +97752,10 @@
       ],
       "group": "tease",
       "sub": "pose_situ",
-      "zh": "領帶夾在乳溝"
+      "zh": "領帶夾在乳溝",
+      "kin": [
+        "clothes between breasts"
+      ]
     },
     {
       "tag": "breast curtains",
@@ -97220,7 +97836,10 @@
       ],
       "group": "flash",
       "sub": "flash_lift",
-      "zh": "比基尼上衣鬆開"
+      "zh": "比基尼上衣鬆開",
+      "kin": [
+        "untied bikini"
+      ]
     },
     {
       "tag": "untied bikini bottom",
@@ -97241,7 +97860,10 @@
       ],
       "group": "flash",
       "sub": "flash_lift",
-      "zh": "比基尼下身鬆開"
+      "zh": "比基尼下身鬆開",
+      "kin": [
+        "untied bikini"
+      ]
     },
     {
       "tag": "bikini bottom pull",
@@ -97464,7 +98086,10 @@
         "male",
         "group"
       ],
-      "zh": "合作口交"
+      "zh": "合作口交",
+      "kin": [
+        "licking penis"
+      ]
     },
     {
       "tag": "clitoral stimulation",
@@ -97827,7 +98452,10 @@
       ],
       "group": "race",
       "sub": "race_kemono",
-      "zh": "女獸人"
+      "zh": "女獸人",
+      "kin": [
+        "furry"
+      ]
     },
     {
       "tag": "furry male",
@@ -97847,7 +98475,10 @@
       ],
       "group": "race",
       "sub": "race_kemono",
-      "zh": "男獸人"
+      "zh": "男獸人",
+      "kin": [
+        "furry"
+      ]
     },
     {
       "tag": "long hair between eyes",
@@ -99441,7 +100072,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "奧拉族（FF14）"
+      "zh": "奧拉族（FF14）",
+      "kin": [
+        "dragon girl"
+      ]
     },
     {
       "tag": "mithra (ff11)",
@@ -99481,7 +100115,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "人身獸軀"
+      "zh": "人身獸軀",
+      "kin": [
+        "monster girl"
+      ]
     },
     {
       "tag": "drying",
@@ -99612,7 +100249,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "共吃同一條食物"
+      "zh": "共吃同一條食物",
+      "kin": [
+        "pocky kiss"
+      ]
     },
     {
       "tag": "chewing",
@@ -99918,7 +100558,10 @@
       ],
       "group": "face",
       "sub": "face_mood",
-      "zh": "得意臉（ドヤ顏）"
+      "zh": "得意臉（ドヤ顏）",
+      "kin": [
+        "smug"
+      ]
     },
     {
       "tag": "gloom (expression)",
@@ -99978,7 +100621,10 @@
       ],
       "group": "face",
       "sub": "face_mood",
-      "zh": "完全無言／不為所動"
+      "zh": "完全無言／不為所動",
+      "kin": [
+        "unamused"
+      ]
     },
     {
       "tag": "screaming",
@@ -100395,7 +101041,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "hands in hair"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -100611,7 +101259,10 @@
         "pair",
         "male"
       ],
-      "zh": "男性被插入"
+      "zh": "男性被插入",
+      "kin": [
+        "anal"
+      ]
     },
     {
       "tag": "vibrator under panties",
@@ -100673,7 +101324,11 @@
       ],
       "group": "sex",
       "sub": "sex_pos",
-      "zh": "肛門異物插入"
+      "zh": "肛門異物插入",
+      "kin": [
+        "object insertion",
+        "anal"
+      ]
     },
     {
       "tag": "cum on self",
@@ -101760,7 +102415,8 @@
         "white footwear",
         "wrestling boots",
         "yellow boots",
-        "yellow footwear"
+        "yellow footwear",
+        "fur-trimmed footwear"
       ]
     },
     {
@@ -101874,7 +102530,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "blue footwear"
       ]
     },
     {
@@ -101908,7 +102565,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "pink footwear"
       ]
     },
     {
@@ -101942,7 +102600,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "yellow footwear"
       ]
     },
     {
@@ -101976,7 +102635,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "green footwear"
       ]
     },
     {
@@ -102010,7 +102670,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "orange footwear"
       ]
     },
     {
@@ -102044,7 +102705,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "purple footwear"
       ]
     },
     {
@@ -102078,7 +102740,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "grey footwear"
       ]
     },
     {
@@ -102125,7 +102788,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "red footwear"
       ]
     },
     {
@@ -102172,7 +102836,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "blue footwear"
       ]
     },
     {
@@ -102219,7 +102884,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "pink footwear"
       ]
     },
     {
@@ -106634,7 +107300,8 @@
       "sub": "era_jp",
       "zh": "藍袴",
       "kin": [
-        "hakama pants"
+        "hakama pants",
+        "hakama skirt"
       ]
     },
     {
@@ -107023,7 +107690,9 @@
         "high heel sandals",
         "platform sandals",
         "print footwear",
-        "single sandal"
+        "single sandal",
+        "toeless footwear",
+        "brown footwear"
       ]
     },
     {
@@ -107055,7 +107724,8 @@
         "high heel sandals",
         "platform sandals",
         "print footwear",
-        "single sandal"
+        "single sandal",
+        "toeless footwear"
       ]
     },
     {
@@ -107080,7 +107750,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "高跟涼鞋"
+      "zh": "高跟涼鞋",
+      "kin": [
+        "toeless footwear"
+      ]
     },
     {
       "tag": "strappy heels",
@@ -107126,7 +107799,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "厚底高跟鞋"
+      "zh": "厚底高跟鞋",
+      "kin": [
+        "platform footwear"
+      ]
     },
     {
       "tag": "flats",
@@ -107189,7 +107865,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "四輪溜冰鞋"
+      "zh": "四輪溜冰鞋",
+      "kin": [
+        "skates"
+      ]
     },
     {
       "tag": "inline skates",
@@ -107209,7 +107888,11 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "直排輪鞋"
+      "zh": "直排輪鞋",
+      "kin": [
+        "roller skates",
+        "skates"
+      ]
     },
     {
       "tag": "skates",
@@ -107532,7 +108215,8 @@
         "two-tone thighhighs",
         "white garter belt",
         "white garter straps",
-        "zettai ryouiki"
+        "zettai ryouiki",
+        "lace-trimmed legwear"
       ]
     },
     {
@@ -107711,7 +108395,8 @@
         "thighband pantyhose",
         "thighhighs over pantyhose",
         "two-tone legwear",
-        "yellow pantyhose"
+        "yellow pantyhose",
+        "argyle legwear"
       ]
     },
     {
@@ -107849,7 +108534,10 @@
       ],
       "group": "onepiece",
       "sub": "op_dress",
-      "zh": "聖誕洋裝"
+      "zh": "聖誕洋裝",
+      "kin": [
+        "santa costume"
+      ]
     },
     {
       "tag": "black bikini",
@@ -108345,7 +109033,10 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "短版連身褲"
+      "zh": "短版連身褲",
+      "kin": [
+        "jumpsuit"
+      ]
     },
     {
       "tag": "unitard",
@@ -108746,7 +109437,8 @@
         "undershirt",
         "untucked shirt",
         "wet shirt",
-        "white undershirt"
+        "white undershirt",
+        "striped shirt"
       ]
     },
     {
@@ -108981,7 +109673,10 @@
       ],
       "group": "top",
       "sub": "top_shirt",
-      "zh": "高領襯衫"
+      "zh": "高領襯衫",
+      "kin": [
+        "turtleneck"
+      ]
     },
     {
       "tag": "untucked shirt",
@@ -109507,7 +110202,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "貓耳內褲"
+      "zh": "貓耳內褲",
+      "kin": [
+        "side-tie panties"
+      ]
     },
     {
       "tag": "panty straps",
@@ -109935,7 +110633,10 @@
       ],
       "group": "body_m",
       "sub": "bm_hair",
-      "zh": "假鬍子"
+      "zh": "假鬍子",
+      "kin": [
+        "fake facial hair"
+      ]
     },
     {
       "tag": "pectoral cleavage",
@@ -111335,7 +112036,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "騎乘寶可夢"
+      "zh": "騎乘寶可夢",
+      "kin": [
+        "riding"
+      ]
     },
     {
       "tag": "imminent kiss",
@@ -117960,7 +118664,10 @@
       "needs": [
         "female"
       ],
-      "zh": "靈異迷寶"
+      "zh": "靈異迷寶",
+      "kin": [
+        "hex maniac (pokemon)"
+      ]
     },
     {
       "tag": "sonia (pokemon)",
@@ -118135,7 +118842,10 @@
       "needs": [
         "male"
       ],
-      "zh": "年輕喬"
+      "zh": "年輕喬",
+      "kin": [
+        "joseph joestar"
+      ]
     },
     {
       "tag": "caesar anthonio zeppeli",
@@ -123915,7 +124625,10 @@
       "needs": [
         "male"
       ],
-      "zh": "槍迪爾"
+      "zh": "槍迪爾",
+      "kin": [
+        "diarmuid ua duibhne (fate)"
+      ]
     },
     {
       "tag": "enkidu (fate)",
@@ -138745,7 +139458,10 @@
       "needs": [
         "female"
       ],
-      "zh": "泳獅一"
+      "zh": "泳獅一",
+      "kin": [
+        "artoria pendragon (swimsuit ruler) (fate)"
+      ]
     },
     {
       "tag": "miyamoto musashi (swimsuit berserker) (second ascension) (fate)",
@@ -144485,7 +145201,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "pink headwear"
       ]
     },
     {
@@ -144779,7 +145496,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "purple headwear"
       ]
     },
     {
@@ -146100,7 +146818,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "迷你禮帽"
+      "zh": "迷你禮帽",
+      "kin": [
+        "mini hat"
+      ]
     },
     {
       "tag": "arm ribbon",
@@ -146295,7 +147016,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "grey headwear"
       ]
     },
     {
@@ -146497,7 +147219,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "多枚戒指"
+      "zh": "多枚戒指",
+      "kin": [
+        "ring"
+      ]
     },
     {
       "tag": "chest harness",
@@ -147267,7 +147992,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "左右不一致的手套"
+      "zh": "左右不一致的手套",
+      "kin": [
+        "asymmetrical gloves"
+      ]
     },
     {
       "tag": "frilled hair tubes",
@@ -147881,7 +148609,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "yellow headwear"
       ]
     },
     {
@@ -148621,7 +149350,8 @@
         "striped gloves",
         "studded gloves",
         "torn gloves",
-        "uneven gloves"
+        "uneven gloves",
+        "multicolored gloves"
       ]
     },
     {
@@ -148761,7 +149491,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "醫用口罩"
+      "zh": "醫用口罩",
+      "kin": [
+        "mouth mask"
+      ]
     },
     {
       "tag": "musical note hair ornament",
@@ -148983,7 +149716,10 @@
       "mutexExtra": [
         "ear_audio"
       ],
-      "zh": "貓耳耳機"
+      "zh": "貓耳耳機",
+      "kin": [
+        "animal ear headphones"
+      ]
     },
     {
       "tag": "green halo",
@@ -149098,7 +149834,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "反戴帽子"
+      "zh": "反戴帽子",
+      "kin": [
+        "baseball cap"
+      ]
     },
     {
       "tag": "black mask",
@@ -149209,7 +149948,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "愛心形眼鏡類"
+      "zh": "愛心形眼鏡類",
+      "kin": [
+        "eyewear on head"
+      ]
     },
     {
       "tag": "tassel hair ornament",
@@ -149613,7 +150355,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "orange headwear"
       ]
     },
     {
@@ -149701,7 +150444,10 @@
       "mutexExtra": [
         "hood_on"
       ],
-      "zh": "貓耳兜帽"
+      "zh": "貓耳兜帽",
+      "kin": [
+        "animal hood"
+      ]
     },
     {
       "tag": "multiple earrings",
@@ -150603,7 +151349,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "多米諾面具"
+      "zh": "多米諾面具",
+      "kin": [
+        "eye mask"
+      ]
     },
     {
       "tag": "pom pom hair ornament",
@@ -150808,7 +151557,10 @@
       "mutexExtra": [
         "hood_on"
       ],
-      "zh": "兔耳兜帽"
+      "zh": "兔耳兜帽",
+      "kin": [
+        "animal hood"
+      ]
     },
     {
       "tag": "crescent earrings",
@@ -151253,7 +152005,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "上框眼鏡"
+      "zh": "上框眼鏡",
+      "kin": [
+        "semi-rimless eyewear"
+      ]
     },
     {
       "tag": "brown ribbon",
@@ -151918,7 +152673,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "長短不一的手套"
+      "zh": "長短不一的手套",
+      "kin": [
+        "asymmetrical gloves"
+      ]
     },
     {
       "tag": "safety pin",
@@ -152474,7 +153232,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "貓耳帽"
+      "zh": "貓耳帽",
+      "kin": [
+        "animal hat"
+      ]
     },
     {
       "tag": "gold necklace",
@@ -152839,7 +153600,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "勾玉項鍊"
+      "zh": "勾玉項鍊",
+      "kin": [
+        "magatama"
+      ]
     },
     {
       "tag": "blue bag",
@@ -153104,7 +153868,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "十字鍵髮飾"
+      "zh": "十字鍵髮飾",
+      "kin": [
+        "d-pad"
+      ]
     },
     {
       "tag": "oni mask",
@@ -153349,7 +154116,8 @@
         "winged hat",
         "witch hat",
         "wizard hat",
-        "yellow headwear"
+        "yellow headwear",
+        "plaid headwear"
       ]
     },
     {
@@ -153596,7 +154364,10 @@
       "mutexExtra": [
         "hood_on"
       ],
-      "zh": "鯊魚兜帽"
+      "zh": "鯊魚兜帽",
+      "kin": [
+        "animal hood"
+      ]
     },
     {
       "tag": "yellow choker",
@@ -154216,7 +154987,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "尖刺臂環"
+      "zh": "尖刺臂環",
+      "kin": [
+        "spiked bracelet"
+      ]
     },
     {
       "tag": "space helmet",
@@ -154499,7 +155273,9 @@
         "diagonal-striped bowtie",
         "loose bowtie",
         "polka dot bowtie",
-        "traditional bowtie"
+        "traditional bowtie",
+        "orange bowtie",
+        "white bowtie"
       ]
     },
     {
@@ -154520,7 +155296,10 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "單邊護手甲"
+      "zh": "單邊護手甲",
+      "kin": [
+        "gauntlets"
+      ]
     },
     {
       "tag": "flower ornament",
@@ -155136,7 +155915,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "海軍水兵帽"
+      "zh": "海軍水兵帽",
+      "kin": [
+        "military hat"
+      ]
     },
     {
       "tag": "triangle earrings",
@@ -156353,7 +157135,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "勾玉耳環"
+      "zh": "勾玉耳環",
+      "kin": [
+        "magatama"
+      ]
     },
     {
       "tag": "white headdress",
@@ -157249,7 +158034,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "aqua headwear"
       ]
     },
     {
@@ -157550,7 +158336,8 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "piercing"
+        "piercing",
+        "pussy piercing"
       ],
       "layer": "accessory",
       "era": [
@@ -157570,7 +158357,8 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "piercing"
+        "piercing",
+        "pussy piercing"
       ],
       "layer": "accessory",
       "era": [
@@ -157641,7 +158429,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "忍者面罩"
+      "zh": "忍者面罩",
+      "kin": [
+        "mouth mask"
+      ]
     },
     {
       "tag": "orange ascot",
@@ -158262,7 +159053,10 @@
       ],
       "group": "acc",
       "sub": "acc_face",
-      "zh": "潛水鏡推到頭上"
+      "zh": "潛水鏡推到頭上",
+      "kin": [
+        "diving mask"
+      ]
     },
     {
       "tag": "papakha",
@@ -159180,7 +159974,8 @@
         "wide brim",
         "winged hat",
         "witch hat",
-        "wizard hat"
+        "wizard hat",
+        "multicolored headwear"
       ]
     },
     {
@@ -159509,7 +160304,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "中式髮簪"
+      "zh": "中式髮簪",
+      "kin": [
+        "hair stick"
+      ]
     },
     {
       "tag": "single wrist cuff",
@@ -159827,7 +160625,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "水滴耳環"
+      "zh": "水滴耳環",
+      "kin": [
+        "drop earrings"
+      ]
     },
     {
       "tag": "flower brooch",
@@ -160084,7 +160885,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "華麗戒指"
+      "zh": "華麗戒指",
+      "kin": [
+        "wedding ring"
+      ]
     },
     {
       "tag": "brown collar",
@@ -161702,7 +162506,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "兔子帽"
+      "zh": "兔子帽",
+      "kin": [
+        "animal hat"
+      ]
     },
     {
       "tag": "pink sash",
@@ -161955,7 +162762,10 @@
       "mutexExtra": [
         "hood_on"
       ],
-      "zh": "企鵝連帽"
+      "zh": "企鵝連帽",
+      "kin": [
+        "animal hood"
+      ]
     },
     {
       "tag": "sam browne belt",
@@ -162767,7 +163577,8 @@
       "sub": "bot_skirt",
       "zh": "裙下穿單車短褲",
       "kin": [
-        "shorts under skirt"
+        "shorts under skirt",
+        "bike shorts"
       ]
     },
     {
@@ -163214,7 +164025,8 @@
         "swimsuit skirt",
         "two-sided skirt",
         "wet skirt",
-        "zipper skirt"
+        "zipper skirt",
+        "striped skirt"
       ]
     },
     {
@@ -163703,7 +164515,8 @@
       "kin": [
         "aqua pants",
         "multicolored pants",
-        "two-tone pants"
+        "two-tone pants",
+        "torn pants"
       ]
     },
     {
@@ -163945,7 +164758,8 @@
         "tight pants",
         "track pants",
         "two-tone pants",
-        "yoga pants"
+        "yoga pants",
+        "striped pants"
       ]
     },
     {
@@ -165120,7 +165934,8 @@
         "short yukata",
         "sideless kimono",
         "sleeveless kimono",
-        "two-tone kimono"
+        "two-tone kimono",
+        "striped kimono"
       ]
     },
     {
@@ -165764,7 +166579,10 @@
       "mutexExtra": [
         "print_style"
       ],
-      "zh": "美國國旗圖樣"
+      "zh": "美國國旗圖樣",
+      "kin": [
+        "flag print"
+      ]
     },
     {
       "tag": "sideless outfit",
@@ -165827,7 +166645,10 @@
       "mutexExtra": [
         "print_style"
       ],
-      "zh": "水果圖樣"
+      "zh": "水果圖樣",
+      "kin": [
+        "food print"
+      ]
     },
     {
       "tag": "unworn shirt",
@@ -166458,7 +167279,11 @@
       "mutexExtra": [
         "print_style"
       ],
-      "zh": "草莓圖樣"
+      "zh": "草莓圖樣",
+      "kin": [
+        "fruit print",
+        "food print"
+      ]
     },
     {
       "tag": "thigh cutout",
@@ -167855,7 +168680,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "天狗木屐"
+      "zh": "天狗木屐",
+      "kin": [
+        "geta"
+      ]
     },
     {
       "tag": "grey boots",
@@ -167901,7 +168729,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "grey footwear"
       ]
     },
     {
@@ -167948,7 +168777,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "purple footwear"
       ]
     },
     {
@@ -168015,7 +168845,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "green footwear"
       ]
     },
     {
@@ -168062,7 +168893,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "yellow footwear"
       ]
     },
     {
@@ -168096,7 +168928,9 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "multicolored footwear",
+        "two-tone footwear"
       ]
     },
     {
@@ -168207,7 +169041,8 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "orange footwear"
       ]
     },
     {
@@ -168313,7 +169148,9 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "multicolored footwear",
+        "two-tone footwear"
       ]
     },
     {
@@ -168394,7 +169231,10 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "multicolored shoes",
+        "two-tone footwear",
+        "multicolored footwear"
       ]
     },
     {
@@ -168713,7 +169553,10 @@
         "single boot",
         "single knee boot",
         "thigh boots",
-        "wrestling boots"
+        "wrestling boots",
+        "multicolored boots",
+        "two-tone footwear",
+        "multicolored footwear"
       ]
     },
     {
@@ -168788,7 +169631,8 @@
         "animal slippers",
         "ballet slippers",
         "fur-trimmed footwear",
-        "print footwear"
+        "print footwear",
+        "pink footwear"
       ]
     },
     {
@@ -168812,7 +169656,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "帶翅膀的鞋"
+      "zh": "帶翅膀的鞋",
+      "kin": [
+        "winged footwear"
+      ]
     },
     {
       "tag": "aqua shoes",
@@ -168845,7 +169692,8 @@
         "paw shoes",
         "platform shoes",
         "print footwear",
-        "winged shoes"
+        "winged shoes",
+        "aqua footwear"
       ]
     },
     {
@@ -169000,7 +169848,8 @@
         "thighhighs over pantyhose",
         "two-tone legwear",
         "two-tone thighhighs",
-        "zettai ryouiki"
+        "zettai ryouiki",
+        "striped thighhighs"
       ]
     },
     {
@@ -169389,7 +170238,8 @@
         "thighhighs over pantyhose",
         "two-tone legwear",
         "two-tone thighhighs",
-        "zettai ryouiki"
+        "zettai ryouiki",
+        "ribbon-trimmed legwear"
       ]
     },
     {
@@ -169442,7 +170292,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "單邊及膝襪"
+      "zh": "單邊及膝襪",
+      "kin": [
+        "single sock"
+      ]
     },
     {
       "tag": "american flag legwear",
@@ -169851,7 +170704,8 @@
         "ribbon-trimmed legwear",
         "single thighhigh",
         "thighhighs over pantyhose",
-        "zettai ryouiki"
+        "zettai ryouiki",
+        "multicolored legwear"
       ]
     },
     {
@@ -169891,7 +170745,8 @@
         "thighband pantyhose",
         "thighhighs over pantyhose",
         "two-tone legwear",
-        "yellow pantyhose"
+        "yellow pantyhose",
+        "striped pantyhose"
       ]
     },
     {
@@ -169933,7 +170788,8 @@
         "thighhighs over pantyhose",
         "two-tone legwear",
         "two-tone thighhighs",
-        "zettai ryouiki"
+        "zettai ryouiki",
+        "argyle legwear"
       ]
     },
     {
@@ -170485,7 +171341,8 @@
       "sub": "legs",
       "zh": "貓耳襪",
       "kin": [
-        "thighhighs"
+        "thighhighs",
+        "animal ear legwear"
       ]
     },
     {
@@ -170575,7 +171432,10 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "新娘襪"
+      "zh": "新娘襪",
+      "kin": [
+        "toeless legwear"
+      ]
     },
     {
       "tag": "fur-trimmed thighhighs",
@@ -170666,7 +171526,8 @@
         "fishnet socks",
         "multicolored legwear",
         "ribbed socks",
-        "socks over pantyhose"
+        "socks over pantyhose",
+        "striped socks"
       ]
     },
     {
@@ -170738,7 +171599,8 @@
         "naked apron",
         "nearly naked apron",
         "plaid apron",
-        "print apron"
+        "print apron",
+        "maid"
       ]
     },
     {
@@ -171102,7 +171964,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "北高制服"
+      "zh": "北高制服",
+      "kin": [
+        "winter uniform"
+      ]
     },
     {
       "tag": "mitakihara school uniform",
@@ -171177,7 +172042,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "櫻丘高中制服"
+      "zh": "櫻丘高中制服",
+      "kin": [
+        "winter uniform"
+      ]
     },
     {
       "tag": "ooarai school uniform",
@@ -171402,7 +172270,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "水手戰士制服"
+      "zh": "水手戰士制服",
+      "kin": [
+        "magical girl"
+      ]
     },
     {
       "tag": "competition school swimsuit",
@@ -171663,7 +172534,8 @@
         "vietnamese dress",
         "wedding dress",
         "wet dress",
-        "zipper dress"
+        "zipper dress",
+        "striped dress"
       ]
     },
     {
@@ -172281,7 +173153,8 @@
       "sub": "op_swim",
       "zh": "女僕比基尼",
       "kin": [
-        "swimsuit"
+        "swimsuit",
+        "unconventional maid"
       ]
     },
     {
@@ -172970,7 +173843,8 @@
         "thong bikini",
         "torn bikini",
         "torn swimsuit",
-        "vertical-striped bikini"
+        "vertical-striped bikini",
+        "multicolored bikini"
       ]
     },
     {
@@ -173548,7 +174422,9 @@
       "sub": "op_uniform",
       "zh": "蓮之空女學院制服",
       "kin": [
-        "dress"
+        "dress",
+        "sailor dress",
+        "winter uniform"
       ]
     },
     {
@@ -173743,7 +174619,8 @@
       "sub": "op_swim",
       "zh": "聖誕老人比基尼",
       "kin": [
-        "swimsuit"
+        "swimsuit",
+        "santa costume"
       ]
     },
     {
@@ -173843,7 +174720,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "紫色水手服"
+      "zh": "紫色水手服",
+      "kin": [
+        "tracen school uniform"
+      ]
     },
     {
       "tag": "see-through leotard",
@@ -173932,7 +174812,10 @@
       ],
       "group": "onepiece",
       "sub": "op_dress",
-      "zh": "千年啦啦隊服（蔚藍檔案）"
+      "zh": "千年啦啦隊服（蔚藍檔案）",
+      "kin": [
+        "cheerleader"
+      ]
     },
     {
       "tag": "little busters! school uniform",
@@ -174021,7 +174904,10 @@
       "group": "onepiece",
       "sub": "op_body",
       "zh": "高領緊身衣(leotard)",
-      "altOf": "turtleneck leotard"
+      "altOf": "turtleneck leotard",
+      "kin": [
+        "ribbed leotard"
+      ]
     },
     {
       "tag": "lycoris uniform",
@@ -174528,7 +175414,8 @@
         "plugsuit (evangelion)",
         "ribbed bodysuit",
         "sleeveless bodysuit",
-        "turtleneck bodysuit"
+        "turtleneck bodysuit",
+        "multicolored bodysuit"
       ]
     },
     {
@@ -175418,7 +176305,8 @@
         "thong leotard",
         "torn leotard",
         "translucent bunnysuit",
-        "turtleneck leotard"
+        "turtleneck leotard",
+        "multicolored leotard"
       ]
     },
     {
@@ -175767,7 +176655,10 @@
       ],
       "group": "onepiece",
       "sub": "op_dress",
-      "zh": "動力服（銀河戰士）"
+      "zh": "動力服（銀河戰士）",
+      "kin": [
+        "power armor"
+      ]
     },
     {
       "tag": "eden academy school uniform",
@@ -175991,7 +176882,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "第四東高中制服"
+      "zh": "第四東高中制服",
+      "kin": [
+        "pinafore dress"
+      ]
     },
     {
       "tag": "shinda sekai sensen uniform",
@@ -176675,7 +177569,8 @@
         "strapless bikini",
         "string bikini",
         "tankini",
-        "thong bikini"
+        "thong bikini",
+        "striped bikini"
       ]
     },
     {
@@ -177484,7 +178379,10 @@
       ],
       "group": "onepiece",
       "sub": "op_swim",
-      "zh": "露肩連身泳衣"
+      "zh": "露肩連身泳衣",
+      "kin": [
+        "casual one-piece swimsuit"
+      ]
     },
     {
       "tag": "hogwarts school uniform",
@@ -177792,7 +178690,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "變異服（銀河戰士）"
+      "zh": "變異服（銀河戰士）",
+      "kin": [
+        "power suit (metroid)"
+      ]
     },
     {
       "tag": "orange leotard",
@@ -178290,7 +179191,8 @@
         "track jacket",
         "turtleneck jacket",
         "two-sided jacket",
-        "vertical-striped jacket"
+        "vertical-striped jacket",
+        "multicolored jacket"
       ]
     },
     {
@@ -179809,7 +180711,8 @@
         "tied jacket",
         "track jacket",
         "turtleneck jacket",
-        "two-sided jacket"
+        "two-sided jacket",
+        "striped jacket"
       ]
     },
     {
@@ -180206,7 +181109,8 @@
         "trench coat",
         "two-sided coat",
         "vertical-striped coat",
-        "winter coat"
+        "winter coat",
+        "multicolored coat"
       ]
     },
     {
@@ -180443,7 +181347,10 @@
       ],
       "group": "top",
       "sub": "top_shirt",
-      "zh": "前綁比基尼上衣"
+      "zh": "前綁比基尼上衣",
+      "kin": [
+        "front-tie top"
+      ]
     },
     {
       "tag": "criss-cross halter",
@@ -182171,7 +183078,8 @@
       "sub": "op_night",
       "zh": "貓咪內衣",
       "kin": [
-        "lingerie"
+        "lingerie",
+        "cat cutout"
       ]
     },
     {
@@ -182259,7 +183167,10 @@
       ],
       "group": "underwear",
       "sub": "uw_bottom",
-      "zh": "鬆開的內褲"
+      "zh": "鬆開的內褲",
+      "kin": [
+        "side-tie panties"
+      ]
     },
     {
       "tag": "open bra",
@@ -183033,7 +183944,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "動物玩偶"
+      "zh": "動物玩偶",
+      "kin": [
+        "stuffed toy"
+      ]
     },
     {
       "tag": "bug",
@@ -183113,7 +184027,11 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "兔子玩偶"
+      "zh": "兔子玩偶",
+      "kin": [
+        "stuffed animal",
+        "stuffed toy"
+      ]
     },
     {
       "tag": "frog",
@@ -183681,7 +184599,11 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "貓玩偶"
+      "zh": "貓玩偶",
+      "kin": [
+        "stuffed animal",
+        "stuffed toy"
+      ]
     },
     {
       "tag": "goldfish",
@@ -185177,7 +186099,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "對話框刪節號"
+      "zh": "對話框刪節號",
+      "kin": [
+        "..."
+      ]
     },
     {
       "tag": "!?",
@@ -185237,7 +186162,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "對話框問號"
+      "zh": "對話框問號",
+      "kin": [
+        "?"
+      ]
     },
     {
       "tag": "+++",
@@ -185319,7 +186247,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "對話框驚嘆號"
+      "zh": "對話框驚嘆號",
+      "kin": [
+        "!"
+      ]
     },
     {
       "tag": "transparent",
@@ -185359,7 +186290,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "雙驚嘆號"
+      "zh": "雙驚嘆號",
+      "kin": [
+        "!"
+      ]
     },
     {
       "tag": "gap (touhou)",
@@ -185418,7 +186352,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "手上的血"
+      "zh": "手上的血",
+      "kin": [
+        "blood"
+      ]
     },
     {
       "tag": "blood on hands",
@@ -185438,7 +186375,10 @@
       "group": "effect",
       "sub": "fx_fall",
       "zh": "手上的血",
-      "altOf": "blood on hand"
+      "altOf": "blood on hand",
+      "kin": [
+        "blood"
+      ]
     },
     {
       "tag": "infection monitor (arknights)",
@@ -185517,7 +186457,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "血液飛濺"
+      "zh": "血液飛濺",
+      "kin": [
+        "blood"
+      ]
     },
     {
       "tag": "oripathy lesion (arknights)",
@@ -185530,7 +186473,9 @@
       ],
       "mutex": "effect",
       "bind": [],
-      "implies": [],
+      "implies": [
+        "material growth"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -185596,7 +186541,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "武器上的血"
+      "zh": "武器上的血",
+      "kin": [
+        "blood"
+      ]
     },
     {
       "tag": "spoken blush",
@@ -185696,7 +186644,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "對話框波浪線"
+      "zh": "對話框波浪線",
+      "kin": [
+        "squiggle"
+      ]
     },
     {
       "tag": "spoken interrobang",
@@ -185716,7 +186667,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "對話框驚疑號"
+      "zh": "對話框驚疑號",
+      "kin": [
+        "!?"
+      ]
     },
     {
       "tag": "??",
@@ -185736,7 +186690,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "雙問號"
+      "zh": "雙問號",
+      "kin": [
+        "?"
+      ]
     },
     {
       "tag": "super saiyan",
@@ -185776,7 +186733,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "對話框青筋"
+      "zh": "對話框青筋",
+      "kin": [
+        "anger vein"
+      ]
     },
     {
       "tag": "colored blood",
@@ -185795,7 +186755,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "有色血液"
+      "zh": "有色血液",
+      "kin": [
+        "blood"
+      ]
     },
     {
       "tag": "paint",
@@ -186014,7 +186977,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "粉紅色血液"
+      "zh": "粉紅色血液",
+      "kin": [
+        "colored blood"
+      ]
     },
     {
       "tag": "ink",
@@ -186253,7 +187219,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "粉紅色花瓣"
+      "zh": "粉紅色花瓣",
+      "kin": [
+        "falling petals"
+      ]
     },
     {
       "tag": "snowball",
@@ -186450,7 +187419,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "超級賽亞人1"
+      "zh": "超級賽亞人1",
+      "kin": [
+        "super saiyan"
+      ]
     },
     {
       "tag": "paint splatter on face",
@@ -189984,7 +190956,10 @@
       ],
       "group": "furniture",
       "sub": "furniture",
-      "zh": "坐在王座上"
+      "zh": "坐在王座上",
+      "kin": [
+        "throne"
+      ]
     },
     {
       "tag": "frilled pillow",
@@ -190173,7 +191148,10 @@
       ],
       "group": "furniture",
       "sub": "furniture",
-      "zh": "暖桌下"
+      "zh": "暖桌下",
+      "kin": [
+        "under table"
+      ]
     },
     {
       "tag": "zabuton",
@@ -190478,7 +191456,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "撲克牌A"
+      "zh": "撲克牌A",
+      "kin": [
+        "card"
+      ]
     },
     {
       "tag": "tarot",
@@ -190643,7 +191624,11 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "紅心A"
+      "zh": "紅心A",
+      "kin": [
+        "ace (playing card)",
+        "card"
+      ]
     },
     {
       "tag": "rook (chess)",
@@ -190686,7 +191671,10 @@
       ],
       "group": "other",
       "sub": "obj_sport",
-      "zh": "打羽子板"
+      "zh": "打羽子板",
+      "kin": [
+        "paddle"
+      ]
     },
     {
       "tag": "bishop (chess)",
@@ -190774,7 +191762,11 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "黑桃A"
+      "zh": "黑桃A",
+      "kin": [
+        "ace (playing card)",
+        "card"
+      ]
     },
     {
       "tag": "instrument",
@@ -190814,7 +191806,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "八分音符"
+      "zh": "八分音符",
+      "kin": [
+        "musical note"
+      ]
     },
     {
       "tag": "cowbell",
@@ -190876,7 +191871,11 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "連結八分音符"
+      "zh": "連結八分音符",
+      "kin": [
+        "eighth note",
+        "musical note"
+      ]
     },
     {
       "tag": "plectrum",
@@ -190896,7 +191895,11 @@
       ],
       "group": "other",
       "sub": "obj_music",
-      "zh": "吉他撥片"
+      "zh": "吉他撥片",
+      "kin": [
+        "guitar",
+        "electric guitar"
+      ]
     },
     {
       "tag": "treble clef",
@@ -190929,7 +191932,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "digital media player"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -191044,7 +192049,12 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "四分音符"
+      "zh": "四分音符",
+      "kin": [
+        "beamed eighth notes",
+        "eighth note",
+        "musical note"
+      ]
     },
     {
       "tag": "drumsticks",
@@ -191104,7 +192114,11 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "連結十六分音符"
+      "zh": "連結十六分音符",
+      "kin": [
+        "eighth note",
+        "musical note"
+      ]
     },
     {
       "tag": "keyboard (instrument)",
@@ -191371,7 +192385,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "低音譜號"
+      "zh": "低音譜號",
+      "kin": [
+        "treble clef"
+      ]
     },
     {
       "tag": "recorder",
@@ -191574,7 +192591,10 @@
       ],
       "group": "effect",
       "sub": "fx_comic",
-      "zh": "思考泡泡"
+      "zh": "思考泡泡",
+      "kin": [
+        "speech bubble"
+      ]
     },
     {
       "tag": "paper",
@@ -191820,7 +192840,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "手持精靈球"
+      "zh": "手持精靈球",
+      "kin": [
+        "poke ball (basic)"
+      ]
     },
     {
       "tag": "flag",
@@ -192978,7 +194001,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "tomoe (symbol)"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -193893,7 +194918,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "紙鈔"
+      "zh": "紙鈔",
+      "kin": [
+        "money"
+      ]
     },
     {
       "tag": "super robot",
@@ -194335,7 +195363,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "調色盤"
+      "zh": "調色盤",
+      "kin": [
+        "paintbrush"
+      ]
     },
     {
       "tag": "palette (object)",
@@ -194356,7 +195387,10 @@
       "group": "other",
       "sub": "obj_hand",
       "zh": "調色盤",
-      "altOf": "paint palette"
+      "altOf": "paint palette",
+      "kin": [
+        "paintbrush"
+      ]
     },
     {
       "tag": "lotion bottle",
@@ -194516,7 +195550,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "自動鉛筆"
+      "zh": "自動鉛筆",
+      "kin": [
+        "pencil"
+      ]
     },
     {
       "tag": "cat day",
@@ -195685,7 +196722,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "杵"
+      "zh": "杵",
+      "kin": [
+        "mallet"
+      ]
     },
     {
       "tag": "teruterubouzu",
@@ -195787,7 +196827,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "美術筆"
+      "zh": "美術筆",
+      "kin": [
+        "paintbrush"
+      ]
     },
     {
       "tag": "radio",
@@ -195827,7 +196870,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "捕蝶網"
+      "zh": "捕蝶網",
+      "kin": [
+        "hand net"
+      ]
     },
     {
       "tag": "blank speech bubble",
@@ -196364,7 +197410,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "race vehicle"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -197097,7 +198145,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "沾水筆"
+      "zh": "沾水筆",
+      "kin": [
+        "pen"
+      ]
     },
     {
       "tag": "kotoyoro",
@@ -197855,7 +198906,10 @@
       ],
       "group": "place",
       "sub": "pl_ride",
-      "zh": "在車上"
+      "zh": "在車上",
+      "kin": [
+        "car"
+      ]
     },
     {
       "tag": "on stool",
@@ -200244,7 +201298,10 @@
       ],
       "group": "effect",
       "sub": "fx_fall",
-      "zh": "斷裂的武器"
+      "zh": "斷裂的武器",
+      "kin": [
+        "broken"
+      ]
     },
     {
       "tag": "pickaxe",
@@ -202967,7 +204024,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "非人形機器人"
+      "zh": "非人形機器人",
+      "kin": [
+        "robot"
+      ]
     },
     {
       "tag": "beak",
@@ -204159,7 +205219,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "機器動物"
+      "zh": "機器動物",
+      "kin": [
+        "non-humanoid robot"
+      ]
     },
     {
       "tag": "tapir tail",
@@ -205747,7 +206810,10 @@
       "needs": [
         "pair"
       ],
-      "zh": "同性共浴"
+      "zh": "同性共浴",
+      "kin": [
+        "shared bathing"
+      ]
     },
     {
       "tag": "biting",
@@ -205846,7 +206912,10 @@
       ],
       "group": "activity",
       "sub": "act_sport",
-      "zh": "決鬥"
+      "zh": "決鬥",
+      "kin": [
+        "battle"
+      ]
     },
     {
       "tag": "popsicle in mouth",
@@ -206625,7 +207694,10 @@
       ],
       "group": "body",
       "sub": "body",
-      "zh": "趴著翹腳姿勢"
+      "zh": "趴著翹腳姿勢",
+      "kin": [
+        "on stomach"
+      ]
     },
     {
       "tag": "leaning",
@@ -207065,7 +208137,10 @@
       ],
       "group": "face",
       "sub": "face_mouth",
-      "zh": "眨眼吐舌(;p)"
+      "zh": "眨眼吐舌(;p)",
+      "kin": [
+        ":p"
+      ]
     },
     {
       "tag": ">:(",
@@ -207143,7 +208218,10 @@
       ],
       "group": "face",
       "sub": "face_mouth",
-      "zh": "眨眼向上吐舌(;q)"
+      "zh": "眨眼向上吐舌(;q)",
+      "kin": [
+        ":q"
+      ]
     },
     {
       "tag": "snot",
@@ -208415,7 +209493,10 @@
       ],
       "group": "sex",
       "sub": "sex_fetish",
-      "zh": "尿液"
+      "zh": "尿液",
+      "kin": [
+        "peeing"
+      ]
     },
     {
       "tag": "sheet grab",
@@ -209467,7 +210548,10 @@
       ],
       "group": "tease",
       "sub": "pose_hold",
-      "zh": "拿著棒棒糖"
+      "zh": "拿著棒棒糖",
+      "kin": [
+        "holding candy"
+      ]
     },
     {
       "tag": "hand on another's chin",
@@ -211234,7 +212318,10 @@
       ],
       "group": "tease",
       "sub": "pose_hold",
-      "zh": "拿著煙火"
+      "zh": "拿著煙火",
+      "kin": [
+        "sparkler"
+      ]
     },
     {
       "tag": "stroking own chin",
@@ -211470,7 +212557,10 @@
       ],
       "group": "tease",
       "sub": "pose_act",
-      "zh": "抓住對方領帶"
+      "zh": "抓住對方領帶",
+      "kin": [
+        "holding necktie"
+      ]
     },
     {
       "tag": "hand on another's leg",
@@ -212269,7 +213359,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "eyelid pull"
+      ],
       "layer": "normal",
       "era": [
         "any"
@@ -212597,7 +213689,10 @@
       ],
       "group": "tease",
       "sub": "pose_act",
-      "zh": "整理領帶"
+      "zh": "整理領帶",
+      "kin": [
+        "holding necktie"
+      ]
     },
     {
       "tag": "holding letter",
@@ -214147,7 +215242,10 @@
       ],
       "group": "camera",
       "sub": "cam_fx",
-      "zh": "官方替換髮型"
+      "zh": "官方替換髮型",
+      "kin": [
+        "official alternate costume"
+      ]
     },
     {
       "tag": "contemporary",
@@ -214668,7 +215766,10 @@
       ],
       "group": "camera",
       "sub": "cam_fx",
-      "zh": "二號玩家"
+      "zh": "二號玩家",
+      "kin": [
+        "alternate color"
+      ]
     },
     {
       "tag": "before and after",
@@ -214848,7 +215949,11 @@
       ],
       "group": "camera",
       "sub": "cam_fx",
-      "zh": "按讚並轉推"
+      "zh": "按讚並轉推",
+      "kin": [
+        "twitter strip game",
+        "twitter strip game (meme)"
+      ]
     },
     {
       "tag": "artist name",
@@ -216199,7 +217304,10 @@
       ],
       "group": "sex",
       "sub": "sex_oral",
-      "zh": "口中插入"
+      "zh": "口中插入",
+      "kin": [
+        "tentacle in mouth"
+      ]
     },
     {
       "tag": "rectum",
@@ -216404,7 +217512,10 @@
       ],
       "group": "tease",
       "sub": "pose_hold",
-      "zh": "拿著琴弓"
+      "zh": "拿著琴弓",
+      "kin": [
+        "holding instrument"
+      ]
     },
     {
       "tag": "aqua hairband",
@@ -217057,7 +218168,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "紅色運動套裝"
+      "zh": "紅色運動套裝",
+      "kin": [
+        "tracen training uniform"
+      ]
     },
     {
       "tag": "hooded vest",
@@ -217144,7 +218258,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "自己上妝"
+      "zh": "自己上妝",
+      "kin": [
+        "applying makeup"
+      ]
     },
     {
       "tag": "x3",
@@ -218313,7 +219430,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "脫下的領帶"
+      "zh": "脫下的領帶",
+      "kin": [
+        "holding necktie"
+      ]
     },
     {
       "tag": "layered shirt",
@@ -219658,7 +220778,10 @@
       ],
       "group": "tease",
       "sub": "pose_hold",
-      "zh": "拿著魚"
+      "zh": "拿著魚",
+      "kin": [
+        "holding animal"
+      ]
     },
     {
       "tag": "braiding hair",
@@ -219678,7 +220801,10 @@
       ],
       "group": "activity",
       "sub": "act_daily",
-      "zh": "編頭髮"
+      "zh": "編頭髮",
+      "kin": [
+        "hairdressing"
+      ]
     },
     {
       "tag": "marking on cheek",
@@ -220241,7 +221367,10 @@
       ],
       "group": "tease",
       "sub": "pose_hold",
-      "zh": "拿著長笛"
+      "zh": "拿著長笛",
+      "kin": [
+        "holding instrument"
+      ]
     },
     {
       "tag": "implied masturbation",
@@ -221577,7 +222706,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "運動服女僕"
+      "zh": "運動服女僕",
+      "kin": [
+        "unconventional maid"
+      ]
     },
     {
       "tag": "brown mittens",
@@ -221731,7 +222863,8 @@
         "shorts under skirt",
         "side slit shorts",
         "suspender shorts",
-        "two-tone shorts"
+        "two-tone shorts",
+        "striped shorts"
       ]
     },
     {
@@ -222838,7 +223971,10 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "交叉綁帶鞋履"
+      "zh": "交叉綁帶鞋履",
+      "kin": [
+        "shoes"
+      ]
     },
     {
       "tag": "platform footwear",
@@ -222858,7 +223994,11 @@
       ],
       "group": "feet",
       "sub": "feet",
-      "zh": "厚底鞋履"
+      "zh": "厚底鞋履",
+      "kin": [
+        "sandals",
+        "toeless footwear"
+      ]
     },
     {
       "tag": "toeless footwear",
@@ -230302,7 +231442,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "神戶屋店員服"
+      "zh": "神戶屋店員服",
+      "kin": [
+        "blue apron"
+      ]
     },
     {
       "tag": "akatsuki uniform",
@@ -232546,7 +233689,10 @@
       ],
       "group": "sex",
       "sub": "sex_touch",
-      "zh": "往桌子磨蹭"
+      "zh": "往桌子磨蹭",
+      "kin": [
+        "crotch rub"
+      ]
     },
     {
       "tag": "hands on ass",
@@ -236934,7 +238080,10 @@
       ],
       "group": "activity",
       "sub": "act_sport",
-      "zh": "沙灘排球"
+      "zh": "沙灘排球",
+      "kin": [
+        "volleyball"
+      ]
     },
     {
       "tag": "beaker",
@@ -237169,7 +238318,8 @@
         "flower brooch",
         "heart brooch",
         "star brooch",
-        "wing brooch"
+        "wing brooch",
+        "jewelry"
       ]
     },
     {
@@ -237491,7 +238641,6 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "coffee",
         "cup"
       ],
       "layer": "normal",
@@ -237500,7 +238649,10 @@
       ],
       "group": "other",
       "sub": "obj_food",
-      "zh": "咖啡茶杯"
+      "zh": "咖啡茶杯",
+      "kin": [
+        "coffee"
+      ]
     },
     {
       "tag": "coffee table",
@@ -239748,7 +240900,10 @@
       ],
       "group": "activity",
       "sub": "act_fun",
-      "zh": "在彈鋼琴"
+      "zh": "在彈鋼琴",
+      "kin": [
+        "playing instrument"
+      ]
     },
     {
       "tag": "pointing weapon",
@@ -241774,7 +242929,8 @@
         "winged footwear",
         "winged shoes",
         "wrestling boots",
-        "zouri"
+        "zouri",
+        "multicolored footwear"
       ]
     },
     {
@@ -242699,7 +243855,10 @@
       "needs": [
         "male"
       ],
-      "zh": "男警官"
+      "zh": "男警官",
+      "kin": [
+        "police"
+      ]
     },
     {
       "tag": "dissolving clothes",
@@ -243144,7 +244303,10 @@
       ],
       "group": "era",
       "sub": "era_jp",
-      "zh": "短袴"
+      "zh": "短袴",
+      "kin": [
+        "hakama"
+      ]
     },
     {
       "tag": "masked",
@@ -246195,7 +247357,11 @@
       ],
       "group": "other",
       "sub": "obj_tech",
-      "zh": "PS手把"
+      "zh": "PS手把",
+      "kin": [
+        "gamepad",
+        "controller"
+      ]
     },
     {
       "tag": "playstation portable",
@@ -246707,7 +247873,11 @@
       ],
       "group": "other",
       "sub": "obj_tech",
-      "zh": "分離手把"
+      "zh": "分離手把",
+      "kin": [
+        "gamepad",
+        "controller"
+      ]
     },
     {
       "tag": "card parody",
@@ -251061,7 +252231,8 @@
       "mutex": null,
       "bind": [],
       "implies": [
-        "innertube"
+        "innertube",
+        "swim ring"
       ],
       "layer": "normal",
       "era": [
@@ -251872,7 +253043,10 @@
       ],
       "group": "other",
       "sub": "obj_flag",
-      "zh": "鯉魚旗"
+      "zh": "鯉魚旗",
+      "kin": [
+        "windsock"
+      ]
     },
     {
       "tag": "bident",
@@ -258541,7 +259715,10 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "zh": "行走機甲"
+      "zh": "行走機甲",
+      "kin": [
+        "non-humanoid robot"
+      ]
     },
     {
       "tag": "body switch",
@@ -258589,7 +259766,8 @@
       ],
       "zh": "女哥布林",
       "kin": [
-        "monster girl"
+        "monster girl",
+        "goblin"
       ]
     },
     {
@@ -259105,7 +260283,10 @@
       "needs": [
         "female"
       ],
-      "zh": "女管家"
+      "zh": "女管家",
+      "kin": [
+        "butler"
+      ]
     },
     {
       "tag": "japan self-defense force",
@@ -259299,7 +260480,10 @@
       ],
       "group": "job",
       "sub": "job_modern",
-      "zh": "牛仔"
+      "zh": "牛仔",
+      "kin": [
+        "cowboy western"
+      ]
     },
     {
       "tag": "kneeless mermaid",
@@ -261392,7 +262576,10 @@
       ],
       "group": "style",
       "sub": "style_era",
-      "zh": "1970s 畫風"
+      "zh": "1970s 畫風",
+      "kin": [
+        "retro artstyle"
+      ]
     },
     {
       "tag": "ligne claire",
@@ -263716,7 +264903,10 @@
       ],
       "group": "tease",
       "sub": "pose_hand",
-      "zh": "手放自己腿間"
+      "zh": "手放自己腿間",
+      "kin": [
+        "arm between legs"
+      ]
     },
     {
       "tag": "holding own legs back",
@@ -264635,7 +265825,8 @@
         "flower brooch",
         "heart brooch",
         "star brooch",
-        "wing brooch"
+        "wing brooch",
+        "jewelry"
       ]
     },
     {
@@ -265170,7 +266361,11 @@
       ],
       "group": "underwear",
       "sub": "uw_top",
-      "zh": "前扣胸罩"
+      "zh": "前扣胸罩",
+      "kin": [
+        "open bra",
+        "undone bra"
+      ]
     },
     {
       "tag": "pink trim",
@@ -266799,7 +267994,10 @@
       ],
       "group": "era",
       "sub": "feet",
-      "zh": "甲靴"
+      "zh": "甲靴",
+      "kin": [
+        "greaves"
+      ]
     },
     {
       "tag": "waist sash",
@@ -267438,7 +268636,10 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "牙齒耳環"
+      "zh": "牙齒耳環",
+      "kin": [
+        "multiple earrings"
+      ]
     },
     {
       "tag": "torn socks",
@@ -267647,7 +268848,8 @@
         "flower brooch",
         "heart brooch",
         "star brooch",
-        "wing brooch"
+        "wing brooch",
+        "jewelry"
       ]
     },
     {
@@ -269161,7 +270363,9 @@
       "kin": [
         "bridal veil",
         "mouth veil",
-        "veil"
+        "veil",
+        "blue veil",
+        "white veil"
       ]
     },
     {
@@ -273207,7 +274411,10 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "連手套的帽子"
+      "zh": "連手套的帽子",
+      "kin": [
+        "character hood"
+      ]
     },
     {
       "tag": "hat pin",
@@ -274070,7 +275277,10 @@
       ],
       "group": "hair_style",
       "sub": "hair_shape",
-      "zh": "單邊鑽髮"
+      "zh": "單邊鑽髮",
+      "kin": [
+        "drill ponytail"
+      ]
     },
     {
       "tag": "translucent hair",
@@ -275827,7 +277037,10 @@
       "needs": [
         "female"
       ],
-      "zh": "黑豹娘"
+      "zh": "黑豹娘",
+      "kin": [
+        "panther ears"
+      ]
     },
     {
       "tag": "japan national police",
@@ -275849,7 +277062,10 @@
       ],
       "group": "job",
       "sub": "job_modern",
-      "zh": "日本警察"
+      "zh": "日本警察",
+      "kin": [
+        "policewoman"
+      ]
     },
     {
       "tag": "yellow feathers",
@@ -276319,7 +277535,10 @@
       "needs": [
         "female"
       ],
-      "zh": "花栗鼠娘"
+      "zh": "花栗鼠娘",
+      "kin": [
+        "chipmunk ears"
+      ]
     },
     {
       "tag": "goat tail",
@@ -277220,7 +278439,10 @@
       "needs": [
         "female"
       ],
-      "zh": "女半獸人"
+      "zh": "女半獸人",
+      "kin": [
+        "orc"
+      ]
     },
     {
       "tag": "jackal boy",
@@ -278776,7 +279998,10 @@
       ],
       "group": "activity",
       "sub": "act_fun",
-      "zh": "足尖站"
+      "zh": "足尖站",
+      "kin": [
+        "ballet"
+      ]
     },
     {
       "tag": "faceplant",
@@ -281010,7 +282235,10 @@
       ],
       "group": "furniture",
       "sub": "furniture",
-      "zh": "坐王座"
+      "zh": "坐王座",
+      "kin": [
+        "throne"
+      ]
     },
     {
       "tag": "propeller fighter",
@@ -284764,7 +285992,10 @@
       ],
       "group": "other",
       "sub": "obj_hand",
-      "zh": "點菸"
+      "zh": "點菸",
+      "kin": [
+        "lighter"
+      ]
     },
     {
       "tag": "saxophone",
@@ -285824,7 +287055,9 @@
       ],
       "mutex": null,
       "bind": [],
-      "implies": [],
+      "implies": [
+        "swim ring"
+      ],
       "layer": "normal",
       "era": [
         "modern"
@@ -288031,7 +289264,8 @@
       "zh": "學園水手泳裝",
       "kin": [
         "bikini",
-        "swimsuit"
+        "swimsuit",
+        "sailor bikini"
       ]
     },
     {
@@ -288076,7 +289310,10 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "天使24制服"
+      "zh": "天使24制服",
+      "kin": [
+        "blue apron"
+      ]
     },
     {
       "tag": "kogal",
