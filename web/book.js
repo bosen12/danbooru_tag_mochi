@@ -34,7 +34,7 @@ import { handStore } from "./hand-store.js";
 import { handTools } from "./hand-tools.js";
 import { measure, evaluate, announce, openWall } from "./achievements.js";
 import { initMotion, settleMotion, seat, refuse, flight, reducedMotion, swapIn, rowChange, heightChange, ghostOut, holdWidth, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
-import { mountRelated, refreshRelated, relatedTrail, trailTo } from "./related.js";
+import { mountRelated, refreshRelated, relatedTrail, trailTo, tagMapButton } from "./related.js";
 import { waitImage, unwaitImage, retrySrc } from "./img-wait.js";
 import { holdArt, resumeArt } from "./card-images.js";
 import { viewSrc } from "./gen.js";
@@ -2393,7 +2393,13 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
         "div",
         {},
         // 英文版的標題就是 tag：不再印一次。旁邊兩顆 Danbooru：看圖照現在的分級篩，禁用的牌只看全年齡。
-        el("div", { class: "tag-line" }, english ? null : el("p", { class: "tag-en" }, card.tag), card.suit === "custom" ? null : danbooruLinks(card.tag, { rating: seeRating(), safe: !!card.banned })),
+        el(
+          "div",
+          { class: "tag-line" },
+          english ? null : el("p", { class: "tag-en" }, card.tag),
+          card.suit === "custom" ? null : danbooruLinks(card.tag, { rating: seeRating(), safe: !!card.banned }),
+          card.banned ? null : tagMapButton(() => openCardMap(card.tag, { sheet, trail, goTo, nameOf, from: sheet?.sheet?.querySelector(".detail-art, .detail > .card") }))
+        ),
         el(
           "div",
           { class: "book-big", style: `--share: ${share}` },
@@ -2461,6 +2467,53 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
   });
   if (sheet.sheet) flight?.(sheet.sheet);
   if (c) countUp(big, c);
+}
+
+/**
+ * 詳情攤開成牌系（tagmap-view.js，用到才載）。卡冊的＋跟相關的牌一樣是「送去墨池」；
+ * 會擠掉誰照墨池現在的合成池加上送過去的牌算（跟 reviewBookAddition 同一套放牌選項）。
+ */
+function bookPinOpts() {
+  const settings = sanitizeSettings(S.loadSettings() || FIRST_RUN_SETTINGS, data);
+  return { eraMix: settings.eraMix, keepMutex: settings.pinMutex === false, companions: settings.pinCompanions !== false };
+}
+
+function openCardMap(tag, { sheet, trail, goTo, nameOf, from }) {
+  const inMochi = () => new Set(S.peekTab(S.TAB_POOL)?.tags || []);
+  import("./tagmap-view.js")
+    .then((m) =>
+      m.openTagMap({
+        tag,
+        lex: lexNow(),
+        data,
+        assets,
+        from,
+        trail,
+        context: () => ({
+          card: (name) => lib.byTag.get(name),
+          hardBanned: HARD_BANNED,
+          characterBan: data?.characterBan || [],
+          trash: () => S.loadBans(),
+          ratingBlocked: (item) => blocked(item, seeRating()),
+          custom: (item) => !!(item.custom || item.suit === "custom"),
+        }),
+        pool: () => new Set([...inMochi(), ...sending]),
+        tray: () => [...sending],
+        trayName: "送去墨池",
+        bans: () => new Set(S.loadBans()),
+        pinOpts: bookPinOpts,
+        nameOf,
+        flag: (item) => (inSend(item.tag) ? { kind: "send", text: "送墨池" } : inMochi().has(item.tag) ? { kind: "pool", text: "池中" } : null),
+        pressed: (item) => inSend(item.tag),
+        addLabel: (item) => (inSend(item.tag) ? `不送了，拿回來：${item.zh}` : `送去墨池合成池：${item.zh}`),
+        // 卡冊自己的「飛到頂欄墨池」被牌系蓋住，不給來源（只跳數字）；牌系自己飛進托盤。
+        onAdd: (item) => toggleSend(item, null, null),
+        onClose: ({ tag: last, trail: path }) => {
+          if (last !== tag && sheet?.sheet?.isConnected) goTo(last, path);
+        },
+      })
+    )
+    .catch((err) => toast(friendlyError(err)));
 }
 
 /* ---------- 卡面提示詞（card_art_custom.py、/api/card-art/*） ---------- */
@@ -3160,6 +3213,8 @@ function updateSend(card, node, rect, adding) {
   const cell = cells.get(card.tag);
   if (cell) paintMark(cell, card.tag);
   refreshRelated();
+  // 開著的牌系（確認窗按了確定才送出去的也一樣）：章、＋、托盤跟著換。
+  document.dispatchEvent(new Event("mochi:pool-changed"));
   if (adding) {
     sfx.tap?.();
     flyToMochi(node, rect);

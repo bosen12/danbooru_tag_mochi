@@ -1,0 +1,333 @@
+/* 牌系（tagmap-view.js）：詳情攤開成的全螢幕關係圖。墨池同一套墨色、朱色、牌的花色；
+ * 暗底、中間一盞光，關係線像墨跡往外走。用到才載（tagmap-view.js 的 ensureCss）。 */
+.tmv {
+  /* 牌系永遠是暗的（像把牌攤在暗房的燈下）：淺色外觀時也用深色那套墨色，按鈕、字跟著這裡的值。牌本身的卡紙不換。 */
+  --color-paper: oklch(15.5% 0.012 250);
+  --color-paper-2: oklch(19% 0.014 250);
+  --color-paper-3: oklch(23.5% 0.016 250);
+  --color-paper-4: oklch(28% 0.018 250);
+  --color-ink: oklch(94% 0.012 90);
+  --color-ink-2: oklch(81% 0.012 240);
+  --color-muted: oklch(66% 0.014 240);
+  --color-rule: oklch(34% 0.016 250);
+  --color-rule-2: oklch(27% 0.014 250);
+  --color-accent: oklch(60% 0.19 33);
+  --color-accent-2: oklch(52% 0.17 32);
+  --color-accent-ink: oklch(97% 0.012 80);
+  --color-accent-text: oklch(68% 0.17 35);
+  --color-pool: oklch(62% 0.09 225);
+  --color-pool-2: oklch(45% 0.08 228);
+  --color-pool-soft: oklch(62% 0.09 225 / 0.14);
+  --color-good: oklch(74% 0.13 150);
+  --color-focus: oklch(80% 0.12 220);
+  --suit-cast: oklch(72% 0.07 250);
+  --suit-chara: oklch(74% 0.09 205);
+  --suit-look: oklch(68% 0.11 8);
+  --suit-wear: oklch(66% 0.1 305);
+  --suit-pose: oklch(68% 0.09 165);
+  --suit-scene: oklch(72% 0.1 72);
+  --suit-style: oklch(74% 0.09 115);
+  color-scheme: dark;
+  --rel-implies: oklch(86% 0.03 90);
+  --rel-kin: oklch(80% 0.11 80);
+  --rel-mutex: oklch(64% 0.18 28);
+  --rel-cos: var(--color-pool);
+  --tmv-ease: cubic-bezier(.16, .84, .24, 1);
+  position: fixed;
+  inset: 0;
+  /* 跟彈窗同一層（.overlay 60）：後開的疊在上面。牌系開著時再跳出來的確認窗照樣在牌系上面。 */
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: var(--color-ink);
+  font: 14px/1.5 var(--font-body);
+  background:
+    radial-gradient(1100px 760px at 40% 52%, oklch(22% 0.03 230 / 0.92), transparent 70%),
+    radial-gradient(900px 600px at 82% 0%, oklch(20% 0.05 30 / 0.4), transparent 70%),
+    oklch(12.5% 0.012 250 / 0.985);
+  backdrop-filter: blur(10px);
+  outline: none;
+  overscroll-behavior: contain;
+}
+.tmv-grain {
+  position: absolute; inset: 0; pointer-events: none; opacity: .07; mix-blend-mode: overlay; z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.tmv-en { font-family: var(--font-mono); font-size: 11px; color: var(--color-muted); }
+
+/* ---------- 頂列 ---------- */
+.tmv-top {
+  position: relative; z-index: 3;
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px 12px 20px;
+  border-bottom: 1px solid oklch(30% 0.016 250 / 0.6);
+  background: linear-gradient(oklch(11% 0.012 250 / 0.9), oklch(11% 0.012 250 / 0.4));
+}
+.tmv-seal {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; flex: none;
+  background: var(--color-accent); color: var(--color-accent-ink); font-weight: 800; font-size: 17px;
+  box-shadow: 0 0 0 1px oklch(70% 0.19 33 / 0.5) inset, 0 6px 22px oklch(60% 0.19 33 / 0.35);
+  transform: rotate(-4deg);
+}
+.tmv-title h2 { margin: 0; font-size: 18px; letter-spacing: .3em; font-weight: 700; }
+.tmv-title p { margin: 0; font-size: 12px; color: var(--color-muted); }
+.tmv-esc { margin-left: auto; font-size: 12px; color: var(--color-muted); }
+.tmv-close {
+  width: 38px; height: 38px; border-radius: 999px; border: 1px solid var(--color-rule);
+  background: oklch(16% 0.014 250 / 0.8); color: var(--color-ink); font-size: 22px; line-height: 1; cursor: pointer;
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+.tmv-close:hover { border-color: var(--color-accent); background: oklch(22% 0.03 30 / 0.8); }
+.tmv-close:focus-visible, .tmv button:focus-visible, .tmv summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+
+/* ---------- 主版面 ---------- */
+.tmv-body { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) 340px; min-height: 0; }
+.tmv-stage { position: relative; overflow: hidden; min-height: 0; }
+.tmv-stage::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 760px; height: 560px; translate: -50% -50%;
+  background: radial-gradient(closest-side, oklch(62% 0.09 225 / 0.14), transparent);
+  pointer-events: none; animation: tmv-breathe 7s ease-in-out infinite;
+}
+@keyframes tmv-breathe { 50% { opacity: .55; scale: 1.06; } }
+.tmv-edges { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#tmv-arrow path { fill: var(--rel-implies); }
+.tmv-edge { fill: none; stroke-linecap: round; opacity: .55; transition: opacity .25s, stroke .25s; }
+.tmv-edge.rel-implies, .tmv-edge.rel-bind { stroke: var(--rel-implies); stroke-width: 1.6; }
+.tmv-edge.rel-kin { stroke: var(--rel-kin); stroke-width: 1.6; stroke-dasharray: 5 6; }
+.tmv-edge.rel-mutex { stroke: var(--rel-mutex); stroke-width: 1.3; opacity: .42; }
+.tmv-edge.rel-cos { stroke: var(--rel-cos); opacity: .38; }
+.tmv-edge-layer.has-lit .tmv-edge { opacity: .12; }
+.tmv-edge-layer .tmv-edge.is-lit { opacity: 1; filter: drop-shadow(0 0 6px currentColor); }
+.tmv-edge.rel-implies.is-lit, .tmv-edge.rel-bind.is-lit { color: var(--rel-implies); }
+.tmv-edge.rel-kin.is-lit { color: var(--rel-kin); }
+.tmv-edge.rel-mutex.is-lit { color: var(--rel-mutex); }
+.tmv-edge.rel-cos.is-lit { color: var(--rel-cos); }
+
+/* 方位標題：上位在上、下位在下、互斥在左上、Danbooru 在右上 */
+.tmv-labels { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.tmv-label {
+  position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 8px; white-space: nowrap;
+  font-size: 12px; letter-spacing: .12em; color: var(--color-muted); pointer-events: auto;
+}
+.tmv-label.sec-mutex { translate: 0 -50%; color: oklch(72% 0.14 28); }
+.tmv-label.sec-cos { translate: -100% -50%; color: oklch(74% 0.08 225); }
+.tmv-label::before { content: ""; width: 14px; height: 0; border-top: 2px solid; opacity: .8; }
+.tmv-label.sec-up::before, .tmv-label.sec-down::before { border-color: var(--rel-implies); }
+.tmv-label em { font-style: normal; font-family: var(--font-mono); color: var(--color-ink-2); }
+.tmv-label button, .tmv-more-close {
+  font: inherit; font-size: 11px; letter-spacing: 0; padding: 2px 9px; border-radius: 99px; cursor: pointer;
+  border: 1px solid var(--color-rule); background: oklch(18% 0.014 250 / 0.85); color: var(--color-ink-2);
+}
+.tmv-label button:hover, .tmv-more-close:hover { border-color: var(--color-pool); color: var(--color-ink); }
+
+/* ---------- 中間那張 ---------- */
+.tmv-nodes { position: absolute; inset: 0; z-index: 2; }
+.tmv-center { position: absolute; translate: -50% -50%; z-index: 4; }
+.tmv-center-card {
+  width: 180px; display: grid; justify-items: center; gap: 4px; padding: 12px 12px 12px; border-radius: 16px;
+  background: linear-gradient(170deg, oklch(26% 0.02 250), oklch(17% 0.014 250));
+  border: 1px solid color-mix(in oklch, var(--color-pool) 45%, transparent);
+  box-shadow: 0 0 0 1px oklch(100% 0 0 / 0.04) inset, 0 30px 70px oklch(4% 0.01 250 / 0.75), 0 0 70px oklch(62% 0.09 225 / 0.22);
+  text-align: center;
+}
+.tmv-center-card .card { --card-w: 152px; box-shadow: 0 14px 34px oklch(4% 0.01 250 / 0.7); }
+.tmv-center-card strong { font-size: 18px; margin-top: 6px; line-height: 1.25; }
+.tmv-blocks {
+  font-size: 11px; color: var(--rel-kin); border: 1px solid oklch(80% 0.11 80 / 0.4); padding: 1px 8px; border-radius: 99px;
+}
+
+/* ---------- 四周的牌 ---------- */
+.tmv-node {
+  position: absolute; transform: translate(-50%, -50%); z-index: 2;
+  width: 92px;
+  transition: scale .25s var(--tmv-ease);
+}
+.tmv-walk {
+  position: relative; width: 100%; display: grid; justify-items: center; gap: 1px;
+  padding: 6px 4px 6px; border-radius: 11px; cursor: pointer;
+  background: oklch(17% 0.014 250 / 0.9); border: 1px solid oklch(34% 0.016 250 / 0.9); color: var(--color-ink);
+  font: inherit; text-align: center;
+  transition: border-color .2s, box-shadow .25s, background-color .2s;
+}
+.tmv-walk .card { --card-w: 62px; pointer-events: none; box-shadow: 0 6px 14px oklch(4% 0.01 250 / 0.55); }
+.tmv-zh { font-size: 12.5px; line-height: 1.25; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 4px; }
+.tmv-walk .tmv-en { font-size: 9.5px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tmv-share {
+  position: absolute; top: 3px; right: 3px; font: 600 10px/1 var(--font-mono); padding: 3px 5px; border-radius: 6px;
+  background: oklch(10% 0.01 250 / 0.88); color: var(--color-ink-2); z-index: 1;
+}
+.tmv-share.is-hot { background: var(--rel-mutex); color: white; }
+.tmv-rule {
+  position: absolute; top: 74px; left: 50%; translate: -50% 0; z-index: 1;
+  white-space: nowrap; padding: 1px 6px; border-radius: 4px;
+  background: oklch(14% 0.016 250 / .94); color: var(--color-ink); font-size: 10px;
+}
+.tmv-gen {
+  position: absolute; top: 3px; left: 3px; font: normal 600 10px/1 var(--font-body); padding: 3px 5px; border-radius: 6px; z-index: 1;
+  background: var(--rel-kin); color: oklch(20% 0.02 60);
+}
+.tmv-squeeze {
+  margin-top: 3px; max-width: 86px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 10px; line-height: 1.2; padding: 2px 6px; border-radius: 99px;
+  background: oklch(64% 0.18 28 / 0.2); color: oklch(80% 0.12 28); border: 1px solid oklch(64% 0.18 28 / 0.5);
+}
+.tmv-node.rel-kin .tmv-walk { border-style: dashed; border-color: oklch(80% 0.11 80 / 0.55); }
+.tmv-node.rel-mutex .tmv-walk { border-color: oklch(55% 0.14 28 / 0.6); }
+.tmv-node.rel-cos .tmv-walk { border-color: oklch(55% 0.07 225 / 0.6); }
+.tmv-node.is-squeeze .tmv-walk { box-shadow: 0 0 0 1px oklch(64% 0.18 28 / 0.55), 0 0 18px oklch(64% 0.18 28 / 0.25); }
+.tmv-node.is-pool .tmv-walk { border-color: var(--color-pool); background: oklch(22% 0.03 228 / 0.92); }
+.tmv-node:hover, .tmv-node:focus-within, .tmv-node.is-lit { scale: 1.08; z-index: 5; }
+.tmv-node:hover .tmv-walk, .tmv-walk:focus-visible, .tmv-node.is-lit .tmv-walk {
+  background: oklch(22% 0.018 250); border-color: var(--color-ink-2);
+  box-shadow: 0 14px 40px oklch(4% 0.01 250 / 0.7), 0 0 24px oklch(62% 0.09 225 / 0.3);
+}
+/* ＋：放進合成池（再按一次拿回來）。牌的右下角，滑過才明顯；手指一直看得到。 */
+.tmv-add {
+  /* 牌的右緣中段：不壓到底下的名字，橫排（手機）時也不會跑到隔壁那張上 */
+  position: absolute; right: 0; top: 50px; z-index: 6;
+  width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center; cursor: pointer;
+  font: 700 15px/1 var(--font-body); color: var(--color-ink);
+  background: oklch(20% 0.02 228); border: 1px solid var(--color-pool);
+  box-shadow: 0 4px 12px oklch(4% 0.01 250 / 0.6);
+  opacity: .0; scale: .8;
+  transition: opacity .18s, scale .2s var(--tmv-ease), background-color .2s;
+}
+.tmv-node:hover .tmv-add, .tmv-node:focus-within .tmv-add, .tmv-node.is-lit .tmv-add, .tmv-add[aria-pressed="true"] { opacity: 1; scale: 1; }
+.tmv-add[aria-pressed="true"] { background: var(--color-pool); color: oklch(14% 0.02 230); }
+.tmv-add:hover { background: var(--color-pool-2); }
+@media (pointer: coarse) { .tmv-add { opacity: 1; scale: 1; } }
+
+/* ---------- 側欄 ---------- */
+.tmv-panel {
+  border-left: 1px solid oklch(30% 0.016 250 / 0.6); background: oklch(11% 0.012 250 / 0.62);
+  padding: 18px 18px 24px; overflow: auto; display: grid; align-content: start; gap: 14px; z-index: 6;
+}
+.tmv-panel h3 { margin: 0 0 8px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tmv-info h3 { font-size: 21px; margin: 0; }
+.tmv-info > .tmv-en { margin: 2px 0 10px; }
+.tmv-panel h4 { margin: 0 0 6px; font-size: 12px; color: var(--color-muted); font-weight: 500; letter-spacing: .1em; }
+.tmv-facts { margin: 0 0 10px; display: grid; gap: 4px; }
+.tmv-facts div { display: grid; grid-template-columns: 64px 1fr; gap: 8px; }
+.tmv-facts dt { color: var(--color-muted); font-size: 12px; }
+.tmv-facts dd { margin: 0; font-size: 12.5px; word-break: break-word; }
+.tmv-center-add { width: 100%; justify-content: center; margin-top: 10px; }
+.tmv-effect {
+  margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline;
+  padding: 7px 10px; border-radius: 9px; font-size: 12.5px;
+  background: oklch(11% 0.01 250 / 0.7); border-left: 3px solid var(--color-pool);
+}
+.tmv-effect b { font-weight: 600; color: var(--color-ink-2); font-size: 11.5px; letter-spacing: .06em; }
+.tmv-effect .is-bad, .tmv-effect.is-bad { color: oklch(78% 0.13 28); }
+.tmv-effect .is-add { color: var(--rel-kin); }
+.tmv-effect .is-good { color: var(--color-good); }
+.tmv-effect.is-in { color: var(--color-pool); }
+.tmv-detail, .tmv-more {
+  border: 1px solid var(--color-rule); border-radius: 12px; padding: 12px; background: oklch(16% 0.014 250 / 0.82);
+  display: grid; gap: 10px;
+}
+.tmv-detail h3 { margin: 0; }
+.tmv-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tmv-nums div { display: grid; gap: 2px; padding: 8px; border-radius: 8px; background: oklch(11% 0.01 250 / 0.7); }
+.tmv-nums b { font: 600 17px/1.1 var(--font-mono); }
+.tmv-nums span { font-size: 10.5px; color: var(--color-muted); line-height: 1.3; }
+.tmv-hint { margin: 0; font-size: 12px; color: var(--color-muted); }
+.tmv-hint.is-gen { color: var(--rel-kin); }
+.tmv-pin-test p { margin: 0 0 4px; display: grid; gap: 1px; padding: 6px 8px; border-radius: 8px; border-left: 3px solid; }
+.tmv-pin-test p.is-good { border-color: var(--color-good); background: oklch(74% 0.13 150 / 0.07); }
+.tmv-pin-test p.is-fold { border-color: var(--rel-kin); background: oklch(80% 0.11 80 / 0.07); }
+.tmv-pin-test p.is-bad { border-color: var(--rel-mutex); background: oklch(64% 0.18 28 / 0.1); }
+.tmv-order { font-size: 11px; color: var(--color-muted); }
+.tmv-res { font-size: 13px; }
+.tmv-detail-acts { display: flex; gap: 8px; }
+.tmv-detail-acts .btn { flex: 1; justify-content: center; }
+.tmv-more ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: 46vh; overflow: auto; }
+.tmv-more li button {
+  width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 0 8px; text-align: left; padding: 6px 8px; border-radius: 8px;
+  background: none; border: 0; color: var(--color-ink); font: inherit; cursor: pointer;
+}
+.tmv-more li button .tmv-en { grid-column: 1; }
+.tmv-more li button b { grid-row: 1 / 3; grid-column: 2; align-self: center; font: 600 11px var(--font-mono); color: var(--color-ink-2); }
+.tmv-more li button:hover { background: var(--color-pool-soft); }
+.tmv-legend { font-size: 12px; color: var(--color-ink-2); border-top: 1px solid var(--color-rule); padding-top: 12px; }
+.tmv-legend summary { cursor: pointer; color: var(--color-muted); letter-spacing: .1em; }
+.tmv-legend dl { margin: 10px 0 0; display: grid; gap: 6px; }
+.tmv-legend div { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; }
+.tmv-legend dt { display: grid; place-items: center; }
+.tmv-legend dd { margin: 0; }
+.tmv .ln { display: block; width: 38px; height: 0; border-top: 2px solid; }
+.tmv .ln-implies { border-color: var(--rel-implies); }
+.tmv .ln-kin { border-color: var(--rel-kin); border-top-style: dashed; }
+.tmv .ln-mutex { border-color: var(--rel-mutex); }
+.tmv .ln-cos { border-color: var(--rel-cos); border-top-width: 5px; border-radius: 3px; }
+.tmv-chip-demo { font: 600 10px/1 var(--font-mono); padding: 3px 5px; border-radius: 6px; background: oklch(10% 0.01 250); color: var(--color-ink-2); }
+.tmv-chip-demo.is-squeeze { font-family: var(--font-body); background: oklch(64% 0.18 28 / 0.2); color: oklch(80% 0.12 28); border: 1px solid oklch(64% 0.18 28 / 0.5); }
+
+/* ---------- 底下：走過的牌、托盤 ---------- */
+.tmv-foot {
+  position: relative; z-index: 3;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 16px; align-items: center;
+  padding: 8px 16px 10px 20px; border-top: 1px solid oklch(30% 0.016 250 / 0.6);
+  background: oklch(10.5% 0.012 250 / 0.82);
+}
+.tmv-trail { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; padding: 2px 0; }
+.tmv-trail button {
+  flex: none; font: inherit; font-size: 12px; padding: 4px 12px; border-radius: 99px; cursor: pointer;
+  border: 1px solid oklch(34% 0.016 250); background: none; color: var(--color-ink-2);
+}
+.tmv-trail button[data-suit="cast"] { box-shadow: inset 3px 0 0 var(--suit-cast); }
+.tmv-trail button[data-suit="chara"] { box-shadow: inset 3px 0 0 var(--suit-chara); }
+.tmv-trail button[data-suit="look"] { box-shadow: inset 3px 0 0 var(--suit-look); }
+.tmv-trail button[data-suit="wear"] { box-shadow: inset 3px 0 0 var(--suit-wear); }
+.tmv-trail button[data-suit="pose"] { box-shadow: inset 3px 0 0 var(--suit-pose); }
+.tmv-trail button[data-suit="scene"] { box-shadow: inset 3px 0 0 var(--suit-scene); }
+.tmv-trail button[data-suit="style"] { box-shadow: inset 3px 0 0 var(--suit-style); }
+.tmv-trail button[aria-current] { color: var(--color-ink); border-color: var(--color-ink-2); background: oklch(20% 0.016 250); }
+.tmv-tray {
+  display: flex; align-items: center; gap: 10px; min-height: 64px; min-width: 0;
+  padding: 6px 10px; border-radius: 12px; border: 1px solid oklch(62% 0.09 225 / 0.35);
+  background: linear-gradient(90deg, oklch(62% 0.09 225 / 0.1), oklch(62% 0.09 225 / 0.03));
+}
+.tmv-tray-name { flex: none; font-size: 12px; letter-spacing: .14em; color: var(--color-pool); writing-mode: vertical-rl; }
+.tmv-tray-list { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; min-width: 0; padding: 4px 2px; }
+.tmv-tray-card { flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; }
+.tmv-tray-card .card { --card-w: 34px; pointer-events: none; }
+.tmv-tray-card:hover .card { translate: 0 -3px; }
+.tmv-tray-empty { font-size: 12px; color: var(--color-muted); }
+.tmv-ghost { position: fixed; z-index: 10; margin: 0; pointer-events: none; transform-origin: center; }
+
+/* ---------- 手機、窄視窗：中間那張在上，四個方位各一排，左右滑 ---------- */
+.tmv[data-narrow] .tmv-body { grid-template-columns: 1fr; }
+.tmv[data-narrow] .tmv-stage { overflow: auto; overscroll-behavior: contain; }
+.tmv[data-narrow] .tmv-stage::before, .tmv[data-narrow] .tmv-edges, .tmv[data-narrow] .tmv-labels { display: none; }
+.tmv[data-narrow] .tmv-nodes { position: static; display: grid; gap: 14px; padding: 14px 0 24px; }
+.tmv[data-narrow] .tmv-center { position: static; translate: none; justify-self: center; }
+.tmv[data-narrow] .tmv-center-card { width: auto; grid-template-columns: auto auto; justify-items: start; align-items: center; gap: 2px 14px; text-align: left; padding: 10px 16px 10px 10px; }
+.tmv[data-narrow] .tmv-center-card .card { --card-w: 92px; grid-row: 1 / 5; }
+.tmv[data-narrow] .tmv-row { display: grid; gap: 6px; }
+.tmv[data-narrow] .tmv-row h3 { margin: 0; padding: 0 16px; display: flex; gap: 8px; align-items: center; font-size: 12px; font-weight: 500; letter-spacing: .1em; color: var(--color-muted); }
+.tmv[data-narrow] .tmv-row h3 em { font-style: normal; font-family: var(--font-mono); color: var(--color-ink-2); }
+.tmv[data-narrow] .tmv-row.sec-mutex h3 { color: oklch(72% 0.14 28); }
+.tmv[data-narrow] .tmv-row.sec-cos h3 { color: oklch(74% 0.08 225); }
+.tmv[data-narrow] .tmv-row-list { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 8px; scroll-snap-type: x proximity; scrollbar-width: none; }
+.tmv[data-narrow] .tmv-node { position: relative; transform: none; flex: none; scroll-snap-align: start; }
+.tmv[data-narrow] .tmv-node:hover, .tmv[data-narrow] .tmv-node.is-lit { scale: 1; }
+.tmv[data-narrow] .tmv-node.is-lit .tmv-walk { border-color: var(--color-pool); }
+/* 側欄變成底下浮出的說明：選了一張才出來 */
+.tmv[data-narrow] .tmv-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 62%;
+  border-left: 0; border-top: 1px solid var(--color-rule); border-radius: 16px 16px 0 0;
+  background: oklch(13% 0.014 250 / 0.97); box-shadow: 0 -20px 50px oklch(4% 0.01 250 / 0.7);
+  padding: 14px 14px 18px;
+}
+.tmv[data-narrow] .tmv-panel:not(:has(.tmv-detail:not([hidden]))) { display: none; }
+.tmv[data-narrow] .tmv-info, .tmv[data-narrow] .tmv-legend { display: none; }
+.tmv[data-narrow] .tmv-esc { display: none; }
+.tmv[data-narrow] .tmv-title p { display: none; }
+.tmv[data-narrow] .tmv-foot { grid-template-columns: 1fr; gap: 6px; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); }
+.tmv[data-narrow] .tmv-trail { display: none; }
+.tmv[data-narrow] .tmv-tray { min-height: 54px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tmv-stage::before { animation: none; }
+  .tmv-node, .tmv-add { transition: none; }
+}

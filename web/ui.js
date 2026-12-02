@@ -326,6 +326,17 @@ export function anyOverlay() {
   return openOverlays.length > 0;
 }
 
+/**
+ * 不是 openSheet 開的全螢幕層（牌系 tagmap-view.js）疊在彈窗上面：登記成最上層，
+ * 底下的彈窗就不接 Esc、Tab（onKey 只理最上層），anyOverlay() 也算它。回傳拿掉登記的函式。
+ */
+export function holdOverlay(node) {
+  openOverlays.push(node);
+  return () => {
+    openOverlays = openOverlays.filter((o) => o !== node);
+  };
+}
+
 /* ---------- 提示 ---------- */
 
 let toastTimer = null;

@@ -58,6 +58,12 @@ assert.equal(t('找不到「紅髮」'), 'No results for “紅髮”', 'Search 
 assert.equal(t('你的 5 張・引擎補 30 張'), '5 pinned · 30 engine additions');
 assert.equal(t('seed 123, (red hair:1.2), <lora:demo>'), 'seed 123, (red hair:1.2), <lora:demo>', 'Machine values must remain intact');
 assert.equal(t('天氣'), 'Weather');
+// 牌系（tagmap-view.js）：牌名照詞庫翻、方位標題、擠掉幾張（2026-12-02）
+assert.equal(t('擠掉 帽子'), 'Squeezes out hat');
+assert.equal(t('擠掉 帽子 等 3 張'), 'Squeezes out 3, incl. hat');
+assert.equal(t('先 beret，再 hat'), 'beret first, then hat');
+assert.equal(t('上位 · 它帶出的、它是一種的'), "Above · what it brings in, what it's a kind of");
+assert.equal(t('同格互斥（全部）'), 'Same slot (all)');
 assert.equal(t('你的 1 張・引擎補 1 張'), '1 pinned · 1 engine addition', 'A lone 1 takes a singular unit');
 assert.equal(t('你的 11 張・引擎補 21 張'), '11 pinned · 21 engine additions');
 assert.equal(t('紅髮（red hair）・長相'), 'red hair · Appearance', 'The tag is not repeated after its English name');

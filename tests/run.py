@@ -44,6 +44,7 @@ checks = [
     ("test_era_mix_rating_free.mjs", "test_era_mix_rating_free.mjs"),
     ("test_tab_sync.mjs", "test_tab_sync.mjs"),
     ("test_card_search.mjs", "test_card_search.mjs"),
+    ("test_tagmap_view.mjs", "test_tagmap_view.mjs"),
     ("test_skel_random.mjs", "test_skel_random.mjs"),
     ("test_hires_stop_browser.mjs", "test_hires_stop_browser.mjs"),
     ("test_ai_reference.mjs", "test_ai_reference.mjs"),

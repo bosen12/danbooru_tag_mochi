@@ -3445,6 +3445,123 @@ def related_payload(tags) -> dict:
     return {"ok": True, "items": items, "wiki": wiki, "wikiZh": wiki_zh, "guard": guard_list}
 
 
+# 牌系（web6/tagmap-view.js、tagmap/）：每張牌在 Danbooru 上跟誰常一起標（web/tag_links.json，
+# scripts/build_tag_map.py 產；7 MB，所以墨池不整包下載，一次只問一張）。資料照存 hardban 的字，
+# 回傳前只靠 hardban（_HARD_BANNED、characterBan）擋，跟 /api/related 同一套。
+_TAG_LINKS_OVERRIDE: Path | None = None
+_TL: dict = {"path": None, "mtime": None, "data": None}
+
+
+def tag_links_file_path() -> Path:
+    if _TAG_LINKS_OVERRIDE is not None:
+        return Path(_TAG_LINKS_OVERRIDE)
+    return SHARED / "tag_links.json"
+
+
+def _tag_links_index() -> dict:
+    """照 mtime 快取。{tags, posts, links, at: {名字: 序號}, rev: {序號: array([誰的清單, 在清單第幾格], ...)}}。
+    links[i] 扁平：對方序號、cos×1000、P(對方|這張)×1000、P(這張|對方)×1000…。
+    rev 給「別張的清單裡有這張」：兩邊各存前幾名，問一張要兩個方向合起來才完整。檔案不在、壞掉：空的。"""
+    import array
+
+    path = tag_links_file_path()
+    key = str(path)
+    try:
+        mtime = path.stat().st_mtime
+    except OSError:
+        mtime = None
+    if _TL.get("path") == key and _TL.get("mtime") == mtime and isinstance(_TL.get("data"), dict):
+        return _TL["data"]
+    data: dict = {"tags": [], "posts": [], "links": [], "at": {}, "rev": {}}
+    if mtime is not None:
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            tags = loaded.get("tags") if isinstance(loaded, dict) else None
+            posts = loaded.get("posts") if isinstance(loaded, dict) else None
+            links = loaded.get("links") if isinstance(loaded, dict) else None
+            if isinstance(tags, list) and isinstance(posts, list) and isinstance(links, list) and len(tags) == len(links):
+                rev: dict = {}
+                for i, flat in enumerate(links):
+                    if not isinstance(flat, list):
+                        continue
+                    for k in range(0, len(flat) - 3, 4):
+                        j = flat[k]
+                        if isinstance(j, int) and 0 <= j < len(tags):
+                            rev.setdefault(j, array.array("i")).extend((i, k))
+                at = {}
+                for i, name in enumerate(tags):
+                    n = norm_tag(name) if isinstance(name, str) else ""
+                    if n and n not in at:
+                        at[n] = i
+                data = {"tags": tags, "posts": posts, "links": links, "at": at, "rev": rev}
+        except (OSError, ValueError):
+            pass
+    _TL["path"] = key
+    _TL["mtime"] = mtime
+    _TL["data"] = data
+    return data
+
+
+def _tag_links_blocked() -> set:
+    return set(_HARD_BANNED) | {norm_tag(t) for t in character_ban()}
+
+
+def tag_links_payload(tag: str) -> dict:
+    """一張牌的 Danbooru 數字：links＝[[對方, cos, P(對方|這張), P(這張|對方)], …]（×1000，照 cos 由高到低）。
+    兩個方向（這張的清單、別張清單裡的這張）合起來。問的那張被擋、不在資料裡：links 空的，不要 500。"""
+    idx = _tag_links_index()
+    key = norm_tag(tag)
+    blocked = _tag_links_blocked()
+    empty = {"ok": True, "tag": key, "posts": -1, "links": []}
+    if not key or key in blocked:
+        return empty
+    i = idx["at"].get(key)
+    if i is None:
+        return empty
+    tags, links = idx["tags"], idx["links"]
+    out: dict = {}
+
+    def keep(j, cos, ab, ba):
+        name = tags[j]
+        if not isinstance(name, str) or j == i:
+            return
+        n = norm_tag(name)
+        if not n or n in blocked or name in out:
+            return
+        out[name] = [name, int(cos), int(ab), int(ba)]
+
+    flat = links[i] if isinstance(links[i], list) else []
+    for k in range(0, len(flat) - 3, 4):
+        if isinstance(flat[k], int) and 0 <= flat[k] < len(tags):
+            keep(flat[k], flat[k + 1], flat[k + 2], flat[k + 3])
+    rev = idx["rev"].get(i)
+    if rev is not None:
+        for m in range(0, len(rev), 2):
+            src, pos = rev[m], rev[m + 1]
+            f = links[src]
+            # 在 src 的清單裡：ab＝P(這張|src)、ba＝P(src|這張)。換成從這張看出去。
+            keep(src, f[pos + 1], f[pos + 3], f[pos + 2])
+    posts = idx["posts"]
+    return {
+        "ok": True,
+        "tag": tags[i],
+        "posts": posts[i] if i < len(posts) else -1,
+        "links": sorted(out.values(), key=lambda r: (-r[1], r[0])),
+    }
+
+
+def tag_posts_payload() -> dict:
+    """每張牌在 Danbooru 上有幾張圖（牌系排下位、互斥用）。被擋的不給。"""
+    idx = _tag_links_index()
+    blocked = _tag_links_blocked()
+    posts = idx["posts"]
+    out = {}
+    for i, name in enumerate(idx["tags"]):
+        if isinstance(name, str) and i < len(posts) and norm_tag(name) not in blocked:
+            out[name] = posts[i]
+    return {"ok": True, "posts": out}
+
+
 def banned_in_prompt(positive: str) -> list[str]:
     """提示詞裡不能用的字（照出現順序）。底線、跳脫括號、權重括號都先還原。"""
     banned = character_ban()
@@ -7390,6 +7507,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/related":
             qs = urllib.parse.urlparse(self.path).query
             self._json(200, related_payload(related_query_tags(qs)))
+            return
+        # 牌系：?tag= 一張牌的 Danbooru 數字；?posts=1 每張牌的圖數（整份，有 ETag）。只讀。
+        if path == "/api/tag-links":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            if q.get("posts"):
+                self._json(200, tag_posts_payload(), cache_control="no-cache", conditional=True)
+            else:
+                self._json(200, tag_links_payload((q.get("tag") or [""])[0]))
             return
         # 卡冊：每張牌用過幾次（所有裝置共用一份，見 card_usage.py）。
         if path == "/api/usage":

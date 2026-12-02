@@ -98,7 +98,7 @@ import { getSfx } from "./sfx.js";
 import { mountDiscord, openRouteFromShot } from "./discord-link.js";
 import { english, t, takeLanguageState } from "./i18n.js";
 import { danbooruLinks } from "./danbooru-link.js";
-import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated } from "./related.js";
+import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated, tagMapButton } from "./related.js";
 import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
 import { pickStarters, refreshStarters } from "./starters.js";
 
@@ -5601,7 +5601,7 @@ function showCard(tag, from, { shot = null, src = null, into = null, trail = [] 
         "div",
         {},
         // 英文版的標題就是 tag：不再印一次。旁邊兩顆 Danbooru（看圖照現在的分級篩）。
-        el("div", { class: "tag-line" }, english ? null : el("p", { class: "tag-en" }, card.tag), danbooruLinks(card.tag, { rating: ratingOf(settings) })),
+        el("div", { class: "tag-line" }, english ? null : el("p", { class: "tag-en" }, card.tag), danbooruLinks(card.tag, { rating: ratingOf(settings) }), tagMapButton(() => openCardMap(tag, { sheet, trail, goTo, nameOf, from: artNow()?.node }))),
         el("dl", {}, facts.map(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]))
       )
     ),
@@ -5670,6 +5670,39 @@ function showCard(tag, from, { shot = null, src = null, into = null, trail = [] 
     onOpen: (c, node) => goTo(c.tag, [...trail, tag], node),
   });
   flight?.(sheet.sheet);
+}
+
+/**
+ * 詳情攤開成牌系（tagmap-view.js，用到才載）：池子就是合成池，＋放進／拿出，會擠掉誰照放牌的規則算。
+ * 關掉時中間換過牌，詳情就換成最後那張（麵包屑接著走過的路）。
+ */
+function openCardMap(tag, { sheet, trail, goTo, nameOf, from }) {
+  import("./tagmap-view.js")
+    .then((m) =>
+      m.openTagMap({
+        tag,
+        lex,
+        data,
+        assets,
+        from,
+        trail,
+        context: relatedContext,
+        pool: () => pool,
+        tray: () => [...pool],
+        trayName: "合成池",
+        bans: () => bans,
+        pinOpts: () => pinOpts(),
+        nameOf,
+        flag: (c) => (pool.has(c.tag) ? { kind: "pool", text: "池中" } : null),
+        pressed: (c) => pool.has(c.tag),
+        addLabel: (c) => (pool.has(c.tag) ? `把「${c.zh}」拿出合成池` : `放進合成池：${c.zh}`),
+        onAdd: (c) => (pool.has(c.tag) ? unpin(c.tag) : pin(c.tag)),
+        onClose: ({ tag: last, trail: path }) => {
+          if (last !== tag && sheet?.sheet?.isConnected) goTo(last, path);
+        },
+      })
+    )
+    .catch((err) => toast(friendlyError(err)));
 }
 
 /** 相關的牌顯示、補相關牌挑牌共用的過濾：禁用角色、HARD_BANNED、分級、廢字簍、自製牌、詞庫裡沒有的。 */

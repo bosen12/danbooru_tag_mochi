@@ -327,6 +327,20 @@ export async function pickRelated(seeds, { dots = 2, limit = 64, ctx = {}, exclu
     .slice(0, Math.max(0, limit));
 }
 
+/**
+ * 詳情裡攤開牌系的那顆鈕（放在 Danbooru 看圖／說明旁邊；字盒、卡冊共用）。
+ * 牌系本身（tagmap-view.js）按了才載，這裡只有鈕。滑過、按下先載 CSS 和程式，按下去不用等。
+ */
+export function tagMapButton(onOpen) {
+  const warm = () => import("./tagmap-view.js").then((m) => m.prefetchTagMap?.()).catch(() => {});
+  return el(
+    "button",
+    { class: "tmv-open", type: "button", title: "攤開牌系：規則、互斥、Danbooru 常一起標的牌", onclick: (e) => onOpen(e.currentTarget), onpointerenter: warm, onfocus: warm },
+    el("span", { class: "tmv-open-mark", "aria-hidden": "true", dataset: { noI18n: "" } }, "系"),
+    "牌系"
+  );
+}
+
 /** 同一個視窗裡最多記幾張看過的牌（更早的丟掉）。 */
 export const TRAIL_MAX = 12;
 

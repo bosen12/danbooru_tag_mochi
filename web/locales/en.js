@@ -2464,6 +2464,43 @@ config.json（埠、路徑等）|config.json (port, paths and so on)
 搬了 config.json 或金鑰：要重開墨池才會套用。關掉墨池的黑色視窗，再雙擊 start.bat。|config.json or keys were moved: restart Mochi to apply them. Close Mochi's black window, then double-click start.bat.
 再搬一次|Move again
 從舊版搬資料只能在墨池這台電腦上操作。|Moving data from an old install only works on the computer running Mochi.
+牌系|Tag map
+攤開牌系：規則、互斥、Danbooru 常一起標的牌|Open the tag map: rules, slot conflicts, and cards often tagged together on Danbooru
+這張牌在規則、引擎、Danbooru 上跟誰有關|How this card connects through the rules, the engine, and Danbooru
+Esc 回到詳情|Esc returns to details
+關閉牌系（Esc）|Close tag map (Esc)
+關係圖|Relation map
+圖例|Legend
+箭頭指向被帶出的牌。附帶會依抽牌規則帶入；綁定會在放進池子時一併放進去。|Arrows point to the card brought in. Included cards come in through the draw rules; bound cards are pinned along with it.
+親戚：是一種／同一件事，一起放不互擠|Related kind: a kind of, or the same thing; pinning both doesn't squeeze either out
+同格互斥：一起放，後放的擠掉先放的|Same slot: pin both and the later one squeezes out the earlier
+Danbooru 常一起標，規則沒寫（越粗越常一起）|Often tagged together on Danbooru, no rule (thicker = more often)
+這張的圖裡，也標了那張的比例|Share of this card's images also tagged with that card
+擠|Out
+放進來會擠掉池子裡的牌|Adding it squeezes out a pinned card
+還沒有牌：按牌上的 ＋ 放進來|No cards yet: press ＋ on a card
+上位 · 它帶出的、它是一種的|Above · what it brings in, what it's a kind of
+下位 · 帶出它的、是它的一種的|Below · what brings it in, its kinds
+同格互斥|Same slot
+Danbooru 常一起標|Often tagged together on Danbooru
+綁定|Bound
+親戚|Related kind
+Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no rule)
+隔代|Ancestor
+區塊|Group
+保留格|Reserved slots
+資料集對不上|Not in the dataset
+一起放（引擎實測）|Pinned together (engine test)
+兩邊同標不到 2%，或資料集對不上。|Tagged together under 2% either way, or not in the dataset.
+同時標兩張的圖 ÷ √(兩張各自的圖數相乘)|Images with both ÷ √(images of one × images of the other)
+那張的圖裡，也標了這張的比例|Share of that card's images also tagged with this card
+互斥格|Slot
+送去墨池|Sending to Ink Pool
+不擠掉池裡的牌|Squeezes out nothing
+已經在合成池裡|Already pinned
+放不進合成池（被廢字簍或規則擋下）|Can't be pinned (blocked by the trash or the rules)
+以它為中心|Center on it
+兩張都留著|Both stay
 `;
 
 export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n").map((line) => {
@@ -3355,6 +3392,20 @@ AI 助手用：{0}|AI assistant uses {0!}
 {0} 張牌的次數，兩邊都有的取大的|Counts for {0} cards; the larger count wins
 找不到這個資料夾：{0!}|Folder not found: {0!}
 新版的 {0!} 壞了、也沒有能用的備份，這一項不搬：{1!}|This install's {0!} is damaged and has no usable backup, so this item was skipped: {1!}
+保留格 {0}|Reserved slots {0!}
++{0} 張|+{0!} more
+{0}（全部）|{0} (all)
+擠掉 {0} 等 {1} 張|Squeezes out {1!}, incl. {0}
+擠掉 {0}|Squeezes out {0}
+放進來會擠掉池子裡的 {0}|Adding it squeezes out {0}
+會擠掉 {0}|squeezes out {0}
+一起帶進 {0}|also brings in {0}
+隔代附帶：{0}。引擎只把直接父子當同一件事，隔代的仍算同格互斥，放子孫也不會寫出同格的祖先。|Included across generations: {0!}. The engine only treats a direct parent and child as the same thing; older ancestors still share the slot, so pinning a descendant won't write its same-slot ancestor.
+有「{0}」的圖也有「{1}」|Images with “{0}” that also have “{1}”
+{0} 被擠掉，提示詞裡不會有|{0} gets squeezed out and won't be in the prompt
+{0} 不算放進去，但由 {1} 帶出，照樣寫出|{0} isn't pinned, but {1} brings it in, so it's still written
+兩張都留著，另外帶出 {0}|Both stay, and bring in {0}
+先 {0}，再 {1}|{0} first, then {1}
 `;
 export const templates = parameterized.trim().split("\n").map((line) => {
   const split = line.indexOf("|");

@@ -4834,6 +4834,49 @@ body[data-dragging="true"] .library[data-over="true"] {
   font-size: var(--text-xs);
   line-height: 1;
 }
+/* 詳情裡攤開牌系（tagmap-view.js）的鈕：跟 Danbooru 那顆同樣的膠囊，左邊一顆朱色小印。 */
+.tmv-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 11px 2px 3px;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-paper-2) 70%, transparent);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-xs);
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+}
+.tmv-open-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-weight: 800;
+  font-size: 11px;
+  transform: rotate(-4deg);
+  transition: transform var(--dur-short) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tmv-open:hover {
+    border-color: var(--color-pool);
+    background: var(--color-paper-4);
+  }
+  .tmv-open:hover .tmv-open-mark {
+    transform: rotate(4deg) scale(1.08);
+  }
+}
+.tmv-open:focus-visible {
+  outline: 2px solid var(--color-focus, var(--color-accent));
+  outline-offset: 1px;
+}
 .db-mark {
   display: inline-flex;
   align-items: center;
