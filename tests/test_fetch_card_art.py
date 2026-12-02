@@ -23,6 +23,16 @@ def ok(name: str, cond: bool, detail: str = "") -> None:
         print(f"ok   {name}")
 
 
+# 換版時版本號、網址、標記、增量包要一起換（2026-12-02：BASE 換成 v14，標記還叫 .card-art-v13，
+# 有 v13 的人永遠抓不到 v14 的增量包）。看原始碼裡寫死的網址，不看 CARD_ART_BASE。
+import re  # noqa: E402
+_src = (Path(__file__).resolve().parents[1] / "scripts" / "fetch_card_art.py").read_text(encoding="utf-8")
+_base = re.search(r'BASE = os\.environ\.get\("CARD_ART_BASE"\) or "([^"]+)"', _src)
+ok(f"網址是這一版（{fc.PACK_VERSION}）的 Release", bool(_base) and f"/card-art-{fc.PACK_VERSION}/" in _base.group(1), _base.group(1) if _base else "找不到 BASE")
+ok("標記照這一版命名", fc.MARKER.name == f".card-art-{fc.PACK_VERSION}" and fc.THUMB_MARKER.name == f".card-art-{fc.PACK_VERSION}-thumbs", fc.MARKER.name)
+ok("增量包是從上一版來的，不是這一版", not fc.UPDATE or fc.UPDATE["from"] != fc.PACK_VERSION, str(fc.UPDATE))
+
+
 tmp = Path(tempfile.mkdtemp())
 cards = tmp / "cards"
 cards.mkdir()
@@ -60,6 +70,26 @@ ok("圖都在但有舊版的（提示詞跟卡面清單不一樣）：要下載�
 fc.MARKER.write_text("x", encoding="utf-8")
 ok("下載過這一版（有標記）：不再抓，不會每次啟動都重抓", fc.have_enough() is True)
 fc.MARKER.unlink()
+
+# 名字寫錯版本的標記：內容是這一版的網址就認回來，內容是別版網址（真的舊版）不動
+_marker, _thumb = fc.MARKER, fc.THUMB_MARKER
+fc.MARKER, fc.THUMB_MARKER = cards / f".card-art-{fc.PACK_VERSION}", cards / f".card-art-{fc.PACK_VERSION}-thumbs"
+_url = f"https://github.com/x/y/releases/download/card-art-{fc.PACK_VERSION}/"
+(cards / ".card-art-v13").write_text("https://github.com/x/y/releases/download/card-art-v13/\n", encoding="utf-8")
+fc.fix_misnamed_markers()
+ok("真的舊版標記（內容是舊版網址）：不當成這一版", not fc.MARKER.exists())
+(cards / ".card-art-v13").write_text(_url + "\n", encoding="utf-8")
+(cards / ".card-art-v13-thumbs").write_text(_url + "\n", encoding="utf-8")
+fc.fix_misnamed_markers()
+ok("名字寫成 v13、內容是這一版網址：補上這一版的標記", fc.MARKER.exists() and fc.have_enough() is True)
+ok("這一版已經完成：不再補縮圖標記（不然下次以為原圖還沒抓完）", not fc.THUMB_MARKER.exists())
+fc.MARKER.unlink()
+(cards / ".card-art-v13").unlink()
+fc.fix_misnamed_markers()
+ok("只抓到一半（縮圖標記寫錯版本）：補上這一版的縮圖標記，接著抓原圖", fc.THUMB_MARKER.exists() and not fc.MARKER.exists())
+fc.THUMB_MARKER.unlink()
+(cards / ".card-art-v13-thumbs").unlink()
+fc.MARKER, fc.THUMB_MARKER = _marker, _thumb
 
 # 包裡有哪些卡（card_art_pack.json）：缺的、舊的都不在包裡就不下載，交給烘焙。
 fc.PACK_LIST = tmp / "card_art_pack.json"

@@ -33,10 +33,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CARDS = ROOT / "web" / "cards"
+# 這一版公開卡面包的版本。換新包時跟 BASE、THUMBS、FULL、UPDATE 一起換；標記的名字跟著它，不用另外改。
+# 2026-12-02：BASE 換成 v14 時標記忘了換（還叫 .card-art-v13），有 v13 的人被當成「已經是最新」，
+# 永遠抓不到 v14 的增量包（test_fetch_card_art 會檢查 BASE、UPDATE 跟它對得上）。
+PACK_VERSION = "v14"
 # 換版時標記跟著換：有 v1 標記、沒有 v2 標記的人，下次啟動會去補 v2 多的那些。
-MARKER = CARDS / ".card-art-v13"
+MARKER = CARDS / f".card-art-{PACK_VERSION}"
 # 縮圖包已經解好（原圖包還沒）：中斷、下次啟動直接從原圖包接著抓。
-THUMB_MARKER = CARDS / ".card-art-v13-thumbs"
+THUMB_MARKER = CARDS / f".card-art-{PACK_VERSION}-thumbs"
 # 縮圖包裡記的「要換新的那些卡」（上一版公開包放的、這一版重畫了）：原圖包解的時候照它換原圖。
 UPGRADE = CARDS / ".card-art-upgrade.json"
 
@@ -124,6 +128,31 @@ def pack_covers() -> dict | None:
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
+
+
+def fix_misnamed_markers() -> None:
+    """標記名字寫錯版本的認回來：標記的內容是當時的 BASE 網址，內容是這一版的網址、名字卻是別版的
+    （2026-11-26～12-02 抓完 v14 的人拿到的是 .card-art-v13），補上這一版的標記，
+    不然會被當成只有舊版、再抓一次增量包或整包。內容是別版網址的（真的舊版）不動。"""
+    try:
+        found = list(CARDS.glob(".card-art-v*"))
+    except OSError:
+        return
+    want = f"/card-art-{PACK_VERSION}/"
+    for p in found:
+        thumbs = p.name.endswith("-thumbs")
+        target = THUMB_MARKER if thumbs else MARKER
+        if p == target or target.exists() or (thumbs and MARKER.exists()):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if want in text:
+            try:
+                target.write_text(text, encoding="utf-8")
+            except OSError:
+                pass
 
 
 def have_enough() -> bool:
@@ -433,6 +462,7 @@ def main() -> int:
     if os.environ.get("NO_CARD_FETCH"):
         return 0
     force = "--force" in sys.argv
+    fix_misnamed_markers()
     if "--check" in sys.argv:
         # 啟動檔用：只看要不要下載，不下載。0 夠了、3 缺（啟動檔另開一個視窗去抓，網頁不用等）。
         if have_enough():
