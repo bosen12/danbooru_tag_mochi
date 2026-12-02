@@ -3419,6 +3419,7 @@ def related_payload(tags) -> dict:
     names = character_names()
     wiki_index = _wiki_index()
     items = {}
+    share = {}
     wiki = {}
     wiki_zh = {}
     seen = set()
@@ -3442,7 +3443,13 @@ def related_payload(tags) -> dict:
         pairs = _related_pairs(flat, key, hard, ban, guard)
         if pairs:
             items[canon] = pairs
-    return {"ok": True, "items": items, "wiki": wiki, "wikiZh": wiki_zh, "guard": guard_list}
+            # 雙向比例（牌系同一份 tag_links.json）：{對方: [P(對方|這張), P(這張|對方)]}×1000。
+            # 另外放一欄，items 的格式不變（補相關、舊網頁照讀）。查不到的對方就不給，網頁只顯示 cos。
+            links = {norm_tag(r[0]): (r[2], r[3]) for r in tag_links_payload(canon)["links"]}
+            got = {name: list(links[norm_tag(name)]) for name, _ in pairs if norm_tag(name) in links}
+            if got:
+                share[canon] = got
+    return {"ok": True, "items": items, "share": share, "wiki": wiki, "wikiZh": wiki_zh, "guard": guard_list}
 
 
 # 牌系（web6/tagmap-view.js、tagmap/）：每張牌在 Danbooru 上跟誰常一起標（web/tag_links.json，

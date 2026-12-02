@@ -3406,6 +3406,8 @@ AI 助手用：{0}|AI assistant uses {0!}
 {0} 不算放進去，但由 {1} 帶出，照樣寫出|{0} isn't pinned, but {1} brings it in, so it's still written
 兩張都留著，另外帶出 {0}|Both stay, and bring in {0}
 先 {0}，再 {1}|{0} first, then {1}
+這張的圖 {0} 也有它|{0!} of this card's images also have it
+它的圖 {0} 有這張|{0!} of its images have this card
 `;
 export const templates = parameterized.trim().split("\n").map((line) => {
   const split = line.indexOf("|");

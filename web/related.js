@@ -33,6 +33,24 @@ export function relatedDotLabel(milli) {
   return DOTS[relatedDots(milli)];
 }
 
+/**
+ * 單一方向的比例（×1000 → 「100%」「8.8%」）：10% 以上不寫小數。-1、沒有：空字串。
+ * 2026-12-02 專案主：電腦版相關值後面多顯示 %，看得出方向（貝雷帽的圖 100% 有帽子，帽子的圖只有 8.8% 是貝雷帽）。
+ */
+export function relatedPct(milli) {
+  const n = Number(milli);
+  if (!Number.isFinite(n) || n < 0) return "";
+  const v = Math.min(1000, n) / 10;
+  return v >= 10 ? Math.round(v) + "%" : v.toFixed(1).replace(/\.0$/, "") + "%";
+}
+
+/** 滑鼠提示的方向那兩句：[P(它|這張), P(這張|它)]。少一邊就只寫有的那句。 */
+export function relatedShareText(share) {
+  if (!Array.isArray(share)) return "";
+  const [ab, ba] = share.map(relatedPct);
+  return [ab && `這張的圖 ${ab} 也有它`, ba && `它的圖 ${ba} 有這張`].filter(Boolean).join("・");
+}
+
 /** 滑鼠放在點上看的數字：0～1，兩位小數（Danbooru 上一起出現的程度，cosine）。 */
 export function relatedValue(milli) {
   const n = Number(milli);
@@ -116,6 +134,19 @@ function pairsOf(items, key) {
   return [];
 }
 
+/** /api/related 的 share 欄：{對方: [P(對方|這張), P(這張|對方)]}，鍵收成 normTag。舊伺服器沒有：空的。 */
+function shareOf(share, key) {
+  const out = {};
+  if (!share || typeof share !== "object") return out;
+  let mine = share[key];
+  if (!mine) for (const [name, value] of Object.entries(share)) if (normTag(name) === key) mine = value;
+  if (!mine || typeof mine !== "object") return out;
+  for (const [name, value] of Object.entries(mine)) {
+    if (Array.isArray(value) && value.length >= 2 && value.every((x) => Number.isFinite(Number(x)))) out[normTag(name)] = value.map(Number);
+  }
+  return out;
+}
+
 function wikiOf(wiki, key) {
   if (!wiki || typeof wiki !== "object") return "";
   for (const [name, value] of Object.entries(wiki)) {
@@ -167,7 +198,7 @@ export function loadRelated(tag, fetchImpl = globalThis.fetch) {
       if (started !== era) return null;
       if (!data || data.ok === false) return null;
       const guard = new Set((Array.isArray(data.guard) ? data.guard : []).map(normTag).filter(Boolean));
-      const packed = { items: pairsOf(data.items, key), wiki: wikiOf(data.wiki, key), wikiZh: wikiOf(data.wikiZh, key), guard };
+      const packed = { items: pairsOf(data.items, key), share: shareOf(data.share, key), wiki: wikiOf(data.wiki, key), wikiZh: wikiOf(data.wikiZh, key), guard };
       if (started === era) cache.set(key, packed);
       return packed;
     } catch {
@@ -180,16 +211,20 @@ export function loadRelated(tag, fetchImpl = globalThis.fetch) {
   return job;
 }
 
-function dotsOf(milli) {
+function dotsOf(milli, share) {
   const n = relatedDots(milli);
   // 相關值（0.61 這種）：滑鼠移到這一格（整張小牌，不用瞄準 7px 的點）就在點旁邊淡入；手機一直顯示（styles.css）。
   // 以前只掛在點的 title 上，要停在小點上一秒多才看得到（2026-11-28 專案主：滑鼠放上牌看不到相關值）。
-  const label = `${relatedDotLabel(milli)}（${relatedValue(milli)}）`;
+  // 電腦版：相關值後面再一個 %（這張的圖裡有多少也標了它）；手機版畫面窄，% 只在提示裡（styles.css）。
+  const dir = relatedShareText(share);
+  const label = [`${relatedDotLabel(milli)}（${relatedValue(milli)}）`, dir].filter(Boolean).join("・");
+  const pct = Array.isArray(share) ? relatedPct(share[0]) : "";
   return el(
     "span",
     { class: "related-dots", role: "img", "aria-label": label, title: label },
     [1, 2, 3].map((i) => el("i", { class: i <= n ? "is-on" : "", "aria-hidden": "true" })),
-    el("b", { class: "related-val", "aria-hidden": "true" }, relatedValue(milli))
+    el("b", { class: "related-val", "aria-hidden": "true" }, relatedValue(milli)),
+    pct ? el("b", { class: "related-pct", "aria-hidden": "true" }, pct) : null
   );
 }
 
@@ -212,7 +247,8 @@ function paintSlot(slot, card, opts) {
   add.title = text;
 }
 
-function slotOf(item, opts) {
+function slotOf(item, opts, shares = {}) {
+  const share = shares[normTag(item.tag)] || shares[normTag(item.card.tag)] || null;
   const flag = opts.flag?.(item.card) || null;
   const node = cardNode(item.card, opts.assets, { flag });
   if (flag?.kind === "pool") node.dataset.state = "pinned";
@@ -232,12 +268,13 @@ function slotOf(item, opts) {
     },
   });
   const face = el("div", { class: "related-face" }, node, add);
-  return el("div", { class: "related-slot", dataset: { tag: item.card.tag }, title: `${item.card.zh || item.card.tag}・${relatedDotLabel(item.milli)}（${relatedValue(item.milli)}）` }, face, dotsOf(item.milli));
+  const tip = [item.card.zh || item.card.tag, `${relatedDotLabel(item.milli)}（${relatedValue(item.milli)}）`, relatedShareText(share)].filter(Boolean).join("・");
+  return el("div", { class: "related-slot", dataset: { tag: item.card.tag }, title: tip }, face, dotsOf(item.milli, share));
 }
 
 function sectionOf(items, opts, pack) {
   const row = el("div", { class: "related-row" });
-  for (const item of items) row.append(slotOf(item, opts));
+  for (const item of items) row.append(slotOf(item, opts, pack?.share || {}));
   const section = el(
     "section",
     { class: "related-cards" },

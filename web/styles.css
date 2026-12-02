@@ -4588,6 +4588,35 @@ body[data-dragging="true"] .library[data-over="true"] {
   }
 }
 
+/* 相關值後面的 %（這張的圖裡有多少也標了它）：電腦版跟相關值一起淡入；手機版格子窄，只放在提示裡。 */
+.related-pct {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  color: var(--color-ink-2, var(--color-muted));
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  transition: max-width var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out), margin var(--dur-short) var(--ease-out);
+}
+
+.related-pct::before {
+  content: "·";
+  margin-right: 2px;
+  color: var(--color-muted);
+}
+
+@media (hover: hover) {
+  .related-slot:hover .related-pct,
+  .related-slot:focus-within .related-pct {
+    max-width: 4.5em;
+    margin-left: 2px;
+    opacity: 1;
+  }
+}
+
 /* 帶入相關牌：合成池的牌按右鍵浮出的小面板（related-fill.js）。一張小紙片：上面選相關度、最多幾張，
  * 中間當場列出會帶入哪幾張，下面一顆帶入。浮在彈窗（.overlay z-index 60）上面，詳情裡也叫得出來。 */
 .rf-pop {

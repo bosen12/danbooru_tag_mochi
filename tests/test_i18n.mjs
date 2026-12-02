@@ -67,6 +67,8 @@ assert.equal(t('同格互斥（全部）'), 'Same slot (all)');
 assert.equal(t('你的 1 張・引擎補 1 張'), '1 pinned · 1 engine addition', 'A lone 1 takes a singular unit');
 assert.equal(t('你的 11 張・引擎補 21 張'), '11 pinned · 21 engine additions');
 assert.equal(t('紅髮（red hair）・長相'), 'red hair · Appearance', 'The tag is not repeated after its English name');
+// 相關的牌：電腦版滑鼠提示多兩個方向的 %（2026-12-02）
+assert.equal(t('相關度：兩格（0.30）・這張的圖 100% 也有它・它的圖 8.8% 有這張'), "Relatedness: two dots (0.30) · 100% of this card's images also have it · 8.8% of its images have this card");
 assert.equal(t('牌組「$&紅髮」'), 'Deck “$&紅髮”', 'Replacement patterns in user content stay literal');
 assert.equal(t('尺度'), 'Content level', 'Content level and rating are different controls');
 assert.equal(t('分級'), 'Rating');
