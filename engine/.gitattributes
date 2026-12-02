@@ -1,0 +1,2 @@
+# Preserve the exact bytes exported by git archive on every platform.
+vendor/** -text

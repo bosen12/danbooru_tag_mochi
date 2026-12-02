@@ -2196,6 +2196,14 @@ AI 助手設定|AI assistant settings
 實驗功能開了：頂欄多了一顆朱色印章（墨池助手），字盒、合成池多了「問助理」|Experimental features on: a red seal (Ink Pool assistant) is in the header, and the library and pool have “Ask the assistant”
 墨池助手（Ctrl+/）|Ink Pool assistant (Ctrl+/)
 AI 助手（聊天室）|AI assistant (chat)
+內建生圖引擎（ComfyUI 沒開時自動用）|Built-in image engine (used when ComfyUI is off)
+打開後，ComfyUI 沒開或當掉時，墨池會自己在背景開內建引擎生圖（SDXL 底模＋LoRA；高清修復、修臉、其他底模家族還是要 ComfyUI）；ComfyUI 開了就換回去。要先開過一次 ComfyUI，墨池才知道借用哪個 Python。|When ComfyUI is off or has crashed, Mochi starts its built-in engine in the background and renders with it (SDXL checkpoints and LoRAs; hires fix, face fix and other model families still need ComfyUI). It switches back once ComfyUI is running. Start ComfyUI once first so Mochi knows which Python to borrow.
+內建生圖引擎開了：ComfyUI 沒開時會自動改用它|Built-in engine on: it is used automatically when ComfyUI is off
+內建生圖引擎關了|Built-in engine off
+改不了內建引擎的設定：{0!}|Could not change the built-in engine setting: {0!}
+內建|Built-in
+內建引擎已連（ComfyUI 沒開）|Built-in engine connected (ComfyUI is off)
+Comfy 未連，內建引擎啟動中|Comfy offline, starting the built-in engine
 打開後頂欄多一顆朱色印章（墨池助手），可以用一句話交代助手查牌、配牌、改規則、抽一輪。關掉就跟原本一模一樣，還沒執行的助手操作都會取消。|When on, a red seal (Ink Pool assistant) appears in the header: tell the assistant in one sentence to look up cards, pick cards, change rules or draw a round. When off, everything is exactly as before, and pending assistant actions are cancelled.
 問助理|Ask the assistant
 選一條連線讓助手用：這台電腦上的 Claude Code、Grok Build、Codex，或自己的 API 金鑰。|Choose a connection for the assistant: Claude Code, Grok Build or Codex on this computer, or your own API key.

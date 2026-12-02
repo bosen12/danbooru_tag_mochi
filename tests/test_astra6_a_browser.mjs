@@ -194,12 +194,12 @@ try {
       await p.locator("#ai-chat-btn").waitFor();
     }
     await pages[0].locator("#settings-btn").click();
-    await pages[0].locator(".lab-switch input").uncheck();
+    await pages[0].locator('.lab-switch[data-lab="assistant"] input').uncheck();
     await sleep(900);
     const second = await pages[1].evaluate(() => ({ btn: !!document.getElementById("ai-chat-btn"), ask: document.querySelectorAll(".ai-ask").length, flag: document.documentElement.dataset.ai || "" }));
     ok("T. 另一頁的印章、問助理都拿掉了", !second.btn && !second.ask && !second.flag, JSON.stringify(second));
     // 再打開：另一頁也放回來
-    await pages[0].locator(".lab-switch input").check();
+    await pages[0].locator('.lab-switch[data-lab="assistant"] input').check();
     await sleep(900);
     ok("T. 再打開時另一頁也放回印章", await pages[1].locator("#ai-chat-btn").count() === 1);
     await c.close();

@@ -287,7 +287,13 @@ def _get(path: str, timeout: float = 5):
 
 
 def comfy_up() -> bool:
-    return _get("/system_stats") is not None
+    """真的 ComfyUI 開著。墨池內建生圖引擎（實驗功能，ComfyUI 沒開時頂替）不算：
+    這些準備（LoRA Manager、放大模型、修臉、姿勢、圖片解析）都是裝進 ComfyUI 的，引擎答了會被當成
+    「裝好了卻沒載入、重開 ComfyUI」（2026-12-03 專案主：開了引擎，準備面板說 LoRA Manager 要重開 ComfyUI）。"""
+    stats = _get("/system_stats")
+    if not isinstance(stats, dict):
+        return False
+    return not (stats.get("system") or {}).get("mochi_builtin_engine")
 
 
 def comfy_local() -> bool:

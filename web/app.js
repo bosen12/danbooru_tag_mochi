@@ -67,6 +67,7 @@ import { pickTrim, shotBusy } from "./wall-trim.js";
 import { mountMasonry } from "./wall-masonry.js";
 import { loadGroups, freshGroups, cachedGroups, withGroupPools, onGroupsChange, saveGroup, pickOf, GROUP_SECTIONS } from "./card-groups.js";
 import { mountAssistant } from "./assistant.js";
+import { mountEngineLab } from "./engine-lab.js";
 import { mountGroupPicks } from "./group-picks.js";
 import { syncGroupPicks, picksKey } from "./group-picks-sync.js";
 import { handTools } from "./hand-tools.js";
@@ -343,6 +344,7 @@ async function boot() {
   renderTrash();
   // AI 助手（實驗功能，預設關）：聊天室透過 assistantCtx() 讀寫這一頁的工作台，跟手動操作走同一條路。
   mountAssistant({ ctx: assistantCtx() });
+  mountEngineLab();
   // 群組勾選：所有裝置共用一份（存在伺服器）。別台改了：換成那一份、規則區重畫。
   groupPicksSync = syncGroupPicks({
     get: () => settings.groups,

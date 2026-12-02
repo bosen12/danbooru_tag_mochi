@@ -3,7 +3,7 @@
  * 以前四頁各寫一份，斷線時有的播「落定」、有的播「拒絕」、有的不播。
  * 第一次畫不演；之後連上播 seat，斷掉播 refuse。onChange(st, ok) 只在狀態真的變了才叫。
  */
-import { watchLink, LINK_LABEL } from "./gen.js";
+import { watchLink, LINK_LABEL, linkEngine } from "./gen.js";
 import { seat, refuse } from "./motion.js";
 import { el } from "./ui.js";
 
@@ -18,9 +18,16 @@ function dress(p) {
 
 export function pingLoop(onChange) {
   let prev = null;
+  let prevKey = null;
   watchLink((st) => {
     const p = document.getElementById("ping");
-    if (!p || st === prev) return;
+    // 實驗功能「內建生圖引擎」：正在用它時燈號寫「內建」、開到一半時提示寫「啟動中」（關著時 eng 是 null，跟原本一樣）
+    const eng = linkEngine();
+    const viaEngine = st === "ok" && !!eng?.active;
+    const starting = st === "comfy" && eng?.state === "starting";
+    const key = st + (viaEngine ? ":engine" : starting ? ":starting" : "");
+    if (!p || key === prevKey) return;
+    prevKey = key;
     dress(p);
     const ok = st === "ok";
     const wasOk = prev === "ok";
@@ -28,10 +35,12 @@ export function pingLoop(onChange) {
     p.dataset.link = st;
     // 連不到的是墨池的伺服器（不是 ComfyUI）：燈號的名字跟著寫「主機」。以前照樣寫「Comfy ✕」，
     // 電腦版只看得到這兩個字，會以為是 ComfyUI 沒開、跑去重開 ComfyUI。
-    p.querySelector(".ping-name").textContent = st === "net" ? "主機" : "Comfy";
-    p.querySelector("span").textContent = LINK_LABEL[st];
-    p.title = LINK_LABEL[st];
+    p.querySelector(".ping-name").textContent = st === "net" ? "主機" : viaEngine ? "內建" : "Comfy";
+    const label = viaEngine ? "內建引擎已連（ComfyUI 沒開）" : starting ? "Comfy 未連，內建引擎啟動中" : LINK_LABEL[st];
+    p.querySelector("span").textContent = label;
+    p.title = label;
     if (prev !== null && ok !== wasOk) (ok ? seat : refuse)(p);
+    if (prev === st) return; // 只有引擎換手（燈號字樣變了），連線狀態沒變：不叫 onChange
     const back = prev === "net";
     prev = st;
     onChange?.(st, ok);

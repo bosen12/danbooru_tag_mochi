@@ -81,6 +81,7 @@ import card_art_custom
 import custom_cards
 import data_import
 import discord_routes
+import engine_host
 import file_lock
 import gen_log
 import image_parse
@@ -394,7 +395,62 @@ _LORA_CORS = {
 }
 
 
-def comfy_base() -> str:
+def comfy_base(wait: float = 0.0) -> str:
+    """要送去哪裡生圖：ComfyUI 的網址。實驗功能「內建生圖引擎」打開時，ComfyUI 連不上就改成內建引擎
+    （engine_host.py）；關著時跟原本一樣，什麼都不探測。wait>0：引擎正在開就等它開好（送圖之前）。"""
+    base = _comfy_base_configured()
+    if not engine_enabled():
+        return base
+    return ENGINE.pick(base, wait=wait)
+
+
+# 內建生圖引擎（實驗功能，預設關）：設定存在 workflows 的 settings（跟記住的 ComfyUI 網址同一份）。
+ENGINE = engine_host.EngineHost(lambda key, env, default=None: cfg(key, env, default))
+_ENGINE_FLAG = {"t": -1e9, "on": False}
+
+
+def engine_enabled() -> bool:
+    now = time.monotonic()
+    if now - _ENGINE_FLAG["t"] > 2:
+        try:
+            _ENGINE_FLAG["on"] = bool(workflows.load_settings().get("builtinEngine"))
+        except Exception:  # noqa: BLE001 —— 設定檔讀不到當成關（跟原本一樣）
+            _ENGINE_FLAG["on"] = False
+        _ENGINE_FLAG["t"] = now
+    return _ENGINE_FLAG["on"]
+
+
+def set_engine_enabled(on: bool) -> None:
+    workflows.save_settings({"builtinEngine": bool(on)})
+    _ENGINE_FLAG.update(t=time.monotonic(), on=bool(on))
+    _PING["val"] = None
+    if on:
+        _remember_comfy(force=True)
+    else:
+        ENGINE.stop()
+
+
+def engine_active(base: str | None = None) -> bool:
+    """這一刻送的是內建引擎（不是 ComfyUI）。"""
+    url = ENGINE.url
+    return bool(url) and (comfy_base() if base is None else base) == url
+
+
+_REMEMBER = {"t": -1e9}
+
+
+def _remember_comfy(force: bool = False) -> None:
+    """本機 ComfyUI 開著時記下它在哪、用哪個 Python（引擎之後要借用）。十分鐘問一次。"""
+    now = time.monotonic()
+    if not force and now - _REMEMBER["t"] < 600:
+        return
+    _REMEMBER["t"] = now
+    if engine_active():
+        return
+    ENGINE.remember_comfy(comfy_root_dir())
+
+
+def _comfy_base_configured() -> str:
     env = os.environ.get("COMFY_API", "").strip()
     if env:
         return env.rstrip("/")
@@ -419,6 +475,8 @@ def comfy_rejection_text(body: dict) -> str:
         node = (err.get("extra_info") or {}).get("class_type") or ""
         m = re.search(r"Node '([^']+)'", str(err.get("message") or ""))
         node = node or (m.group(1) if m else "?")
+        if engine_active():
+            return f"內建生圖引擎還不支援「{node}」（高清修復、修臉、姿勢參考、SDXL 以外的底模要用 ComfyUI）：開 ComfyUI 再試"
         return f"ComfyUI 沒有裝「{node}」這個節點：用 ComfyUI-Manager 的「Install Missing Custom Nodes」裝好、重開 ComfyUI 再試"
     for nid, ne in (body.get("node_errors") or {}).items():
         if not isinstance(ne, dict):
@@ -468,7 +526,7 @@ def comfy_exec_error_text(d: dict) -> str:
 
 
 def api(method: str, path: str, data=None, timeout: float = 60):
-    url = comfy_base() + path
+    url = comfy_base(wait=engine_host.START_TIMEOUT if (method == "POST" and path == "/prompt") else 0.0) + path
     body = None if data is None else json.dumps(data).encode("utf-8")
     req = urllib.request.Request(
         url,
@@ -678,6 +736,10 @@ def ping() -> dict:
             "steps": STEPS,
             "cfg": CFG,
         }
+    if engine_enabled():
+        val["engine"] = {**ENGINE.status(), "active": engine_active(val["base"])}
+        if val.get("ok") and not val["engine"]["active"]:
+            threading.Thread(target=_remember_comfy, name="engine-remember", daemon=True).start()
     _PING["t"] = now
     _PING["val"] = val
     return val
@@ -7655,6 +7717,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/comfy":
             self._serve_comfy_config()
             return
+        if path == "/api/engine":
+            self._json(200, {"ok": True, "enabled": engine_enabled(), **ENGINE.status()}, cache_control="no-store")
+            return
         if path == "/api/workflows" or path.startswith("/api/workflows/"):
             self._serve_workflow_get(path)
             return
@@ -7711,6 +7776,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/comfy":
             self._apply_comfy_config(payload)
+            return
+        if path == "/api/engine":
+            if not isinstance(payload.get("enabled"), bool):
+                self._json(400, {"ok": False, "error": "enabled 要是 true 或 false。", "code": "invalid"})
+                return
+            set_engine_enabled(payload["enabled"])
+            self._json(200, {"ok": True, "enabled": engine_enabled(), **ENGINE.status()})
             return
         # 從舊版搬資料：先看有什麼（scan），勾好再搬（start，背景跑，進度看 /api/import/status）。
         if path in ("/api/import/scan", "/api/import/start"):

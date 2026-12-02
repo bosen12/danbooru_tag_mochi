@@ -504,6 +504,19 @@ _sizes = [round(int(re.search(r'^' + k + r' = \{[^}]*"size": (\d+)', _fca, re.M)
 _setup_src = (Path(__file__).resolve().parent.parent / "setup_tasks.py").read_text(encoding="utf-8")
 ok("卡面下載那句話的大小跟真正的包一樣", f"先抓縮圖（約 {_sizes[0]} MB），再抓大圖（約 {_sizes[1]} MB）" in _setup_src, str(_sizes))
 
+# 墨池內建生圖引擎頂替 ComfyUI 時，準備步驟（都是裝進 ComfyUI 的）照舊等真的 ComfyUI，
+# 不要把引擎當成「裝好了卻沒載入、重開 ComfyUI」（2026-12-03）
+import importlib.util as _ilu  # noqa: E402
+_spec = _ilu.spec_from_file_location("setup_tasks_fresh", Path(__file__).resolve().parent.parent / "setup_tasks.py")
+_fresh = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(_fresh)  # 上面的測試把 st.comfy_up 換成假的；另外載一份拿真的
+_fresh._get = lambda path, timeout=5: {"system": {"comfyui_version": "0.45.2", "mochi_builtin_engine": True}} if path == "/system_stats" else None
+ok("內建引擎答的不算 ComfyUI 開著", _fresh.comfy_up() is False)
+_fresh._get = lambda path, timeout=5: {"system": {"comfyui_version": "0.45.2"}} if path == "/system_stats" else None
+ok("真的 ComfyUI 開著", _fresh.comfy_up() is True)
+_fresh._get = lambda path, timeout=5: None
+ok("都沒開", _fresh.comfy_up() is False)
+
 print()
 print("ok" if not failed else f"{failed} failed")
 

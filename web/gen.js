@@ -599,6 +599,8 @@ export async function linkState() {
     const j = await r.json();
     const idle = Number(j.streamIdleMs);
     if (Number.isFinite(idle) && idle > 0) IDLE_MS = Math.min(IDLE_MAX, Math.max(IDLE_MIN, idle));
+    // 實驗功能「內建生圖引擎」開著時 ping 才帶 engine（engine_host.py）；關著時是 null，燈號照舊
+    LINK_ENGINE = j.engine && typeof j.engine === "object" ? j.engine : null;
     return j.ok ? "ok" : "comfy";
   } catch {
     return "comfy";
@@ -617,6 +619,12 @@ function netFailText(err) {
 }
 
 export const LINK_LABEL = { ok: "Comfy 已連", comfy: "Comfy 未連", net: "連不到主機" };
+
+let LINK_ENGINE = null;
+/** 最近一次 ping 帶的內建引擎狀態（{state, active, …}）；實驗開關關著是 null。 */
+export function linkEngine() {
+  return LINK_ENGINE;
+}
 
 /** 連不到主機時等網路回來（每 4 秒或 online 事件再探）；still() 回 false 就不等了。回傳有沒有真的等過。 */
 async function waitOnline(still, onWait) {
