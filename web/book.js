@@ -757,7 +757,9 @@ function renderGroups() {
   if (ui.group && !runs.some((r) => (r.fam && famKey(r.fam) === ui.group) || r.items.some((i) => i.g === ui.group))) ui.group = "";
   groupRuns = runs;
   const count = runs.reduce((n, r) => n + r.items.length, 0);
-  const many = !editing && !!flow && FLOW_GROUP_SUITS.has(ui.suit);
+  // 替角色群組加牌也一樣放在跟著捲的那一格：以前放進黏住的工具列，展開「動漫」三百多部作品，
+  // 往下捲時整排黏在頂欄底下、把牌全蓋住（2026-12-03 專案主：捲動後被擋住）。
+  const many = !!flow && (editing ? charaEditing() : FLOW_GROUP_SUITS.has(ui.suit));
   const box = many ? flow : sticky;
   // 角色頁一律留著：性別籤在這一排，篩到沒牌時也要能切回來。
   box.hidden = (editing ? !charaEditing() : ui.suit !== "chara") && count < 2;
