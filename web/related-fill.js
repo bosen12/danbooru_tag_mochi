@@ -15,6 +15,11 @@ import { relatedDots, relatedValue } from "./related.js";
 import { t } from "./i18n.js";
 
 export const FILL_MAX = 8;
+/**
+ * 打開時先等清單最多這麼久再出現。相關牌多半在滑鼠停在牌上時就預先抓好了（related.js 的 installRelatedPrefetch），
+ * 等一下就能帶著最後的高度進場。以前一打開就先放佔位和「讀取中…」，高度先長再縮回去（2026-12-03 專案主）。
+ */
+export const FILL_WAIT = 80;
 let open = null;
 
 export function closeRelatedFill() {
@@ -22,6 +27,8 @@ export function closeRelatedFill() {
   const o = open;
   open = null;
   o.cleanup();
+  // 還沒出現就關了（等清單的那一下又按了別的）：什麼都不演。
+  if (!o.box.isConnected) return;
   if (reducedMotion()) return void o.box.remove();
   const a = o.box.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-4px) scale(0.98)" }], { duration: DUR.micro, easing: css(CURVE.exit), fill: "forwards" });
   a.onfinish = () => dropAnimated(o.box);
@@ -63,7 +70,8 @@ export function openRelatedFill(anchor, { name = "", dots = 2, max = 3, pick, on
     el("div", { class: "rf-foot" }, go)
   );
   box.dataset.loading = "true";
-  document.body.append(box);
+  // 上畫面了沒（等清單的那一下還沒放進 body）：還沒的時候換內容不演高度、不演小籤。
+  let shown = false;
 
   // 位置只在打開時算一次：放在牌下面就釘上緣、往下長；下面放不下就放上面、釘下緣、往上長。
   // 以前清單讀回來每次重算 top：放在上面時面板會整塊往上跳（2026-11-28）。
@@ -101,13 +109,14 @@ export function openRelatedFill(anchor, { name = "", dots = 2, max = 3, pick, on
   }
 
   function paintList(animate) {
-    const from = box.offsetHeight;
-    const shown = items.slice(0, state.max);
-    // 讀取中：先放幾個淡淡的佔位小籤撐住高度，讀回來換成真的（面板不會先矮後高）。
+    const from = shown ? box.offsetHeight : 0;
+    const picked = items.slice(0, state.max);
+    // 讀取中（等了 FILL_WAIT 還沒回來）：放跟「最多幾張」一樣多的淡淡佔位小籤撐住高度，讀回來換成真的。
+    // 讀取中不另外寫一行「讀取中…」：那行讀完就拿掉，面板會縮回去一截。
     if (box.dataset.loading && !items.length) {
-      list.replaceChildren(...Array.from({ length: Math.min(state.max, 4) }, () => el("span", { class: "rf-chip rf-chip-ghost", "aria-hidden": "true" })));
+      list.replaceChildren(...Array.from({ length: state.max }, () => el("span", { class: "rf-chip rf-chip-ghost", "aria-hidden": "true" })));
     } else list.replaceChildren(
-      ...shown.map((it, i) =>
+      ...picked.map((it, i) =>
         el(
           "span",
           { class: "rf-chip", dataset: { tag: it.tag }, title: `${t(["", "相關度：一格", "相關度：兩格", "相關度：三格"][relatedDots(it.milli)])}（${relatedValue(it.milli)}）`, style: `--i: ${i}` },
@@ -116,19 +125,19 @@ export function openRelatedFill(anchor, { name = "", dots = 2, max = 3, pick, on
         )
       )
     );
-    if (box.dataset.loading) note.textContent = t("讀取中…");
+    if (box.dataset.loading) note.textContent = "";
     else if (!items.length) note.textContent = t("沒有符合的相關牌");
     else if (items.length < state.max) note.textContent = t(`符合的只有 ${items.length} 張`);
     else note.textContent = "";
     note.hidden = !note.textContent;
-    go.disabled = !shown.length;
-    go.textContent = shown.length ? t(`帶入 ${shown.length} 張`) : box.dataset.loading ? t("帶入") : t("沒有可以帶入的");
-    if (animate && !reducedMotion()) {
+    go.disabled = !picked.length;
+    go.textContent = picked.length ? t(`帶入 ${picked.length} 張`) : box.dataset.loading ? t("帶入") : t("沒有可以帶入的");
+    if (animate && shown && !reducedMotion()) {
       list.querySelectorAll(".rf-chip").forEach((c, i) =>
         c.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, delay: i * 35, easing: css(CURVE.out), fill: "backwards" })
       );
     }
-    resize(from);
+    if (shown) resize(from);
   }
 
   async function load() {
@@ -195,10 +204,17 @@ export function openRelatedFill(anchor, { name = "", dots = 2, max = 3, pick, on
   };
   paintControls();
   paintList(false);
-  place();
-  if (!reducedMotion()) {
-    box.animate([{ opacity: 0, transform: "translateY(-6px) scale(0.97)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
-  }
-  (dotBtns[state.dots - 1] || go).focus({ preventScroll: true });
-  load();
+  const first = load();
+  // 清單回來了（多半是預先抓好的，幾毫秒）或等滿 FILL_WAIT 才放上畫面：帶著那時的高度進場，之後只有內容真的變了才長高變矮。
+  const show = () => {
+    if (shown || open?.box !== box) return;
+    shown = true;
+    document.body.append(box);
+    place();
+    if (!reducedMotion()) {
+      box.animate([{ opacity: 0, transform: "translateY(-6px) scale(0.97)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
+    }
+    (dotBtns[state.dots - 1] || go).focus({ preventScroll: true });
+  };
+  Promise.race([first, new Promise((r) => setTimeout(r, FILL_WAIT))]).then(show);
 }
