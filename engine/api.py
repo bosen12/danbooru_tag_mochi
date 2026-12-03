@@ -216,6 +216,8 @@ class EngineAPI:
         self.ready = asyncio.Event()
         self.outgoing = asyncio.Queue()
         self.stopping = False
+        # 執行中的工作和卸載顯存（POST /free）輪流：正在畫的那張畫完才卸，卸到一半也不會開始下一張
+        self.exec_lock = asyncio.Lock()
 
     def queue_status(self):
         return {"exec_info": {"queue_remaining": len(self.pending) + (self.running is not None)}}
@@ -288,15 +290,18 @@ class EngineAPI:
         while not self.stopping:
             await self.ready.wait()
             while self.pending and not self.stopping:
-                self.running = self.pending.popleft()
-                self.queue_updated()
-                await self.run_job(self.running)
-                after_job = getattr(self.backend, "after_job", None)
-                if after_job is not None:
-                    try:
-                        await asyncio.to_thread(after_job)
-                    except Exception:
-                        logger.exception("Post-workflow cleanup failed")
+                async with self.exec_lock:
+                    if not self.pending or self.stopping:
+                        break
+                    self.running = self.pending.popleft()
+                    self.queue_updated()
+                    await self.run_job(self.running)
+                    after_job = getattr(self.backend, "after_job", None)
+                    if after_job is not None:
+                        try:
+                            await asyncio.to_thread(after_job)
+                        except Exception:
+                            logger.exception("Post-workflow cleanup failed")
             self.ready.clear()
 
     def emit(self, job, event, payload, preview=None):
@@ -450,6 +455,25 @@ class EngineAPI:
         interrupt_backend = getattr(self.backend, "interrupt", None)
         if interrupt_backend is not None:
             interrupt_backend()
+
+    async def free(self, request):
+        """ComfyUI server.py 的 POST /free：unload_models 卸下模型、free_memory 連執行快取一起清。
+        ComfyUI 是設旗子給 prompt worker 在兩張之間做；這裡排一個工作，跟畫圖輪流（exec_lock）。"""
+        data = await json_object(request, empty=True)
+        unload = bool(data.get("unload_models") or data.get("free_memory"))
+        if unload:
+            asyncio.create_task(self.do_free(bool(data.get("free_memory"))))
+        return web.Response()
+
+    async def do_free(self, reset_cache):
+        release = getattr(self.backend, "free", None)
+        if release is None:
+            return
+        async with self.exec_lock:
+            try:
+                await asyncio.to_thread(release, reset_cache)
+            except Exception:
+                logger.exception("Freeing memory failed")
 
     async def interrupt(self, request):
         data = await json_object(request, empty=True)
@@ -631,7 +655,7 @@ def create_app(backend, *, cors=None):
         web.post("/prompt", api.post_prompt), web.get("/prompt", api.get_prompt),
         web.get("/history", api.get_history), web.get("/history/{prompt_id}", api.get_history),
         web.post("/history", api.post_history), web.get("/queue", api.get_queue),
-        web.post("/queue", api.post_queue), web.post("/interrupt", api.interrupt),
+        web.post("/queue", api.post_queue), web.post("/interrupt", api.interrupt), web.post("/free", api.free),
         web.get("/view", api.view), web.post("/upload/image", api.upload_image),
         web.get("/system_stats", api.system_stats),
         web.get("/object_info", api.object_info), web.get("/object_info/{node_class}", api.object_info),

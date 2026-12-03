@@ -2640,6 +2640,93 @@ body #wf-pick-btn.has {
 .rating-overreach + .go-bar {
   border-top: 0;
 }
+/* 顯存用量表（vram-meter.js）：抽牌那排上面，連不到時那裡是「ComfyUI 沒開…」。
+ * 一條墨線是整張顯示卡用掉的，快滿了轉黃、轉紅；數字用等寬不跳動。
+ * 每 2 秒一個新數字，用 @property 補間滑過去；卸載時墨線退回去，卸載中線上跑一道光。 */
+@property --vram-used {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.vram-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md) 0;
+  border-top: 1px solid var(--color-rule-2);
+  font-size: var(--text-xs);
+  color: var(--color-ink-2);
+  transition: --vram-used var(--dur-xl) var(--ease-out);
+  animation: fade-in var(--dur-medium) var(--ease-out);
+}
+.vram-meter[hidden] {
+  display: none;
+}
+.vram-meter + .go-bar {
+  border-top: 0;
+}
+.vram-label {
+  flex: none;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: help;
+}
+.vram-bar {
+  position: relative;
+  flex: 1 1 8rem;
+  min-width: 5rem;
+  max-width: 22rem;
+  height: 6px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--color-ink) 8%, transparent);
+}
+.vram-bar > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  transform-origin: left;
+}
+.vram-used {
+  transform: scaleX(var(--vram-used));
+  background: linear-gradient(90deg, color-mix(in oklch, var(--color-pool) 60%, transparent), var(--color-pool));
+}
+.vram-meter[data-level="high"] .vram-used {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--color-warn) 55%, transparent), var(--color-warn));
+}
+.vram-meter[data-level="full"] .vram-used {
+  background: linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 55%, transparent), var(--color-accent));
+}
+.vram-meter[data-freeing] .vram-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--color-pool) 30%, #fff), transparent);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: vram-sweep var(--dur-develop) var(--ease-in-out) infinite;
+}
+@keyframes vram-sweep {
+  from { background-position: -40% 0; }
+  to { background-position: 140% 0; }
+}
+.vram-num {
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+.vram-free {
+  flex: none;
+  min-height: 26px;
+  padding-block: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vram-meter[data-freeing] .vram-bar::after {
+    animation: none;
+  }
+}
 /* 兩行黃字（分級超過＋ComfyUI 沒開）疊在一起：中間不要再一條線。 */
 .rating-overreach + .rating-overreach {
   border-top: 0;

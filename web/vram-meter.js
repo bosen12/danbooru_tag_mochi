@@ -1,0 +1,134 @@
+/**
+ * 顯存用量表（墨池抽牌那排上面；連不到 ComfyUI 時那裡改寫「ComfyUI 沒開…」，連上了換成這張表）。
+ *
+ * 每 2 秒問一次 /api/vram（伺服器去問現在送圖的那一邊：ComfyUI 或內建引擎的 /system_stats）。
+ * 一條墨線是整張顯示卡用掉的（含其他程式；ComfyUI 自己佔多少量不準，見 server.vram_status），右邊寫「用掉／總共」，
+ * 快滿了轉黃、轉紅。旁邊「卸載顯存」：兩邊都是 POST /free（卸下模型、清快取），正在畫的那張畫完才卸；卸完墨線退回去。
+ * 分頁在背景時不問；表從畫面拿掉（ComfyUI 斷了）就停。
+ */
+import { el, toast } from "./ui.js";
+import { t } from "./i18n.js";
+
+const EVERY = 2000;
+const FAST = 400;
+const GB = 1024 ** 3;
+const gb = (n) => `${(n / GB).toFixed(1)} GB`;
+
+let node = null;
+let timer = 0;
+let freeing = null; // 卸載中：{ before, until }
+let opts = {};
+
+/** 掛在 before 前面（墨池的 #go-bar）。已經掛著就只回傳它。busy()：正在畫圖（卸載會等這張畫完）。 */
+export function mountVram(before, { busy } = {}) {
+  opts = { busy };
+  if (node?.isConnected) return node;
+  const bar = el("span", { class: "vram-bar", "aria-hidden": "true" }, el("i", { class: "vram-used" }));
+  const btn = el("button", { class: "btn btn-small btn-ghost vram-free", type: "button", onclick: unload }, "卸載顯存");
+  node = el(
+    "div",
+    { id: "go-vram", class: "vram-meter", role: "group", "aria-label": "顯存" },
+    el("span", { class: "vram-label" }, "顯存"),
+    bar,
+    el("span", { class: "vram-num", dataset: { noI18n: "" }, "aria-live": "off" }, "—"),
+    btn
+  );
+  node.hidden = true; // 第一次讀到數字才出現
+  before.before(node);
+  schedule(0);
+  return node;
+}
+
+/** 拿掉（ComfyUI 斷了、改寫別的提示）。 */
+export function unmountVram() {
+  clearTimeout(timer);
+  timer = 0;
+  node?.remove();
+  node = null;
+}
+
+function schedule(ms) {
+  clearTimeout(timer);
+  timer = setTimeout(poll, ms);
+}
+
+async function poll() {
+  timer = 0;
+  if (!node?.isConnected) return unmountVram();
+  if (document.hidden) {
+    // 背景分頁不問：回到前面時馬上補一次
+    document.addEventListener("visibilitychange", () => node && schedule(0), { once: true });
+    return;
+  }
+  let j = null;
+  try {
+    const r = await fetch("/api/vram", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    j = await r.json();
+  } catch {
+    /* 一下子問不到：下一輪 */
+  }
+  if (!node?.isConnected) return;
+  if (j?.ok && j.gpu && j.total > 0) paint(j);
+  else if (j?.ok && !j.gpu) node.hidden = true; // 沒有顯示卡（CPU 跑）：不顯示
+  settleFree(j);
+  schedule(freeing ? FAST : EVERY);
+}
+
+function paint(j) {
+  node.hidden = false;
+  node.style.setProperty("--vram-used", String(j.used / j.total));
+  node.dataset.level = j.used / j.total >= 0.92 ? "full" : j.used / j.total >= 0.75 ? "high" : "";
+  const num = node.querySelector(".vram-num");
+  const text = `${gb(j.used)} / ${gb(j.total)}`;
+  if (num.textContent !== text) num.textContent = text;
+  const tip = `${j.engine ? "內建引擎" : "ComfyUI"}所在的顯示卡：用掉 ${gb(j.used)}（含其他程式）・可用 ${gb(j.total - j.used)}`;
+  if (node.title !== t(tip)) node.title = tip;
+  const label = node.querySelector(".vram-label");
+  if (j.name && label.title !== j.name) label.title = j.name;
+  node._last = j;
+}
+
+async function unload() {
+  if (!node || freeing) return;
+  const btn = node.querySelector(".vram-free");
+  const before = node._last?.used ?? 0;
+  btn.disabled = true;
+  btn.textContent = "卸載中…";
+  node.dataset.freeing = "1";
+  try {
+    const r = await fetch("/api/vram/free", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || r.statusText);
+  } catch (err) {
+    doneFree();
+    toast(String(err.message || err));
+    return;
+  }
+  if (opts.busy?.()) toast("正在畫的這張畫完就卸載");
+  // 正在畫的話要等那張畫完：最多看 90 秒，掉下來就停
+  freeing = { before, last: null, until: performance.now() + (opts.busy?.() ? 90000 : 8000) };
+  schedule(0);
+}
+
+function settleFree(j) {
+  if (!freeing) return;
+  const now = j?.ok && j.gpu ? j.used : null;
+  const dropped = now != null && freeing.before - now > 256 * 1024 ** 2;
+  // 卸到一半就報會報少（實測先看到 0.3 GB，兩秒後才降完 2.4 GB）：等連續兩次讀數差不到 64 MB 才算卸完
+  const steady = dropped && freeing.last != null && Math.abs(freeing.last - now) < 64 * 1024 ** 2;
+  freeing.last = now;
+  if (!steady && performance.now() < freeing.until) return;
+  const was = freeing.before;
+  doneFree();
+  if (dropped) toast(`卸載了 ${gb(was - now)}`);
+  else toast("顯存裡沒有模型可以卸載了");
+}
+
+function doneFree() {
+  freeing = null;
+  if (!node) return;
+  delete node.dataset.freeing;
+  const btn = node.querySelector(".vram-free");
+  btn.disabled = false;
+  btn.textContent = "卸載顯存";
+}

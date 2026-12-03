@@ -69,6 +69,7 @@ import { loadGroups, freshGroups, cachedGroups, withGroupPools, onGroupsChange, 
 import { mountAssistant } from "./assistant.js";
 import { mountEngineLab } from "./engine-lab.js";
 import { engineWarm, onEngineWarm } from "./engine-warm.js";
+import { mountVram, unmountVram } from "./vram-meter.js";
 import { mountGroupPicks } from "./group-picks.js";
 import { syncGroupPicks, picksKey } from "./group-picks-sync.js";
 import { handTools } from "./hand-tools.js";
@@ -3116,6 +3117,9 @@ function renderOffline() {
   // 實驗功能「內建生圖引擎」正在預熱（engine-warm.js）：講預熱到哪、百分比（進度條在左下的準備面板，這裡不重複一條）。開好那一下寫「開好了」，
   // 下一次 ping 換成 ok 這行就收掉。關著時 engineWarm() 一直是 null，這段不會走到。
   const warm = engineWarm();
+  // 連上了（ComfyUI 或內建引擎）：同一個位置換成顯存用量表＋卸載顯存（vram-meter.js）；斷了就收掉、改寫原因
+  if (linkNow === "ok" && !warm) mountVram(bar, { busy: busyNow });
+  else unmountVram();
   if (warm && (linkNow === "comfy" || warm.stage === "ready")) return renderWarm(bar, warm);
   const text = linkNow === "comfy" ? "ComfyUI 沒開：可以先只抽牌、挑牌，開了再生圖。" : linkNow === "net" ? "連不到主機（網路斷了？）：接上了再生圖。" : "";
   const old = document.getElementById("go-offline");

@@ -150,6 +150,17 @@ class ComfyBackend:
             management.soft_empty_cache()
             self.last_gc = now
 
+    def free(self, reset_cache=True):
+        """POST /free（ComfyUI main.py 的 unload_models／free_memory）：模型全部卸下、顯存還給系統。
+        reset_cache 連執行快取一起清（下一張重新讀底模），不然模型物件還被快取抓著、記憶體放不掉。"""
+        if reset_cache:
+            self.cache.clear()
+            self.instances.clear()
+        management.unload_all_models()
+        gc.collect()
+        management.soft_empty_cache()
+        self.last_gc = time.monotonic()
+
     def close(self):
         self.cache.clear()
         self.instances.clear()

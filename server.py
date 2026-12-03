@@ -442,6 +442,39 @@ ENGINE_NO_UPSCALE = "內建引擎找不到放大模型：深度 Hires 做不了�
 ENGINE_NO_POSE = "內建引擎不開放姿勢參考：要用姿勢參考請開 ComfyUI"
 
 
+def gpu_name(raw) -> str:
+    """ComfyUI 的寫法「cuda:0 NVIDIA GeForce RTX 5070 Ti : native」：只留顯示卡名稱。"""
+    name = str(raw or "")
+    if ":" in name:
+        parts = name.split(" ", 1)
+        name = (parts[1] if len(parts) > 1 and parts[0].startswith(("cuda:", "xpu:", "mps")) else name).rsplit(" : ", 1)[0]
+    return name
+
+
+# ---------- 顯存用量表（墨池抽牌那排上面，app.js 的 vram-meter.js）----------
+def vram_status() -> dict:
+    """現在送圖的那一邊（ComfyUI 或內建引擎）回報的顯示卡記憶體。
+
+    used 是整張卡用掉的（含其他程式、桌面）。不分「ComfyUI 自己佔的」：ComfyUI 的動態顯存（aimdo）不經過 PyTorch
+    的記帳，torch_vram_total 量到的只有零頭（2026-12-03 實測：底模佔約 6 GB，回報 0.02 GB）。
+    沒有顯示卡（CPU 跑）回 gpu False。"""
+    stats = api("GET", "/system_stats", timeout=4)
+    devices = [d for d in (stats or {}).get("devices") or [] if isinstance(d, dict) and d.get("type") not in (None, "cpu")]
+    on_engine = engine_enabled() and engine_active()
+    if not devices:
+        return {"ok": True, "gpu": False, "engine": on_engine}
+    d = devices[0]
+    total = max(0, int(d.get("vram_total") or 0))
+    free = max(0, min(total, int(d.get("vram_free") or 0)))
+    return {"ok": True, "gpu": True, "engine": on_engine, "name": gpu_name(d.get("name")),
+            "total": total, "used": total - free}
+
+
+def vram_free() -> None:
+    """卸載顯存：ComfyUI 和內建引擎都是 POST /free（卸下模型、清快取）。正在畫的那張畫完才卸。"""
+    api("POST", "/free", {"unload_models": True, "free_memory": True}, timeout=8)
+
+
 def engine_system() -> dict | None:
     """內建引擎開著時，它偵測到的顯示卡、PyTorch、Python（引擎的 /system_stats）。沒開回 None。"""
     url = ENGINE.url
@@ -457,11 +490,7 @@ def engine_system() -> dict | None:
     for d in stats.get("devices") or []:
         if not isinstance(d, dict):
             continue
-        name = str(d.get("name") or "")
-        # ComfyUI 的寫法「cuda:0 NVIDIA GeForce RTX 5070 Ti : native」：只留顯示卡名稱
-        if ":" in name:
-            parts = name.split(" ", 1)
-            name = (parts[1] if len(parts) > 1 and parts[0].startswith(("cuda:", "xpu:", "mps")) else name).rsplit(" : ", 1)[0]
+        name = gpu_name(d.get("name"))
         devices.append({"name": name, "type": d.get("type"), "vramTotal": d.get("vram_total"), "vramFree": d.get("vram_free")})
     rt = ENGINE.runtime() or {}
     return {
@@ -7769,6 +7798,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/engine":
             self._json(200, {"ok": True, "enabled": engine_enabled(), **ENGINE.status(), "system": engine_system()}, cache_control="no-store")
             return
+        if path == "/api/vram":
+            try:
+                self._json(200, vram_status(), cache_control="no-store")
+            except Exception as exc:  # noqa: BLE001 —— ComfyUI 沒開、一下子連不上：表收起來就好
+                self._json(503, {"ok": False, "error": str(exc)}, cache_control="no-store")
+            return
         if path == "/api/workflows" or path.startswith("/api/workflows/"):
             self._serve_workflow_get(path)
             return
@@ -7832,6 +7867,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             set_engine_enabled(payload["enabled"])
             self._json(200, {"ok": True, "enabled": engine_enabled(), **ENGINE.status()})
+            return
+        if path == "/api/vram/free":
+            # 卸載顯存（抽牌那排上面的鈕）：ComfyUI、內建引擎都收 /free。正在畫的那張畫完才卸。
+            try:
+                vram_free()
+                self._json(200, {"ok": True})
+            except Exception as exc:  # noqa: BLE001
+                self._json(503, {"ok": False, "error": f"卸載不了：{exc}"})
             return
         # 從舊版搬資料：先看有什麼（scan），勾好再搬（start，背景跑，進度看 /api/import/status）。
         if path in ("/api/import/scan", "/api/import/start"):

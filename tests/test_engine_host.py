@@ -307,6 +307,20 @@ after = json.loads((TMP / "none.json").read_bytes().decode("utf-8"))["startup"]
 ok("預熱：下一次量到的跟之前的平均（冷開、熱開差很多，進度條不要一下跳太大）", abs(after["ready"] - (before["ready"] + 5)) < 0.02, f"{before} {after}")
 ok("預熱：存的時候不弄丟別的欄位", "startup" in json.loads((TMP / "none.json").read_bytes().decode("utf-8")))
 
+# ---------- 顯存用量表、卸載顯存（/api/vram）----------
+_api_keep = server.api
+server.api = lambda method, path, *a, **k: {"devices": [{"name": "cuda:0 NVIDIA GeForce RTX 5070 Ti : native", "type": "cuda", "vram_total": 16 * 1024 ** 3, "vram_free": 6 * 1024 ** 3, "torch_vram_total": 20 * 1024 ** 2}]}
+vs = server.vram_status()
+ok("顯存：整張卡用掉多少、總共多少、顯示卡名稱", vs["gpu"] and vs["used"] == 10 * 1024 ** 3 and vs["total"] == 16 * 1024 ** 3 and vs["name"] == "NVIDIA GeForce RTX 5070 Ti", str(vs))
+ok("顯存：不報「ComfyUI 自己佔的」（動態顯存量不準）", "held" not in vs, str(vs))
+server.api = lambda method, path, *a, **k: {"devices": [{"name": "cpu", "type": "cpu", "vram_total": 0, "vram_free": 0}]}
+ok("顯存：沒有顯示卡（CPU 跑）回 gpu False", server.vram_status()["gpu"] is False)
+sent = []
+server.api = lambda method, path, data=None, **k: sent.append((method, path, data))
+server.vram_free()
+ok("卸載顯存：ComfyUI、內建引擎都送 POST /free（卸模型＋清快取）", sent == [("POST", "/free", {"unload_models": True, "free_memory": True})], str(sent))
+server.api = _api_keep
+
 server.set_engine_enabled(False)
 ok("關掉：設定存起來", json.loads((TMP / "settings.json").read_bytes().decode("utf-8")).get("builtinEngine") is False)
 server.ENGINE.port, server.ENGINE.state = 65530, "ready"

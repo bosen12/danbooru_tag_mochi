@@ -2213,6 +2213,15 @@ AI 助手設定|AI assistant settings
 墨池助手（Ctrl+/）|Ink Pool assistant (Ctrl+/)
 AI 助手（聊天室）|AI assistant (chat)
 內建生圖引擎（ComfyUI 沒開時自動用）|Built-in image engine (used when ComfyUI is off)
+顯存|VRAM
+卸載顯存|Free VRAM
+ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by ComfyUI: {0} in use (including other apps) · {1} free
+內建引擎所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by the built-in engine: {0} in use (including other apps) · {1} free
+卸載中…|Freeing…
+正在畫的這張畫完就卸載|VRAM will be freed after the current image finishes
+卸載了 {0}|Freed {0}
+顯存裡沒有模型可以卸載了|No models left in VRAM to free
+卸載不了：{0!}|Could not free VRAM: {0!}
 內建引擎預熱|Built-in engine warm-up
 內建引擎預熱中 {0}%|Warming up the built-in engine {0}%
 開好了，可以生圖了|Ready. You can generate images now.
