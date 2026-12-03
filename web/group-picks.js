@@ -6,6 +6,8 @@
  * 底下：把合成池裡這一段的牌存成一組（存好自動勾上）、到卡冊管理群組（編輯、加牌都在卡冊）。
  *
  * 姿勢那一段另外有「尺度格的小分類」（heat-subs.js）：四個尺度格各自勾抽哪些小分類。
+ * 角色（2026-12-03）：規則的角色那排一顆同樣的膠囊。清單第一個是「偏好角色」（愛心名單，保留 id fav-chars，
+ *   在偏好角色彈窗管，不在卡冊編）；抽法一樣兩種，整組一起挑哪一組由引擎照種子決定（fav-chars.js withFavChars）。
  *
  * 用法：mountGroupPicks({ settings, setSettings, cardOf, poolTags, blocked, heatSubs }) → { pill(section) }
  *   settings()：目前的墨池設定；setSettings(patch)：存設定（不重畫規則區）
@@ -15,13 +17,17 @@
  */
 import { el, openSheet, toast, friendlyError } from "./ui.js";
 import { reducedMotion, DUR, CURVE, css, swapIn, enter } from "./motion.js";
-import { cachedGroups, loadGroups, onGroupsChange, pickOf, saveGroup } from "./card-groups.js";
+import { cachedGroups, loadGroups, onGroupsChange, pickOf, saveGroup, CHARACTER_SECTION, FAV_GROUP_ID } from "./card-groups.js";
+import { favChars, heartIcon } from "./fav-chars.js";
 import { groupSlotKey, heatGroupCellsOf } from "./engine.js";
 import { english } from "./i18n.js";
 import { heatSubsBox, heatSubsTuned } from "./heat-subs.js";
 
-export const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景" };
-export const SECTION_SUIT = { feature: "look", clothing: "wear", pose: "pose", env: "scene" };
+export const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景", character: "角色" };
+export const SECTION_SUIT = { feature: "look", clothing: "wear", pose: "pose", env: "scene", character: "chara" };
+
+/** 這張牌屬不屬於這一段：角色牌在詞庫裡是 subject 段、group character。 */
+const inSection = (item, section) => !!item && (section === CHARACTER_SECTION ? item.group === "character" : item.section === section);
 
 const STACK_ICON =
   '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4.75" y="1.75" width="6.5" height="9.5" rx="1.3" transform="rotate(-20 8 14)"/><rect x="4.75" y="1.75" width="6.5" height="9.5" rx="1.3" transform="rotate(20 8 14)"/><rect x="4.75" y="1.25" width="6.5" height="9.5" rx="1.3"/></svg>';
@@ -29,34 +35,49 @@ const STACK_ICON =
 export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, blocked, heatSubs }) {
   const pills = new Map();
 
-  const groupsOf = (section) => (cachedGroups() || []).filter((g) => g.section === section);
+  // 角色的「偏好角色」：愛心名單當成一組（不存在伺服器的群組裡，名單一變就是最新的）。
+  const favGroup = () => ({ id: FAV_GROUP_ID, name: "偏好角色", section: CHARACTER_SECTION, tags: favChars.list(), fav: true });
+  const groupsOf = (section) => {
+    const own = (cachedGroups() || []).filter((g) => g.section === section);
+    return section === CHARACTER_SECTION ? [favGroup(), ...own] : own;
+  };
 
   /** 勾了、而且還在的群組（群組清單還沒讀到：照設定裡的 id，不當成被刪掉）。 */
   const pickedOf = (section) => {
     const { ids, mode } = pickOf(settings(), section);
     const all = cachedGroups();
     if (!all) return { ids, groups: null, mode };
-    const groups = ids.map((id) => all.find((g) => g.id === id && g.section === section)).filter(Boolean);
+    const pool = section === CHARACTER_SECTION ? [favGroup(), ...all] : all;
+    const groups = ids.map((id) => pool.find((g) => g.id === id && g.section === section)).filter(Boolean);
     return { ids: groups.map((g) => g.id), groups, mode };
   };
 
-  /** 一組牌照小分類（字盒那套）數張數：[[小分類名, 張數]…]，照第一次出現的順序。 */
+  /** 一組牌照小分類（字盒那套）數張數：[[小分類名, 張數]…]，照第一次出現的順序。
+   * 角色牌全是同一個小分類：改照作品（系列）數，最多列 6 部。 */
   const subsOf = (tags) => {
     const m = new Map();
     for (const t of tags) {
       const c = cardOf(t);
       if (!c) continue;
-      const zh = c.groupZh || c.group;
+      const zh = c.item?.group === "character" ? c.item.series || "其他作品" : c.groupZh || c.group;
       m.set(zh, (m.get(zh) || 0) + 1);
     }
-    return [...m];
+    const out = [...m];
+    return out.length && cardOf(tags.find((t) => cardOf(t)))?.item?.group === "character" ? out.sort((a, b) => b[1] - a[1]).slice(0, 6) : out;
   };
 
   const setPick = (section, ids, mode) => {
     const next = { ...(settings().groups || {}) };
     if (ids.length) next[section] = { ids, mode };
     else delete next[section];
-    setSettings({ groups: next });
+    if (section !== CHARACTER_SECTION) {
+      setSettings({ groups: next });
+      return paint(section);
+    }
+    // 角色：舊的「只抽偏好角色」由勾選取代，一律關掉；勾了群組而「抽角色」還關著，跟以前一樣一起打開。
+    const turnOn = ids.length > 0 && !settings().drawCharacter;
+    setSettings({ groups: next, characterFavOnly: false, ...(turnOn ? { drawCharacter: true } : {}) });
+    if (turnOn) toast("「抽角色」也一起打開了");
     paint(section);
   };
 
@@ -90,6 +111,11 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
   onGroupsChange(() => {
     for (const section of pills.keys()) paint(section);
   });
+  // 偏好角色的名單變了（這一頁或別的分頁）：角色膠囊（空的時寫「空」）和開著的面板跟著換
+  favChars.onChange(() => {
+    if (pills.has(CHARACTER_SECTION)) paint(CHARACTER_SECTION);
+    openRender?.();
+  });
 
   // 開著的群組面板重畫（勾選框、抽法、摘要）：沒開就是 null。
   let openRender = null;
@@ -116,9 +142,16 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
 
   function openPicker(section, from) {
     const zh = SECTION_ZH[section];
+    const chara = section === CHARACTER_SECTION;
     const list = el("div", { class: "gp-list", role: "group", "aria-label": `${zh}群組` });
     const seg = modeSeg(section, () => paintSum());
-    const lead = el("p", { class: "gp-lead" }, `勾了的群組：${zh}只從這幾組裡抽。群組沒放到的格子照常抽。`);
+    const lead = el(
+      "p",
+      { class: "gp-lead" },
+      chara
+        ? "勾了的群組：抽角色只從這幾組裡抽（照「人物」的性別，一張最多三個）。釘的角色不受影響；勾的組裡沒有那個性別的角色，那個人就是一般人物。"
+        : `勾了的群組：${zh}只從這幾組裡抽。群組沒放到的格子照常抽。`
+    );
     const saveBox = el("div", { class: "gp-save" });
     // 勾了的組加起來管幾格、跟這段每張抽幾個比：決定「每段抽幾個」要調多少。
     const sum = el("div", { class: "gp-sum", "aria-live": "polite" });
@@ -127,6 +160,24 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
       const tags = [...new Set((groups || []).flatMap((x) => x.tags))];
       if (!tags.length) {
         sum.hidden = true;
+        return;
+      }
+      if (chara) {
+        // 角色不照格子算：寫勾的組加起來幾個角色、女幾個男幾個（抽得到的才算）
+        const ok = tags.filter((t) => cardOf(t) && !blocked(t));
+        const girls = ok.filter((t) => cardOf(t).item?.gate !== "male").length;
+        const { mode } = pickedOf(section);
+        sum.hidden = false;
+        sum.replaceChildren(
+          el("span", { class: "gp-sum-subs" }, el("span", { class: "gp-sum-label" }, "勾了的組管："), subsOf(tags).map(([name, n]) => el("span", { class: "gp-sub", dataset: { noI18n: "" } }, name, el("b", {}, String(n))))),
+          el(
+            "p",
+            { class: "gp-sum-note" },
+            `抽得到 ${ok.length} 個角色（女 ${girls}・男 ${ok.length - girls}）` +
+              (mode === "whole" && groups.length > 1 ? "；每張圖先挑一組，這張的角色都從那組出。" : "。")
+          )
+        );
+        swapIn(sum, `${ok.length}|${girls}|${mode}`);
         return;
       }
       const slotsOf = (list) => new Set(list.map((t) => cardOf(t)?.item).filter(Boolean).map(groupSlotKey)).size;
@@ -182,8 +233,10 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
 
     function row(g, on, i, fresh) {
       const names = g.tags.map((t) => english ? t.replaceAll("_", " ") : cardOf(t)?.zh || t);
-      const missing = g.tags.filter(t => !cardOf(t));
-      const out = g.tags.filter((t) => cardOf(t) && blocked(t));
+      if (g.fav && !g.tags.length) names.length = 0;
+      // 偏好角色不存檔，也不會「移除」：字盒沒載入的（分級收起來的角色）算進這份設定下抽不到的
+      const missing = g.fav ? [] : g.tags.filter(t => !cardOf(t));
+      const out = g.tags.filter((t) => (g.fav && !cardOf(t)) || (cardOf(t) && blocked(t)));
       const box = el("input", { type: "checkbox", class: "gp-check", checked: on || null });
       const r = el(
         "label",
@@ -193,17 +246,28 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
         el(
           "span",
           { class: "gp-row-main" },
-          el("span", { class: "gp-row-name", dataset: { noI18n: "" } }, g.name),
-          el("span", { class: "gp-row-meta" }, g.tags.length ? `${g.tags.length} 張` : "空的"),
+          // 偏好角色：組名照常翻（不是使用者取的名字），前面一顆愛心
+          g.fav
+            ? el("span", { class: "gp-row-name gp-row-fav" }, heartIcon("gp-fav-heart"), "偏好角色")
+            : el("span", { class: "gp-row-name", dataset: { noI18n: "" } }, g.name),
+          el("span", { class: "gp-row-meta" }, g.tags.length ? (chara ? `${g.tags.length} 個` : `${g.tags.length} 張`) : "空的"),
           // 這組有哪些小分類（跟字盒、卡冊的小分類同一套），一格一顆、寫張數：看了就知道勾它會管到哪幾格。
           subsOf(g.tags).length
             ? el("span", { class: "gp-row-subs" }, subsOf(g.tags).map(([zh, n]) => el("span", { class: "gp-sub" }, zh, el("b", {}, String(n)))))
             : null,
           el("span", { class: "gp-row-tags" }, names.slice(0, 8).join(english ? ", " : "、") + (names.length > 8 ? "…" : "")),
           // 只說設定上一定抽不到的（分級、性別、時代）；抽牌途中才決定的（互斥、場景）不先保證。
-          out.length ? el("span", { class: "gp-row-warn" }, out.length === g.tags.length ? "這組的牌在現在的設定下都抽不到（分級、性別、時代）" : `${out.length} 張在現在的設定下抽不到（分級、性別、時代）`) : null,
+          out.length
+            ? el(
+                "span",
+                { class: "gp-row-warn" },
+                out.length === g.tags.length
+                  ? chara ? "這組的角色在現在的設定下都抽不到（分級、性別）" : "這組的牌在現在的設定下都抽不到（分級、性別、時代）"
+                  : chara ? `${out.length} 個在現在的設定下抽不到（分級、性別）` : `${out.length} 張在現在的設定下抽不到（分級、性別、時代）`
+              )
+            : null,
           missing.length ? el("span", { class: "gp-row-warn" }, `${missing.length} 張已不在詞庫中，存檔時會移除`) : null,
-          !g.tags.length ? el("span", { class: "gp-row-warn" }, "空的，本輪不使用") : null
+          !g.tags.length ? el("span", { class: "gp-row-warn" }, g.fav ? "還沒有偏好角色：在字盒、卡冊按角色牌的愛心加進來" : "空的，本輪不使用") : null
         )
       );
       box.addEventListener("change", () => {
@@ -222,7 +286,7 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     }
 
     function renderSave() {
-      const mine = poolTags().filter((t) => cardOf(t)?.item?.section === section);
+      const mine = poolTags().filter((t) => inSection(cardOf(t)?.item, section));
       if (!mine.length) {
         saveBox.replaceChildren();
         return;
@@ -239,7 +303,13 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
       const form = el(
         "form",
         { class: "gp-save-form" },
-        el("p", { class: "gp-save-lead" }, `把合成池裡的 ${mine.length} 張${zh}牌存成群組（以後這一格從勾的群組裡抽，合成池不會被換掉）：`),
+        el(
+          "p",
+          { class: "gp-save-lead" },
+          chara
+            ? `把合成池裡的 ${mine.length} 個角色存成群組（以後抽角色從勾的群組裡抽，合成池不會被換掉）：`
+            : `把合成池裡的 ${mine.length} 張${zh}牌存成群組（以後這一格從勾的群組裡抽，合成池不會被換掉）：`
+        ),
         el("div", { class: "gp-save-row" }, name, go)
       );
       form.addEventListener("submit", async (e) => {
@@ -277,10 +347,15 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
 
   /** 「整組一起｜混著抽」：勾兩組以上才出現，底下一塊會滑的底。 */
   function modeSeg(section, onMode) {
-    const items = [
-      ["whole", "整組一起", "每張圖先挑一組，再從那組裡抽：同一張不會把兩組拆開來混。開「同一個人」時，第 2 張起長相沿用第 1 張那組。"],
-      ["mix", "混著抽", "勾到的組合在一起抽：變化最多，會跨組混搭。"],
-    ];
+    const items = section === CHARACTER_SECTION
+      ? [
+          ["whole", "整組一起", "每張圖先挑一組，這張的角色都從那組出：適合要同框的陣容（例如同一部作品的三人組）。"],
+          ["mix", "混著抽", "勾到的組合成一個池子：不同組的角色可能同框。"],
+        ]
+      : [
+          ["whole", "整組一起", "每張圖先挑一組，再從那組裡抽：同一張不會把兩組拆開來混。開「同一個人」時，第 2 張起長相沿用第 1 張那組。"],
+          ["mix", "混著抽", "勾到的組合在一起抽：變化最多，會跨組混搭。"],
+        ];
     const thumb = el("span", { class: "gp-seg-thumb", "aria-hidden": "true" });
     const btns = items.map(([v, label]) =>
       el(

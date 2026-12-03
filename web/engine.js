@@ -8136,6 +8136,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 明示人數能加入另一性別的人，但不代表同意替他抽具名角色；不為了抽角色增加人物。
   // 一張最多 CHARACTER_MAX 個，作品不挑（「只抽同系列」打開才限同一部）。
   // 用 seed 派生的亂數流：勾選開不開，其餘的抽牌一模一樣。
+  // 角色群組挑中的組名（成品上標「來自群組 …」）：沒用群組是 null。
+  let characterGroupNames = null;
   if (settings.drawCharacter) {
     const charRand = Number.isFinite(seed) ? mulberry32(((seed >>> 0) ^ 0x0c4a2c7e) >>> 0) : rand;
     const have = [...used].map((t) => lex.byTag.get(t)).filter(isCharacter);
@@ -8148,10 +8150,30 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     };
     let room = CHARACTER_MAX - have.length;
     const all = (lex.byGroup && lex.byGroup.get("subject:character")) || [];
-    // 只抽偏好角色：池子只剩名單裡的。名單裡沒有這個性別的角色時，那個人就照舊是一般人物（不跨出名單補）。
-    const favs = settings.characterFavOnly && Array.isArray(settings.characterFavorites) && settings.characterFavorites.length
-      ? new Set(settings.characterFavorites)
-      : null;
+    // 角色群組（2026-12-03，web6 的 withFavChars 解析成 characterGroups：{ mode, pools: [[tag…]…], names }；
+    // 偏好角色是其中一組）：池子只剩勾到的群組。整組一起時每張圖先挑一組（種子派生的獨立亂數，
+    // 先跳過在這份設定下一個都抽不到的組），這張的角色都從那組出；混著抽是全部合在一起。
+    // 沒有 characterGroups 時照舊看「只抽偏好角色」（MCP、Discord、舊頁面）。
+    // 名單裡沒有這個性別的角色時，那個人就照舊是一般人物（不跨出名單補）。
+    let favs = null;
+    const cg = settings.characterGroups;
+    if (cg && Array.isArray(cg.pools) && cg.pools.length) {
+      const can = (t) => {
+        const it = lex.byTag.get(t);
+        return !!it && isCharacter(it) && !userBanned.has(t) && allow(it);
+      };
+      let idx = cg.pools.map((_, i) => i);
+      if (cg.mode === "whole" && idx.length > 1) {
+        const live = idx.filter((i) => cg.pools[i].some(can));
+        const from = live.length ? live : idx;
+        const pickRand = Number.isFinite(seed) ? mulberry32(((seed >>> 0) ^ 0x51c7a3e5) >>> 0) : rand;
+        idx = [from[Math.floor(pickRand() * from.length)]];
+      }
+      favs = new Set(idx.flatMap((i) => cg.pools[i]));
+      characterGroupNames = idx.map((i) => cg.names?.[i]).filter((n) => typeof n === "string" && n);
+    } else if (settings.characterFavOnly && Array.isArray(settings.characterFavorites) && settings.characterFavorites.length) {
+      favs = new Set(settings.characterFavorites);
+    }
     const usable = (it) => !userBanned.has(it.tag) && allow(it) && (!favs || favs.has(it.tag));
     // 只抽同系列：抽的角色都跟釘的同一部作品；沒釘角色就先挑一部「人數、性別湊得齊」的作品。
     // 那部作品這個性別的角色不夠，剩下的人就照舊是一般人物，不跨作品補。
@@ -8172,7 +8194,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         if (pickable.length) only.add(pickable[Math.floor(charRand() * pickable.length)]);
       }
     }
-    commitMeta.source = SOURCES.random;
+    // 從角色群組抽的記成「群組」（成品上標來自哪一組）
+    commitMeta.source = characterGroupNames ? SOURCES.group : SOURCES.random;
     for (const gate of ["female", "male"]) {
       if (want[gate] <= 0 || room <= 0) continue;
       // 這個性別的池子篩一次，抽走的拿掉：角色之間不互斥，抽一個不會讓別的變得不能用。
@@ -9955,6 +9978,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     mustReport,
     sections: { quality, style, subject, feature, pose, clothing, env, nsfw },
     positive: positive.join(", "),
+    // 角色群組挑中的組（整組一起是一組、混著抽是全部勾的）：成品出處用。沒用角色群組就不放。
+    ...(characterGroupNames?.length ? { characterGroup: characterGroupNames } : {}),
     // 成品實際的尺度（照最後送出的姿勢牌算，見 shownHeatOf）；heat 是抽之前定的方向。
     shownHeat: shownHeatOf(lex, positive, teaseSubs, heatOf),
     shadowViolations,
@@ -10294,12 +10319,31 @@ function mustMatcher(lex, key, section, id) {
 export function sanitizeGroupPick(raw) {
   if (!raw || typeof raw !== "object") return undefined;
   const out = {};
-  for (const section of QUOTA_SECTIONS) {
+  // character：角色群組（2026-12-03）。偏好角色是保留的 id "fav-chars"。
+  for (const section of [...QUOTA_SECTIONS, "character"]) {
     const v = raw[section];
     const ids = Array.isArray(v?.ids) ? [...new Set(v.ids.filter((x) => typeof x === "string" && x && x.length <= 40))].slice(0, 50) : [];
     if (ids.length) out[section] = { ids, mode: v.mode === "mix" ? "mix" : "whole" };
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * 角色群組抽牌那一刻的樣子（web6/fav-chars.js 的 withFavChars 從勾選解析）：
+ * { mode: "whole" | "mix", pools: [[tag…]…], names: [組名…] }。空的組拿掉；一組都沒有回 undefined。
+ */
+export function sanitizeCharacterGroups(raw) {
+  if (!raw || typeof raw !== "object" || !Array.isArray(raw.pools)) return undefined;
+  const pools = [];
+  const names = [];
+  raw.pools.slice(0, 201).forEach((list, i) => {
+    if (!Array.isArray(list)) return;
+    const tags = [...new Set(list.filter((t) => typeof t === "string" && t))].slice(0, 5000);
+    if (!tags.length) return;
+    pools.push(tags);
+    names.push(typeof raw.names?.[i] === "string" ? raw.names[i].slice(0, 40) : "");
+  });
+  return pools.length ? { mode: raw.mode === "mix" ? "mix" : "whole", pools, names } : undefined;
 }
 
 // 補相關牌：幾個點以上（1～3）、最多幾張（1～RELATED_FILL_MAX）；tags 是這一張要試的牌（照順序，網頁挑好帶進來）。
@@ -10426,6 +10470,7 @@ export function sanitizeSettings(raw, data) {
     characterSameSeries: raw.characterSameSeries === true,
     characterFavOnly: raw.characterFavOnly === true,
     // 名單本身不存在設定裡（網頁另外存，抽牌時才帶進來）；有帶就照收，只收字串、最多 5000 個。
+    ...(() => { const g = sanitizeCharacterGroups(raw.characterGroups); return g ? { characterGroups: g } : {}; })(),
     ...(Array.isArray(raw.characterFavorites)
       ? { characterFavorites: [...new Set(raw.characterFavorites.filter((t) => typeof t === "string"))].slice(0, 5000) }
       : {}),

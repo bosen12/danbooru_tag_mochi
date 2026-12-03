@@ -12,6 +12,11 @@
 
 export const GROUP_SECTIONS = ["feature", "clothing", "pose", "env"];
 export const GROUP_MODES = ["whole", "mix"];
+// 角色群組（2026-12-03，docs/superpowers/specs/2026-12-03-character-groups-design.md）：不在 GROUP_SECTIONS 裡 ——
+// 那四段在抽牌前照種子解析成 groupPools；角色是交給引擎（characterGroups），疊印台四張試印一次丟給背景執行緒也能各自挑組。
+export const CHARACTER_SECTION = "character";
+// 勾選裡的「偏好角色」（愛心名單，fav-chars.js）：保留的 id，不是存在伺服器的群組。
+export const FAV_GROUP_ID = "fav-chars";
 
 let cache = null;
 let revision = 0;
@@ -101,11 +106,35 @@ async function requestWrite(url, method, body) {
 export const saveGroup = (group) => call("/api/card-groups", "POST", group);
 export const deleteGroup = (id) => call(`/api/card-groups/${encodeURIComponent(id)}`, "DELETE");
 
-/** 設定裡一段的勾選，整理成 { ids, mode }（壞的、重複的拿掉）。 */
+/** 設定裡一段的勾選，整理成 { ids, mode }（壞的、重複的拿掉）。
+ * 角色：舊設定的「只抽偏好角色」（characterFavOnly）當成只勾了偏好角色、混著抽 —— 跟以前抽出來一樣，不用改存檔。 */
 export function pickOf(settings, section) {
   const raw = settings?.groups?.[section];
   const ids = Array.isArray(raw?.ids) ? [...new Set(raw.ids.filter((x) => typeof x === "string" && x))] : [];
+  if (section === CHARACTER_SECTION && !ids.length && settings?.characterFavOnly) return { ids: [FAV_GROUP_ID], mode: "mix" };
   return { ids, mode: GROUP_MODES.includes(raw?.mode) ? raw.mode : "whole" };
+}
+
+/**
+ * 角色群組抽牌那一刻的樣子（給引擎的 settings.characterGroups）：{ mode, pools: [[tag…]…], names, ids }。
+ * 偏好角色展開成 favList；勾了但刪掉、空的組略過；一組都沒有回 null（引擎照舊從所有角色抽）。
+ * 群組清單還沒讀到（groups 是 null）時只算得出偏好角色那一組。
+ */
+export function characterGroupsOf(settings, groups, favList) {
+  const { ids, mode } = pickOf(settings, CHARACTER_SECTION);
+  if (!ids.length) return null;
+  const byId = new Map((groups || []).map((g) => [g.id, g]));
+  const pools = [];
+  const names = [];
+  const used = [];
+  for (const id of ids) {
+    const g = id === FAV_GROUP_ID ? { name: "偏好角色", tags: favList || [] } : byId.get(id);
+    if (!g || (id !== FAV_GROUP_ID && g.section !== CHARACTER_SECTION) || !g.tags?.length) continue;
+    pools.push([...g.tags]);
+    names.push(g.name);
+    used.push(id);
+  }
+  return pools.length ? { mode, pools, names, ids: used } : null;
 }
 
 // 跟引擎同一個 mulberry32；挑「整組一起」用哪一組用種子派生的獨立亂數，主亂數一次都不多吃。

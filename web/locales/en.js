@@ -2177,7 +2177,6 @@ ComfyUI 沒開：先用拼貼卡面，之後再回來烤。|ComfyUI isn’t runn
 在墨池用這組|Use in Mochi
 這組還是空的：按「加牌」挑幾張進來。|This group is empty. Press “Add cards” to pick some.
 ＋ 新群組|＋ New group
-卡片群組：長相、服裝、姿勢、場景各自可以建好幾組牌，墨池抽牌時選要從哪幾組抽。按「＋」建一組，再點牌加進去。|Card groups: build several groups each for appearance, clothing, pose and scene, then choose in Mochi which groups to draw from. Press “＋” to make one, then tap cards to add them.
 這組的牌在現在的設定下都抽不到（分級、性別、時代）|None of these cards can be drawn with the current settings (rating, gender, era)
 改好名字了|Renamed
 群組要有名字|A group needs a name
@@ -2213,6 +2212,21 @@ AI 助手設定|AI assistant settings
 墨池助手（Ctrl+/）|Ink Pool assistant (Ctrl+/)
 AI 助手（聊天室）|AI assistant (chat)
 內建生圖引擎（ComfyUI 沒開時自動用）|Built-in image engine (used when ComfyUI is off)
+完成 · {0} 個|Done · {0} characters
+卡片群組：長相、服裝、姿勢、場景、角色各自可以建好幾組牌，墨池抽牌時選要從哪幾組抽。按「＋」建一組，再點牌加進去。|Card groups: build several groups each for appearance, clothing, pose, scene and characters, then choose in Mochi which groups to draw from. Press “＋” to make one, then tap cards to add them.
+勾了的群組：抽角色只從這幾組裡抽（照「人物」的性別，一張最多三個）。釘的角色不受影響；勾的組裡沒有那個性別的角色，那個人就是一般人物。|Checked groups: characters are drawn only from them (following the Cast genders, up to three per image). Pinned characters are not affected; if the checked groups have no character of a needed gender, that person stays generic.
+抽得到 {0} 個角色（女 {1}・男 {2}）；每張圖先挑一組，這張的角色都從那組出。|{0} characters can be drawn ({1} female · {2} male); each image picks one group first and takes all its characters from it.
+抽得到 {0} 個角色（女 {1}・男 {2}）。|{0} characters can be drawn ({1} female · {2} male).
+還沒有偏好角色：在字盒、卡冊按角色牌的愛心加進來|No favourite characters yet: press the heart on a character card in the library or the Card Book
+這組的角色在現在的設定下都抽不到（分級、性別）|None of this group's characters can be drawn with the current settings (rating, gender)
+{0} 個在現在的設定下抽不到（分級、性別）|{0} cannot be drawn with the current settings (rating, gender)
+把合成池裡的 {0} 個角色存成群組（以後抽角色從勾的群組裡抽，合成池不會被換掉）：|Save the {0} characters in the pool as a group (characters will then be drawn from the checked groups; the pool is not replaced):
+每張圖先挑一組，這張的角色都從那組出：適合要同框的陣容（例如同一部作品的三人組）。|Each image picks one group first and takes all its characters from it: good for casts that belong together (say, a trio from one series).
+勾到的組合成一個池子：不同組的角色可能同框。|The checked groups form one pool: characters from different groups can share an image.
+其他作品|Other series
+從群組抽|Draw from groups
+抽角色時只從勾的群組抽：偏好角色、你在卡冊建的角色群組|Characters are drawn only from the checked groups: your favourites and the character groups you built in the Card Book
+{0} · {1} 個|{0} · {1}
 顯存|VRAM
 卸載顯存|Free VRAM
 ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by ComfyUI: {0} in use (including other apps) · {1} free

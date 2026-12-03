@@ -114,6 +114,9 @@ const context = {
     subscribers.forEach(fn => fn()); resolve(store.find(g => g.id === group.id));
   } })),
   deleteGroup: async () => {}, GROUP_SECTIONS: ["feature"],
+  // 角色群組（2026-12-03）：書架多一段角色、面板第一列偏好角色
+  CHARACTER_SECTION: "character", FAV_GROUP_ID: "fav-chars",
+  favChars: { list: () => [], onChange() {} }, heartIcon: () => new Node("span", {}, []),
   SECTION_ZH: { feature: "長相" }, SECTION_SUIT: { feature: "look" },
   english: false, tr: x => x, toast: x => messages.push(x), friendlyError: e => e.message,
   reducedMotion: () => true, swapIn() {}, seat() {}, enter() {}, refuse() {}, setTimeout, clearTimeout,

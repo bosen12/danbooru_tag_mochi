@@ -2634,6 +2634,10 @@ function renderRules() {
   const charaSub = el("span", { class: "chara-sub" });
   const paintCharaSub = () => (charaSub.dataset.off = settings.drawCharacter ? "false" : "true");
   const chara = switchBox("抽角色", settings.drawCharacter, (v) => (setSettings({ drawCharacter: v }), paintCharaSub()), "只替「人物」選中的性別抽角色，一張最多三個；手動釘的角色照留");
+  syncDrawCharacter = () => {
+    chara.querySelector("input").checked = !!settings.drawCharacter;
+    paintCharaSub();
+  };
   const charaOn = () => {
     if (chara.querySelector("input").checked) return;
     chara.querySelector("input").checked = true;
@@ -2645,25 +2649,15 @@ function renderRules() {
     paintCharaSub();
   }, "抽的角色都跟釘的角色同一部作品；沒釘就先挑一部人數、性別湊得齊的（要開「抽角色」）");
   const series = switchBox("加入系列名", settings.characterSeries, (v) => setSettings({ characterSeries: v }), "角色後面接作品名（例：yor briar, spy x family）；釘的角色也一樣");
-  // 只抽偏好角色：名單是空的就先打開名單去挑（開關彈回去）；開了它、「抽角色」還關著就一起打開。
-  const favOnly = switchBox(
-    "只抽偏好角色",
-    settings.characterFavOnly && favChars.size > 0,
-    (v) => {
-      if (v && !favChars.size) {
-        favOnlyInput.checked = false;
-        toast("先挑幾個偏好角色");
-        manageFavChars(favBtn, "add");
-        return;
-      }
-      setSettings(v && !settings.drawCharacter ? { characterFavOnly: true, drawCharacter: true } : { characterFavOnly: v });
-      if (v) charaOn();
-      paintCharaSub();
-    },
-    "抽角色時只從你的偏好角色裡抽；名單裡沒有那個性別的角色，那個人就照舊是一般人物"
+  // 角色群組（2026-12-03）：取代「只抽偏好角色」開關。偏好角色是清單第一組，其他是卡冊建的角色群組；
+  // 勾了而「抽角色」還關著，一起打開（group-picks.js）。舊設定開著「只抽偏好角色」的，等於勾了偏好角色。
+  const charaGroups = el(
+    "span",
+    { class: "chara-groups", title: "抽角色時只從勾的群組抽：偏好角色、你在卡冊建的角色群組" },
+    el("span", { class: "chara-groups-label" }, "從群組抽"),
+    groupPicks().pill("character")
   );
-  const favOnlyInput = favOnly.querySelector("input");
-  charaSub.append(favOnly, sameSeries);
+  charaSub.append(charaGroups, sameSeries);
   paintCharaSub();
   const favBtn = favCharsButton((btn) => manageFavChars(btn));
   const eraOnly = switchBox("字盒只看這個時代", ui.eraOnly, (v) => {
@@ -2807,12 +2801,16 @@ function groupSkeletonKeys(section) {
 }
 
 let groupPicksApi = null;
+// 規則區畫好時接上：角色群組勾選時把「抽角色」開關一起打開（renderRules 裡設定）
+let syncDrawCharacter = null;
 function groupPicks() {
   return (groupPicksApi ||= mountGroupPicks({
     settings: () => settings,
     setSettings: (patch) => {
       setSettings(patch);
       skelPicker?.repaint();
+      // 勾角色群組時一起打開「抽角色」：規則上的開關和底下變淡的條件跟著換（不重畫整個規則區，面板還開著）
+      if (patch.drawCharacter) syncDrawCharacter?.();
     },
     cardOf: (t) => lib.byTag.get(t),
     poolTags: () => [...pool].filter((t) => !isCustomTag(t)),
@@ -2828,6 +2826,8 @@ function groupCardBlocked(t, s) {
   if (!it) return "詞庫裡沒有";
   if (ratingBlocked(it, ratingOf(s))) return "分級";
   if (it.gate === "female" && s.girl === false) return "性別";
+  // 男性角色：「人物」沒勾男就不會替誰抽男角色（角色群組的面板要說得出來）
+  if (it.group === "character" && it.gate === "male" && s.boy === false) return "性別";
   if (it.gate === "male" && !s.boy) return "性別";
   // 只開一個時代（不混合）：專屬別的時代的牌抽不到（例如只開現代時的和服）。
   const eras = Array.isArray(it.era) ? it.era : [];
@@ -4153,7 +4153,8 @@ function printKey(s) {
 }
 
 function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
-  const groupNames = groupInfo?.groupNames;
+  // 角色群組由引擎照種子挑組（drawn.characterGroup），跟其他段的群組名一起記在成品上
+  const groupNames = drawn.characterGroup?.length ? { ...(groupInfo?.groupNames || {}), character: drawn.characterGroup } : groupInfo?.groupNames;
   const source = new Map(((drawn.trace && drawn.trace.kept) || []).map((k) => [k.tag, k.source]));
   const inPos = new Set(String(drawn.positive).split(",").map((s) => s.trim()));
   const mine = [];
@@ -4197,7 +4198,7 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
     image: null,
     at: new Date().toISOString(),
     // 這張用了哪些群組：當時的名字（事後改名、刪掉也照舊）和 id（換掉一張重抽時照這幾組）。
-    ...(groupNames && Object.keys(groupNames).length ? { groups: groupNames, groupIds: groupInfo.groupIds } : {}),
+    ...(groupNames && Object.keys(groupNames).length ? { groups: groupNames, groupIds: groupInfo?.groupIds } : {}),
   };
 }
 

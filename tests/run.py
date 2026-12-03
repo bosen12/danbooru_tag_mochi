@@ -34,6 +34,7 @@ checks = [
     ("test_card_groups.py", "test_card_groups.py"),
     ("test_data_import.py", "test_data_import.py"),
     ("test_card_groups_engine.mjs", "test_card_groups_engine.mjs"),
+    ("test_character_groups.mjs", "test_character_groups.mjs"),
     ("test_wall_trim.mjs", "test_wall_trim.mjs"),
     ("test_card_groups_client.mjs", "test_card_groups_client.mjs"),
     ("test_copy_text.mjs", "test_copy_text.mjs"),

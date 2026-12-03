@@ -2031,11 +2031,11 @@ body #wf-pick-btn.has {
   min-width: 0;
 }
 
-/* 「抽角色」底下的條件（只抽偏好角色、只抽同系列）：抽角色關著時畫淡，點了連抽角色一起打開（app.js）。 */
+/* 「抽角色」底下的條件（從群組抽、只抽同系列）：抽角色關著時畫淡，點了連抽角色一起打開（app.js）。 */
 .chara-sub {
   display: contents;
 }
-.chara-sub[data-off="true"] > .switch {
+.chara-sub[data-off="true"] > :is(.switch, .chara-groups) {
   opacity: 0.5;
 }
 

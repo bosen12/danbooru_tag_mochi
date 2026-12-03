@@ -16,6 +16,9 @@ lex.write_text(
         "tags": [
             {"tag": "blonde hair", "section": "feature"}, {"tag": "twintails", "section": "feature"},
             {"tag": "blue eyes", "section": "feature"}, {"tag": "beach", "section": "env"},
+            # 角色牌：詞庫裡是 subject 段、group character（角色群組當成自己一段）
+            {"tag": "yor briar", "section": "subject", "group": "character"}, {"tag": "makima", "section": "subject", "group": "character"},
+            {"tag": "solo", "section": "subject", "group": "count"},
             # 比一組的上限（card_groups.MAX_TAGS，5000）多一些：測「超過上限明講」要送得出上限＋1 張認得的牌。
             *[{"tag": f"acc {i}", "section": "clothing"} for i in range(5100)],
         ],
@@ -153,6 +156,28 @@ try:
     ok("勾選：不是物件不收", False)
 except card_groups.GroupError:
     ok("勾選：不是物件不收", True)
+
+# ---------- 角色群組（2026-12-03）----------
+_c = card_groups.save({"name": "我的老婆", "section": "character", "tags": ["yor briar", "makima"]})
+ok("角色群組：只收角色牌", _c["group"]["section"] == "character" and _c["group"]["tags"] == ["yor briar", "makima"], _c["group"])
+try:
+    card_groups.save({"name": "混進人數", "section": "character", "tags": ["yor briar", "solo"]})
+    ok("角色群組：不是角色的牌（solo）整筆拒絕", False)
+except card_groups.GroupError:
+    ok("角色群組：不是角色的牌（solo）整筆拒絕", True)
+try:
+    card_groups.save({"name": "角色放長相", "section": "feature", "tags": ["yor briar"]})
+    ok("長相群組：角色牌放不進去", False)
+except card_groups.GroupError:
+    ok("長相群組：角色牌放不進去", True)
+try:
+    card_groups.save({"id": card_groups.FAV_ID, "name": "冒充偏好", "section": "character", "tags": [], "restore": True})
+    ok("偏好角色的保留 id 不能拿來建群組", False)
+except card_groups.GroupError:
+    ok("偏好角色的保留 id 不能拿來建群組", True)
+_cp = card_groups.save_picks({"picks": {"character": {"ids": [card_groups.FAV_ID, _c["group"]["id"]], "mode": "mix"}}})
+ok("勾選：角色的勾選（含偏好角色）存得下來", _cp["picks"].get("character") == {"ids": [card_groups.FAV_ID, _c["group"]["id"]], "mode": "mix"}, _cp)
+card_groups.save_picks({"picks": {}})
 
 print("all ok" if not failed else f"{failed} failed")
 sys.exit(1 if failed else 0)

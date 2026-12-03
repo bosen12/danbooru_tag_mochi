@@ -27,6 +27,7 @@ import { cloneCard } from "./card-images.js";
 import { DUR, CURVE, css, reducedMotion, flight, heightChange } from "./motion.js";
 import { createSyncedList } from "./synced-list.js";
 import { english } from "./i18n.js";
+import { cachedGroups, characterGroupsOf } from "./card-groups.js";
 
 const HEART =
   '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M12 20.6 10.6 19.3C5.5 14.7 2.2 11.7 2.2 8 2.2 5 4.6 2.6 7.6 2.6c1.7 0 3.3.8 4.4 2.1 1.1-1.3 2.7-2.1 4.4-2.1 3 0 5.4 2.4 5.4 5.4 0 3.7-3.3 6.7-8.4 11.3L12 20.6z"/></svg>';
@@ -93,9 +94,16 @@ export const favChars = {
   onChange: (f) => store.onChange(f),
 };
 
-/** 抽牌用的規則：「只抽偏好角色」開著才把名單帶進去（引擎看 characterFavorites）。 */
+/**
+ * 抽牌用的規則：勾了角色群組（偏好角色是其中一組，舊的「只抽偏好角色」也算勾了它）就解析成 characterGroups 給引擎；
+ * 整組一起挑哪一組由引擎照每張的種子決定（疊印台四張試印一次丟給背景執行緒，也能各挑各的）。
+ * 沒勾就原封不動回傳同一個物件。
+ */
 export function withFavChars(settings) {
-  if (!settings || !settings.characterFavOnly) return settings;
+  if (!settings) return settings;
+  const groups = characterGroupsOf(settings, cachedGroups(), favChars.list());
+  if (groups) return { ...settings, characterGroups: { mode: groups.mode, pools: groups.pools, names: groups.names }, characterFavOnly: false };
+  if (!settings.characterFavOnly) return settings;
   return { ...settings, characterFavorites: favChars.list() };
 }
 

@@ -336,12 +336,23 @@ async function boot() {
       render();
       renderSummary();
     },
-    toMochi: (g) => {
+    toMochi: async (g) => {
       // 墨池的那一段勾上這組：原本勾的照留、抽法照舊，寫進墨池的設定再換過去（墨池開的時候照存檔讀）。
       const s = S.loadSettings() || {};
       const cur = s.groups?.[g.section] || {};
-      const ids = [...new Set([...(Array.isArray(cur.ids) ? cur.ids : []), g.id])];
-      S.saveSettings({ ...s, groups: { ...(s.groups || {}), [g.section]: { ids, mode: cur.mode === "mix" ? "mix" : "whole" } } });
+      // 角色：舊設定開著「只抽偏好角色」＝偏好角色本來就勾著，加這組時照留；「抽角色」關著就一起打開（跟墨池規則一樣）
+      const chara = g.section === "character";
+      const had = Array.isArray(cur.ids) && cur.ids.length ? cur.ids : chara && s.characterFavOnly ? ["fav-chars"] : [];
+      const ids = [...new Set([...had, g.id])];
+      const groups = { ...(s.groups || {}), [g.section]: { ids, mode: cur.mode === "mix" ? "mix" : "whole" } };
+      S.saveSettings({ ...s, groups, ...(chara ? { characterFavOnly: false, drawCharacter: true } : {}) });
+      // 勾選是所有裝置共用一份（group-picks-sync.js）：墨池一開會拿伺服器那份。只改這台的設定的話，
+      // 一換過去就被伺服器的舊勾選蓋回去（2026-12-03 實測：剛加的組不見了）。先送上去再換頁；送不出去照樣換。
+      try {
+        await fetch("/api/group-picks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ picks: groups }), signal: AbortSignal.timeout(4000) });
+      } catch {
+        /* 斷線：墨池那邊會以伺服器的為準，下次再勾 */
+      }
       location.href = "./";
     },
     visible: (c) => visibleCard(c) && genderOk(c),

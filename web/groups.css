@@ -1,10 +1,11 @@
 /* 卡片群組：墨池「每段抽幾個」旁的膠囊與勾選面板（group-picks.js）、卡冊的群組書籤（book-groups.js）。
-   每一段用自己的花色：長相 look、服裝 wear、姿勢 pose、場景 scene。 */
+   每一段用自己的花色：長相 look、服裝 wear、姿勢 pose、場景 scene、角色 chara（2026-12-03 角色群組）。 */
 
 [data-suit="look"] { --gp-suit: var(--suit-look); }
 [data-suit="wear"] { --gp-suit: var(--suit-wear); }
 [data-suit="pose"] { --gp-suit: var(--suit-pose); }
 [data-suit="scene"] { --gp-suit: var(--suit-scene); }
+[data-suit="chara"] { --gp-suit: var(--suit-chara); }
 
 .count-cell {
   display: inline-flex;
@@ -939,4 +940,26 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
 
 @media (prefers-reduced-motion: reduce) {
   .gp-pill[data-suit="pose"]::after { transition: none; }
+}
+
+/* 角色群組：規則角色那排「從群組抽」＋膠囊；面板第一列「偏好角色」前面一顆愛心 */
+.chara-groups {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.chara-groups-label {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+.gp-row-fav {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.gp-fav-heart {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  color: var(--color-accent);
 }

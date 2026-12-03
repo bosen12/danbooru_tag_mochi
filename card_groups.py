@@ -30,7 +30,11 @@ import file_lock
 ROOT = Path(__file__).resolve().parent
 GROUPS_PATH = Path(os.environ.get("CARD_GROUPS_PATH") or ROOT / "data" / "card_groups.json")
 
-SECTIONS = ("feature", "clothing", "pose", "env")
+# character：角色群組（2026-12-03，docs/superpowers/specs/2026-12-03-character-groups-design.md）。
+# 角色牌在詞庫裡是 subject 段、group character；這裡把它當成自己一段。
+SECTIONS = ("feature", "clothing", "pose", "env", "character")
+# 勾選裡代表「偏好角色」（愛心名單，存在 fav_chars.json）的保留 id：不是存在這裡的群組，不能拿來建群組。
+FAV_ID = "fav-chars"
 MAX_GROUPS = 200
 # 一組幾張：實際上不限（2026-11-21 專案主：群組可以無限嗎）。牌一定要屬於那一類，最多的「服裝」約 2700 張，
 # 整類全放進一組也放得下；留一個上限只是擋掉壞掉、灌爆的資料。以前是 120。
@@ -74,7 +78,10 @@ def _tag_sections() -> dict:
     if _sections_cache["mtime"] != mtime:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            _sections_cache["map"] = {str(t["tag"]): str(t.get("section") or "") for t in data.get("tags") or [] if isinstance(t, dict) and t.get("tag")}
+            _sections_cache["map"] = {
+                str(t["tag"]): "character" if t.get("group") == "character" else str(t.get("section") or "")
+                for t in data.get("tags") or [] if isinstance(t, dict) and t.get("tag")
+            }
             _sections_cache["mtime"] = mtime
         except (OSError, ValueError, KeyError):
             pass
@@ -195,7 +202,7 @@ def save(payload: dict) -> dict:
         raise GroupError("不認得的類別")
     tags, dropped = _clean_tags(payload.get("tags"), section)
     rid = str(payload.get("id") or "")
-    if rid and not _ID_RE.match(rid):
+    if rid and (not _ID_RE.match(rid) or rid == FAV_ID):
         raise GroupError("群組 id 不對")
     now = int(time.time() * 1000)
     with _LOCK, file_lock.locked(GROUPS_PATH):
@@ -247,7 +254,7 @@ def delete(rid: str) -> dict:
 # 2026-11-18 以前存在每台瀏覽器的設定裡（手機勾了、電腦看不到）。改成所有裝置共用一份：
 # 最後存的那份算（勾選是一整組設定，不是名單，不必合併兩邊）。
 PICKS_PATH = Path(os.environ.get("CARD_GROUP_PICKS_PATH") or ROOT / "data" / "group_picks.json")
-PICK_SECTIONS = ("feature", "clothing", "pose", "env")
+PICK_SECTIONS = ("feature", "clothing", "pose", "env", "character")
 MAX_PICK_IDS = 50  # 跟 engine.js 的 sanitizeGroupPick 一樣
 
 
