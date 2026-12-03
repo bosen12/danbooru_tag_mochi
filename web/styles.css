@@ -8958,6 +8958,10 @@ html[data-setup] .tour-offer {
   from { background-position: 100% 0; }
   to { background-position: 0 0; }
 }
+/* 掃描線會往右劃出這一列：裁掉，不然面板（overflow: auto）掃描那半秒冒出橫向捲動條（實測撐出 119px） */
+.setup-item[data-scan] {
+  overflow: hidden;
+}
 .setup-item[data-scan]::after {
   content: "";
   position: absolute;

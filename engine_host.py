@@ -218,6 +218,7 @@ class EngineHost:
         self._remembering = False
         # 預熱進度：開程序的時刻（真的時間）、看到的每一段、讀到紀錄檔第幾個 byte
         self._now = time.monotonic
+        self._stage_lock = threading.Lock()
         self._boot = {"t0": 0.0, "stage": "launch", "seen": {"launch": 0.0}, "pos": 0, "pct": 0.0}
 
     # ---------- 用哪個 Python、哪個 ComfyUI 的模型 ----------
@@ -357,7 +358,13 @@ class EngineHost:
         self._kill(proc)
 
     def _read_stages(self) -> None:
-        """讀紀錄檔新寫的部分，找「[mochi-stage] 名字」。"""
+        """讀紀錄檔新寫的部分，找「[mochi-stage] 名字」。
+        ping 問進度（progress）和等引擎開好（_wait_up）兩條執行緒都會叫：鎖起來，不然兩邊各把讀到的位置往後推一次，
+        後面幾段就漏掉（測試偶爾紅：預熱時間沒存起來）。"""
+        with self._stage_lock:
+            self._read_stages_locked()
+
+    def _read_stages_locked(self) -> None:
         boot = self._boot
         try:
             with open(self.log_path, "rb") as fh:

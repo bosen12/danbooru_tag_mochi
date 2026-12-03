@@ -7802,7 +7802,8 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 self._json(200, vram_status(), cache_control="no-store")
             except Exception as exc:  # noqa: BLE001 —— ComfyUI 沒開、一下子連不上：表收起來就好
-                self._json(503, {"ok": False, "error": str(exc)}, cache_control="no-store")
+                # 回 200＋ok false：每 2 秒問一次，回 503 的話瀏覽器主控台每次記一行紅字
+                self._json(200, {"ok": False, "error": str(exc)}, cache_control="no-store")
             return
         if path == "/api/workflows" or path.startswith("/api/workflows/"):
             self._serve_workflow_get(path)

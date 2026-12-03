@@ -79,7 +79,8 @@ function paint(j) {
   node.style.setProperty("--vram-used", String(j.used / j.total));
   node.dataset.level = j.used / j.total >= 0.92 ? "full" : j.used / j.total >= 0.75 ? "high" : "";
   const num = node.querySelector(".vram-num");
-  const text = `${gb(j.used)} / ${gb(j.total)}`;
+  // 「1.2 / 15.9 GB」：單位寫一次就好（等寬字很佔位，手機上墨線才留得下長度）
+  const text = `${(j.used / GB).toFixed(1)} / ${gb(j.total)}`;
   if (num.textContent !== text) num.textContent = text;
   const tip = `${j.engine ? "內建引擎" : "ComfyUI"}所在的顯示卡：用掉 ${gb(j.used)}（含其他程式）・可用 ${gb(j.total - j.used)}`;
   if (node.title !== t(tip)) node.title = tip;
