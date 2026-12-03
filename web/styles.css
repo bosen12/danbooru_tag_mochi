@@ -1121,8 +1121,11 @@ body #wf-pick-btn.has {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* 高度跟旁邊的工具鈕一樣 34px：lora.css 900px 以下給這三顆 36px（用 id 選，比上面的 .ghost 34px 優先），
+   * 它們又是伺服器回話後才插進來的，一插進來整條頂欄長高 2px、底下整頁往下推。 */
   .mast-tools :is(#lora-pick-btn, #ckpt-pick-btn, #wf-pick-btn) {
     min-width: 36px;
+    min-height: 34px;
     padding-inline: var(--space-xs);
   }
   .mast-tools .ghost.icon-btn {
@@ -5786,6 +5789,23 @@ html[data-overlay] .toast.toast[data-show="true"] {
   .trash {
     width: 64px;
     height: 64px;
+  }
+}
+
+/* 平板寬（40～64rem，字盒在合成池上面、不是抽屜）：詞庫讀好之前牌格只有一行「正在讀詞庫…」（94px），
+ * 牌一放進來就長到收著的 192px（展開的話 60dvh），已經看得到的合成池整塊往下跳 100 多 px。
+ * 讀詞庫那段先撐到放好牌之後的高度（讀好的同一格牌就放進來了）。app.js 還沒跑時沒有 data-collapsed，
+ * 這個寬度預設是收著的。 */
+@media (min-width: 40.0625rem) and (max-width: 63.99rem) {
+  html[data-booting] .library:not([data-collapsed="false"]) #lib-grid:empty {
+    min-height: calc(var(--space-2xl) * 4);
+  }
+  html[data-booting] .library[data-collapsed="false"] #lib-grid:empty {
+    min-height: 60dvh;
+  }
+  /* 花色籤也是腳本畫的：空的時候只有上下留白 12px，畫好一排 32px 的籤是 44px。 */
+  html[data-booting] #suit-tabs:empty {
+    min-height: 44px;
   }
 }
 

@@ -731,6 +731,11 @@ body.fuse {
   color: var(--color-muted);
   overflow-wrap: anywhere;
 }
+/* HTML 裡是空的，fuse.js 畫版時才填字（還沒有牌／試印 A：…）。手機上它自己一行：空的時候 0 高，
+ * 一填字「卡池」底下整頁往下跳 19px。先留一行的高度。 */
+.plate-sub:empty::before {
+  content: "\a0";
+}
 
 .plate-acts {
   display: flex;
@@ -1457,7 +1462,9 @@ body.fuse {
   color: var(--color-muted);
 }
 
-.plate:has(.registers[data-empty="true"]) .pool-legend {
+/* 卡池畫好、有牌才顯示。還沒畫（沒有 data-empty）的時候也收著：平板寬開頁時這行會先在卡池位置閃 0.2 秒，
+ * 畫出「空白的版」就消失。 */
+.plate:has(.registers:not([data-empty="false"])) .pool-legend {
   display: none;
 }
 

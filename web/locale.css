@@ -230,7 +230,9 @@ html[lang="en"] .tseg span { font-size: 12px; letter-spacing: -0.02em; }
  * (each tab a full fifth, easy to hit with a thumb); rating and tools last. */
 @media (max-width: 34rem) {
   .mast-primary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-  .wordmark { order: 0; flex: none; }
+  /* 字標 28px 高，外觀、語言兩顆 32px，是 JS 晚一點才放進來的：第一排從 28 長到 32，底下整條頂欄
+   * 開頁時往下跳 4px。字標上下各墊 2px，第一排一開始就是 32，字的位置跟兩顆放好之後一樣。 */
+  .wordmark { order: 0; flex: none; padding-block: 2px; }
   .mast-links { order: 1; margin-left: auto; gap: 12px; }
   :is(.theme-picker, .language-picker) { order: 2; margin-left: 0; }
   .page-switch { order: 3; width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
