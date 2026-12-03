@@ -564,10 +564,19 @@ function artImg(sources, mini) {
   i.addEventListener(
     "load",
     () => {
+      // 只顯影真的被藏起來的圖（card.css 的 art-hold：晚到超過 --dur-short 才藏）。
+      // 以前晚到 60ms 就顯影：60～220ms 到的那些還沒藏，瀏覽器已經把整張圖畫出一格，
+      // 這裡又從透明重演一次，牌面先閃一下才淡入（2026-12-03 實測卡冊每次開頁都有）。
+      // 要在標 data-ready 之前看（標了 art-hold 就拿掉了）。
+      const held = () => {
+        const hold = i.getAnimations?.().find((a) => a.animationName === "art-hold");
+        return !!hold && hold.currentTime != null && hold.currentTime >= DUR.short;
+      };
+      const develop = !i._quiet && i.isConnected && performance.now() - born > 60 && !reducedMotion() && held();
       // quietArt 已經標過的不再寫一次：同樣的值也會讓整格重算樣式（.card-art:has(> img:not([data-ready]))）。
       if (!i.dataset.ready) i.dataset.ready = "1";
       // 還沒接上畫面就到了的（卡冊閒下來先抓的圖）：接上時已經是好的，不必顯影。
-      if (!i._quiet && i.isConnected && performance.now() - born > 60 && !reducedMotion())
+      if (develop)
         i.animate(
           [
             { opacity: 0, transform: "scale(1.08)" },

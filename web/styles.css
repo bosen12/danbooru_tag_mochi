@@ -6248,11 +6248,12 @@ body .lora-modal .lm-none {
 .tray-bridge {
   position: fixed;
   left: 50%;
-  bottom: 10px;
+  bottom: var(--tray-b, 10px);
   z-index: 26;
   translate: -50% 0;
-  width: min(calc(100vw - 20px), var(--tray-w, 360px));
-  height: 7rem;
+  width: min(calc(100vw - 16px), var(--tray-w, 360px));
+  height: var(--tray-h, 7rem);
+  box-sizing: border-box;
   padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--color-rule-2);
   border-radius: var(--radius-lg);

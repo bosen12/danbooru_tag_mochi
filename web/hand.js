@@ -91,6 +91,24 @@ export function createHand({
   const el = document.createElement("section");
   el.className = "fav-hand";
   el.setAttribute("aria-label", "偏好卡牌");
+  // 開頁時 HTML 先畫的佔位框（index.html／fuse.html 的 .tray-bridge）照托盤上次真正的大小畫。
+  // 以前用張數猜（每張 93px、高 7rem）：猜得比真的窄、矮，牌讀好後托盤一下子變寬、變高、換位置（2026-12-03 實測）。
+  // 只有有佔位框的房間記（卡冊的托盤樣子不一樣，不能拿來給墨池用）。寬度在轉場：停下來半秒才記。
+  if (typeof ResizeObserver === "function" && document.getElementById("tray-bridge")) {
+    let boxTimer = 0;
+    new ResizeObserver(() => {
+      clearTimeout(boxTimer);
+      boxTimer = setTimeout(() => {
+        if (!open || !el.isConnected) return;
+        const r = el.getBoundingClientRect();
+        if (r.width < 100 || r.height < 60) return;
+        // b：離視窗底多高（手機的托盤讓開底下的操作列，比電腦高）。
+        const box = { w: Math.round(r.width), h: Math.round(r.height), b: Math.round(innerHeight - r.bottom), vw: innerWidth };
+        const was = read(key + ".box", null);
+        if (!was || was.w !== box.w || was.h !== box.h || was.b !== box.b || was.vw !== box.vw) write(key + ".box", box);
+      }, 500);
+    }).observe(el);
+  }
   const head = document.createElement("div");
   head.className = "fav-head";
   const tab = document.createElement("button");

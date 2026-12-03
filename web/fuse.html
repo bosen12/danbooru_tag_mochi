@@ -327,14 +327,21 @@
     <div class="tray-bridge" id="tray-bridge" aria-hidden="true" hidden><span>偏好卡牌</span></div>
     <script>
       try {
-        const cards = JSON.parse(localStorage.getItem("mochi.fuse.hand.v1") || "[]");
+        // 牌清單兩個房間共用（hand-store.js 的 mochi.hand.v1；舊的 mochi.fuse.hand.v1 併過去就刪了）；收合、大小各房間自己記。
+        const cards = JSON.parse(localStorage.getItem("mochi.hand.v1") || "[]");
         if (Array.isArray(cards) && cards.length) {
           const bridge = document.getElementById("tray-bridge");
           bridge.hidden = false;
           bridge.dataset.open = localStorage.getItem("mochi.fuse.hand.v1.open") !== "false" ? "true" : "false";
           bridge.style.setProperty("--tray-count", Math.min(cards.length, 10));
-          bridge.style.setProperty("--tray-w", `${Math.max(360, 40 + Math.min(cards.length, 10) * 93)}px`);
-          bridge.firstElementChild.textContent = `偏好卡牌 ${cards.length}/10`;
+          // 托盤上次真正的大小（hand.js 記的）：同一個視窗寬就照它畫，牌讀好時托盤不跳。沒記過才用張數猜。
+          const box = JSON.parse(localStorage.getItem("mochi.fuse.hand.v1.box") || "null");
+          if (box && Math.abs(box.vw - innerWidth) <= 1 && box.w > 0 && box.h > 0) {
+            bridge.style.setProperty("--tray-w", `${box.w}px`);
+            bridge.style.setProperty("--tray-h", `${box.h}px`);
+            if (box.b >= 0 && box.b < innerHeight / 2) bridge.style.setProperty("--tray-b", `${box.b}px`);
+          } else bridge.style.setProperty("--tray-w", `${Math.max(360, 40 + Math.min(cards.length, 10) * 93)}px`);
+          bridge.firstElementChild.textContent = `偏好卡牌 ${cards.length}`;
         }
       } catch { /* 儲存空間不可用時，照常載入頁面。 */ }
     </script>

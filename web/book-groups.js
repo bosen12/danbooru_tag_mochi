@@ -42,6 +42,19 @@ const storedFold = () => {
   }
 };
 
+// 書架上次畫的樣子（組名、段落、牌）。開頁先照它畫，清單讀回來有變才換：
+// 以前清單還沒回來就畫成「0 組」（說明＋五顆 ＋），讀回來才換成一疊疊的群組，閃一下；
+// 等讀回來才畫的話，書架晚一步插進來，把已經在淡入的工具列和牌往下推（2026-12-03 實測）。
+const SNAP_KEY = "mochi.book.shelfSnap.v1";
+const shelfSnap = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(SNAP_KEY) || "null");
+    return Array.isArray(v) ? v.filter((g) => g && typeof g.id === "string" && Array.isArray(g.tags)) : null;
+  } catch {
+    return null;
+  }
+};
+
 /**
  * 沒存過：手機先收著（四段直排會把牌推出第一屏），電腦攤開。
  * 清單已經讀回來、而且一個群組都沒有：收成一行。清單還沒回來時不收，
@@ -50,7 +63,7 @@ const storedFold = () => {
 function desiredFold(count) {
   const stored = storedFold();
   if (stored !== null) return stored;
-  if (cachedGroups() !== null && count === 0) return true;
+  if ((cachedGroups() !== null || shelfSnap()) && count === 0) return true;
   try {
     return matchMedia("(max-width: 34rem)").matches;
   } catch {
@@ -193,7 +206,15 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
 
   function renderShelf({ animate = false } = {}) {
     if (!shelf) return;
-    const all = groups();
+    const loaded = cachedGroups() !== null;
+    const all = loaded ? groups() : shelfSnap() || [];
+    if (loaded) {
+      try {
+        localStorage.setItem(SNAP_KEY, JSON.stringify(all.map(({ id, section, name, tags }) => ({ id, section, name, tags }))));
+      } catch {
+        /* 存不了：下次開頁照舊等清單 */
+      }
+    }
     // 人剛按的那一下用記憶裡的收合（存檔失敗也要在這一頁生效）。其餘重畫再跟存檔、群組數對一次。
     if (!animate) folded = desiredFold(all.length);
     const sig = JSON.stringify([folded, activeId, english, all.map((g) => [g.id, g.section, g.name])]);
@@ -773,8 +794,12 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       onChange({ keepScroll: true });
     }
   });
-  renderShelf();
-  loadGroups();
+  // 清單已經在、或有上次的樣子（shelfSnap）：馬上畫。都沒有（第一次開卡冊）才等清單，不先畫一個「0 組」。
+  // 讀回來 onGroupsChange 會畫（跟上次一樣就只換張數、縮圖）；讀不到（斷線）退回空的書架，＋ 照樣能按。
+  if (cachedGroups() !== null || shelfSnap()) renderShelf();
+  loadGroups().then(() => {
+    if (cachedGroups() === null) renderShelf();
+  });
 
   return {
     active,

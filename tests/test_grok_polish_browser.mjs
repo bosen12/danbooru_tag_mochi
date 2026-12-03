@@ -345,6 +345,7 @@ try {
   });
 
   await scenario("卡冊空群組", async () => {
+    // 書架五段：長相、服裝、姿勢、場景、角色（2026-12-03 加了角色群組）。
     state.groups = [];
     const { context, page, errors } = await openPage("/book.html");
     try {
@@ -372,7 +373,7 @@ try {
           html: shelf.innerHTML.slice(0, 300),
         };
       });
-      ok("點了一行展開成書架", grew.lanes === 4 && grew.intro, JSON.stringify(grew));
+      ok("點了一行展開成書架", grew.lanes === 5 && grew.intro, JSON.stringify(grew));
       // 高度動畫一開始就把架子按在舊高度上，同一拍量到的還是一行那麼高；有動畫就代表正在長。
       ok("展開有高度動畫", grew.anim, JSON.stringify(grew));
       ok("記住展開", (await page.evaluate(() => localStorage.getItem("mochi.book.shelf.v1"))) === "0");
@@ -389,7 +390,7 @@ try {
     try {
       await reduced.page.waitForFunction(() => document.querySelector("#book-shelf .bs-empty") && !document.querySelector("#book-shelf .bs-lane"));
       await reduced.page.locator(".bs-empty").click();
-      await reduced.page.waitForFunction(() => document.querySelectorAll("#book-shelf .bs-lane").length === 4);
+      await reduced.page.waitForFunction(() => document.querySelectorAll("#book-shelf .bs-lane").length === 5);
       const clear = await reduced.page.evaluate(() => {
         const shelf = document.getElementById("book-shelf");
         const h = shelf.getBoundingClientRect().height;
@@ -404,7 +405,7 @@ try {
     const desk = await openPage("/book.html");
     try {
       await desk.page.waitForSelector("#book-shelf .bs-lane");
-      ok("已有群組的電腦版照舊攤開", (await desk.page.locator("#book-shelf .bs-empty").count()) === 0 && (await desk.page.locator("#book-shelf .bs-lane").count()) === 4);
+      ok("已有群組的電腦版照舊攤開", (await desk.page.locator("#book-shelf .bs-empty").count()) === 0 && (await desk.page.locator("#book-shelf .bs-lane").count()) === 5);
       ok("已有群組看得到組名", (await desk.page.locator("#book-shelf").innerText()).includes("紅髮組"));
     } finally {
       await desk.context.close();
