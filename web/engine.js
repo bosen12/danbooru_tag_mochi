@@ -5758,8 +5758,13 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         return rawCommit(tag);
       }
     : (tag) => (characterLookBlocked(lex.byTag.get(tag)) ? false : rawCommit(tag));
+  // 從角色群組抽到的角色（下面「抽角色」那段填）：照樣當引擎隨機補的牌過每一道關卡，只是出處記成「群組」。
+  // 以前把 commitMeta.source 整個換成 group、抽完沒換回來：後面的補牌全被當成群組補的，
+  // 「每段抽幾個 0」「群組格」這些只擋隨機補牌的關卡全失效，一張抽出一堆姿勢、場景（2026-12-03 專案主回報）。
+  const characterFromGroup = new Set();
   // 出處：引擎補的牌剛好是群組裡的，記成「群組」（畫面上標「來自群組 …」）。
   const sourceOf = (t) => {
+    if (commitMeta.source === SOURCES.random && characterFromGroup.has(t)) return SOURCES.group;
     if (commitMeta.source !== SOURCES.random || !groupGate) return commitMeta.source;
     const it = lex.byTag.get(t);
     return it && groupGate.get(it.section)?.tags.has(t) ? SOURCES.group : commitMeta.source;
@@ -8194,14 +8199,15 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
         if (pickable.length) only.add(pickable[Math.floor(charRand() * pickable.length)]);
       }
     }
-    // 從角色群組抽的記成「群組」（成品上標來自哪一組）
-    commitMeta.source = characterGroupNames ? SOURCES.group : SOURCES.random;
+    commitMeta.source = SOURCES.random;
     for (const gate of ["female", "male"]) {
       if (want[gate] <= 0 || room <= 0) continue;
       // 這個性別的池子篩一次，抽走的拿掉：角色之間不互斥，抽一個不會讓別的變得不能用。
       const pool = all.filter((it) => it.gate === gate && (!only || only.has(it.series)) && usable(it));
       while (want[gate] > 0 && room > 0 && pool.length) {
         const pick = pool.splice(Math.floor(charRand() * pool.length), 1)[0];
+        // 從角色群組抽的記成「群組」（成品上標來自哪一組）；先記再 commit，出處在 commit 那一刻寫進 trace
+        if (characterGroupNames) characterFromGroup.add(pick.tag);
         if (!commit(pick.tag)) continue;
         want[gate] -= 1;
         room -= 1;

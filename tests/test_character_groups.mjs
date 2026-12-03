@@ -167,6 +167,25 @@ const two = (patch = {}) => base({ cast: "2girls", castMode: "fixed", ...patch }
   ok("舊的只抽偏好角色照舊", any > 0 && outside === 0, { any, outside });
 }
 
+// 9b. 只勾一組、混著抽＝舊的只抽偏好角色（同一份名單）：抽出來一字不差。
+// 2026-12-03 專案主回報「有時候抽到一堆」：抽角色時把出處整個換成 group、沒換回來，後面的補牌全繞過
+// 「每段抽幾個 0」「群組格」的關卡。這裡比對整串提示詞，角色之後的補牌只要多一張就抓得到。
+{
+  let same = 0, withChar = 0, leaked = 0;
+  for (const patch of [{}, { counts: { feature: 0, clothing: 0, pose: 0, env: 0 } }, { counts: { feature: 2, clothing: 3, pose: 1, env: 1 } }]) {
+    for (const seed of SEEDS.slice(0, 40)) {
+      const legacy = draw(base({ ...patch, characterFavOnly: true, characterFavorites: groupA }), seed);
+      const grouped = draw(base({ ...patch, characterGroups: { mode: "mix", pools: [groupA], names: ["A"] } }), seed);
+      if (legacy.positive === grouped.positive) same++;
+      if (tagsOf(grouped).some(isChar)) withChar++;
+      // 角色以外的牌不會標成「群組」（沒勾長相、服裝…群組）
+      leaked += grouped.trace.kept.filter((k) => k.source === "group" && !isChar(k.tag)).length;
+    }
+  }
+  ok(`只勾一組角色群組＝舊的只抽偏好角色（${same}/120，其中 ${withChar} 張有角色）`, same === 120 && withChar > 0, { same, withChar });
+  ok("角色以外的牌不會被標成「群組」", leaked === 0, leaked);
+}
+
 // 10. 設定整理：characterGroups、groups.character 留得下來
 {
   const g = sanitizeCharacterGroups({ mode: "mix", pools: [["a", "a", 3], [], "x", ["b"]], names: ["甲", "空", "壞", "乙"] });
