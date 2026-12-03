@@ -760,7 +760,7 @@ function renderGroups() {
   const many = !editing && !!flow && FLOW_GROUP_SUITS.has(ui.suit);
   const box = many ? flow : sticky;
   // 角色頁一律留著：性別籤在這一排，篩到沒牌時也要能切回來。
-  box.hidden = (editing || ui.suit !== "chara") && count < 2;
+  box.hidden = (editing ? !charaEditing() : ui.suit !== "chara") && count < 2;
   if (many) paintGroupNow();
   const chip = (i, inRun) =>
     el(
@@ -774,7 +774,9 @@ function renderGroups() {
     ...runs.map((r) =>
       r.fam
         ? chipRun(r, r.items.map((i) => chip(i, true)), {
-            fold: ui.suit === "chara",
+            // 角色的作品籤（動漫底下兩百多部）收起來、點了才開。角色群組加牌時也一樣：那時 ui.suit 不一定是角色頁，
+            // 以前照 ui.suit 判斷，作品全部攤開、把牌擠到畫面外（2026-12-03 專案主：點加牌展開一堆動漫，看不到卡牌）。
+            fold: ui.suit === "chara" || (editing && shelf?.active()?.section === "character"),
             picked: ui.group,
             // 角色頁：「動漫」「遊戲」「其他」本身也能篩（只看這一類），按下去順便打開挑作品。
             // 其他花色的大分類（長相的「頭髮」、環境的「地點」…）也一樣能點，看那一大類全部（2026-11-26 專案主）。
@@ -783,7 +785,7 @@ function renderGroups() {
         : chip(r.items[0], false)
     ),
   ];
-  box.replaceChildren(...(ui.suit === "chara" && !editing ? [genderChips(ui.charGender, pickGender), favChip(), seriesRun(all)] : all));
+  box.replaceChildren(...((ui.suit === "chara" && !editing) || charaEditing() ? [genderChips(ui.charGender, pickGender), favChip(), seriesRun(all)] : all));
   // 第一次換到有籤的花色也要淡進來（以前第一次沒有記號，swapIn 當成開頁不演）；開頁時照舊不演。
   swapIn(box, editing ? "group:" + shelf.active().id : ui.suit, { firstToo: !("booting" in document.documentElement.dataset) });
   finish();
@@ -832,7 +834,9 @@ function pickFam(fam) {
 let famWork = 0;
 
 /** 只看偏好角色：跟性別一樣只是瀏覽篩選；看一個群組時不算。 */
-const favOk = (c) => ui.suit !== "chara" || !ui.favOnly || !!shelf?.active() || favChars.has(c.tag);
+// 角色群組加牌時：跟角色頁一樣有性別、「♥ 偏好」、作品籤（2026-12-03 專案主：編輯角色群組也要能用偏好篩選）
+const charaEditing = () => !!shelf?.editing() && shelf.active()?.section === "character";
+const favOk = (c) => !((ui.suit === "chara" && !shelf?.active()) || charaEditing()) || !ui.favOnly || favChars.has(c.tag);
 const favCount = () => favOnlyCount(lib.byTag, visibleCard);
 
 const favChip = () => favOnlyChip(ui.favOnly, favCount(), pickFav);
@@ -1164,7 +1168,7 @@ function visibleCard(card) {
 }
 
 /** 角色頁的「性別：全部／女／男」：只是瀏覽篩選，不影響花色的點亮數。 */
-const genderOk = (c) => ui.suit !== "chara" || !ui.charGender || c.gate === ui.charGender;
+const genderOk = (c) => !(ui.suit === "chara" || charaEditing()) || !ui.charGender || c.gate === ui.charGender;
 
 function pickGender(g, from) {
   if (ui.charGender === g) return;
