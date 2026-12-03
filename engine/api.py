@@ -157,7 +157,9 @@ def validate_input(name, inputs, spec, prompt, registry):
     if "max" in options and value > options["max"]:
         return error_info("value_bigger_than_max", f"Value {value} bigger than max of {options['max']}",
                           name, **extra, received_value=value), None
-    if isinstance(input_type, (list, tuple)) and value not in input_type:
+    # LoadImage 的清單只列 input 最上層的檔：上傳到子資料夾的（danbooru_hires/…）照 ComfyUI 的做法不比清單，
+    # 執行時找不到檔再報錯（ComfyUI 是 VALIDATE_INPUTS 取代清單檢查）。
+    if isinstance(input_type, (list, tuple)) and value not in input_type and not options.get("image_upload"):
         choices = list(input_type)
         list_info = repr(choices) if len(choices) <= 20 else f"(list of length {len(choices)})"
         if len(choices) > 20:
@@ -479,6 +481,36 @@ class EngineAPI:
             self.history.pop(prompt_id, None)
         return web.Response()
 
+    async def upload_image(self, request):
+        """ComfyUI server.py 的 POST /upload/image：multipart 的 image＋subfolder／type／overwrite，存進 input（或 temp）。"""
+        post = await request.post()
+        image = post.get("image")
+        if not image or not getattr(image, "file", None):
+            return web.Response(status=400)
+        kind = str(post.get("type") or "input")
+        root = self.backend.output_dirs.get(kind)
+        if root is None:
+            return web.Response(status=400)
+        subfolder = str(post.get("subfolder") or "")
+        filename = Path(str(image.filename or "")).name
+        if not filename:
+            return web.Response(status=400)
+        root = root.resolve()
+        folder = (root / subfolder).resolve()
+        path = (folder / filename).resolve()
+        if not folder.is_relative_to(root) or not path.is_relative_to(folder):
+            return web.Response(status=400)
+        overwrite = str(post.get("overwrite") or "").lower() in ("true", "1")
+        if not overwrite:
+            stem, suffix, i = path.stem, path.suffix, 1
+            while path.exists():
+                path = folder / f"{stem} ({i}){suffix}"
+                i += 1
+        folder.mkdir(parents=True, exist_ok=True)
+        data = image.file.read()
+        path.write_bytes(data)
+        return web.json_response({"name": path.name, "subfolder": subfolder, "type": kind})
+
     async def object_info(self, request):
         info = self.backend.object_info()
         name = request.match_info.get("node_class")
@@ -591,7 +623,8 @@ def create_app(backend, *, cors=None):
         })
         return response
 
-    app = web.Application(middlewares=[cors_middleware] if cors is not None else [])
+    # 上傳要放大的原圖（ComfyUI 預設上限 100 MB；aiohttp 預設只收 1 MB）
+    app = web.Application(middlewares=[cors_middleware] if cors is not None else [], client_max_size=100 * 1024 * 1024)
     app.cleanup_ctx.append(api.lifecycle)
     app.on_shutdown.append(api.close_sockets)
     app.add_routes([
@@ -599,7 +632,8 @@ def create_app(backend, *, cors=None):
         web.get("/history", api.get_history), web.get("/history/{prompt_id}", api.get_history),
         web.post("/history", api.post_history), web.get("/queue", api.get_queue),
         web.post("/queue", api.post_queue), web.post("/interrupt", api.interrupt),
-        web.get("/view", api.view), web.get("/system_stats", api.system_stats),
+        web.get("/view", api.view), web.post("/upload/image", api.upload_image),
+        web.get("/system_stats", api.system_stats),
         web.get("/object_info", api.object_info), web.get("/object_info/{node_class}", api.object_info),
         web.get("/internal/folder_paths", api.folder_paths), web.get("/ws", api.websocket),
     ])

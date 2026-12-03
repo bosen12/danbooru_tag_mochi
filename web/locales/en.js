@@ -2213,7 +2213,38 @@ AI 助手設定|AI assistant settings
 墨池助手（Ctrl+/）|Ink Pool assistant (Ctrl+/)
 AI 助手（聊天室）|AI assistant (chat)
 內建生圖引擎（ComfyUI 沒開時自動用）|Built-in image engine (used when ComfyUI is off)
-打開後，ComfyUI 沒開或當掉時，墨池會自己在背景開內建引擎生圖（SDXL 底模＋LoRA；不開放修臉、姿勢參考，高清修復、其他底模家族還是要 ComfyUI）；ComfyUI 開了就換回去。要先開過一次 ComfyUI，墨池才知道借用哪個 Python。|When ComfyUI is off or has crashed, Mochi starts its built-in engine in the background and renders with it (SDXL checkpoints and LoRAs; face fix and pose reference are not offered, and hires fix and other model families still need ComfyUI). It switches back once ComfyUI is running. Start ComfyUI once first so Mochi knows which Python to borrow.
+內建引擎預熱|Built-in engine warm-up
+內建引擎預熱中 {0}%|Warming up the built-in engine {0}%
+開好了，可以生圖了|Ready. You can generate images now.
+內建引擎沒開起來，紀錄在 data/engine.log|The built-in engine did not start. See data/engine.log
+正在用內建引擎：這項是裝進 ComfyUI 的，ComfyUI 開了會接著準備|Using the built-in engine: this goes into ComfyUI, so it will be set up once ComfyUI starts
+打開後，ComfyUI 沒開或當掉時，墨池會自己在背景開內建引擎生圖（SDXL 底模＋LoRA，高清修復也行；不開放修臉、姿勢參考，其他底模家族還是要 ComfyUI）；ComfyUI 開了就換回去。有 ComfyUI 的要先開過一次，墨池才知道借用哪個 Python；沒有的，準備面板會問要不要下載內建引擎。|When ComfyUI is off or has crashed, Mochi starts its built-in engine in the background and renders with it (SDXL checkpoints and LoRAs, hires fix included; face fix and pose reference are not offered, and other model families still need ComfyUI). It switches back once ComfyUI is running. If you have ComfyUI, start it once so Mochi knows which Python to borrow; if not, the setup panel offers to download the built-in engine.
+內建引擎支援 SDXL 底模＋LoRA 和高清修復；不開放修臉、姿勢參考，其他底模家族要開 ComfyUI。ComfyUI 一開，墨池會自動換回去。|The built-in engine supports SDXL checkpoints, LoRAs and hires fix. Face fix and pose reference are not offered; other model families need ComfyUI. Mochi switches back as soon as ComfyUI is running.
+內建引擎找不到放大模型：深度 Hires 做不了，快速 Hires 可以用|The built-in engine has no upscale model: deep hires is unavailable, quick hires still works
+Comfy 未連，內建引擎預熱中|Comfy offline, warming up the built-in engine
+內建引擎預熱中：{0}（{1}）|Warming up the built-in engine: {0} ({1!})
+內建引擎預熱中：{0}|Warming up the built-in engine: {0}
+內建引擎開好了|Built-in engine ready
+內建引擎開好了，可以生圖了|The built-in engine is ready. You can generate images now.
+ComfyUI 沒開：內建引擎預熱中（{0}），好了就能生圖|ComfyUI is off: warming up the built-in engine ({0}). You can generate once it is ready.
+開啟引擎|Starting the engine
+開啟 Python|Starting Python
+載入 PyTorch、偵測顯示卡|Loading PyTorch and detecting the GPU
+載入生圖節點|Loading the image nodes
+準備接圖|Getting ready for images
+LoRA 介紹與預覽圖（Civitai）|LoRA details and previews (Civitai)
+{0} 個 LoRA 沒有介紹、觸發詞和預覽圖：要從 Civitai 補嗎？會把檔案的指紋（SHA256）送去 Civitai 查，查到的存在 LoRA 旁邊|{0} LoRAs have no details, trigger words or previews. Fill them in from Civitai? Each file's fingerprint (SHA256) is sent to Civitai, and what it finds is saved next to the LoRA.
+補|Fill in
+算 LoRA 的指紋…|Fingerprinting the LoRAs…
+查 Civitai {0}/{1}…|Checking Civitai {0}/{1}…
+停了：補好的 {0} 個留著，下次啟動會再問剩下的|Stopped. The {0} already filled in are kept; you will be asked about the rest next launch
+補好 {0} 個；{1} 個 Civitai 查不到（自己訓練的、已下架的），7 天後再查；{2} 個連不上 Civitai，下次啟動再試|Filled in {0}; Civitai has no record of {1} (self-trained or removed), checking again in 7 days; {2} could not reach Civitai and will retry next launch
+補好 {0} 個；{1} 個 Civitai 查不到（自己訓練的、已下架的），7 天後再查|Filled in {0}; Civitai has no record of {1} (self-trained or removed), checking again in 7 days
+補好 {0} 個；{1} 個連不上 Civitai，下次啟動再試|Filled in {0}; {1} could not reach Civitai and will retry next launch
+補好 {0} 個|Filled in {0}
+補資料失敗，詳情在 data/setup.log|Could not fill in the details. Details are in data/setup.log
+不再問（刪掉 .no-civitai-fetch 就會再問）|Will not ask again (delete .no-civitai-fetch to be asked)
+正在下載 Hires 放大模型…|Downloading the hires upscale model…
 內建生圖引擎開了，但這台還沒有可以跑內建引擎的環境：先開一次 ComfyUI（墨池會記下它的 Python），或等準備面板問要不要下載內建引擎|Built-in engine on, but this computer has nothing to run it yet: start ComfyUI once (Mochi remembers its Python), or wait for the setup panel to offer downloading the built-in engine
 內建引擎已連（點一下看顯示卡）|Built-in engine connected (click to see the GPU)
 Comfy 未連，內建引擎沒開起來|Comfy offline, the built-in engine did not start
@@ -2232,17 +2263,14 @@ Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engin
 借用的 Python|Borrowed Python
 模型（讀 ComfyUI 的）|Models (read from ComfyUI)
 模型資料夾|Model folder
-內建引擎目前支援 SDXL 底模＋LoRA；不開放修臉、姿勢參考，高清修復、其他底模家族要開 ComfyUI。ComfyUI 一開，墨池會自動換回去。|The built-in engine currently supports SDXL checkpoints and LoRAs. Face fix and pose reference are not offered; hires fix and other model families need ComfyUI. Mochi switches back as soon as ComfyUI is running.
 內建引擎不開放修臉：要修臉請開 ComfyUI|Face fix is not offered on the built-in engine: start ComfyUI to fix faces
 內建引擎不開放姿勢參考：要用姿勢參考請開 ComfyUI|Pose reference is not offered on the built-in engine: start ComfyUI to use it
-內建引擎還不支援高清修復（Hires）：開 ComfyUI 才能用|The built-in engine does not support hires fix yet: start ComfyUI to use it
 找不到可以跑內建引擎的 Python（先開一次 ComfyUI 讓墨池記下來）|No Python that can run the built-in engine was found (start ComfyUI once so Mochi can remember it)
 內建生圖引擎開了：ComfyUI 沒開時會自動改用它|Built-in engine on: it is used automatically when ComfyUI is off
 內建生圖引擎關了|Built-in engine off
 改不了內建引擎的設定：{0!}|Could not change the built-in engine setting: {0!}
 內建|Built-in
 內建引擎已連（ComfyUI 沒開）|Built-in engine connected (ComfyUI is off)
-Comfy 未連，內建引擎啟動中|Comfy offline, starting the built-in engine
 打開後頂欄多一顆朱色印章（墨池助手），可以用一句話交代助手查牌、配牌、改規則、抽一輪。關掉就跟原本一模一樣，還沒執行的助手操作都會取消。|When on, a red seal (Ink Pool assistant) appears in the header: tell the assistant in one sentence to look up cards, pick cards, change rules or draw a round. When off, everything is exactly as before, and pending assistant actions are cancelled.
 問助理|Ask the assistant
 選一條連線讓助手用：這台電腦上的 Claude Code、Grok Build、Codex，或自己的 API 金鑰。|Choose a connection for the assistant: Claude Code, Grok Build or Codex on this computer, or your own API key.

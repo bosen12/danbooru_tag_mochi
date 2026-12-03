@@ -10,6 +10,11 @@ ENGINE_DIR = Path(__file__).resolve().parent
 VENDOR_DIR = ENGINE_DIR / "vendor"
 
 
+def stage(name):
+    """墨池開引擎時的預熱進度：engine_host 讀紀錄檔裡的這一行，換算成頂欄的進度條。"""
+    print(f"[mochi-stage] {name}", flush=True)
+
+
 def attention_args(core_args):
     choices = {"--use-sage-attention", "--use-split-cross-attention", "--use-quad-cross-attention",
                "--use-pytorch-cross-attention", "--use-flash-attention", "--use-ck-attention"}
@@ -127,6 +132,7 @@ def configure_compute(args):
     import comfy.model_patcher
 
     # ComfyUI loads its node inference modules before activating DynamicVRAM.
+    stage("nodes")
     import engine.nodes
 
     supported = management.is_nvidia() or (management.is_amd() and management.rocm_version >= (7, 14))
@@ -161,6 +167,12 @@ def configure_folders(args, root, output):
         for config in configs:
             load_extra_path_config(config)
     folder_paths.set_output_directory(str(output))
+    # 借用本機 ComfyUI 時，成品和上傳的原圖跟 ComfyUI 放同一個地方（output、input）：
+    # 兩邊輪流畫，墨池的圖（成品牆、Hires 的原圖、清舊圖）不管哪邊開著都找得到，檔名編號也接著 ComfyUI 的往下排。
+    if root is not None and (root / "output").is_dir():
+        folder_paths.set_output_directory(str(root / "output"))
+        if (root / "input").is_dir():
+            folder_paths.set_input_directory(str(root / "input"))
     folder_paths.set_temp_directory(str(output / "temp"))
     (output / "temp").mkdir(parents=True, exist_ok=True)
     for category in ("checkpoints", "clip", "vae", "diffusion_models", "loras"):
@@ -191,6 +203,7 @@ def watch_parent(pid):
 
 
 def main():
+    stage("python")
     args, root, output, effective_argv = configure_args()
     if args.mochi_parent_pid:
         watch_parent(args.mochi_parent_pid)
@@ -198,6 +211,7 @@ def main():
     import comfy.internal_logging  # Registers ComfyUI's DETAIL level.
     logging.basicConfig(level=get_console_log_level(args.verbose), format="%(levelname)s %(message)s")
     configure_folders(args, root, output)
+    stage("torch")
     configure_compute(args)
 
     from aiohttp import web
@@ -206,6 +220,7 @@ def main():
     from engine.api import create_app
     from engine.runtime import ComfyBackend
 
+    stage("server")
     comfy.model_management.set_cudnn_benchmark()
     backend = ComfyBackend(effective_argv, cache_enabled=not args.cache_none)
     app = create_app(backend, cors=args.enable_cors_header)

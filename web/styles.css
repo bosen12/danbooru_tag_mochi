@@ -976,6 +976,72 @@ body #wf-pick-btn.has {
   line-height: 1.6;
 }
 
+/* 內建引擎預熱中（engine-warm.js）：頂欄燈號的紅叉換成一圈慢慢填滿的墨環，名字旁寫百分比。
+ * 每 0.3 秒報一次進度，--warm 用 @property 補間，環一路滑過去不跳格；填滿那一下亮一次。 */
+@property --warm {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.ping[data-warm] {
+  transition: --warm var(--dur-medium) linear;
+}
+.ping[data-warm] .ping-name {
+  color: var(--color-pool);
+}
+.ping[data-warm] i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: conic-gradient(var(--color-pool) calc(var(--warm) * 360deg), color-mix(in oklch, var(--color-pool) 18%, transparent) 0);
+  -webkit-mask: radial-gradient(circle, transparent 3px, #000 3.5px);
+  mask: radial-gradient(circle, transparent 3px, #000 3.5px);
+  box-shadow: none;
+}
+.ping[data-warm] i::before,
+.ping[data-warm] i::after {
+  content: none;
+}
+.ping[data-warm="1"] i {
+  animation: warm-breathe var(--dur-breath) var(--ease-in-out) infinite;
+}
+.ping[data-warm="done"] i {
+  animation: warm-done var(--dur-xl) var(--ease-out) both;
+}
+.ping .ping-pct {
+  min-width: 3ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+@keyframes warm-breathe {
+  50% { filter: drop-shadow(0 0 3px color-mix(in oklch, var(--color-pool) 55%, transparent)); }
+}
+@keyframes warm-done {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.35); filter: drop-shadow(0 0 5px var(--color-pool)); }
+  100% { transform: scale(1); }
+}
+
+/* 墨池「ComfyUI 沒開」那一行（app.js renderOffline）：預熱中改寫預熱到哪、百分比（進度條在左下的準備面板）。 */
+#go-offline[data-warm] {
+  color: var(--color-ink-2);
+  transition: --warm var(--dur-medium) linear;
+}
+#go-offline .warm-pct {
+  margin-inline-start: 0.4em;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-pool);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ping[data-warm] i {
+    animation: none;
+  }
+}
+
 .mast-tools .ghost .gen-pick-label {
   max-width: 11em;
   overflow: hidden;
@@ -8767,6 +8833,116 @@ html[data-setup] .tour-offer {
 @keyframes setup-spin {
   to { rotate: 1turn; }
 }
+
+/* 偵測中（setup_tasks 的 check）、剛進場還在掃描的列（setup-panel.js 的 choreograph）：
+ * 圖示是一圈雷達掃描（一段亮弧繞著轉），字慢慢流光；整列有一道掃描線從左劃到右。 */
+.setup-item {
+  position: relative;
+  border-radius: var(--radius-sm, 4px);
+}
+.setup-item:is([data-state="check"], [data-scan]) .setup-icon {
+  background: conic-gradient(from 0deg, transparent 0 62%, color-mix(in oklch, var(--color-pool) 85%, transparent) 92%, var(--color-pool));
+  -webkit-mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+  mask: radial-gradient(circle, transparent 4.5px, #000 5px);
+  animation: setup-spin var(--dur-story) linear infinite;
+  color: transparent;
+}
+.setup-item[data-scan] .setup-icon {
+  /* 落定前的掃描環蓋過原本的符號 */
+  font-size: 0;
+}
+.setup-item[data-state="check"] .setup-body small {
+  background: linear-gradient(90deg, var(--color-ink-2) 0 35%, var(--color-pool) 50%, var(--color-ink-2) 65% 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: setup-shimmer var(--dur-develop) linear infinite;
+}
+.setup-panel[data-scanning="1"] .setup-title {
+  background: linear-gradient(90deg, var(--color-ink) 0 35%, var(--color-pool) 50%, var(--color-ink) 65% 100%);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: setup-shimmer var(--dur-develop) linear infinite;
+}
+@keyframes setup-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+.setup-item[data-scan]::after {
+  content: "";
+  position: absolute;
+  inset: -2px auto -2px 0;
+  width: 36%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--color-pool) 22%, transparent) 70%, color-mix(in oklch, var(--color-pool) 70%, transparent) 98%, transparent);
+  border-right: 1.5px solid color-mix(in oklch, var(--color-pool) 80%, transparent);
+  opacity: 0;
+  animation: setup-scan var(--dur-xl) var(--ease-out) var(--scan-delay, 0ms) both;
+}
+@keyframes setup-scan {
+  0% { transform: translateX(-100%); opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateX(290%); opacity: 0; }
+}
+
+/* 帶進度的列（內建引擎預熱）：一道墨線跟著走滿，線頭有一點光；右邊百分比用等寬數字不跳動。
+ * 每 0.6 秒才來一次新數字：--setup-p 補間（--dur-xl），線一路滑過去。 */
+@property --setup-p {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+.setup-item {
+  transition: --setup-p var(--dur-xl) linear;
+}
+.setup-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: 3px;
+}
+.setup-bar {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--color-pool) 14%, transparent);
+}
+.setup-bar > i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform-origin: left;
+  transform: scaleX(var(--setup-p));
+  background: linear-gradient(90deg, color-mix(in oklch, var(--color-pool) 50%, transparent), var(--color-pool));
+}
+.setup-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--setup-p) * 100% - 28px);
+  width: 28px;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--color-pool) 35%, #fff));
+  animation: warm-sheen var(--dur-breath) var(--ease-in-out) infinite;
+}
+.setup-meter[data-done="1"] .setup-bar::after {
+  content: none;
+}
+.setup-pct {
+  min-width: 3.2ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-pool);
+}
 .setup-body {
   display: grid;
   gap: 2px;
@@ -8821,8 +8997,15 @@ html[data-setup] .tour-offer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .setup-item[data-state="run"] .setup-icon {
+  .setup-item[data-state="run"] .setup-icon,
+  .setup-item:is([data-state="check"], [data-scan]) .setup-icon,
+  .setup-item[data-state="check"] .setup-body small,
+  .setup-panel[data-scanning="1"] .setup-title,
+  .setup-bar::after {
     animation: none;
+  }
+  .setup-item[data-scan]::after {
+    content: none;
   }
 }
 

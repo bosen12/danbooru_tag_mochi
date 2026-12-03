@@ -15,7 +15,7 @@ export function mountEngineLab() {
   registerLab({
     key: "engine",
     label: "內建生圖引擎（ComfyUI 沒開時自動用）",
-    help: "打開後，ComfyUI 沒開或當掉時，墨池會自己在背景開內建引擎生圖（SDXL 底模＋LoRA；不開放修臉、姿勢參考，高清修復、其他底模家族還是要 ComfyUI）；ComfyUI 開了就換回去。要先開過一次 ComfyUI，墨池才知道借用哪個 Python。",
+    help: "打開後，ComfyUI 沒開或當掉時，墨池會自己在背景開內建引擎生圖（SDXL 底模＋LoRA，高清修復也行；不開放修臉、姿勢參考，其他底模家族還是要 ComfyUI）；ComfyUI 開了就換回去。有 ComfyUI 的要先開過一次，墨池才知道借用哪個 Python；沒有的，準備面板會問要不要下載內建引擎。",
     enabled: () => !!linkEngine(),
     async set(on) {
       try {
@@ -81,6 +81,6 @@ export async function openEnginePanel() {
   if (sys.modelsDir) list.append(row("模型資料夾", sys.modelsDir, { mono: true }));
   body.append(
     list,
-    el("p", { class: "engine-note" }, "內建引擎目前支援 SDXL 底模＋LoRA；不開放修臉、姿勢參考，高清修復、其他底模家族要開 ComfyUI。ComfyUI 一開，墨池會自動換回去。")
+    el("p", { class: "engine-note" }, "內建引擎支援 SDXL 底模＋LoRA 和高清修復；不開放修臉、姿勢參考，其他底模家族要開 ComfyUI。ComfyUI 一開，墨池會自動換回去。")
   );
 }

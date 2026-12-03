@@ -437,7 +437,8 @@ def engine_active(base: str | None = None) -> bool:
 
 
 ENGINE_NO_FACE = "內建引擎不開放修臉：要修臉請開 ComfyUI"
-ENGINE_NO_HIRES = "內建引擎還不支援高清修復（Hires）：開 ComfyUI 才能用"
+# 深度 Hires 要放大模型（ComfyUI 的 models/upscale_models；沒有 ComfyUI 的人在 data/engine-models/upscale_models）
+ENGINE_NO_UPSCALE = "內建引擎找不到放大模型：深度 Hires 做不了，快速 Hires 可以用"
 ENGINE_NO_POSE = "內建引擎不開放姿勢參考：要用姿勢參考請開 ComfyUI"
 
 
@@ -3192,8 +3193,10 @@ def prune_hires_inputs(extra: set[str] | None = None) -> list[str]:
 def prepare_hires(payload: dict) -> tuple[dict, dict]:
     """有 hires 就走這裡：下載原圖、量尺寸、上傳、組內建圖。workflowId 不用。"""
     spec = parse_hires(payload.get("hires"))
-    if engine_enabled() and engine_active():
-        raise HiresError(ENGINE_NO_FACE if spec.get("mode") == "face" else ENGINE_NO_HIRES)
+    # 內建引擎：快速、深度 Hires 照做（engine/nodes.py 有那幾個節點），修臉不開放（專案主 2026-12-03）
+    on_engine = engine_enabled() and engine_active()
+    if on_engine and spec.get("mode") == "face":
+        raise HiresError(ENGINE_NO_FACE)
     # Anima 沒有這條工作流：先擋下來，不要先去跟 Comfy 要原圖、再上傳。
     refuse_anima_edit(payload.get("ckpt"))
     positive = str(payload.get("positive") or "").strip()
@@ -3225,6 +3228,8 @@ def prepare_hires(payload: dict) -> tuple[dict, dict]:
             names = models_from_comfy("upscale")
         except Exception as exc:
             raise HiresError("跟 Comfy 要放大模型清單失敗：" + str(exc)) from exc
+        if on_engine and not names:
+            raise HiresError(ENGINE_NO_UPSCALE)
         model = pick_upscale_model(names, str(cfg("hires.upscaleModel", "", "") or ""))
         factor = upscale_factor(model)
     else:
@@ -8468,7 +8473,7 @@ def main() -> None:
     if (WEB / "setup-panel.js").is_file():
         # 這個版面在網頁上顯示準備進度（web6/setup-panel.js）：卡面、LoRA Manager、放大模型、
         # 姿勢參考、烘焙都由 setup_tasks 在背景做，ComfyUI 什麼時候開都接得上。
-        setup_tasks.start(comfy_base, on_lora_ready=lora_scan.reset_cache)
+        setup_tasks.start(comfy_base, on_lora_ready=lora_scan.reset_cache, engine=ENGINE)
         print("setup    第一次使用的準備在背景做，進度和要回答的事在網頁上（data/setup.log 有紀錄）")
         print("         First-time setup runs in the background; progress and questions are in the page (log: data/setup.log)")
         print("         Keep this window open while you use Mochi / 用的時候這個視窗不要關")

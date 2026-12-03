@@ -5,6 +5,7 @@
  */
 import { watchLink, LINK_LABEL, linkEngine } from "./gen.js";
 import { openEnginePanel } from "./engine-lab.js";
+import { watchEngineWarm, onEngineWarm } from "./engine-warm.js";
 import { seat, refuse } from "./motion.js";
 import { el } from "./ui.js";
 
@@ -36,6 +37,41 @@ function hookEnginePanel(p) {
   p.addEventListener("keydown", go, true);
 }
 
+/**
+ * 內建引擎預熱中：紅叉換成一圈慢慢填滿的小圓環，名字寫「內建」、旁邊百分比（engine-warm.js 每 0.3 秒報一次）。
+ * 開好了圓環填滿、交給下一次 ping 換成綠點和「內建」。
+ */
+let warmHooked = false;
+function hookWarm() {
+  if (warmHooked) return;
+  warmHooked = true;
+  onEngineWarm((w) => {
+    const p = document.getElementById("ping");
+    if (!p) return;
+    dress(p);
+    let pct = p.querySelector(".ping-pct");
+    if (!w) {
+      delete p.dataset.warm;
+      p.style.removeProperty("--warm");
+      pct?.remove();
+      return;
+    }
+    p.dataset.warm = w.stage === "ready" ? "done" : "1";
+    p.style.setProperty("--warm", String(w.pct));
+    p.querySelector(".ping-name").textContent = "內建";
+    if (!pct) {
+      pct = el("b", { class: "ping-pct", "aria-hidden": "true" });
+      p.querySelector(".ping-name").after(pct);
+    }
+    const n = `${Math.round(w.pct * 100)}%`;
+    if (pct.textContent !== n) pct.textContent = n;
+    const label = w.stage === "ready" ? "內建引擎開好了" : `內建引擎預熱中：${w.label}`;
+    const span = p.querySelector("span");
+    if (span && span.textContent !== label) span.textContent = label;
+    p.title = w.stage === "ready" ? label : `${label}（${n}）`;
+  });
+}
+
 export function pingLoop(onChange) {
   let prev = null;
   let prevKey = null;
@@ -49,6 +85,10 @@ export function pingLoop(onChange) {
     const failed = st === "comfy" && eng?.state === "failed";
     viaEngineNow = viaEngine;
     if (p) hookEnginePanel(p);
+    if (starting) {
+      hookWarm();
+      watchEngineWarm();
+    }
     const key = st + (viaEngine ? ":engine" : starting ? ":starting" : failed ? ":failed:" + (eng.error || "") : "");
     if (!p || key === prevKey) return;
     prevKey = key;
@@ -59,8 +99,8 @@ export function pingLoop(onChange) {
     p.dataset.link = st;
     // 連不到的是墨池的伺服器（不是 ComfyUI）：燈號的名字跟著寫「主機」。以前照樣寫「Comfy ✕」，
     // 電腦版只看得到這兩個字，會以為是 ComfyUI 沒開、跑去重開 ComfyUI。
-    p.querySelector(".ping-name").textContent = st === "net" ? "主機" : viaEngine ? "內建" : "Comfy";
-    const label = viaEngine ? "內建引擎已連（點一下看顯示卡）" : starting ? "Comfy 未連，內建引擎啟動中" : failed ? "Comfy 未連，內建引擎沒開起來" : LINK_LABEL[st];
+    p.querySelector(".ping-name").textContent = st === "net" ? "主機" : viaEngine || starting ? "內建" : "Comfy";
+    const label = viaEngine ? "內建引擎已連（點一下看顯示卡）" : starting ? "Comfy 未連，內建引擎預熱中" : failed ? "Comfy 未連，內建引擎沒開起來" : LINK_LABEL[st];
     p.querySelector("span").textContent = label;
     p.title = failed && eng.error ? `${label}：${eng.error}` : label;
     if (prev !== null && ok !== wasOk) (ok ? seat : refuse)(p);

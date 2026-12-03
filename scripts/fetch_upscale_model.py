@@ -3,6 +3,7 @@
 
     python scripts/fetch_upscale_model.py            # download only if missing
     python scripts/fetch_upscale_model.py --check    # 0 present (or nowhere to put it), 3 missing
+    python scripts/fetch_upscale_model.py --dest DIR # into DIR (Mochi's built-in engine: data/engine-models/upscale_models)
 
 Startup bats call --check, then download in a minimized window so the page can open.
 Set NO_UPSCALE_FETCH=1 to skip. Console text is ASCII: cmd is not UTF-8.
@@ -391,6 +392,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     argv = list(sys.argv[1:] if argv is None else argv)
     check_only = "--check" in argv
+    if "--dest" in argv:
+        # 墨池內建引擎（沒有 ComfyUI 的人）：直接放進指定的資料夾，不問 ComfyUI
+        i = argv.index("--dest")
+        if i + 1 >= len(argv):
+            print("--dest needs a folder", flush=True)
+            return 2
+        dest = Path(argv[i + 1])
+        return execute(None, [dest], file_matches(dest / NAME), download_to, check_only=check_only)
     config = load_config()
     dirs = collect_dirs(config)
     base = comfy_base(config)

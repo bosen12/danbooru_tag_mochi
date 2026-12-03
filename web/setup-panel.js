@@ -10,7 +10,13 @@ import { t } from "./i18n.js";
 import { DUR, CURVE, css, reducedMotion } from "./motion.js";
 
 const POLL_MS = 2500;
-const ICON = { wait: "…", run: "", ask: "?", restart: "↻", done: "✓", skip: "–", error: "!" };
+// 有東西在動（偵測中、帶進度條的預熱）：問快一點，進度條才跟得上
+const POLL_LIVE_MS = 600;
+const ICON = { wait: "…", check: "", run: "", ask: "?", restart: "↻", done: "✓", skip: "–", error: "!" };
+// 一項一項亮起來的間隔：新出現的列照順序排隊進場，每列先掃描一次（「偵測中」的感覺）再落定
+const REVEAL_GAP = 240;
+const SCAN_MS = DUR.xl; // 跟 CSS 的 setup-scan（--dur-xl）同長
+let revealUntil = 0;
 // 答案按鈕的字（中文是原文，英文版由 i18n 換）。
 const ANSWER = {
   lora: [["yes", "允許", true], ["no", "這次不要"], ["never", "不要再問"]],
@@ -20,6 +26,7 @@ const ANSWER = {
   bake: [["yes", "烘", true], ["no", "這次不要"]],
   bake_adult: [["yes", "烘", true], ["no", "這次不要"]],
   bake_chars: [["yes", "烘", true], ["no", "這次不要"], ["never", "不要再問"]],
+  civitai: [["yes", "補", true], ["no", "這次不要"], ["never", "不要再問"]],
 };
 
 let box = null;
@@ -78,20 +85,27 @@ function render(snap) {
   const done = shown.filter((it) => it.state === "done" || it.state === "skip").length;
   // 伺服器剛開、每一步都還沒動（全是 idle）：不寫「0/0」。
   // 不用「準備好了」：導覽最後一步也是這句，英文版只能翻成同一句（Ready to create）。
+  const warm = shown.find((it) => it.id === "engine_warm" && it.state === "run");
   box.querySelector(".setup-title").textContent = !snap.active
     ? "準備完成"
-    : waiting
+    : warm
+      ? `內建引擎預熱中 ${Math.round((Number(warm.progress) || 0) * 100)}%`
+      : waiting
       ? `第一次使用：${pending[0].text}（還有 ${pending.length} 項）`
       : shown.length
         ? `第一次使用：準備中 ${done}/${shown.length}`
-        : "第一次使用：準備中…";
+        : "偵測中…";
+  // 還沒有任何一項有結果（伺服器剛開、開著內建引擎的寬限那幾秒）：標題流光，看得出正在查
+  box.dataset.scanning = shown.length ? "" : "1";
   box.dataset.collapsed = collapsed ? "true" : "false";
   // 一列一列比：只有進度字變了（卡面下載 40% → 45%）就只換那行字，不重做整列 ——
   // 以前整個清單重建，旁邊詢問列的「安裝／這次不要」跟著換新，手指按下去的那顆已經不在了。
   const old = new Map([...list.children].map((n) => [n.dataset.key, n]));
+  const fresh = [];
+  const changed = [];
   const nodes = mergeWaits(shown).map((it) => {
     const key = it.titles.join("|");
-    const shape = JSON.stringify([it.id, it.state, it.titles]);
+    const shape = JSON.stringify([it.id, it.state, it.titles, typeof it.progress === "number"]);
     const prev = old.get(key);
     if (prev && prev.dataset.shape === shape) {
       const body = prev.querySelector(".setup-body");
@@ -101,14 +115,20 @@ function render(snap) {
         // 英文版畫面上是翻好的字：比的時候也要翻（web6 英文版是畫完再翻）。
         if (small.textContent !== t(it.text)) small.textContent = it.text;
       } else small?.remove();
+      meter(prev, it);
       return prev;
     }
     const li = row(it);
     li.dataset.key = key;
     li.dataset.shape = shape;
+    (prev ? changed : fresh).push(li);
     return li;
   });
-  if (nodes.length !== list.children.length || nodes.some((n, i) => list.children[i] !== n)) list.replaceChildren(...nodes);
+  if (nodes.length !== list.children.length || nodes.some((n, i) => list.children[i] !== n)) {
+    const was = box.getBoundingClientRect();
+    list.replaceChildren(...nodes);
+    choreograph(fresh, changed, was);
+  }
   const acts = [];
   if (snap.restart) acts.push(el("button", { class: "btn btn-small btn-primary", type: "button", onclick: restart }, "重開 ComfyUI"));
   if (reload) acts.push(el("button", { class: "btn btn-small", type: "button", onclick: () => location.reload() }, "重新整理看新圖"));
@@ -121,11 +141,76 @@ function render(snap) {
   store(ASKED_KEY, asking);
 }
 
+/**
+ * 進場的編排（專案主 2026-12-03：照順序顯示出來、要有即時在偵測的感覺）。
+ *   新出現的列：排隊一列一列進來（從左邊揭開＋往上落），進來時一道掃描線劃過整列、圖示先是轉動的偵測環，
+ *     掃完才落定成它的狀態（✓、?、進度條…），圖示彈一下。後一批接在前一批後面排，不會同時冒出來。
+ *   狀態換了的列（偵測中 → 好了、問題 → 跑起來）：圖示彈一下、整列亮一下底色。
+ *   面板長高：從舊的大小長到新的（FLIP），不是一下跳大。
+ */
+function choreograph(fresh, changed, was) {
+  if (reducedMotion()) return;
+  const now = performance.now();
+  let at = Math.max(0, revealUntil - now);
+  for (const li of fresh) {
+    const delay = at;
+    at += REVEAL_GAP;
+    li.dataset.scan = "1";
+    li.style.setProperty("--scan-delay", `${delay}ms`);
+    li.animate(
+      [
+        { opacity: 0, transform: "translateY(6px)", clipPath: "inset(0 100% 0 0)" },
+        { opacity: 1, transform: "none", clipPath: "inset(0 0 0 0)" },
+      ],
+      { duration: DUR.xl, delay, easing: css(CURVE.out), fill: "backwards" }
+    );
+    setTimeout(() => {
+      if (!li.isConnected) return;
+      delete li.dataset.scan;
+      pop(li);
+    }, delay + SCAN_MS);
+  }
+  revealUntil = now + at;
+  for (const li of changed) {
+    pop(li);
+    li.animate(
+      [{ backgroundColor: "color-mix(in oklch, var(--color-pool) 16%, transparent)" }, { backgroundColor: "transparent" }],
+      { duration: DUR.story, easing: css(CURVE.out) }
+    );
+  }
+  const nowRect = box.getBoundingClientRect();
+  if (was.width && box.dataset.collapsed !== "true" && Math.abs(nowRect.height - was.height) > 1) {
+    box._size?.cancel();
+    box.style.overflow = "hidden";
+    box._size = box.animate([{ height: `${was.height}px` }, { height: `${nowRect.height}px` }], { duration: DUR.long, easing: css(CURVE.out) });
+    box._size.onfinish = box._size.oncancel = () => (box.style.overflow = "");
+  }
+}
+
+function pop(li) {
+  li.querySelector(".setup-icon")?.animate(
+    [{ transform: "scale(0.4)", opacity: 0.2 }, { transform: "scale(1.22)", opacity: 1, offset: 0.55 }, { transform: "scale(1)" }],
+    { duration: DUR.long, easing: css(CURVE.settle) }
+  );
+}
+
+/** 帶進度（內建引擎預熱）的列：一道墨線跟著 progress 走滿，右邊寫百分比。只換數字和 --setup-p，不重建。 */
+function meter(li, it) {
+  if (typeof it.progress !== "number") return;
+  const p = Math.max(0, Math.min(1, it.progress));
+  li.style.setProperty("--setup-p", String(p));
+  const pct = li.querySelector(".setup-pct");
+  const n = `${Math.round(p * 100)}%`;
+  if (pct && pct.textContent !== n) pct.textContent = n;
+}
+
 // 等同一件事的併成一行：名字排在一起，「等 ComfyUI 開起來」只寫一次。
+// 同一個原因跳過的也併（用內建引擎時，裝進 ComfyUI 的五項同一句「ComfyUI 開了會接著準備」）。
 function mergeWaits(items) {
   const rows = [];
   for (const it of items) {
-    const same = it.state === "wait" && rows.find((r) => r.state === "wait" && r.text === it.text);
+    const merge = it.state === "wait" || (it.state === "skip" && it.text);
+    const same = merge && rows.find((r) => r.state === it.state && r.text === it.text);
     if (same) same.titles.push(it.title);
     else rows.push({ ...it, titles: [it.title] });
   }
@@ -153,14 +238,14 @@ function setCollapsed(v, remember = true) {
 }
 
 // 跑很久的（烘幾百張卡面、下載 2.5 GB）可以停；已經做好的留著，下次啟動接著做或再問。
-const STOPPABLE = new Set(["bake", "bake_adult", "bake_chars", "pose", "face", "tagger", "engine"]);
+const STOPPABLE = new Set(["bake", "bake_adult", "bake_chars", "pose", "face", "tagger", "engine", "civitai"]);
 // 上面沒列到的新步驟（setup_tasks.py 加了、這裡忘了補）：照伺服器給的 answers 顯示，不能一顆鈕都沒有、答不了。
 const ANSWER_FALLBACK = { yes: ["yes", "安裝", true], no: ["no", "這次不要"], never: ["never", "不要再問"] };
 const answersOf = (it) => ANSWER[it.id] || (it.answers || []).map((a) => ANSWER_FALLBACK[a]).filter(Boolean);
 
 function row(it) {
   const answers = it.state === "ask" ? answersOf(it) : it.state === "run" && STOPPABLE.has(it.id) ? [["stop", "停止"]] : [];
-  return el(
+  const li = el(
     "li",
     { class: "setup-item", dataset: { state: it.state } },
     el("span", { class: "setup-icon", "aria-hidden": "true" }, ICON[it.state] ?? ""),
@@ -169,6 +254,14 @@ function row(it) {
       { class: "setup-body" },
       it.titles?.length > 1 ? el("b", { class: "setup-names" }, it.titles.map((name) => el("span", {}, name))) : el("b", {}, it.title),
       it.text ? el("small", {}, it.text) : null,
+      typeof it.progress === "number"
+        ? el(
+            "span",
+            { class: "setup-meter", dataset: { done: it.state === "done" ? "1" : "" } },
+            el("span", { class: "setup-bar", "aria-hidden": "true" }, el("i")),
+            el("em", { class: "setup-pct", dataset: { noI18n: "" } })
+          )
+        : null,
       answers.length
         ? el(
             "span",
@@ -180,6 +273,8 @@ function row(it) {
         : null
     )
   );
+  meter(li, it);
+  return li;
 }
 
 function mount() {
@@ -242,7 +337,8 @@ async function poll() {
   }
   misses = 0;
   render(snap);
-  if (snap && snap.started && (snap.active || box)) schedule();
+  const live = snap?.items?.some((it) => it.state === "check" || (it.state === "run" && typeof it.progress === "number"));
+  if (snap && snap.started && (snap.active || box)) schedule(live ? POLL_LIVE_MS : POLL_MS);
 }
 
 function schedule(wait = POLL_MS) {

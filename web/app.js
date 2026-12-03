@@ -68,6 +68,7 @@ import { mountMasonry } from "./wall-masonry.js";
 import { loadGroups, freshGroups, cachedGroups, withGroupPools, onGroupsChange, saveGroup, pickOf, GROUP_SECTIONS } from "./card-groups.js";
 import { mountAssistant } from "./assistant.js";
 import { mountEngineLab } from "./engine-lab.js";
+import { engineWarm, onEngineWarm } from "./engine-warm.js";
 import { mountGroupPicks } from "./group-picks.js";
 import { syncGroupPicks, picksKey } from "./group-picks-sync.js";
 import { handTools } from "./hand-tools.js";
@@ -317,6 +318,8 @@ async function boot() {
     linkNow = st;
     renderOffline();
   });
+  // 內建引擎預熱中：「ComfyUI 沒開」那一行改寫進度（每 0.3 秒一次，只換字和 --warm，不重建節點）
+  onEngineWarm(renderOffline);
 
   renderRating();
   // 分級左邊的「不限制」（rating-free.js）：開著所有牌不受分級限制，分級鈕照樣選圖本身的分級。
@@ -3110,13 +3113,40 @@ function renderGoStatus() {
 function renderOffline() {
   const bar = $("go-bar");
   if (!bar) return;
+  // 實驗功能「內建生圖引擎」正在預熱（engine-warm.js）：講預熱到哪、百分比（進度條在左下的準備面板，這裡不重複一條）。開好那一下寫「開好了」，
+  // 下一次 ping 換成 ok 這行就收掉。關著時 engineWarm() 一直是 null，這段不會走到。
+  const warm = engineWarm();
+  if (warm && (linkNow === "comfy" || warm.stage === "ready")) return renderWarm(bar, warm);
   const text = linkNow === "comfy" ? "ComfyUI 沒開：可以先只抽牌、挑牌，開了再生圖。" : linkNow === "net" ? "連不到主機（網路斷了？）：接上了再生圖。" : "";
   const old = document.getElementById("go-offline");
-  if ((old?.textContent || "") === text) return;
+  if (!old?.dataset.warm && (old?.textContent || "") === text) return;
   if (!text) return void old?.remove();
   const line = el("p", { class: "rating-overreach", id: "go-offline", role: "status" }, text);
   if (old) old.replaceWith(line);
   else bar.before(line);
+}
+
+function renderWarm(bar, warm) {
+  let line = document.getElementById("go-offline");
+  if (!line?.dataset.warm) {
+    const fresh = el(
+      "p",
+      { class: "rating-overreach", id: "go-offline", dataset: { warm: "1" } },
+      el("span", { class: "warm-text", role: "status" }),
+      el("b", { class: "warm-pct", "aria-hidden": "true" })
+    );
+    if (line) line.replaceWith(fresh);
+    else bar.before(fresh);
+    line = fresh;
+  }
+  const text = warm.stage === "ready" ? "內建引擎開好了，可以生圖了" : `ComfyUI 沒開：內建引擎預熱中（${warm.label}），好了就能生圖`;
+  const span = line.querySelector(".warm-text");
+  // 英文版畫面上已經換成英文：比對要過 t()，不然每 0.3 秒重寫一次
+  if (span.textContent !== t(text)) span.textContent = text;
+  const pct = `${Math.round(warm.pct * 100)}%`;
+  const b = line.querySelector(".warm-pct");
+  if (b.textContent !== pct) b.textContent = pct;
+  line.style.setProperty("--warm", String(warm.pct));
 }
 
 function renderGoBar() {

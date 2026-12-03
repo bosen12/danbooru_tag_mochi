@@ -72,6 +72,8 @@ The **Intro film** (`/intro.html`, 3 min) and the **Tutorial** (`/tutorial.html`
 | **SDXL checkpoint** | WAI / Illustrious recommended | The lexicon is tuned for Danbooru tags |
 | Browser | Chrome, Edge, Firefox or Safari from the last three years | Uses `:has()`, `popover`, `oklch()` and container queries |
 
+**No ComfyUI? Built-in engine (experimental).** Turn on *Settings → Experimental → Built-in image engine*: when ComfyUI is off or crashes, Mochi renders with its own engine (ComfyUI's unmodified inference core) and switches back when ComfyUI returns. If you have ComfyUI it borrows its Python and models; if not, the setup panel offers to download the engine (about 3 GB) and the WAI-Illustrious v17 checkpoint (about 6.9 GB). NVIDIA GPUs on Windows x64. It supports SDXL checkpoints, LoRAs, hires fix and card-art baking; face fix and pose reference are not offered on it. The setup panel in the lower left shows the warm-up progress.
+
 ## Getting started
 
 **Windows, no Python needed:** download `Mochi-…-windows-portable.zip` from the [latest release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest), unzip it anywhere, and double-click `start.bat` (Python is inside). Then continue from step 1 below. Or get the code with git:
@@ -295,6 +297,8 @@ Mochi code is distributed under **GNU GPLv3 only (`GPL-3.0-only`)**, see [LICENS
 ## 你需要先有什麼
 
 Python 3.9 以上（只用標準函式庫；第一次啟動會裝 Pillow 做預覽縮圖，沒裝也能用）、ComfyUI（自動找 `127.0.0.1:8188`，或 ComfyUI Desktop 的 `8000`）、SDXL checkpoint（建議 WAI / Illustrious）、近三年的 Chrome / Edge / Firefox / Safari。
+
+**沒有 ComfyUI？內建生圖引擎（實驗功能）。** 打開「設定 → 實驗功能 → 內建生圖引擎」：ComfyUI 沒開或當掉時，墨池用自己的引擎生圖（ComfyUI 原封不動的推論核心），ComfyUI 回來就換回去。有 ComfyUI 的借用它的 Python 和模型；沒有的，準備面板會問要不要下載引擎（約 3 GB）和 WAI-Illustrious v17 底模（約 6.9 GB）。支援 Windows x64 的 NVIDIA 顯示卡。支援 SDXL 底模、LoRA、高清修復、烘卡面；修臉、姿勢參考在內建引擎不開放。左下的準備面板會顯示預熱進度。
 
 ## 上手
 

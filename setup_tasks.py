@@ -11,6 +11,9 @@
   cards       卡面插畫（全年齡包，GitHub Release）—— 不用 ComfyUI，一開機就抓
   pillow      Pillow（LoRA／底模預覽縮成小檔用）：沒裝就用跑伺服器的這個 Python 裝 —— 也是一開機就做
   engine      ComfyUI 連不上且沒有可用環境：先問要不要裝墨池內建引擎及底模
+  civitai     沒有 LoRA Manager（只用內建引擎）時，LoRA 的介紹、觸發詞、預覽圖從 Civitai 補：先問
+  engine_warm 內建引擎預熱（每次開引擎都有：進度條跟著 engine_host 的 progress 走）
+  ── 等 ComfyUI 開起來（開著內建引擎的人：等引擎預熱好，下面裝進 ComfyUI 的幾項留到 ComfyUI 開了再做，烘焙走引擎）──
   ── 等 ComfyUI 開起來 ──
   lora        ComfyUI 的 LoRA Manager：安裝或修補前先問                    （只動這台機器上的 ComfyUI）
   upscale     Hires 放大模型（RealESRGAN_x4plus_anime_6B）                  （同上）
@@ -37,6 +40,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import civitai_meta
 import engine_host
 import file_lock
 from engine_host import engine_platform_supported as _engine_platform_supported, gpu_probe, torch_cuda
@@ -54,6 +58,8 @@ TITLES = {
     "cards": "卡面插畫",
     "pillow": "預覽縮圖（Pillow）",
     "engine": "內建生圖引擎",
+    "civitai": "LoRA 介紹與預覽圖（Civitai）",
+    "engine_warm": "內建引擎預熱",
     "lora": "LoRA Manager",
     "upscale": "Hires 放大模型",
     "pose": "姿勢參考",
@@ -88,16 +94,20 @@ def _log(line: str) -> None:
         pass
 
 
+# 這幾項不是每個人都有：沒輪到（idle）就不列在面板上
+HIDDEN_IDLE = ("engine", "civitai", "engine_warm")
+
+
 def snapshot() -> dict:
     """/api/setup：每一項的狀態、要不要重開 ComfyUI、還有沒有事在做。
 
-    state：idle 還沒輪到、wait 等 ComfyUI 開、run 進行中、ask 等你回答、restart 等重開 ComfyUI、
+    state：idle 還沒輪到、wait 等 ComfyUI 開、check 偵測中、run 進行中（progress 0～1 時面板畫進度條）、ask 等你回答、restart 等重開 ComfyUI、
     done 好了、skip 不用做（或做不了，text 說為什麼）、error 失敗（下次啟動再試）。"""
     with _lock:
         items = [{"id": k, "title": TITLES[k], **_state[k]} for k in ORDER
-                 if k != "engine" or _state[k]["state"] != "idle"]
+                 if k not in HIDDEN_IDLE or _state[k]["state"] != "idle"]
     restart = any(it["state"] == "restart" for it in items)
-    active = any(it["state"] in ("idle", "wait", "run", "ask", "restart") for it in items)
+    active = any(it["state"] in ("idle", "wait", "check", "run", "ask", "restart") for it in items)
     return {"items": items, "active": active, "restart": restart, "started": _started}
 
 
@@ -191,14 +201,15 @@ _last_check = [""]
 # 正在跑的子程序（烘焙、姿勢參考下載可以按「停止」）。
 _procs: dict = {}
 _stopped: set = set()
-STOPPABLE = ("bake", "bake_adult", "bake_chars", "pose", "face", "tagger", "engine")
+STOPPABLE = ("bake", "bake_adult", "bake_chars", "pose", "face", "tagger", "engine", "civitai")
 
 
 def stop(key: str) -> tuple[bool, str]:
     """網頁上按「停止」：已經烘好、下載好的留著，下次啟動會接著做或再問。"""
     with _lock:
         proc = _procs.get(key)
-        if key == "engine":
+        # engine 換腳本之間沒有子程序、civitai 在這個程序裡跑：看狀態，不看子程序
+        if key in ("engine", "civitai"):
             if _state[key]["state"] != "run":
                 return False, "現在沒有在跑"
         elif key not in STOPPABLE or proc is None or proc.poll() is not None:
@@ -294,9 +305,25 @@ def _missing(status_line: str) -> int:
     return int(m.group(1)) if m else 0
 
 
+CHECK_KEYS = {"fetch_lora_manager.py": "lora", "fetch_upscale_model.py": "upscale", "fetch_pose_assets.py": "pose",
+              "fetch_face_detailer.py": "face", "fetch_tagger.py": "tagger"}
+
+
+def _check_key(script: str, args: tuple) -> str | None:
+    if script == "bake_card_art.py":
+        return "bake_adult" if "--adult" in args else "bake_chars" if "character" in args else "bake"
+    return CHECK_KEYS.get(script)
+
+
 def _check(script: str, *args: str) -> int:
-    """腳本的「只看不做」：fetch_* 用 --check，bake_card_art 用 --status。回傳退出碼。"""
+    """腳本的「只看不做」：fetch_* 用 --check，bake_card_art 用 --status。回傳退出碼。
+    檢查的那幾秒，那一項先寫「偵測中」（面板上一項一項亮起來；正在跑的不蓋掉）。"""
     flag = "--status" if script == "bake_card_art.py" else "--check"
+    key = _check_key(script, args)
+    if key:
+        with _lock:
+            if _state[key]["state"] in ("idle", "wait"):
+                _state[key] = {"state": "check", "text": "偵測中…"}
     return _run("check", [script, flag, *args], show=False)
 
 
@@ -537,6 +564,10 @@ def _engine_install() -> None:
         if code:
             _set("engine", "error", _failed("安裝內建引擎失敗，重開墨池後可以續傳"))
             return
+    # 深度 Hires 的放大模型（約 18 MB）：抓不到不算失敗，快速 Hires 照樣能用
+    _set("engine", "run", "正在下載 Hires 放大模型…")
+    if _run("engine", ["fetch_upscale_model.py", "--dest", str(ROOT / "data" / "engine-models" / "upscale_models")]) != 0:
+        _log("engine: upscale model download failed; deep hires unavailable until next try")
     try:
         with _lock:
             cancelled = "engine" in _stopped
@@ -552,22 +583,178 @@ def _engine_install() -> None:
     _set("engine", "done", "內建引擎與底模已準備好，可以生圖了")
 
 
-def _wait_comfy(keys: list[str], *, offer_engine=False) -> None:
+# ---------- LoRA 的 Civitai 資料（取代 LoRA Manager 做的那件事）----------
+CIVITAI_MARKER = ".no-civitai-fetch"
+
+
+def _comfy_roots() -> list[Path]:
+    """這台知道的 ComfyUI 根目錄：config 指定的、內建引擎記下的（data/engine.json）。"""
+    roots = []
+    for raw in (cfg("engine.comfyRoot", "ENGINE_COMFY_ROOT", ""), (engine_host.EngineHost(cfg)._saved() or {}).get("comfyRoot")):
+        if raw and Path(str(raw)).is_dir() and Path(str(raw)) not in roots:
+            roots.append(Path(str(raw)))
+    return roots
+
+
+def _has_lora_manager(roots: list[Path]) -> bool:
+    for root in roots:
+        try:
+            if any(d.is_dir() and re.search(r"lora[-_ ]?manager", d.name, re.I) for d in (root / "custom_nodes").iterdir()):
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def civitai_dirs() -> list[Path]:
+    """要補資料的 LoRA 資料夾：config 的 paths.loraRoot、畫面上的偏好路徑、內建引擎的 data/engine-models/loras、
+    記下的 ComfyUI 的 models/loras。不存在的不列。"""
+    out = []
+    pref = str(workflows.load_settings().get("loraPath") or "").strip()
+    cands = [cfg("paths.loraRoot", "LORA_ROOT", ""), pref, str(ROOT / "data" / "engine-models" / "loras")]
+    cands += [str(r / "models" / "loras") for r in _comfy_roots()]
+    for raw in cands:
+        if not raw:
+            continue
+        path = Path(str(raw))
+        if path.is_dir() and not any(path.resolve() == o.resolve() for o in out):
+            out.append(path)
+    return out
+
+
+def _civitai() -> None:
+    """有 LoRA Manager 的人它自己會抓（ComfyUI 的 custom node），這裡不重做。沒有的（只用內建引擎）先問。"""
+    if os.environ.get("NO_CIVITAI_FETCH") or (ROOT / CIVITAI_MARKER).exists():
+        return
+    if _has_lora_manager(_comfy_roots()):
+        return
+    dirs = civitai_dirs()
+    try:
+        todo = civitai_meta.missing(dirs)
+    except OSError as exc:
+        _log(f"civitai: cannot scan: {exc}")
+        return
+    if not todo:
+        return
+    _set("civitai", "ask", f"{len(todo)} 個 LoRA 沒有介紹、觸發詞和預覽圖：要從 Civitai 補嗎？"
+         "會把檔案的指紋（SHA256）送去 Civitai 查，查到的存在 LoRA 旁邊", answers=["yes", "no", "never"])
+
+
+def _civitai_install() -> None:
+    dirs = civitai_dirs()
+    count = {"ok": 0, "not_found": 0, "error": 0}
+
+    def progress(info):
+        if info.get("status") in count:
+            count[info["status"]] += 1
+        _set("civitai", "run", f"查 Civitai {info['index'] + 1}/{info['total']}…")
+
+    _set("civitai", "run", "算 LoRA 的指紋…")
+    try:
+        result = civitai_meta.run(dirs, stop=lambda: "civitai" in _stopped, on_progress=progress)
+    except Exception as exc:  # noqa: BLE001
+        _log(f"civitai: {type(exc).__name__}: {exc}")
+        _set("civitai", "error", _failed("補資料失敗"))
+        return
+    if _on_lora_ready:
+        _on_lora_ready()  # LoRA 清單快取清掉：面板重開就有新的介紹和預覽圖
+    if result.get("stopped"):
+        _set("civitai", "skip", f"停了：補好的 {count['ok']} 個留著，下次啟動會再問剩下的")
+        return
+    tail = f"；{count['not_found']} 個 Civitai 查不到（自己訓練的、已下架的），7 天後再查" if count["not_found"] else ""
+    tail += f"；{count['error']} 個連不上 Civitai，下次啟動再試" if count["error"] else ""
+    _set("civitai", "done", f"補好 {count['ok']} 個{tail}")
+
+
+_engine_host = None  # server.py 的 ENGINE（engine_host.EngineHost），start() 傳進來
+WARM_STAGE = {"launch": "開啟引擎", "python": "開啟 Python", "torch": "載入 PyTorch、偵測顯示卡",
+              "nodes": "載入生圖節點", "server": "準備接圖"}
+
+
+def _track_warm(host) -> str:
+    """引擎開到一半：每 0.3 秒把進度寫進 engine_warm（不寫 setup.log，免得一秒三行）。回傳最後的狀態。"""
+    _set("engine_warm", "run", WARM_STAGE["launch"], progress=0.0)
+    while host.state == "starting":
+        prog = host.progress() or {}
+        pct = float(prog.get("pct") or 0.0)
+        label = WARM_STAGE.get(prog.get("stage"), WARM_STAGE["launch"])
+        with _lock:
+            _state["engine_warm"] = {"state": "run", "text": label, "progress": round(pct, 3)}
+        time.sleep(0.3)
+    if host.state == "ready":
+        _set("engine_warm", "done", "開好了，可以生圖了", progress=1.0)
+    else:
+        _set("engine_warm", "error", host.error or "內建引擎沒開起來，紀錄在 data/engine.log")
+    return host.state
+
+
+def _watch_engine() -> None:
+    """整段開機期間：引擎什麼時候開始開（ping 發現 ComfyUI 沒開、送圖、準備面板叫的），面板就畫預熱進度。"""
+    while True:
+        host = _engine_host
+        if host is not None and host.state == "starting":
+            _track_warm(host)
+        time.sleep(0.5)
+
+
+def _warm_engine() -> bool:
+    """開著內建引擎、ComfyUI 沒開：先把引擎開起來（預熱進度由 _watch_engine 畫），等它好。"""
+    host = _engine_host
+    if host is None:
+        return False
+    if host.state != "ready":
+        host.start()
+        deadline = time.monotonic() + engine_host.START_TIMEOUT + 5
+        while host.state == "starting" and time.monotonic() < deadline:
+            time.sleep(0.3)
+    # 等面板寫完「開好了」（_watch_engine 0.5 秒看一次）
+    for _ in range(10):
+        if _state["engine_warm"]["state"] in ("done", "error"):
+            break
+        time.sleep(0.2)
+    return host.state == "ready"
+
+
+COMFY_LATER = "正在用內建引擎：這項是裝進 ComfyUI 的，ComfyUI 開了會接著準備"
+
+
+def _engine_in_use() -> bool:
+    try:
+        return bool(workflows.load_settings().get("builtinEngine")) and _engine_runtime() is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _wait_comfy(keys: list[str], *, offer_engine=False) -> str:
     """ComfyUI 沒開就一直等：開起來的那一刻接著做，不用再跑一次啟動檔。"""
     shown = False
-    deadline = time.monotonic() + ENGINE_WAIT_SEC
+    warm_tried = False
+    began = time.monotonic()
+    deadline = began + ENGINE_WAIT_SEC
     while not comfy_up():
-        if not shown:
+        # 正在用內建引擎（開關開著、有環境可跑）：ComfyUI 可能永遠不開，不要一直掛「等 ComfyUI 開起來」
+        # （2026-12-03 專案主：左下角一直顯示等 ComfyUI 開起來）。先把引擎預熱好，回傳 "engine" 讓後面走引擎。
+        # 跟 engine_host 一樣先寬限幾秒：墨池和 ComfyUI 常常一起開，ComfyUI 可能正在起來。
+        # 只試一次：開不起來（面板那一項寫了原因）就照舊等 ComfyUI，不要每秒重開一次引擎
+        using = not warm_tried and _engine_in_use()
+        if using and time.monotonic() - began >= engine_host.DOWN_GRACE:
+            warm_tried = True
+            if _warm_engine():
+                return "engine"
+            using = False
+        # 開著內建引擎：寬限那幾秒也不寫「等 ComfyUI」（接著就是預熱）
+        if not shown and not using:
             for k in keys:
                 _set(k, "wait", "等 ComfyUI 開起來")
             shown = True
         if offer_engine and time.monotonic() >= deadline:
             offer_engine = False
             _engine()
-        time.sleep(5)
+        time.sleep(1 if using else 5)
     with _lock:
         if _state["engine"]["state"] not in ("idle", "run", "done"):
             _state["engine"] = {"state": "idle", "text": ""}
+    return "comfy"
 
 
 def _lora() -> None:
@@ -868,8 +1055,20 @@ def _thread(fn, *a) -> None:
 def _main() -> None:
     _thread(_cards)
     _thread(_pillow)
+    _thread(_civitai)
     comfy_keys = ["lora", "upscale", "pose", "face", "tagger", "bake", "bake_adult", "bake_chars"]
-    _wait_comfy(comfy_keys, offer_engine=True)
+    if _wait_comfy(comfy_keys, offer_engine=True) == "engine":
+        # 內建引擎開好了：裝進 ComfyUI 的幾項留到 ComfyUI 開了再做（背景等），烘焙走引擎、照順序接著問
+        for k in ("lora", "upscale", "pose", "face", "tagger"):
+            _set(k, "skip", COMFY_LATER)
+        _thread(_comfy_later)
+        _thread(_bake)
+        return
+    _comfy_steps()
+    _thread(_bake)
+
+
+def _comfy_steps() -> None:
     if comfy_local():
         _lora()
         _upscale()
@@ -879,7 +1078,13 @@ def _main() -> None:
     else:
         for k in ("lora", "upscale", "pose", "face", "tagger"):
             _set(k, "skip", "ComfyUI 在別台電腦：這台不動它")
-    _thread(_bake)
+
+
+def _comfy_later() -> None:
+    """用內建引擎開始的：ComfyUI 哪天開了，再把裝進 ComfyUI 的那幾項做完。"""
+    while not comfy_up():
+        time.sleep(15)
+    _comfy_steps()
 
 
 def answer(key: str, value: str) -> tuple[bool, str]:
@@ -893,7 +1098,7 @@ def answer(key: str, value: str) -> tuple[bool, str]:
         if cur.get("state") != "ask" or value not in (cur.get("answers") or []):
             return False, "現在不用回答這一項"
         # 領走問題後才開 worker：雙擊或另一分頁不能重複安裝。
-        if key == "engine":
+        if key in ("engine", "civitai"):
             _stopped.discard(key)
         _state[key] = {**cur, "state": "run" if value == "yes" else "skip"}
     if value == "yes":
@@ -901,11 +1106,13 @@ def answer(key: str, value: str) -> tuple[bool, str]:
             _thread(_lora_install, cur.get("action", "install"))
         elif key == "engine":
             _thread(_engine_install)
+        elif key == "civitai":
+            _thread(_civitai_install)
         else:
             _thread({"pose": _pose_install, "face": _face_install, "tagger": _tagger_install, "bake_chars": _bake_chars, "bake": _bake_general}.get(key, _bake_adult))
-    elif value == "never" and key in ("pose", "face", "tagger", "lora", "bake_chars", "engine"):
+    elif value == "never" and key in ("pose", "face", "tagger", "lora", "bake_chars", "engine", "civitai"):
         marker = {"pose": ".no-pose-fetch", "face": ".no-face-fetch", "tagger": ".no-tagger-fetch", "lora": ".no-lora-manager-fetch",
-                  "bake_chars": ".no-character-bake", "engine": ENGINE_MARKER}[key]
+                  "bake_chars": ".no-character-bake", "engine": ENGINE_MARKER, "civitai": CIVITAI_MARKER}[key]
         try:
             (ROOT / marker).write_bytes(b"")
         except OSError:
@@ -917,13 +1124,16 @@ def answer(key: str, value: str) -> tuple[bool, str]:
     return True, ""
 
 
-def start(comfy_base, on_lora_ready=None) -> None:
-    """server.py 開機時呼叫一次。NO_SETUP=1 整個關掉（測試、或想全部自己來）。"""
-    global _started, _comfy_base, _on_lora_ready
+def start(comfy_base, on_lora_ready=None, engine=None) -> None:
+    """server.py 開機時呼叫一次。NO_SETUP=1 整個關掉（測試、或想全部自己來）。engine：內建引擎（預熱進度）。"""
+    global _started, _comfy_base, _on_lora_ready, _engine_host
     if _started or os.environ.get("NO_SETUP"):
         return
     _started = True
     _comfy_base = comfy_base
     _on_lora_ready = on_lora_ready
+    _engine_host = engine
     _log("---- setup start ----")
     _thread(_main)
+    if engine is not None:
+        _thread(_watch_engine)

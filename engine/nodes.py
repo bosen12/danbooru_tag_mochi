@@ -6,7 +6,7 @@ import os
 import random
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps, ImageSequence
 from PIL.PngImagePlugin import PngInfo
 import torch
 
@@ -19,6 +19,7 @@ from comfy.cli_args import args
 from comfy.comfy_types import ComfyNodeABC, IO, InputTypeDict
 import folder_paths
 import latent_preview
+import node_helpers
 
 
 MAX_RESOLUTION = 16384
@@ -334,6 +335,309 @@ class PreviewImage(SaveImage):
                 }
 
 
+# ComfyUI nodes.py::VAEEncode
+class VAEEncode:
+    @classmethod
+    def INPUT_TYPES(s):
+        return {"required": { "pixels": ("IMAGE", ), "vae": ("VAE", )}}
+    RETURN_TYPES = ("LATENT",)
+    FUNCTION = "encode"
+
+    CATEGORY = "model/latent"
+    SEARCH_ALIASES = ["encode", "encode image", "image to latent"]
+
+    def encode(self, vae, pixels):
+        t = vae.encode(pixels)
+        return ({"samples":t}, )
+
+
+# ComfyUI nodes.py::LatentUpscaleBy
+class LatentUpscaleBy:
+    SEARCH_ALIASES = ["enlarge latent", "resize latent", "scale latent"]
+
+    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "bislerp"]
+
+    @classmethod
+    def INPUT_TYPES(s):
+        return {"required": { "samples": ("LATENT",), "upscale_method": (s.upscale_methods,),
+                              "scale_by": ("FLOAT", {"default": 1.5, "min": 0.01, "max": 8.0, "step": 0.01}),}}
+    RETURN_TYPES = ("LATENT",)
+    FUNCTION = "upscale"
+
+    CATEGORY = "model/latent"
+
+    def upscale(self, samples, upscale_method, scale_by):
+        s = samples.copy()
+        width = round(samples["samples"].shape[-1] * scale_by)
+        height = round(samples["samples"].shape[-2] * scale_by)
+        s["samples"] = comfy.utils.common_upscale(samples["samples"], width, height, upscale_method, "disabled")
+        return (s,)
+
+
+# ComfyUI nodes.py::ImageScaleBy
+class ImageScaleBy:
+    ESSENTIALS_CATEGORY = "Image Tools"
+    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos"]
+
+    @classmethod
+    def INPUT_TYPES(s):
+        return {"required": { "image": ("IMAGE",), "upscale_method": (s.upscale_methods,),
+                              "scale_by": ("FLOAT", {"default": 1.0, "min": 0.01, "max": 8.0, "step": 0.01}),}}
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "upscale"
+
+    CATEGORY = "image/upscaling"
+
+    def upscale(self, image, upscale_method, scale_by):
+        samples = image.movedim(-1,1)
+        width = round(samples.shape[3] * scale_by)
+        height = round(samples.shape[2] * scale_by)
+        s = comfy.utils.common_upscale(samples, width, height, upscale_method, "disabled")
+        s = s.movedim(1,-1)
+        return (s,)
+
+
+# ComfyUI nodes.py::ImageScale
+class ImageScale:
+    upscale_methods = ["nearest-exact", "bilinear", "area", "bicubic", "lanczos"]
+    crop_methods = ["disabled", "center"]
+
+    @classmethod
+    def INPUT_TYPES(s):
+        return {"required": { "image": ("IMAGE",), "upscale_method": (s.upscale_methods,),
+                              "width": ("INT", {"default": 512, "min": 0, "max": MAX_RESOLUTION, "step": 1}),
+                              "height": ("INT", {"default": 512, "min": 0, "max": MAX_RESOLUTION, "step": 1}),
+                              "crop": (s.crop_methods,)}}
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "upscale"
+
+    CATEGORY = "image/upscaling"
+    ESSENTIALS_CATEGORY = "Image Tools"
+    SEARCH_ALIASES = ["resize", "resize image", "scale image", "image resize", "zoom", "zoom in", "change size"]
+
+    def upscale(self, image, upscale_method, width, height, crop):
+        if width == 0 and height == 0:
+            s = image
+        else:
+            samples = image.movedim(-1,1)
+
+            if width == 0:
+                width = max(1, round(samples.shape[3] * height / samples.shape[2]))
+            elif height == 0:
+                height = max(1, round(samples.shape[2] * width / samples.shape[3]))
+
+            s = comfy.utils.common_upscale(samples, width, height, upscale_method, crop)
+            s = s.movedim(1,-1)
+        return (s,)
+
+
+# ComfyUI comfy_extras/nodes_images.py::SaveAnimatedWEBP，存檔照 comfy_api/latest/_ui.py 的
+# ImageSaveHelper.save_animated_webp。上游是新式節點；這裡寫成舊式節點，不多帶 comfy_api。
+# 墨池烘卡面（scripts/bake_card_art.py）用它存 webp。
+class SaveAnimatedWEBP:
+    COMPRESS_METHODS = {"default": 4, "fastest": 0, "slowest": 6}
+
+    @classmethod
+    def INPUT_TYPES(s):
+        return {
+            "required": {
+                "images": ("IMAGE",),
+                "filename_prefix": ("STRING", {"default": "ComfyUI"}),
+                "fps": ("FLOAT", {"default": 6.0, "min": 0.01, "max": 1000.0, "step": 0.01}),
+                "lossless": ("BOOLEAN", {"default": True}),
+                "quality": ("INT", {"default": 80, "min": 0, "max": 100}),
+                "method": (list(s.COMPRESS_METHODS.keys()),),
+            },
+            "hidden": {"prompt": "PROMPT", "extra_pnginfo": "EXTRA_PNGINFO"},
+        }
+
+    RETURN_TYPES = ("IMAGE",)
+    RETURN_NAMES = ("images",)
+    FUNCTION = "save_images"
+    OUTPUT_NODE = True
+    CATEGORY = "image"
+
+    def save_images(self, images, fps, filename_prefix, lossless, quality, method, prompt=None, extra_pnginfo=None):
+        full_output_folder, filename, counter, subfolder, _ = folder_paths.get_save_image_path(
+            filename_prefix, folder_paths.get_output_directory(), images[0].shape[1], images[0].shape[0]
+        )
+        pil_images = [Image.fromarray(np.clip(255.0 * img.cpu().numpy(), 0, 255).astype(np.uint8)) for img in images]
+        exif_data = pil_images[0].getexif()
+        if not args.disable_metadata:
+            if prompt is not None:
+                exif_data[0x0110] = "prompt:{}".format(json.dumps(prompt))  # EXIF 0x0110 = Model
+            if extra_pnginfo is not None:
+                inital_exif_tag = 0x010F  # EXIF 0x010f = Make
+                for key, value in extra_pnginfo.items():
+                    exif_data[inital_exif_tag] = "{}:{}".format(key, json.dumps(value))
+                    inital_exif_tag -= 1
+        file = f"{filename}_{counter:05}_.webp"
+        pil_images[0].save(
+            os.path.join(full_output_folder, file),
+            save_all=True,
+            duration=int(1000.0 / fps),
+            append_images=pil_images[1:],
+            exif=exif_data,
+            lossless=lossless,
+            quality=quality,
+            method=self.COMPRESS_METHODS.get(method),
+        )
+        results = [{"filename": file, "subfolder": subfolder, "type": "output"}]
+        return {"ui": {"images": results, "animated": (len(images) > 1,)}, "result": (images,)}
+
+
+# ComfyUI nodes.py::LoadImage
+# 上游先用 comfy_api 的 VideoFromFile（PyAV）解碼，PyAV 解不了才走下面這段 Pillow。
+# 墨池只拿它讀自己上傳的 PNG（Hires 的原圖），只留 Pillow 這段，不多帶 comfy_api、PyAV。
+class LoadImage:
+    @classmethod
+    def INPUT_TYPES(s):
+        input_dir = folder_paths.get_input_directory()
+        files = [f for f in os.listdir(input_dir) if os.path.isfile(os.path.join(input_dir, f))] if os.path.isdir(input_dir) else []
+        files = folder_paths.filter_files_content_types(files, ["image"])
+        return {"required":
+                    {"image": (sorted(files), {"image_upload": True})},
+                }
+
+    CATEGORY = "image"
+    ESSENTIALS_CATEGORY = "Basics"
+    SEARCH_ALIASES = ["load image", "open image", "import image", "image input", "upload image", "read image", "image loader"]
+
+    RETURN_TYPES = ("IMAGE", "MASK")
+    FUNCTION = "load_image"
+
+    def load_image(self, image):
+        image_path = folder_paths.get_annotated_filepath(image)
+        if not os.path.isfile(image_path):
+            raise FileNotFoundError("Invalid image file: {}".format(image))
+
+        dtype = comfy.model_management.intermediate_dtype()
+        device = comfy.model_management.intermediate_device()
+
+        img = node_helpers.pillow(Image.open, image_path)
+
+        output_images = []
+        output_masks = []
+        w, h = None, None
+
+        for i in ImageSequence.Iterator(img):
+            i = node_helpers.pillow(ImageOps.exif_transpose, i)
+
+            image = i.convert("RGB")
+
+            if len(output_images) == 0:
+                w = image.size[0]
+                h = image.size[1]
+
+            if image.size[0] != w or image.size[1] != h:
+                continue
+
+            image = np.array(image).astype(np.float32) / 255.0
+            image = torch.from_numpy(image)[None,]
+            if 'A' in i.getbands():
+                mask = np.array(i.getchannel('A')).astype(np.float32) / 255.0
+                mask = 1. - torch.from_numpy(mask)
+            else:
+                mask = torch.zeros((64, 64), dtype=torch.float32, device="cpu")
+            output_images.append(image.to(dtype=dtype))
+            output_masks.append(mask.unsqueeze(0).to(dtype=dtype))
+
+        output_image = torch.cat(output_images, dim=0)
+        output_mask = torch.cat(output_masks, dim=0)
+
+        return (output_image.to(device=device, dtype=dtype), output_mask.to(device=device, dtype=dtype))
+
+
+# ComfyUI comfy_extras/nodes_upscale_model.py::UpscaleModelLoader
+# 上游是 comfy_api 的新式節點（io.ComfyNode）；這裡照同樣的步驟寫成舊式節點，不多帶 comfy_api。
+class UpscaleModelLoader:
+    @classmethod
+    def INPUT_TYPES(s):
+        return {"required": {"model_name": (folder_paths.get_filename_list("upscale_models"), )}}
+    RETURN_TYPES = ("UPSCALE_MODEL",)
+    FUNCTION = "load_model"
+
+    CATEGORY = "model/loaders"
+
+    def load_model(self, model_name):
+        from spandrel import ModelLoader, ImageModelDescriptor
+        import comfy.model_patcher
+        import comfy.storage
+
+        model_path = folder_paths.get_full_path_or_raise("upscale_models", model_name)
+        sd = comfy.utils.load_torch_file(model_path, safe_load=True)
+        if "module.layers.0.residual_group.blocks.0.norm1.weight" in sd:
+            sd = comfy.utils.state_dict_prefix_replace(sd, {"module.":""})
+        out = ModelLoader().load_from_state_dict(sd).eval()
+
+        if not isinstance(out, ImageModelDescriptor):
+            raise Exception("Upscale model must be a single-image model.")
+
+        out.patcher = comfy.model_patcher.CoreModelPatcher(out.model, load_device=comfy.model_management.get_torch_device(), offload_device=comfy.model_management.unet_offload_device(), fast_disk=comfy.storage.state_dict_fast_disk(sd))
+        return (out, )
+
+
+# ComfyUI comfy_extras/nodes_upscale_model.py::ImageUpscaleWithModel
+class ImageUpscaleWithModel:
+    @classmethod
+    def INPUT_TYPES(s):
+        return {"required": {"upscale_model": ("UPSCALE_MODEL",), "image": ("IMAGE",)}}
+    RETURN_TYPES = ("IMAGE",)
+    FUNCTION = "upscale"
+
+    CATEGORY = "image/upscaling"
+    SEARCH_ALIASES = ["upscale", "upscaler", "upsc", "enlarge image", "super resolution", "hires", "superres", "increase resolution"]
+
+    def upscale(self, upscale_model, image):
+        model_management = comfy.model_management
+        device = upscale_model.patcher.load_device
+
+        alpha = None
+        if image.shape[-1] == 4:
+            alpha = image[..., 3:4]
+            image = image[..., :3]
+
+        memory_required = (512 * 512 * 3) * image.element_size() * max(upscale_model.scale, 1.0) * 384.0 #The 384.0 is an estimate of how much some of these models take, TODO: make it more accurate
+        memory_required += image.nelement() * image.element_size()
+        model_management.load_models_gpu([upscale_model.patcher], memory_required=memory_required, force_full_load=True)
+
+        in_img = image.movedim(-1,-3).to(device)
+
+        tile = 512
+        overlap = 32
+
+        output_device = comfy.model_management.intermediate_device()
+
+        oom = True
+        while oom:
+            try:
+                steps = in_img.shape[0] * comfy.utils.get_tiled_scale_steps(in_img.shape[3], in_img.shape[2], tile_x=tile, tile_y=tile, overlap=overlap)
+                pbar = comfy.utils.ProgressBar(steps)
+                s = comfy.utils.tiled_scale(in_img, lambda a: upscale_model(a.float()), tile_x=tile, tile_y=tile, overlap=overlap, upscale_amount=upscale_model.scale, pbar=pbar, output_device=output_device)
+                oom = False
+            except Exception as e:
+                model_management.raise_non_oom(e)
+                tile //= 2
+                if tile < 128:
+                    raise e
+
+        s = torch.clamp(s.movedim(-3,-1), min=0, max=1.0).to(comfy.model_management.intermediate_dtype())
+
+        if alpha is not None:
+            alpha = comfy.utils.common_upscale(alpha.movedim(-1, -3).to(s), s.shape[2], s.shape[1], "bilinear", "disabled")
+            s = torch.cat((s, alpha.movedim(-3, -1)), dim=-1)
+
+        return (s, )
+
+
+def _has_spandrel():
+    import importlib.util
+    try:
+        return importlib.util.find_spec("spandrel") is not None
+    except (ImportError, ValueError):
+        return False
+
+
 NODE_CLASSES = {
     "CheckpointLoaderSimple": CheckpointLoaderSimple,
     "LoraLoader": LoraLoader,
@@ -344,7 +648,18 @@ NODE_CLASSES = {
     "VAEDecode": VAEDecode,
     "SaveImage": SaveImage,
     "PreviewImage": PreviewImage,
+    "VAEEncode": VAEEncode,
+    "LatentUpscaleBy": LatentUpscaleBy,
+    "ImageScaleBy": ImageScaleBy,
+    "LoadImage": LoadImage,
+    "ImageScale": ImageScale,
+    "SaveAnimatedWEBP": SaveAnimatedWEBP,
 }
+# 深度 Hires 的放大模型要 spandrel（ComfyUI 本身的必要套件；借用 ComfyUI 的 Python 都有）。沒裝就不列這兩個節點，
+# 墨池照「沒有放大模型」講，快速 Hires 照樣能用。
+if _has_spandrel():
+    NODE_CLASSES["UpscaleModelLoader"] = UpscaleModelLoader
+    NODE_CLASSES["ImageUpscaleWithModel"] = ImageUpscaleWithModel
 
 # ComfyUI nodes.py::NODE_DISPLAY_NAME_MAPPINGS (supported subset)
 NODE_DISPLAY_NAMES = {
@@ -357,4 +672,12 @@ NODE_DISPLAY_NAMES = {
     "VAEDecode": "VAE Decode",
     "SaveImage": "Save Image",
     "PreviewImage": "Preview Image",
+    "VAEEncode": "VAE Encode",
+    "LatentUpscaleBy": "Upscale Latent By",
+    "ImageScaleBy": "Upscale Image By",
+    "LoadImage": "Load Image",
+    "ImageScale": "Upscale Image",
+    "SaveAnimatedWEBP": "Save Animated WEBP",
+    "UpscaleModelLoader": "Load Upscale Model",
+    "ImageUpscaleWithModel": "Upscale Image (using Model)",
 }

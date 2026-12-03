@@ -196,21 +196,50 @@ server._PING["val"] = None
 server.ENGINE.pick = lambda base, wait=0.0: base
 ping = server.ping()
 ok("打開後 ping 回報引擎狀態", isinstance(ping.get("engine"), dict) and "state" in ping["engine"] and ping["engine"]["active"] is False, str(ping.get("engine")))
-# ---------- 用內建引擎時：修臉、姿勢參考不開放，高清修復還不支援 ----------
+# ---------- 用內建引擎時：修臉、姿勢參考不開放；快速、深度 Hires 照做 ----------
 server.ENGINE.port, server.ENGINE.state = 65530, "ready"
 server.ENGINE.pick = lambda base, wait=0.0: server.ENGINE.url
 ok("正在用內建引擎", server.engine_active())
 fs = server.face_status()
 ok("修臉：內建引擎不開放（專案主指定的說法）", fs["ready"] is False and fs["why"] == "內建引擎不開放修臉：要修臉請開 ComfyUI", str(fs))
-for mode, want in (("face", server.ENGINE_NO_FACE), ("quick", server.ENGINE_NO_HIRES)):
+import struct  # noqa: E402
+import zlib  # noqa: E402
+
+
+def tiny_png(w=64, h=96):
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    raw = b"".join(b"\x00" + b"\x80" * (w * 3) for _ in range(h))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+
+def try_hires(mode):
     try:
-        server.prepare_hires({"hires": {"mode": mode, "scale": 1.5, "image": "/api/image?filename=case_00001_.png&subfolder=danbooru_case&type=output"}, "positive": "1girl"})
-        got = "沒擋"
+        wf, meta = server.prepare_hires({"hires": {"mode": mode, "scale": 1.5, "image": "/api/image?filename=case_00001_.png&subfolder=danbooru_case&type=output"}, "positive": "1girl", "ckpt": "waiIllustriousSDXL_v170.safetensors"})
+        return wf
     except server.HiresError as exc:
-        got = str(exc)
+        return str(exc)
     except Exception as exc:  # noqa: BLE001
-        got = f"{type(exc).__name__}: {exc}"
-    ok(f"{'修臉' if mode == 'face' else '高清修復'}的請求先擋下來、講開 ComfyUI", got == want, got)
+        return f"{type(exc).__name__}: {exc}"
+
+
+_png = tiny_png()
+_api_before, _upload_before, _models_before, _prune_before = server.api, server.comfy_upload_image, server.models_from_comfy, server.prune_hires_inputs
+server.api = lambda method, path, *a, **k: _png if path.startswith("/view?") else {"system": {"comfyui_version": "x"}}
+uploaded = []
+server.comfy_upload_image = lambda raw, filename, *a, **k: uploaded.append(filename) or f"danbooru_hires/{filename}"
+server.prune_hires_inputs = lambda keep: None
+got = try_hires("face")
+ok("修臉的請求先擋下來、講開 ComfyUI", got == server.ENGINE_NO_FACE, str(got)[:120])
+got = try_hires("quick")
+ok("快速 Hires：內建引擎照做（上傳原圖、組放大圖）", isinstance(got, dict) and any(n.get("class_type") == "LatentUpscaleBy" for n in got.values()) and uploaded, str(got)[:160])
+server.models_from_comfy = lambda kind: []
+got = try_hires("deep")
+ok("深度 Hires：內建引擎找不到放大模型時講清楚、快速可以用", got == server.ENGINE_NO_UPSCALE, str(got)[:120])
+server.models_from_comfy = lambda kind: ["RealESRGAN_x4plus_anime_6B.pth"] if kind == "upscale" else []
+got = try_hires("deep")
+ok("深度 Hires：有放大模型就照做", isinstance(got, dict) and any(n.get("class_type") == "ImageUpscaleWithModel" for n in got.values()), str(got)[:160])
+server.api, server.comfy_upload_image, server.models_from_comfy, server.prune_hires_inputs = _api_before, _upload_before, _models_before, _prune_before
 try:
     server.prepare_workflow({"positive": "1girl", "pose": {"name": "danbooru_pose/pose_0123456789abcdef.png", "strength": 1, "end": 1}})
     got = "沒擋"
@@ -244,6 +273,39 @@ _ur.urlopen = _orig_open
 ok("面板：顯示卡名稱只留名字", sysinfo and sysinfo["devices"][0]["name"] == "NVIDIA GeForce RTX 5070 Ti", str(sysinfo))
 ok("面板：PyTorch、Python 版本", sysinfo and sysinfo["pytorch"] == "2.11.0+cu130" and sysinfo["python"] == "3.13.12", str(sysinfo))
 ok("引擎沒在跑：面板沒有系統資訊", server.engine_system() is None)
+
+# ---------- 預熱進度（頂欄的進度條）----------
+sp = engine_host.startup_progress
+curve = [sp("torch", t) for t in (0, 2, 5, 8, 11.6, 20, 60)]
+ok("預熱：同一段裡越走越多、不倒退", all(a <= b for a, b in zip(curve, curve[1:])), str(curve))
+ok("預熱：超過預計時間也停在這段的盡頭前面（不會先跑到下一段）", curve[-1] < sp("nodes", 0), f"{curve[-1]} {sp('nodes', 0)}")
+ok("預熱：每段接得起來", abs(sp("torch", 0) - engine_host.DEFAULT_STARTUP["torch"] / engine_host.DEFAULT_STARTUP["ready"]) < 1e-9)
+measured = {"launch": 0, "python": 0.1, "torch": 0.2, "nodes": 6.5, "server": 7.6, "ready": 7.7}
+ok("預熱：用量到的時間（6.5 秒才載完 PyTorch：走到 3.25 秒約一半）", 0.35 < sp("torch", 3.25, measured) < 0.5, str(sp("torch", 3.25, measured)))
+ok("預熱：量到的不合理（倒著來）就用預設", sp("torch", 3, {**measured, "nodes": 0.1}) == sp("torch", 3))
+ok("預熱：開好是 1、不認得的段是 0", sp("ready", 0) == 1.0 and sp("what", 5) == 0.0)
+
+wup = {COMFY: False, "engine": False}
+hw, cw, sw = make(wup)
+hw.log_path.write_bytes(b"")
+hw.pick(COMFY, wait=0.01)
+ok("預熱：開程序時進度從 0 起", hw.progress() is not None and hw.progress()["stage"] == "launch", str(hw.progress()))
+hw.log_path.write_bytes(b"INFO boot\n[mochi-stage] python\n[mochi-stage] torch\n[mochi-stage] nod")
+prog = hw.progress()
+ok("預熱：讀紀錄檔的「[mochi-stage]」（半行先不算）", prog["stage"] == "torch", str(prog))
+hw.log_path.write_bytes(b"INFO boot\n[mochi-stage] python\n[mochi-stage] torch\n[mochi-stage] nodes\n[mochi-stage] server\n")
+prog2 = hw.progress()
+ok("預熱：後面幾段補上、進度只往前", prog2["stage"] == "server" and prog2["pct"] >= prog["pct"], f"{prog} {prog2}")
+wup["engine"] = True
+ok("預熱：開好了", settle(hw, "ready"))
+ok("預熱：開好後 progress 是 None（ping 不多帶）", hw.progress() is None and hw.status()["progress"] is None)
+saved_startup = json.loads((TMP / "none.json").read_bytes().decode("utf-8")).get("startup") if (TMP / "none.json").is_file() else None
+ok("預熱：每段的時間存起來給下次用", isinstance(saved_startup, dict) and set(saved_startup) == set(engine_host.STAGES), str(saved_startup))
+before = dict(saved_startup or {})
+hw._save_startup({k: v + 10 for k, v in before.items()})
+after = json.loads((TMP / "none.json").read_bytes().decode("utf-8"))["startup"]
+ok("預熱：下一次量到的跟之前的平均（冷開、熱開差很多，進度條不要一下跳太大）", abs(after["ready"] - (before["ready"] + 5)) < 0.02, f"{before} {after}")
+ok("預熱：存的時候不弄丟別的欄位", "startup" in json.loads((TMP / "none.json").read_bytes().decode("utf-8")))
 
 server.set_engine_enabled(False)
 ok("關掉：設定存起來", json.loads((TMP / "settings.json").read_bytes().decode("utf-8")).get("builtinEngine") is False)

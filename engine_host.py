@@ -45,6 +45,37 @@ STICKY = float(os.environ.get("ENGINE_STICKY") or 60)
 PROBE_TTL = 3.0
 CREATE_NO_WINDOW = 0x08000000
 
+# ---------- 預熱進度（頂欄的進度條）----------
+# 引擎啟動時在紀錄檔印「[mochi-stage] 名字」（engine/__main__.py 的 stage()）。每一段從開程序算起第幾秒開始：
+# 每次真的開好時量到的跟之前的平均起來，存進 data/engine.json 的 startup（同一台冷開、熱開可以差三倍：
+# 2026-12-03 量到 24 秒和 8 秒）。還沒量過用下面這組（RTX 5070 Ti、SSD 冷熱之間）。
+STAGES = ("launch", "python", "torch", "nodes", "server", "ready")
+STAGE_RE = re.compile(rb"^\[mochi-stage\] ([a-z]+)\s*$", re.M)
+DEFAULT_STARTUP = {"launch": 0.0, "python": 0.2, "torch": 0.3, "nodes": 12.0, "server": 14.5, "ready": 15.0}
+
+
+def startup_progress(stage: str, since_stage: float, startup: dict | None = None) -> float:
+    """這一段開始後過了 since_stage 秒，整體到幾成（0～1）。
+
+    每段照上次量到的長度走；超過預計時間就越走越慢、停在這一段的盡頭前面，不會跑到 100% 又卡住。"""
+    at = dict(DEFAULT_STARTUP)
+    if isinstance(startup, dict):
+        got = {k: float(v) for k, v in startup.items() if k in at and isinstance(v, (int, float)) and v >= 0}
+        # 每段都要有、而且照順序遞增，不然整組不用
+        if all(k in got for k in STAGES) and all(got[a] <= got[b] for a, b in zip(STAGES, STAGES[1:])) and got["ready"] > 0:
+            at = got
+    total = max(at["ready"], 0.1)
+    if stage not in at or stage == "ready":
+        return 1.0 if stage == "ready" else 0.0
+    nxt = STAGES[STAGES.index(stage) + 1]
+    lo, hi = at[stage] / total, at[nxt] / total
+    span = max(at[nxt] - at[stage], 0.05)
+    f = max(0.0, since_stage) / span
+    if f > 0.85:
+        import math
+        f = 0.85 + 0.14 * (1 - math.exp(-(f - 0.85) / 0.6))
+    return lo + (hi - lo) * min(f, 0.99)
+
 
 def _probe_command(args: list[str]) -> str:
     try:
@@ -185,6 +216,9 @@ class EngineHost:
         self._probe = {"base": None, "t": -1e9, "ok": False}
         self._busy = (-1e9, False)
         self._remembering = False
+        # 預熱進度：開程序的時刻（真的時間）、看到的每一段、讀到紀錄檔第幾個 byte
+        self._now = time.monotonic
+        self._boot = {"t0": 0.0, "stage": "launch", "seen": {"launch": 0.0}, "pos": 0, "pct": 0.0}
 
     # ---------- 用哪個 Python、哪個 ComfyUI 的模型 ----------
     def _saved(self) -> dict:
@@ -286,6 +320,7 @@ class EngineHost:
                 return False
             self.state, self.error = "starting", ""
             self.started_at = self._clock()
+            self._boot = {"t0": self._now(), "stage": "launch", "seen": {"launch": 0.0}, "pos": 0, "pct": 0.0}
             proc, port = self.proc, self.port
         threading.Thread(target=self._wait_up, args=(proc, port), name="engine-start", daemon=True).start()
         return True
@@ -301,17 +336,76 @@ class EngineHost:
                         self.error = f"內建引擎啟動失敗（結束碼 {code}），紀錄在 data/engine.log"
                         self.proc, self.port = None, None
                 return
+            self._read_stages()
             if self._answers(f"http://127.0.0.1:{port}", 1.0):
+                self._read_stages()
                 with self._lock:
                     if self.proc is proc:
                         self.state = "ready"
                         self.last_used = self._clock()
+                        self._boot["seen"]["ready"] = self._now() - self._boot["t0"]
+                        seen = dict(self._boot["seen"])
+                    else:
+                        seen = None
+                if seen:
+                    self._save_startup(seen)
                 return
             time.sleep(0.25)
         with self._lock:
             if self.proc is proc:
                 self.state, self.error = "failed", f"內建引擎 {int(START_TIMEOUT)} 秒還沒開好，紀錄在 data/engine.log"
         self._kill(proc)
+
+    def _read_stages(self) -> None:
+        """讀紀錄檔新寫的部分，找「[mochi-stage] 名字」。"""
+        boot = self._boot
+        try:
+            with open(self.log_path, "rb") as fh:
+                fh.seek(boot["pos"])
+                chunk = fh.read()
+        except OSError:
+            return
+        # 只處理到最後一個換行（半行留到下次）
+        cut = chunk.rfind(b"\n") + 1
+        if not cut:
+            return
+        boot["pos"] += cut
+        now = self._now() - boot["t0"]
+        for m in STAGE_RE.finditer(chunk[:cut]):
+            name = m.group(1).decode("ascii")
+            if name in STAGES and name not in boot["seen"]:
+                # 一次讀到好幾段（0.25 秒讀一次）：前面幾段也記在同一刻
+                boot["seen"][name] = now
+                if STAGES.index(name) > STAGES.index(boot["stage"]):
+                    boot["stage"] = name
+
+    def _save_startup(self, seen: dict) -> None:
+        """這次每一段幾秒開始，跟之前的平均起來存著給下次的進度條用。少了哪段（舊版引擎）就不存。"""
+        if not all(k in seen for k in STAGES):
+            return
+        try:
+            data = self._saved()
+            old = data.get("startup")
+            ok = isinstance(old, dict) and all(isinstance(old.get(k), (int, float)) for k in STAGES)
+            data["startup"] = {k: round((float(old[k]) + float(seen[k])) / 2 if ok else float(seen[k]), 2) for k in STAGES}
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.state_path.with_name(self.state_path.name + ".startup.tmp")
+            tmp.write_bytes(json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
+            os.replace(tmp, self.state_path)
+        except OSError:
+            pass
+
+    def progress(self) -> dict | None:
+        """開到一半時的預熱進度 {pct, stage}；沒在開回 None。"""
+        if self.state != "starting":
+            return None
+        self._read_stages()
+        boot = self._boot
+        stage = boot["stage"]
+        since = self._now() - boot["t0"] - boot["seen"].get(stage, 0.0)
+        pct = startup_progress(stage, since, self._saved().get("startup"))
+        boot["pct"] = max(boot["pct"], pct)  # 不倒退
+        return {"pct": round(boot["pct"], 3), "stage": stage}
 
     @staticmethod
     def _kill(proc) -> None:
@@ -406,4 +500,5 @@ class EngineHost:
             "url": self.url if self.state == "ready" else None,
             "available": rt is not None,
             "comfyRoot": (rt or {}).get("comfyRoot") or "",
+            "progress": self.progress(),
         }

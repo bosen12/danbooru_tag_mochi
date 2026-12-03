@@ -34,6 +34,8 @@ tmp = Path(_tmp_context.name)
 st.ROOT = tmp  # .no-pose-fetch／.no-card-bake 寫在這裡，不碰專案
 st.LOG = tmp / "setup.log"
 st.time.sleep = lambda s: None
+# 這台真的開著內建引擎（data/settings.json）：測試不讀真的設定，要用的那幾項自己換
+st._engine_in_use = lambda: False
 
 
 def reset(codes: dict, comfy=True, local=True, lm=False, pose_loaded=False) -> list:
@@ -545,8 +547,9 @@ st._engine_platform_supported = lambda: True
 st._engine()
 ok("可裝內建引擎：先詢問，寫清楚大小和路徑", state("engine") == "ask" and "GB" in st._state["engine"]["text"] and "data/engine-runtime" in st._state["engine"]["text"])
 with patch.object(st, "_thread", lambda fn, *args: fn(*args)), patch.object(st.workflows, "save_settings", lambda data: ran.append(data)):
-    ok("同意內建引擎：先裝環境、再下載底模、最後啟用", st.answer("engine", "yes")[0]
-       and ran == [("fetch_engine_runtime.py",), ("fetch_engine_model.py",), {"builtinEngine": True}]
+    ok("同意內建引擎：先裝環境、再下載底模、深度 Hires 的放大模型放進 data/engine-models，最後啟用", st.answer("engine", "yes")[0]
+       and ran == [("fetch_engine_runtime.py",), ("fetch_engine_model.py",),
+                   ("fetch_upscale_model.py", "--dest", str(st.ROOT / "data" / "engine-models" / "upscale_models")), {"builtinEngine": True}]
        and state("engine") == "done", str(ran))
 st._engine()
 ok("內建引擎不再問：寫 .no-engine-fetch", st.answer("engine", "never")[0] and (tmp / ".no-engine-fetch").is_file())
@@ -580,6 +583,144 @@ offered = []
 with patch.object(st.time, "monotonic", lambda: next(wait_clock)), patch.object(st, "_engine", lambda: offered.append("offer")):
     st._wait_comfy([], offer_engine=True)
 ok("ComfyUI 連不上滿 30 秒才評估一次內建引擎", offered == ["offer"], str(offered))
+
+# 正在用內建引擎：不要一直掛「等 ComfyUI 開起來」（2026-12-03 左下角一直顯示）。寬限幾秒後先預熱引擎，好了就走引擎。
+class FakeHost:
+    def __init__(self, steps, end="ready"):
+        self.steps = list(steps)  # 每次 progress() 吐一個 (stage, pct)
+        self.state = "off"
+        self.error = ""
+        self.end = end
+        self.started = 0
+
+    def start(self):
+        self.started += 1
+        self.state = "starting"
+        return True
+
+    def progress(self):
+        if not self.steps:
+            self.state = self.end
+            self.error = "" if self.end == "ready" else "內建引擎啟動失敗（結束碼 1）"
+            return None
+        stage, pct = self.steps.pop(0)
+        return {"stage": stage, "pct": pct}
+
+
+ran = reset({}, comfy=False)
+host = FakeHost([("launch", 0.0), ("torch", 0.4), ("nodes", 0.85)])
+st._engine_host = host
+seen_warm = []
+clock = iter([0, 0, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10] + [10] * 200)
+_orig_sleep = st.time.sleep
+
+
+def warm_sleep(sec):
+    # 預熱時面板畫進度（_watch_engine 在背景做；這裡同步代替它）
+    if host.state == "starting" and st._state["engine_warm"]["state"] != "run":
+        st._track_warm(host)
+    seen_warm.append(dict(st._state["engine_warm"]))
+
+
+st.time.sleep = warm_sleep
+with patch.object(st, "_engine_in_use", lambda: True), patch.object(st.time, "monotonic", lambda: next(clock)):
+    route = st._wait_comfy(["lora", "pose"])
+st.time.sleep = _orig_sleep
+ok("用內建引擎：寬限過了先預熱引擎、回傳走引擎", route == "engine" and host.started == 1, f"{route} {host.started}")
+runs = [w for w in seen_warm if w.get("state") == "run"]
+ok("預熱：面板那一項有進度、寫在哪一段", any(w.get("progress") == 0.4 and "PyTorch" in w.get("text", "") for w in runs), str(runs[:4]))
+ok("預熱：開好了寫「開好了」、進度滿", st._state["engine_warm"]["state"] == "done" and st._state["engine_warm"].get("progress") == 1.0, str(st._state["engine_warm"]))
+ok("用內建引擎：沒有掛「等 ComfyUI 開起來」", state("lora") != "wait", state("lora"))
+
+ran = reset({}, comfy=False)
+host = FakeHost([("launch", 0.1)], end="failed")
+st._engine_host = host
+st.time.sleep = lambda sec: None
+host.start()
+st._track_warm(host)
+ok("預熱失敗：那一項寫原因", st._state["engine_warm"]["state"] == "error" and "結束碼" in st._state["engine_warm"]["text"], str(st._state["engine_warm"]))
+
+# _main 走引擎：裝進 ComfyUI 的幾項留到 ComfyUI 開了再做，烘焙照順序走引擎
+ran = reset({}, comfy=False)
+threads = []
+with patch.object(st, "_wait_comfy", lambda keys, offer_engine=False: "engine"), patch.object(st, "_thread", lambda fn, *a: threads.append(fn.__name__)):
+    st._main()
+ok("走引擎：LoRA Manager、放大模型、姿勢、修臉、圖片解析說 ComfyUI 開了會接著準備",
+   all(st._state[k]["state"] == "skip" and "ComfyUI 開了會接著準備" in st._state[k]["text"] for k in ("lora", "upscale", "pose", "face", "tagger")))
+ok("走引擎：背景等 ComfyUI、烘焙照常接著做", "_comfy_later" in threads and "_bake" in threads, str(threads))
+st._engine_host = None
+
+# 偵測中：每一項開始檢查時先亮「偵測中」（面板上一項一項在查）
+ran = reset({})
+seen_check = []
+st._run = lambda key, args, show=True: (seen_check.append(state("upscale")), 0)[1]
+st._check("fetch_upscale_model.py")
+ok("偵測中：檢查放大模型那幾秒寫「偵測中」", seen_check == ["check"] and "偵測中" in st._state["upscale"]["text"], str(seen_check))
+st._state["bake_adult"] = {"state": "run", "text": "烘"}
+st._check("bake_card_art.py", "--adult")
+ok("偵測中：正在跑的不蓋掉", state("bake_adult") == "run")
+ok("偵測中：算進面板的「還在準備」", st.snapshot()["active"])
+
+ran = reset({}, comfy=False)
+checks = iter([False, True])
+st.comfy_up = lambda: next(checks)
+with patch.object(st, "_engine_in_use", lambda: False):
+    st._wait_comfy(["lora"])
+ok("沒用內建引擎：照舊顯示在等 ComfyUI", state("lora") == "wait")
+
+# Civitai：沒有 LoRA Manager、有 LoRA 缺資料才問；有 LoRA Manager 不問；答應了在背景補、可以停
+ran = reset({})
+lora_dir = tmp / "loras"
+lora_dir.mkdir(exist_ok=True)
+(lora_dir / "a.safetensors").write_bytes(b"x")
+(lora_dir / "b.safetensors").write_bytes(b"y")
+st.civitai_dirs = lambda: [lora_dir]
+st._comfy_roots = lambda: []
+st._civitai()
+ok("Civitai：沒有 LoRA Manager、2 個 LoRA 缺資料：問要不要補，講會送指紋", state("civitai") == "ask" and "2 個 LoRA" in st._state["civitai"]["text"] and "SHA256" in st._state["civitai"]["text"], str(st._state["civitai"]))
+ok("Civitai：在面板上列出來", any(it["id"] == "civitai" for it in st.snapshot()["items"]))
+croot = tmp / "ComfyUI_lm"
+(croot / "custom_nodes" / "ComfyUI-Lora-Manager").mkdir(parents=True, exist_ok=True)
+ran = reset({})
+st._comfy_roots = lambda: [croot]
+st._civitai()
+ok("Civitai：ComfyUI 裝了 LoRA Manager（它自己會抓）：不問、不列", state("civitai") == "idle" and all(it["id"] != "civitai" for it in st.snapshot()["items"]))
+ran = reset({})
+st._comfy_roots = lambda: []
+(tmp / st.CIVITAI_MARKER).write_bytes(b"")
+st._civitai()
+ok("Civitai：選過不要再問：不問", state("civitai") == "idle")
+(tmp / st.CIVITAI_MARKER).unlink()
+st._civitai()
+fake_runs = []
+lora_ready = []
+
+
+def fake_civitai_run(dirs, *, stop=None, on_progress=None, http_get=None):
+    fake_runs.append(dirs)
+    on_progress({"path": "a", "index": 0, "total": 2, "status": "ok"})
+    on_progress({"path": "b", "index": 1, "total": 2, "status": "not_found"})
+    return {"total": 2, "done": 2, "stopped": False, "results": []}
+
+
+with patch.object(st.civitai_meta, "run", fake_civitai_run), patch.object(st, "_thread", lambda fn, *a: fn(*a)), patch.object(st, "_on_lora_ready", lambda: lora_ready.append(1)):
+    ok("Civitai：答應了就補", st.answer("civitai", "yes")[0])
+ok("Civitai：補完講補好幾個、幾個查不到", state("civitai") == "done" and st._state["civitai"]["text"].startswith("補好 1 個；1 個 Civitai 查不到"), str(st._state["civitai"]))
+ok("Civitai：補完清 LoRA 清單快取", lora_ready == [1])
+ran = reset({})
+st._civitai()
+
+
+def stopping_run(dirs, *, stop=None, on_progress=None, http_get=None):
+    st._state["civitai"]["state"] = "run"
+    assert st.answer("civitai", "stop")[0]
+    return {"total": 2, "done": 0, "stopped": bool(stop()), "results": []}
+
+
+with patch.object(st.civitai_meta, "run", stopping_run), patch.object(st, "_thread", lambda fn, *a: fn(*a)), patch.object(st, "_on_lora_ready", None):
+    st.answer("civitai", "yes")
+ok("Civitai：可以停，停了留著補好的", state("civitai") == "skip" and "停了" in st._state["civitai"]["text"], str(st._state["civitai"]))
+st._stopped.discard("civitai")
 
 print()
 print("ok" if not failed else f"{failed} failed")

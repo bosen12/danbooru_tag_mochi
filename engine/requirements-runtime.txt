@@ -45,6 +45,7 @@ scipy==1.17.1
 sentencepiece==0.2.1
 setuptools==81.0.0
 shellingham==1.5.4
+spandrel==0.4.2
 sympy==1.14.0
 tokenizers==0.22.2
 torchsde==0.2.6
