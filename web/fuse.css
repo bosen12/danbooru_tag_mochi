@@ -2264,6 +2264,12 @@ body.fuse {
 }
 
 .pb-warn,
+/* 顯存用量表（vram-meter.js，樣子在 styles.css）：在付印列裡，不另外畫分隔線、不另外留邊 */
+.print-bar .vram-meter {
+  padding: 0;
+  border-top: 0;
+}
+
 .pb-hint {
   margin: 0;
   font-size: var(--text-xs);

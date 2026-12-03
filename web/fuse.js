@@ -65,6 +65,7 @@ import { handStore, mergeLegacyHand } from "./hand-store.js";
 import { createDrag, inkRing } from "./drag.js";
 import { createGenerator, comfyOnline, viewSrc, tabTitle, markGenLog } from "./gen.js";
 import { pingLoop } from "./ping.js";
+import { vramMeter } from "./vram-meter.js";
 import { attachPeek, hidePeek, showPeek } from "./card-peek.js";
 import { attachTilt } from "./card-tilt.js";
 import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, isCustomTag, customOf, extraText, handOffCustom, startFromPrompt } from "./custom-cards.js";
@@ -3534,7 +3535,8 @@ function renderPrintBar() {
     ),
     offline
       ? el("p", { class: "pb-hint", dataset: { fresh: wasOffline ? "0" : "1" } }, linkNow === "net" ? "連不到主機（網路斷了？）。可以繼續疊版、挑試印，接上了再付印。" : "印刷機（ComfyUI）沒開。可以繼續疊版、挑試印，開了再付印。")
-      : null,
+      : // 連上了：同一個位置是顯存用量表＋卸載顯存（跟墨池同一個，vram-meter.js）。整列重畫時放回同一個節點，數字不從 0 重來。
+        vramMeter({ busy: () => prints.some((x) => x.status === "queued" || x.status === "running") }),
     p && p.status === "failed" ? el("p", { class: "pb-hint", dataset: { kind: "err" } }, p.note || "印壞了") : null,
     el("p", { class: "pb-links" },
       el("button", { class: "link-btn pressable", type: "button", onclick: showPos }, "看提示詞"),

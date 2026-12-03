@@ -2657,7 +2657,7 @@ body #wf-pick-btn.has {
   font-size: var(--text-xs);
   color: var(--color-ink-2);
   transition: --vram-used var(--dur-xl) var(--ease-out);
-  animation: fade-in var(--dur-medium) var(--ease-out);
+  /* 淡入在 vram-meter.js 第一次讀到數字時演（疊印台整列重畫會把表拿出來再放回去：CSS 動畫會每次重播） */
 }
 .vram-meter[hidden] {
   display: none;

@@ -1,5 +1,5 @@
 /**
- * 顯存用量表（墨池抽牌那排上面；連不到 ComfyUI 時那裡改寫「ComfyUI 沒開…」，連上了換成這張表）。
+ * 顯存用量表（墨池抽牌那排上面、疊印台付印列裡；連不到 ComfyUI 時那裡改寫「ComfyUI 沒開…」，連上了換成這張表）。
  *
  * 每 2 秒問一次 /api/vram（伺服器去問現在送圖的那一邊：ComfyUI 或內建引擎的 /system_stats）。
  * 一條墨線是整張顯示卡用掉的（含其他程式；ComfyUI 自己佔多少量不準，見 server.vram_status），右邊寫「用掉／總共」，
@@ -8,6 +8,7 @@
  */
 import { el, toast } from "./ui.js";
 import { t } from "./i18n.js";
+import { DUR, CURVE, css } from "./motion.js";
 
 const EVERY = 2000;
 const FAST = 400;
@@ -20,9 +21,19 @@ let freeing = null; // 卸載中：{ before, until }
 let opts = {};
 
 /** 掛在 before 前面（墨池的 #go-bar）。已經掛著就只回傳它。busy()：正在畫圖（卸載會等這張畫完）。 */
-export function mountVram(before, { busy } = {}) {
+export function mountVram(before, opts = {}) {
+  const n = vramMeter(opts);
+  if (n.nextElementSibling !== before) before.before(n);
+  return n;
+}
+
+/**
+ * 表本身（同一個節點，第一次叫才做、開始輪詢）。疊印台的付印列換試印時整排重畫：每次重畫把這個節點放回去，
+ * 數字和墨線的補間就不會每換一張試印都從 0 重來。表從畫面拿掉超過一輪（2 秒）沒放回去，就停止輪詢。
+ */
+export function vramMeter({ busy } = {}) {
   opts = { busy };
-  if (node?.isConnected) return node;
+  if (node) return node;
   const bar = el("span", { class: "vram-bar", "aria-hidden": "true" }, el("i", { class: "vram-used" }));
   const btn = el("button", { class: "btn btn-small btn-ghost vram-free", type: "button", onclick: unload }, "卸載顯存");
   node = el(
@@ -34,7 +45,6 @@ export function mountVram(before, { busy } = {}) {
     btn
   );
   node.hidden = true; // 第一次讀到數字才出現
-  before.before(node);
   schedule(0);
   return node;
 }
@@ -67,7 +77,8 @@ async function poll() {
   } catch {
     /* 一下子問不到：下一輪 */
   }
-  if (!node?.isConnected) return;
+  // 問的這段時間被拿掉了（斷線改寫原因）：整個收掉；不然 node 還在、卻再也沒人排下一輪，放回去也不會動
+  if (!node?.isConnected) return unmountVram();
   if (j?.ok && j.gpu && j.total > 0) paint(j);
   else if (j?.ok && !j.gpu) node.hidden = true; // 沒有顯示卡（CPU 跑）：不顯示
   settleFree(j);
@@ -75,7 +86,12 @@ async function poll() {
 }
 
 function paint(j) {
-  node.hidden = false;
+  if (node.hidden) {
+    node.hidden = false;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      node.animate([{ opacity: 0, transform: "translateY(-3px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
+    }
+  }
   node.style.setProperty("--vram-used", String(j.used / j.total));
   node.dataset.level = j.used / j.total >= 0.92 ? "full" : j.used / j.total >= 0.75 ? "high" : "";
   const num = node.querySelector(".vram-num");
