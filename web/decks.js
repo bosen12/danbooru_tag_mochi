@@ -86,7 +86,25 @@ export function suggestName(tags, zh) {
  *   paste()：「貼上提示詞變成牌」（paste-prompt.js）；有給才出現那一顆。
  *   weightsNow()：目前調過的份量（weights.js），存牌組時一起存；偏好卡牌沒有份量就不給。
  */
-export function openDecks({ where, current, has, zh, apply, paste, weightsNow = () => ({}) }) {
+/** 第一次開（還沒讀過牌組）最多等清單這麼久再開面板。 */
+export const FIRST_WAIT = 80;
+let waiting = false;
+
+export function openDecks(opts) {
+  if (cache !== null) return showDecks(opts);
+  // 還沒讀過：面板先畫「讀取牌組…」，清單下一兩格就到，面板一邊往上滑一邊被撐高 177px，
+  // 滑到定位了還在慢慢長（2026-12-04 手機實測）。先等清單（本機一兩格就到，最多 FIRST_WAIT），
+  // 面板一出來就是最後的高度；伺服器慢的話照舊先出來、留著「讀取牌組…」。等的時候再按一次不重開。
+  if (waiting) return;
+  waiting = true;
+  const first = loadDecks({ strict: true });
+  Promise.race([first.catch(() => {}), new Promise((r) => setTimeout(r, FIRST_WAIT))]).then(() => {
+    waiting = false;
+    showDecks(opts, first);
+  });
+}
+
+function showDecks({ where, current, has, zh, apply, paste, weightsNow = () => ({}) }, first = null) {
   const now = [...new Set(current())];
   const canSave = (tag) => !isCustomTag(tag) && has(tag);
   const tagNames = (tags) => tags.map((t) => zh(t) || t).join("、");
@@ -388,7 +406,7 @@ export function openDecks({ where, current, has, zh, apply, paste, weightsNow = 
 
   // 讀過就先畫上次的（馬上看得到），沒讀過就留著「讀取牌組…」，不先閃一句「還沒有牌組」。
   if (cache) paint();
-  initialLoad = loadDecks({ strict: true }).then((fresh) => {
+  initialLoad = (first || loadDecks({ strict: true })).then((fresh) => {
     if (!list.isConnected) return fresh;
     if (fresh === null) {
       list.replaceChildren(el("p", { class: "deck-note" }, "讀不到牌組：伺服器沒開，或連不到主機。"));

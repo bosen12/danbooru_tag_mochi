@@ -1190,8 +1190,12 @@ export function createHand({
     reload() {
       const next = store.list().filter(known).slice(0, max);
       if (next.length === tags.length && next.every((t, i) => t === tags[i])) return;
+      const wasEmpty = !tags.length;
       tags = next;
       for (const t of [...slots.keys()]) if (!tags.includes(t)) slots.delete(t);
+      // 新裝置第一次開：開頁時這台還沒有牌（托盤照「沒牌就收著」），伺服器那份晚一點才到。
+      // 沒自己開關過的話，跟下次開頁一樣（有牌就開著）—— 以前第一次一直收成小標籤，第二次才打開。
+      if (wasEmpty && tags.length && !open && startOpen == null && read(openKey, null) === null) return setOpen(true);
       layout(false);
       onChange();
     },
