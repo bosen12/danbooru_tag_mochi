@@ -83,17 +83,20 @@ export function createHand({
   onDetails = null,
   holdMenu = false,
 }) {
-  // 照花色分段：同花色的牌排在一起（花色的順序照字盒），同花色裡照你排的順序（穩定排序）。
-  // 存回去的順序也是分好段的：拖曳、Shift＋方向鍵插進去的位置，跟畫面上看到的一樣。
+  // 照花色分段（開關，預設開；每台裝置各記各的，三個房間共用）：同花色的牌排在一起（花色的順序照字盒），
+  // 同花色裡照你排的順序（穩定排序）。tags 一直是你自己排的順序（關掉時看到的就是它），分段只是擺出來時再排一次：
+  // 來回切換不會把跨花色的順序弄亂。分段時插牌只換同花色那幾格的先後（insertAt），別的花色的位置不動。
+  const SUIT_KEY = "mochi.fav.bysuit";
+  let segmented = read(SUIT_KEY, true) !== false;
   const suitRank = (t) => {
     const i = CARD_SUITS.indexOf(suitOf(t));
     return i < 0 ? CARD_SUITS.length : i;
   };
   const bySuit = (list) => list.map((t, i) => [suitRank(t), i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
-  let tags = bySuit(store.list().filter(known).slice(0, max));
+  const ordered = () => (segmented ? bySuit(tags) : tags);
+  let tags = store.list().filter(known).slice(0, max);
   // 存回去：這個房間現在不認得的牌（被封鎖、詞庫改了、自製牌還沒讀到）照留在共用那份裡，不要因為這裡看不到就刪掉。
   const save = () => {
-    tags = bySuit(tags);
     store.set([...tags, ...store.list().filter((t) => !tags.includes(t) && !known(t))]);
   };
   // 第一次來、手牌是空的：托盤不出來，等按了「偏好卡牌」或加了第一張（keepTab：收成標籤）。
@@ -152,8 +155,24 @@ export function createHand({
     onSelect: () => refilter(),
     onDetails,
     onRemove: (t) => remove(t),
+    bySuit: { on: () => segmented, set: (v) => setSegmented(v) },
   });
   head.append(tab, hint, G.row, G.note);
+  /** 開關照花色分段：牌滑到新位置（layout 的 FLIP），段名籤淡進淡出。別的分頁切了也跟著換（storage）。 */
+  function setSegmented(v, { remember = true } = {}) {
+    v = !!v;
+    if (v === segmented) return;
+    segmented = v;
+    if (remember) write(SUIT_KEY, v);
+    el.dataset.bysuit = v ? "true" : "false";
+    hot = -1;
+    layout(true);
+    G.paintSort();
+  }
+  el.dataset.bysuit = segmented ? "true" : "false";
+  globalThis.addEventListener?.("storage", (e) => {
+    if (e.key === SUIT_KEY) setSegmented(read(SUIT_KEY, true) !== false, { remember: false });
+  });
   for (const t of tools) {
     const b = document.createElement("button");
     b.type = "button";
@@ -255,7 +274,7 @@ export function createHand({
   }
 
   // 擺出來的：不在卡池裡、而且在選著的群組裡（沒選＝全部）。
-  const shownTags = () => tags.filter((t) => !inPool(t) && groups.shows(t));
+  const shownTags = () => ordered().filter((t) => !inPool(t) && groups.shows(t));
 
   /** 量字盒上那張牌：托盤的牌跟它一樣寬、一樣的字級。字盒還沒畫出來就沿用上一次。 */
   // 字盒變寬變窄（視窗拉動、捲軸出現、字型載完），它的牌跟著變：托盤重量一次。
@@ -511,7 +530,9 @@ export function createHand({
       // Shift＋方向鍵：這張往左／往右挪一格（排順序）。
       if (e.shiftKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         if (j === i) return;
-        insertAt(tag, j);
+        const at = clampSuit(j, tag, tag);
+        if (at === i) return;
+        insertAt(tag, at);
         save();
         layout(true);
         onChange();
@@ -679,6 +700,7 @@ export function createHand({
 
   /** 插進去的格子夾在這張牌自己花色的那一段裡：照花色分段，放到別段也會回到自己那段（空格就開在那裡，落點才對）。 */
   function clampSuit(at, tag, skip) {
+    if (!segmented) return at;
     const list = shownTags().filter((t) => t !== skip);
     const r = suitRank(tag);
     let lo = list.findIndex((t) => suitRank(t) >= r);
@@ -691,6 +713,33 @@ export function createHand({
   /** 把 tag 放進 tags，讓它在托盤上排第 at 格（at 算的是擺出來的牌；卡池裡的不佔格）。 */
   function insertAt(tag, at) {
     const list = shownTags().filter((t) => t !== tag);
+    if (segmented) {
+      // 分段時：只重排這個花色自己那幾格的先後（照放下的位置），別的花色在 tags 裡的位置不動 ——
+      // 關掉分段時，你之前自己排的跨花色順序還在。
+      const r = suitRank(tag);
+      const seq = tags.filter((t) => t !== tag && suitRank(t) === r);
+      let i = seq.length;
+      if (at != null) {
+        const next = list[at];
+        const prev = at > 0 ? list[at - 1] : null;
+        if (next != null && suitRank(next) === r) i = seq.indexOf(next);
+        else if (prev != null && suitRank(prev) === r) i = seq.indexOf(prev) + 1;
+      }
+      seq.splice(i, 0, tag);
+      let base = tags;
+      if (!tags.includes(tag)) {
+        // 新牌：在 tags 裡開一格，放在同花色最後一張後面（沒有同花色的就放最後）。
+        let last = -1;
+        tags.forEach((t, k) => {
+          if (suitRank(t) === r) last = k;
+        });
+        base = [...tags];
+        base.splice(last < 0 ? tags.length : last + 1, 0, tag);
+      }
+      let k = 0;
+      tags = base.map((t) => (suitRank(t) === r ? seq[k++] : t));
+      return;
+    }
     const rest = tags.filter((t) => t !== tag);
     let i = rest.length;
     if (at != null && at < list.length) i = rest.indexOf(list[at]);
@@ -848,7 +897,7 @@ export function createHand({
       if (fan.children[i] !== k) fan.insertBefore(k, fan.children[i] || null);
     });
     // 花色分段：每一段第一張牌上緣突出一張小索引籤（花色的顏色、寫段名）。只有一個花色就不標。
-    const multi = new Set(show.map(suitRank)).size > 1;
+    const multi = segmented && new Set(show.map(suitRank)).size > 1;
     kids.forEach((k, i) => {
       const first = multi && (i === 0 || suitRank(show[i - 1]) !== suitRank(show[i]));
       segLabel(k, first ? suitOf(show[i]) || "custom" : null);
@@ -1349,7 +1398,7 @@ export function createHand({
     },
     max,
     has: (t) => tags.includes(t),
-    tags: () => [...tags],
+    tags: () => [...ordered()],
     add,
     toggle,
     hover,
@@ -1379,7 +1428,7 @@ export function createHand({
     },
     /** 別的分頁改了同一份（墨池、卡冊開在不同分頁）：照存檔重讀。 */
     reload() {
-      const next = bySuit(store.list().filter(known).slice(0, max));
+      const next = store.list().filter(known).slice(0, max);
       if (next.length === tags.length && next.every((t, i) => t === tags[i])) return;
       const wasEmpty = !tags.length;
       tags = next;

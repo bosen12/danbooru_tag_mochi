@@ -27,6 +27,9 @@ const HOLD_MS = 450;
 const SLOP = 8;
 const CHECK =
   '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// 照花色分段的圖示：三段不同顏色的短條（像分好段的牌）；關掉時三條同色、高低錯落（自己排）。
+const SORT_ICON =
+  '<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect class="fav-gs1" x="1.5" y="3" width="3.4" height="10" rx="1"/><rect class="fav-gs2" x="6.3" y="3" width="3.4" height="10" rx="1"/><rect class="fav-gs3" x="11.1" y="3" width="3.4" height="10" rx="1"/></svg>';
 
 function mk(tag, cls, attrs = {}) {
   const n = document.createElement(tag);
@@ -79,8 +82,21 @@ export function onLongPress(node, fn) {
   );
 }
 
-export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => t, onSelect = () => {}, onDetails = null, onRemove = () => {} }) {
+export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => t, onSelect = () => {}, onDetails = null, onRemove = () => {}, bySuit = null }) {
   const row = mk("div", "fav-groups", { role: "toolbar", "aria-label": "偏好卡牌群組" });
+  // 照花色分段的開關（bySuit：{ on()、set(v) }）：膠囊列最後面一顆小圖示，點一下切換。
+  const sortBtn = bySuit ? mk("button", "fav-gsort", { type: "button", html: SORT_ICON, "aria-label": "照花色分段" }) : null;
+  sortBtn?.addEventListener("click", () => {
+    bySuit.set(!bySuit.on());
+    paintSort();
+  });
+  function paintSort() {
+    if (!sortBtn) return;
+    const on = !!bySuit.on();
+    sortBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    const title = on ? "照花色分段（點一下改成自己排順序）" : "自己排順序（點一下改成照花色分段）";
+    if (sortBtn.title !== title) sortBtn.title = title;
+  }
   const note = mk("span", "fav-gnote");
   const chips = new Map(); // gid → 膠囊（全部是 ""、未分組是 UNGROUPED、新增是 "+"）
   let lastCounts = new Map();
@@ -196,6 +212,10 @@ export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => 
     }
     paintedOrder = order;
     if (creating && !creating.input.isConnected) row.insertBefore(creating.input, chips.get("+"));
+    if (sortBtn) {
+      if (row.lastElementChild !== sortBtn) row.append(sortBtn);
+      paintSort();
+    }
   }
 
   function bump(c) {
@@ -524,5 +544,5 @@ export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => 
     return { landed: () => c && !reduced() && bump(c) };
   }
 
-  return { row, note, paint, zones, dropTo, cardMenu, chipMenu, startCreate, closeMenu, onLongPress, store };
+  return { row, note, paint, paintSort, zones, dropTo, cardMenu, chipMenu, startCreate, closeMenu, onLongPress, store };
 }

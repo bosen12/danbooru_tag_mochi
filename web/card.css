@@ -956,6 +956,64 @@ body[data-dragging="true"] .fav-hand[data-open="false"][data-over="true"] {
   display: none;
 }
 
+/* 照花色分段的開關：膠囊列最後面一顆圓鈕。開著：三條花色色條一樣高；關掉：三條同色、高低錯落（自己排）。 */
+.fav-gsort {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background: var(--color-paper-2);
+  color: var(--color-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+.fav-gsort:hover {
+  border-color: var(--color-ink-2);
+  color: var(--color-ink);
+}
+
+.fav-gsort rect {
+  fill: currentColor;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    fill var(--dur-short) var(--ease-out),
+    scale var(--dur-medium) var(--ease-settle, var(--ease-out));
+}
+
+.fav-gsort[aria-pressed="false"] .fav-gs1 {
+  scale: 1 0.5;
+}
+
+.fav-gsort[aria-pressed="false"] .fav-gs3 {
+  scale: 1 0.75;
+}
+
+.fav-gsort[aria-pressed="true"] {
+  border-color: var(--color-rule-2);
+  background: var(--color-paper-3);
+}
+
+.fav-gsort[aria-pressed="true"] .fav-gs1 {
+  fill: var(--suit-cast);
+}
+
+.fav-gsort[aria-pressed="true"] .fav-gs2 {
+  fill: var(--suit-wear);
+}
+
+.fav-gsort[aria-pressed="true"] .fav-gs3 {
+  fill: var(--suit-scene);
+}
+
 /* 滑鼠按住拖著排順序。 */
 .fav-gchip.is-lifted {
   z-index: 2;
@@ -1011,6 +1069,15 @@ body[data-dragging="true"] .fav-hand[data-open="false"][data-over="true"] {
   letter-spacing: 0.08em;
   white-space: nowrap;
   pointer-events: none;
+  /* 新掛上去的（打開分段、換了段頭）：從牌後面升上來。 */
+  animation: fav-seg-in var(--dur-medium) var(--ease-out) backwards;
+}
+
+@keyframes fav-seg-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
 }
 
 /* 牌的選單、膠囊的選單（開在牌／膠囊旁邊，托盤在畫面下面，多半往上長）。 */
@@ -1176,8 +1243,14 @@ body[data-dragging="true"] .fav-hand[data-open="false"][data-over="true"] {
   .fav-gchip,
   .fav-gadd,
   .fav-gitem,
-  .fav-gswatch {
+  .fav-gswatch,
+  .fav-gsort,
+  .fav-gsort rect {
     transition: none;
+  }
+
+  .fav-seg {
+    animation: none;
   }
 }
 

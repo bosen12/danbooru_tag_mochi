@@ -2602,6 +2602,9 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 兩張都留著|Both stay
 偏好卡牌群組|Favorite card groups
 新增偏好卡牌群組|New favorite group
+照花色分段|Group by suit
+照花色分段（點一下改成自己排順序）|Grouped by suit (click to arrange freely)
+自己排順序（點一下改成照花色分段）|Your own order (click to group by suit)
 ＋ 群組|+ Group
 未分組|Ungrouped
 看全部的偏好卡牌|Show all favorite cards
