@@ -56,6 +56,7 @@ import { mountGenStatus } from "./gen-status.js";
 import { currentPose, poseButton, onPoseChange } from "./pose.js";
 import { openDecks, loadDecks, cachedDecks } from "./decks.js";
 import { openPaste, listenPaste } from "./paste-prompt.js";
+import { mountQuickParse } from "./quick-parse.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive } from "./weights.js";
 import { favButton } from "./album-save.js";
 import { initMotion, settleMotion, flip, flipBy, leave, gatherHome, flight, enter, seat, refuse, swapIn, rowChange, heightChange, ghostOut, CURVE, DUR, css, dropAnimated } from "./motion.js";
@@ -4717,6 +4718,20 @@ function wireChrome() {
   $("decks-btn").addEventListener("click", openDeckSheet);
   buildCasePicker();
   listenPaste((text) => openPastePlate(text));
+  // 從圖變成牌（quick-parse.js）：圖拖進來、在空白處貼圖、或按「從圖」選一張；認出來的牌放上版（可以換成）。
+  mountQuickParse({
+    where: "卡池",
+    button: $("image-btn"),
+    lexTags: () => data.tags.map((t) => t.tag),
+    banned: () => data.characterBan || [],
+    isCard: (t) => lib.byTag.has(t),
+    zh,
+    card: (t) => lib.byTag.get(t),
+    assets: () => assets,
+    off: (t) => (!rankOk(cardOf(t)) ? `${RATING_LABEL[settings.rating]}出不了` : bans.has(t) ? "在廢字簍" : null),
+    apply: (tags, { replace }) => applyDeck({ name: "從圖認出的牌", tags }, null, { fresh: replace, kind: "從圖", label: "從圖認出的牌" }),
+    ready: () => !!(data && lib && assets),
+  });
   // 牌組讀到了：版還是空的就重畫，「你的牌組」才出現在起手式上面。
   loadDecks().then((d) => {
     if (d && d.length && !bed.pins.length) renderPlate([]);

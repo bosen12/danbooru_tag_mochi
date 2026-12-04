@@ -34,6 +34,7 @@ import { copyText } from "./copy-text.js";
 import { reviewFuseTransfer } from "./fuse-transfer.js";
 import { transferLabel, reviewTransfer } from "./transfer.js";
 import * as S from "./store.js";
+import { AFTER_MODES, parseAfter, setParseAfter } from "./quick-parse.js";
 
 guardPrerender("parse");
 
@@ -1028,25 +1029,31 @@ async function openSettings() {
   const ch = slider("角色門檻", "characterThreshold", 0.05, 1, "角色名字要多有把握才列出來；設 1 就不認角色。");
   const ex = el("textarea", { class: "parse-set-ex", rows: "3", placeholder: "例如：simple background, white background", "aria-label": "不要的字" });
   ex.value = cur.exclude || "";
+  // 墨池、疊印台原地解析完怎麼放（quick-parse.js；跟那邊小面板上的同一個設定）。
+  const afterSel = el("select", { class: "parse-set-model", "aria-label": "墨池、疊印台解析完" }, AFTER_MODES.map(([v, label]) => el("option", { value: v }, label)));
+  afterSel.value = parseAfter();
   const body = el(
     "div",
     { class: "parse-set" },
     el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, "解析模型"), modelSel, el("span", { class: "parse-set-note" }, "ComfyUI 的 WD14 Tagger 認得的模型。沒下載過的第一次用會先下載（幾百 MB）。")),
     th.row,
     ch.row,
-    el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, "不要的字"), ex, el("span", { class: "parse-set-note" }, "逗號分開，底線、空格都可以。這些字不會出現。"))
+    el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, "不要的字"), ex, el("span", { class: "parse-set-note" }, "逗號分開，底線、空格都可以。這些字不會出現。")),
+    el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, "墨池、疊印台解析完"), afterSel, el("span", { class: "parse-set-note" }, "在墨池、疊印台直接放圖（拖進來、貼上、按「從圖」）解析完怎麼放。直接放的一秒多後自己放進去，碰一下面板就停。"))
   );
   const reset = el("button", { class: "btn", type: "button" }, "恢復預設");
   const save = el("button", { class: "btn btn-primary", type: "button" }, "存起來");
   const { close } = openSheet("解析設定", body, { foot: [reset, save] });
   reset.addEventListener("click", () => {
     modelSel.value = defaults.model;
+    afterSel.value = "pick";
     th.input.value = String(defaults.threshold);
     ch.input.value = String(defaults.characterThreshold);
     ex.value = defaults.exclude || "";
     for (const i of [th.input, ch.input]) i.dispatchEvent(new Event("input"));
   });
   save.addEventListener("click", () => {
+    setParseAfter(afterSel.value);
     const next = { model: modelSel.value, threshold: Number(th.input.value), characterThreshold: Number(ch.input.value), exclude: ex.value.trim() };
     const changed = JSON.stringify(next) !== JSON.stringify({ model: cur.model, threshold: Number(cur.threshold), characterThreshold: Number(cur.characterThreshold), exclude: String(cur.exclude || "") });
     saveTagger(next);

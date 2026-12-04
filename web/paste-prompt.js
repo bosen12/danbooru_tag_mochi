@@ -233,6 +233,8 @@ export function openPaste({ where, text = "", lexTags, isCard, zh, banned = [], 
 export function listenPaste(open) {
   document.addEventListener("paste", (e) => {
     const t = e.target;
+    // 剪貼簿裡是圖、已經被「從圖變成牌」接手（quick-parse.js）：不再當成提示詞。
+    if (e.defaultPrevented) return;
     if (t && (t.closest?.("input, textarea, select, [contenteditable]") || document.querySelector(".overlay"))) return;
     const text = e.clipboardData?.getData("text") || "";
     if (!text.includes(",") || text.length > 6000) return;

@@ -2602,6 +2602,27 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 兩張都留著|Both stay
 偏好卡牌群組|Favorite card groups
 新增偏好卡牌群組|New favorite group
+從圖|From image
+從圖變成牌|Cards from an image
+放開：從這張圖變成牌|Drop to turn this image into cards
+從一張圖認出畫面裡的字變成牌（電腦上也可以把圖拖進來，或在空白處按 Ctrl+V 貼圖）|Turn the tags recognized in an image into cards (on a computer you can also drag an image in, or press Ctrl+V on an empty spot)
+要解析的圖|Image to parse
+認出來的牌|Recognized cards
+只要確定的|Sure only
+也要可能的|Include likely
+可能的字帶不帶|Include likely tags or not
+解析完怎麼放|What to do after parsing
+解析完|After parsing
+先讓我挑|Let me pick
+確定的直接放|Add sure ones directly
+全部直接放|Add all directly
+在解析池打開|Open in Parse Pool
+字盒還在準備，等一下再放圖|The card box is still loading. Try the image again in a moment.
+認出來的字詞庫都沒有。換一張輪廓清楚的圖，或到解析池調低門檻。|None of the recognized tags are in the lexicon. Try a clearer image, or lower the threshold in the Parse Pool.
+這張圖認不出字。換一張輪廓清楚的圖試試。|No tags were recognized. Try a clearer image.
+從圖認出的牌|Cards from an image
+墨池、疊印台解析完|After parsing in Ink Pool and Fuse Press
+在墨池、疊印台直接放圖（拖進來、貼上、按「從圖」）解析完怎麼放。直接放的一秒多後自己放進去，碰一下面板就停。|What happens after you parse an image right in the Ink Pool or Fuse Press (drag in, paste, or From image). Direct modes add the cards after a second or so; touch the panel to stop.
 照花色分段|Group by suit
 照花色分段（點一下改成自己排順序）|Grouped by suit (click to arrange freely)
 自己排順序（點一下改成照花色分段）|Your own order (click to group by suit)
@@ -3278,6 +3299,12 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 只要確定的 {0}|Sure only {0}
 {0}：會帶走，點一下不帶|{0}: will be taken; click to leave it out
 {0}：不帶，點一下帶走|{0}: left out; click to take it
+認出來的字放進{0}|Recognized cards go to the {0}
+加進{0}・{1} 張|Add to {0} · {1}
+{0} 張馬上放進{1}|Adding {0} to the {1}…
+{0} 張可能的先藏著|{0} likely hidden
+詞庫沒有的字 {0} 個|{0} not in the lexicon
+{0}出不了|Unavailable at {0}
 {0}：{1}用不了（到頂欄換分級）|{0}: unavailable at {1} rating (change the rating at the top)
 {0}：{1}用不了，到頂欄換分級|{0}: unavailable at {1} rating. Change the rating at the top.
 詞庫沒有的字・{0}|Not in the vocabulary · {0}

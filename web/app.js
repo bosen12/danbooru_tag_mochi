@@ -74,6 +74,7 @@ import { mountGroupPicks } from "./group-picks.js";
 import { syncGroupPicks, picksKey } from "./group-picks-sync.js";
 import { handTools } from "./hand-tools.js";
 import { openPaste, listenPaste, parsePrompt } from "./paste-prompt.js";
+import { mountQuickParse } from "./quick-parse.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive } from "./weights.js";
 import { favButton } from "./album-save.js";
 import { createDrag, inkRing } from "./drag.js";
@@ -6026,6 +6027,21 @@ function openPastePool(text = "") {
   });
 }
 $("pool-paste").addEventListener("click", () => openPastePool());
+// 從圖變成牌（quick-parse.js）：圖拖進來、在空白處貼圖、或按「從圖」選一張；認出來的牌加進合成池（可以換成）。
+mountQuickParse({
+  where: "合成池",
+  button: $("pool-image"),
+  lexTags: () => data.tags.map((t) => t.tag),
+  banned: () => data.characterBan || [],
+  isCard: (t) => lib.byTag.has(t),
+  zh,
+  card: (t) => lib.byTag.get(t),
+  assets: () => assets,
+  off: (t) => (ratingBlocked(lib.byTag.get(t).item, ratingOf(settings)) ? `${RATING_LABEL[settings.rating]}用不了` : bans.has(t) ? "在廢字簍" : null),
+  apply: (tags, { replace }) => applyCards(tags, { replace, label: "從圖認出的牌" }),
+  ready: () => !!(data && lib && assets),
+  blocked: () => pickerOpen,
+});
 $("pool-to-fuse").replaceChildren(transferLabel("fuse"));
 $("pool-to-fuse").addEventListener("click", (e) => {
   e.preventDefault();
