@@ -432,6 +432,19 @@ button.card:active {
   opacity: 0.85;
 }
 
+/* 移到偏好卡牌的群組膠囊上：縮到四成、描一圈亮邊，底下亮起來的膠囊看得到（放手就收進那一組）。 */
+.drag-ghost.is-lifted[data-over="pocket"] > .card {
+  --g-scale: 0.42;
+  /* 往上浮半張：指標底下那顆膠囊整顆露出來。 */
+  translate: 0 -45%;
+  box-shadow: 0 0 0 2px var(--color-accent), 0 14px 24px var(--color-shade);
+  transition:
+    rotate var(--dur-micro) var(--ease-out),
+    scale var(--dur-short) var(--ease-settle),
+    translate var(--dur-short) var(--ease-settle),
+    box-shadow var(--dur-short) var(--ease-out);
+}
+
 /* 原位留一個空位：淡、灰、虛線框。 */
 .card[data-dragging="true"] {
   opacity: 0.28;
@@ -608,7 +621,7 @@ html[data-scrolling] .fav-hand {
 }
 
 /* 收起來的那 300ms：外框在縮，裡面的東西還要看得到（被外框切掉、牌一張張沉下去）。 */
-.fav-hand.is-collapsing[data-open] :is(.fav-body, .fav-hint, .fav-pick, .fav-tool) {
+.fav-hand.is-collapsing[data-open] :is(.fav-body, .fav-hint, .fav-pick, .fav-tool, .fav-groups, .fav-gnote) {
   display: revert;
 }
 
@@ -628,7 +641,7 @@ html[data-scrolling] .fav-hand {
   font-size: 0.9375rem;
 }
 
-.fav-hand[data-open="false"] :is(.fav-body, .fav-hint, .fav-pick, .fav-tool) {
+.fav-hand[data-open="false"] :is(.fav-body, .fav-hint, .fav-pick, .fav-tool, .fav-groups, .fav-gnote) {
   display: none;
 }
 
@@ -797,6 +810,375 @@ body[data-dragging="true"] .fav-hand[data-open="false"][data-over="true"] {
 
 .fav-hint + .fav-tool {
   margin-left: auto;
+}
+
+/* ---------- 偏好卡牌的群組（hand-groups.js）：標頭那行說明字換成一排膠囊 ---------- */
+.fav-groups {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* 擺不下時右邊淡出：看得出還有，往右滑。 */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent);
+}
+
+.fav-groups::-webkit-scrollbar {
+  display: none;
+}
+
+.fav-groups[hidden] {
+  display: none;
+}
+
+/* 還沒有群組：只有一顆「＋ 群組」，後面照舊是說明字。 */
+.fav-groups[data-empty="true"] {
+  flex: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.fav-gnote {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.fav-groups[data-empty="true"] + .fav-gnote {
+  flex: 1;
+}
+
+.fav-gnote[hidden] {
+  display: none;
+}
+
+.fav-gchip,
+.fav-gadd {
+  --g: var(--color-ink-2);
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px 0 8px;
+  border: 1px solid var(--color-rule);
+  border-radius: 999px;
+  background: var(--color-paper-2);
+  color: var(--color-ink-2);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: pan-x;
+  transition:
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    box-shadow var(--dur-short) var(--ease-out),
+    scale var(--dur-short) var(--ease-out);
+}
+
+.fav-gchip[data-color="ink"], .fav-gitem[data-color="ink"], .fav-gswatch[data-color="ink"] { --g: var(--fg-ink); }
+.fav-gchip[data-color="vermilion"], .fav-gitem[data-color="vermilion"], .fav-gswatch[data-color="vermilion"] { --g: var(--fg-vermilion); }
+.fav-gchip[data-color="indigo"], .fav-gitem[data-color="indigo"], .fav-gswatch[data-color="indigo"] { --g: var(--fg-indigo); }
+.fav-gchip[data-color="jade"], .fav-gitem[data-color="jade"], .fav-gswatch[data-color="jade"] { --g: var(--fg-jade); }
+.fav-gchip[data-color="ochre"], .fav-gitem[data-color="ochre"], .fav-gswatch[data-color="ochre"] { --g: var(--fg-ochre); }
+.fav-gchip[data-color="plum"], .fav-gitem[data-color="plum"], .fav-gswatch[data-color="plum"] { --g: var(--fg-plum); }
+.fav-gchip[data-color="teal"], .fav-gitem[data-color="teal"], .fav-gswatch[data-color="teal"] { --g: var(--fg-teal); }
+.fav-gchip[data-color="rose"], .fav-gitem[data-color="rose"], .fav-gswatch[data-color="rose"] { --g: var(--fg-rose); }
+
+.fav-gchip:hover,
+.fav-gadd:hover {
+  border-color: var(--g);
+  color: var(--color-ink);
+}
+
+.fav-gdot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--g);
+  box-shadow: 0 0 0 2px color-mix(in oklch, var(--g) 22%, transparent);
+}
+
+/* 全部：沒有色點；未分組：空心的點。 */
+.fav-gchip[data-kind="all"] .fav-gdot {
+  display: none;
+}
+
+.fav-gchip[data-kind="none"] .fav-gdot {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--color-muted);
+}
+
+.fav-gn {
+  font-weight: 600;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-muted);
+}
+
+/* 選著的：染上群組的顏色。 */
+.fav-gchip[aria-pressed="true"] {
+  border-color: var(--g);
+  background: color-mix(in oklch, var(--g) 20%, var(--color-paper-2));
+  color: var(--color-ink);
+}
+
+.fav-gchip[aria-pressed="true"] .fav-gn {
+  color: var(--color-ink-2);
+}
+
+.fav-gchip[data-kind="all"][aria-pressed="true"] {
+  border-color: var(--color-ink-2);
+  background: var(--color-paper-3);
+}
+
+.fav-gadd {
+  padding: 0 10px;
+  border-style: dashed;
+  background: none;
+  color: var(--color-muted);
+}
+
+.fav-gadd[hidden] {
+  display: none;
+}
+
+/* 滑鼠按住拖著排順序。 */
+.fav-gchip.is-lifted {
+  z-index: 2;
+  scale: 1.06;
+  cursor: grabbing;
+  box-shadow: 0 8px 16px -6px var(--color-shade);
+  transition: scale var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+}
+
+/* 拖牌經過：收得下的膠囊描成虛線，壓在上面那顆鼓起來、染色。 */
+.fav-gchip[data-droppable="true"] {
+  border-style: dashed;
+  border-color: var(--g);
+}
+
+.fav-gchip[data-over="true"] {
+  scale: 1.14;
+  border-style: solid;
+  background: color-mix(in oklch, var(--g) 32%, var(--color-paper-2));
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--g) 30%, transparent);
+  color: var(--color-ink);
+}
+
+.fav-gnew {
+  flex: none;
+  box-sizing: border-box;
+  width: 9em;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--color-accent);
+  border-radius: 999px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-accent) 22%, transparent);
+}
+
+/* 花色分段：每一段第一張牌上緣突出一張小索引籤。 */
+.fav-seg {
+  position: absolute;
+  top: -12px;
+  left: 5px;
+  z-index: 4;
+  padding: 1px 6px 3px;
+  border-radius: 5px 5px 0 0;
+  background: var(--seg);
+  color: var(--color-paper);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 牌的選單、膠囊的選單（開在牌／膠囊旁邊，托盤在畫面下面，多半往上長）。 */
+.fav-gmenu {
+  position: fixed;
+  z-index: 80;
+  box-sizing: border-box;
+  min-width: 208px;
+  max-width: min(288px, calc(100vw - 16px));
+  padding: 6px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: 12px;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 22px 44px -14px var(--color-shade), 0 2px 8px -2px var(--color-shade);
+}
+
+.fav-gtitle {
+  margin: 4px 8px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.fav-glabel {
+  margin: 6px 8px 2px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+}
+
+.fav-glist {
+  max-height: min(40vh, 320px);
+  overflow-y: auto;
+}
+
+.fav-gitem {
+  --g: var(--color-ink-2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.fav-gitem:hover,
+.fav-gitem:focus-visible {
+  background: var(--color-paper-3);
+  outline: none;
+}
+
+.fav-gitem:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.fav-gitem > span:not(.fav-gcheck) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fav-gcheck {
+  display: grid;
+  margin-left: auto;
+  color: var(--g);
+  opacity: 0;
+  transition: opacity var(--dur-micro) var(--ease-out);
+}
+
+.fav-gitem[aria-checked="true"] .fav-gcheck {
+  opacity: 1;
+}
+
+.fav-gitem[aria-checked="true"] {
+  font-weight: 600;
+}
+
+.fav-gitem.is-new {
+  color: var(--color-ink-2);
+}
+
+.fav-gitem.is-danger {
+  color: var(--color-accent-text);
+}
+
+.fav-gsep {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--color-rule);
+}
+
+.fav-grename {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 7px 9px;
+  border: 1px solid var(--color-rule);
+  border-radius: 8px;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.fav-grename:focus {
+  border-color: var(--color-accent);
+  outline: none;
+}
+
+.fav-gswatches {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+  padding: 2px 4px 8px;
+}
+
+.fav-gswatch {
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--g);
+  cursor: pointer;
+  transition: box-shadow var(--dur-short) var(--ease-out), scale var(--dur-short) var(--ease-out);
+}
+
+.fav-gswatch:hover {
+  scale: 1.12;
+}
+
+.fav-gswatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--color-paper), 0 0 0 4px var(--g);
+}
+
+.fav-gmoves {
+  display: flex;
+  gap: 4px;
+}
+
+.fav-gmoves > .fav-gitem {
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fav-gchip,
+  .fav-gadd,
+  .fav-gitem,
+  .fav-gswatch {
+    transition: none;
+  }
 }
 
 /* 張數多到疊也看不清：平平一排、左右捲（hand.js 的 scrolls）。上面多留一點，指到的那張浮起來、× 不會被切掉。 */
@@ -1034,6 +1416,17 @@ body[data-hand-edit="true"] :is(#case-grid, #lib-grid) .card[data-in-hand="true"
   }
   .fav-head {
     justify-content: space-between;
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  /* 手機標頭一排放不下：有群組時膠囊自己一行（排在最下面）；還沒有群組只有一顆「＋ 群組」，留在標頭那一行。
+   * 膠囊後面的小字（說明、N 張在卡池裡）手機上不放。 */
+  .fav-groups[data-empty="false"] {
+    order: 9;
+    flex: 1 0 100%;
+  }
+  .fav-gnote {
+    display: none;
   }
 }
 

@@ -4376,6 +4376,8 @@ const drag = createDrag({
   zones: () => [
     // 偏好角色：角色牌拖起來時，畫面右緣的愛心滑出來當落點（fav-chars.js）。
     favZone((t) => lib.byTag.get(t)?.suit === "chara"),
+    // 偏好卡牌的群組膠囊（在托盤標頭裡，比托盤先認）：托盤、字盒的牌拖上去就放進那一組。
+    ...(hand?.groupZones() || []),
     // 偏好卡牌：字盒、版上的牌都可以拖進來（托盤浮在卡池上面，所以排第一個先認；版上的等於收回手牌）。
     // 托盤上的牌拖一拖又放回托盤：當作沒拖（不能穿過托盤掉到底下的卡池）。
     { id: "hand", el: hand?.el, accepts: () => !!hand },
@@ -4396,11 +4398,14 @@ const drag = createDrag({
   },
   // 手機長按原地放開：沒有滑鼠懸停，用同一張放大卡給它看（點任何地方收起）。
   onHold: (p, node) => {
+    // 托盤上的牌長按：開牌的選單（放進群組、看詳情…）。
+    if (p.from === "hand" && hand?.menuAt(p.tag, node)) return;
     const info = peekInfo(node);
     if (info) showPeek(node, info);
   },
   onDrop: (p, zone, at) => {
     if (zone === "favchars") return dropToFav(p.tag, lib.byTag.get(p.tag)?.zh || p.tag);
+    if (zone.startsWith("favgroup:")) return hand.dropToGroup(zone.slice(9), p.tag);
     if (zone === "hand") {
       // 放在哪就插在哪（托盤上的牌＝換位置）；滿了收不下，影子彈回原位。
       if (!hand.drop(p.tag, at?.x)) return false;
@@ -4668,6 +4673,13 @@ function buildHand() {
     onChange: syncHand,
     onRemoved: (t, undo) => toast(`「${zh(t)}」拿出偏好卡牌`, { action: { label: "復原", run: undo } }),
     decorate: (node, t) => drag.attach(node, { tag: t, from: "hand" }),
+    // 照花色分段；群組選單的牌名。「看詳情」跟長按一樣開放大卡（疊印台沒有詳情視窗）。
+    suitOf,
+    nameOf: zh,
+    onDetails: (t, node) => {
+      const info = node && peekInfo(node);
+      if (info) showPeek(node, info);
+    },
   });
   // 伺服器那份讀到了、別的分頁或裝置改了偏好卡牌：托盤照新的那份重擺（墨池、卡冊一直有接，這裡以前漏了：
   // 新裝置第一次開疊印台托盤是空的，墨池那邊加的牌這邊也要重新整理才看得到）。

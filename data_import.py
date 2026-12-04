@@ -42,6 +42,8 @@ ITEMS = [
     {"key": "cards", "src": ["web/cards"], "kind": "cards", "on": True},
     {"key": "fav_chars", "src": ["data/fav_chars.json"], "kind": "taglist", "on": True},
     {"key": "fav_hand", "src": ["data/fav_hand.json"], "kind": "taglist", "on": True},
+    # 偏好卡牌的群組（托盤上方的膠囊，2026-12-04）：照 id 合併。
+    {"key": "fav_groups", "src": ["data/fav_groups.json"], "kind": "favgroups", "on": True},
     {"key": "groups", "src": ["data/card_groups.json", "data/group_picks.json"], "kind": "groups", "on": True},
     {"key": "decks", "src": ["data/card_decks.json"], "kind": "decks", "on": True},
     {"key": "custom", "src": ["data/custom_cards.json", "data/custom_cards"], "kind": "custom", "on": True},
@@ -54,7 +56,7 @@ ITEMS = [
     {"key": "secrets", "src": [".secrets/discord.json", ".secrets/telegram.json", "data/assistant.json"], "kind": "dict", "on": False, "secret": True, "restart": True},
 ]
 BY_KEY = {it["key"]: it for it in ITEMS}
-FIELD = {"groups": "groups", "decks": "decks", "custom": "cards"}
+FIELD = {"groups": "groups", "decks": "decks", "custom": "cards", "favgroups": "groups"}
 
 _targets: dict[str, list[Path]] = {}
 _busy = lambda: ""  # noqa: E731  卡面正在下載、烘焙時回原因（server.py 給）

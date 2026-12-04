@@ -172,7 +172,8 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
     if ((over && over.id) !== (state.over && state.over.id) || !state.marked) {
       state.over = over;
       state.marked = true;
-      state.ghost.dataset.over = over ? (over.sink ? "sink" : "valid") : "";
+      // pocket（偏好卡牌的群組膠囊）：不是丟掉，影子縮小露出底下亮起來的膠囊，不褪色。
+      state.ghost.dataset.over = over ? (over.sink === "pocket" ? "pocket" : over.sink ? "sink" : "valid") : "";
       if (over && state.touch) buzz(6);
       if (onOver) onOver(over ? over.id : null, state.payload);
       markZones(state.payload, state.over);
@@ -291,14 +292,22 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
       } else {
         const tx = r.left + r.width / 2 - state.w / 2;
         const ty = r.top + r.height / 2 - (state.w * 1.4625) / 2;
+        // pocket（偏好卡牌的群組膠囊）：不是丟掉，是收進去 —— 不轉圈，先微微抬起再縮成一點落進膠囊。
+        const pocket = zone.sink === "pocket";
         flyGhost(
           state,
-          [
-            { transform: `translate3d(${from.x}px, ${from.y}px, 0) scale(1) rotate(0deg)`, opacity: 1 },
-            { transform: `translate3d(${tx}px, ${ty}px, 0) scale(0.18) rotate(160deg)`, opacity: 0.2 },
-          ],
-          SINK_MS,
-          css(CURVE.exit),
+          pocket
+            ? [
+                { transform: `translate3d(${from.x}px, ${from.y}px, 0) scale(1)`, opacity: 1 },
+                { transform: `translate3d(${(from.x + tx) / 2}px, ${Math.min(from.y, ty) - 18}px, 0) scale(0.55)`, opacity: 1, offset: 0.45 },
+                { transform: `translate3d(${tx}px, ${ty}px, 0) scale(0.08)`, opacity: 0.35 },
+              ]
+            : [
+                { transform: `translate3d(${from.x}px, ${from.y}px, 0) scale(1) rotate(0deg)`, opacity: 1 },
+                { transform: `translate3d(${tx}px, ${ty}px, 0) scale(0.18) rotate(160deg)`, opacity: 0.2 },
+              ],
+          pocket ? DUR.medium : SINK_MS,
+          css(pocket ? CURVE.inOut : CURVE.exit),
           () => landed && landed()
         );
         return;

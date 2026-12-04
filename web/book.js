@@ -3321,6 +3321,14 @@ function buildHand() {
     },
     onRemoved: (t, undo) => toast(`「${lib.byTag.get(t)?.zh || t}」拿出偏好卡牌`, { action: { label: "復原", key: "Z", run: undo } }),
     tools: handTools({ hand: () => hand, data: () => data, isCard: (t) => lib.byTag.has(t) && !lib.byTag.get(t).banned, zh: (t) => lib.byTag.get(t)?.zh || t }),
+    // 照花色分段；群組選單（右鍵、長按：卡冊的托盤沒有拖曳，長按托盤自己接）。「看詳情」開這張牌的詳情。
+    suitOf: (t) => lib.byTag.get(t)?.suit,
+    nameOf: (t) => lib.byTag.get(t)?.zh || t,
+    holdMenu: true,
+    onDetails: (t, node) => {
+      const card = lib.byTag.get(t);
+      if (card) openCard(card, node);
+    },
   });
   showMode();
   renderSendBadge();

@@ -322,6 +322,155 @@ def save_fav_chars(payload: dict) -> dict:
     return _save_list(FAV_CHARS_PATH, "偏好角色", payload)
 
 
+# ---------- 偏好卡牌的群組 ----------
+# 托盤上方一排膠囊（2026-12-04 專案主）：偏好卡牌自己的分類，跟卡冊群組（抽牌池）無關、不影響抽牌。
+# 一組可以放不同花色的牌，一張牌可以在好幾組（像標籤）。所有裝置、房間共用一份。
+# 寫入一律是「改動」（ops），伺服器照順序套在它現在那份上：手機、電腦同時改，兩邊的都留著；
+# 同一個改動送兩次結果一樣（斷線重送不會多出東西）。網頁那邊是同一套規則（web6/fav-groups.js 的 applyOp）。
+
+FAV_GROUP_COLORS = ("ink", "vermilion", "indigo", "jade", "ochre", "plum", "teal", "rose")
+MAX_FAV_GROUPS = 60
+MAX_FAV_GROUP_TAGS = 3000
+MAX_FAV_GROUP_NAME = 24
+MAX_FAV_GROUP_OPS = 200
+
+
+def _fav_groups_path() -> Path:
+    # 沒另外指定時放在偏好卡牌旁邊：測試、沙箱把偏好卡牌指到暫存資料夾時，群組也跟著過去，不會寫到真的 data/。
+    return Path(os.environ.get("CARD_FAV_GROUPS_PATH") or FAV_HAND_PATH.parent / "fav_groups.json")
+
+
+def _fav_group_name(raw) -> str:
+    name = " ".join(str(raw or "").split())[:MAX_FAV_GROUP_NAME]
+    if not name:
+        raise DeckError("群組要有名字")
+    return name
+
+
+def _fav_group_color(raw) -> str:
+    return raw if raw in FAV_GROUP_COLORS else FAV_GROUP_COLORS[0]
+
+
+def _fav_group_id(raw) -> str:
+    if not isinstance(raw, str) or not _ID_RE.match(raw):
+        raise DeckError("群組 id 不對")
+    return raw
+
+
+def _clean_fav_group(raw) -> dict | None:
+    if not isinstance(raw, dict):
+        return None
+    try:
+        return {
+            "id": _fav_group_id(raw.get("id")),
+            "name": _fav_group_name(raw.get("name")),
+            "color": _fav_group_color(raw.get("color")),
+            "tags": _clean_fav(raw.get("tags"))[:MAX_FAV_GROUP_TAGS],
+        }
+    except DeckError:
+        return None
+
+
+def _clean_fav_groups(raw) -> list[dict]:
+    out, seen = [], set()
+    for g in raw if isinstance(raw, list) else []:
+        g = _clean_fav_group(g)
+        if g and g["id"] not in seen:
+            seen.add(g["id"])
+            out.append(g)
+    return out[:MAX_FAV_GROUPS]
+
+
+def _apply_fav_group_op(groups: list[dict], op) -> list[dict]:
+    """套一個改動，回傳新的一份。別台已經刪掉的群組收到改名、加牌：略過（不救活）。"""
+    if not isinstance(op, dict):
+        raise DeckError("改動要是物件")
+    kind = op.get("op")
+    by_id = {g["id"]: g for g in groups}
+    if kind == "create":
+        gid = _fav_group_id(op.get("id"))
+        if gid in by_id:
+            return groups
+        if len(groups) >= MAX_FAV_GROUPS:
+            raise DeckError(f"群組最多 {MAX_FAV_GROUPS} 個")
+        return groups + [{"id": gid, "name": _fav_group_name(op.get("name")), "color": _fav_group_color(op.get("color")), "tags": _clean_fav(op.get("tags"))[:MAX_FAV_GROUP_TAGS]}]
+    if kind == "restore":
+        # 刪掉之後按「復原」：整組照原本的 id 放回原本的位置。
+        g = _clean_fav_group(op.get("group"))
+        if not g:
+            raise DeckError("要復原的群組不對")
+        if g["id"] in by_id or len(groups) >= MAX_FAV_GROUPS:
+            return groups
+        at = op.get("at")
+        at = at if isinstance(at, int) and 0 <= at <= len(groups) else len(groups)
+        return groups[:at] + [g] + groups[at:]
+    if kind == "delete":
+        gid = _fav_group_id(op.get("id"))
+        return [g for g in groups if g["id"] != gid]
+    if kind == "order":
+        ids = [i for i in (op.get("ids") or []) if isinstance(i, str)] if isinstance(op.get("ids"), list) else []
+        rank = {gid: i for i, gid in enumerate(ids)}
+        # 這台的順序裡沒有的（別台剛建的）留在最後面。
+        return sorted((g for g in groups if g["id"] in rank), key=lambda g: rank[g["id"]]) + [g for g in groups if g["id"] not in rank]
+    if kind == "drop":
+        # 牌從托盤拿掉：從所有群組拿掉。
+        gone = set(_clean_fav(op.get("tags")))
+        return [{**g, "tags": [t for t in g["tags"] if t not in gone]} for g in groups]
+    if kind in ("rename", "color", "add", "remove"):
+        gid = _fav_group_id(op.get("id"))
+        if gid not in by_id:
+            return groups
+        out = []
+        for g in groups:
+            if g["id"] == gid:
+                g = dict(g)
+                if kind == "rename":
+                    g["name"] = _fav_group_name(op.get("name"))
+                elif kind == "color":
+                    g["color"] = _fav_group_color(op.get("color"))
+                elif kind == "add":
+                    have = set(g["tags"])
+                    g["tags"] = (g["tags"] + [t for t in _clean_fav(op.get("tags")) if t not in have])[:MAX_FAV_GROUP_TAGS]
+                else:
+                    gone = set(_clean_fav(op.get("tags")))
+                    g["tags"] = [t for t in g["tags"] if t not in gone]
+            out.append(g)
+        return out
+    raise DeckError("不認得的改動")
+
+
+def _read_fav_groups(path: Path) -> list[dict]:
+    data = file_lock.read_json(path, label="偏好卡牌群組")
+    if data is None:
+        return []
+    if not (isinstance(data, dict) and isinstance(data.get("groups"), list)):
+        raise file_lock.StoreCorrupt("伺服器上的偏好卡牌群組存檔格式不對。")
+    return _clean_fav_groups(data["groups"])
+
+
+def load_fav_groups() -> dict:
+    """{"groups": [{id, name, color, tags}...照膠囊的順序], "colors": 可以選的顏色}"""
+    path = _fav_groups_path()
+    with _LOCK, file_lock.locked(path):
+        return {"groups": _read_fav_groups(path), "colors": list(FAV_GROUP_COLORS)}
+
+
+def save_fav_groups(payload: dict) -> dict:
+    """{"ops": [改動...]}：照順序套上去，存起來，回完整的一份。有一個改動不對就整批不存。"""
+    if not isinstance(payload, dict) or not isinstance(payload.get("ops"), list):
+        raise DeckError("ops 要是陣列")
+    if len(payload["ops"]) > MAX_FAV_GROUP_OPS:
+        raise DeckError("一次送太多改動")
+    path = _fav_groups_path()
+    with _LOCK, file_lock.locked(path):
+        groups = _read_fav_groups(path)
+        for op in payload["ops"]:
+            groups = _apply_fav_group_op(groups, op)
+        now = int(time.time() * 1000)
+        file_lock.write_text(path, json.dumps({"v": 1, "at": now, "groups": groups}, ensure_ascii=False, separators=(",", ":")))
+    return {"groups": groups, "colors": list(FAV_GROUP_COLORS)}
+
+
 def delete(rid: str) -> dict:
     with _LOCK, file_lock.locked(DECKS_PATH):
         decks = _read()

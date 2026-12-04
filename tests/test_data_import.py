@@ -63,6 +63,9 @@ with tempfile.TemporaryDirectory() as tmp:
     # ---- 舊版
     w(old / "data" / "fav_chars.json", {"v": 1, "at": 1, "tags": ["makima", "yor briar"]})
     w(old / "data" / "fav_hand.json", {"v": 1, "at": 1, "tags": ["smile", "1girl"]})
+    w(old / "data" / "fav_groups.json", {"v": 1, "at": 1, "groups": [
+        {"id": "fg-same", "name": "舊夏天", "color": "jade", "tags": ["smile"]},
+        {"id": "fg-old", "name": "只有舊版", "color": "plum", "tags": ["1girl"]}]})
     w(old / "data" / "card_groups.json", {"v": 1, "groups": [
         {"id": "g-same", "name": "舊的名字", "section": "pose", "tags": ["sitting"]},
         {"id": "g-old", "name": "只有舊版", "section": "feature", "tags": ["long hair"]}]})
@@ -88,6 +91,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # ---- 新版
     w(new / "data" / "fav_chars.json", {"v": 1, "at": 2, "tags": ["yor briar", "maomao (kusuriya no hitorigoto)"]})
+    w(new / "data" / "fav_groups.json", {"v": 1, "at": 2, "groups": [{"id": "fg-same", "name": "新夏天", "color": "ink", "tags": []}]})
     w(new / "data" / "card_groups.json", {"v": 1, "groups": [
         {"id": "g-new", "name": "只有新版", "section": "env", "tags": ["beach"]},
         {"id": "g-same", "name": "新的名字", "section": "pose", "tags": ["standing"]}]})
@@ -137,6 +141,8 @@ with tempfile.TemporaryDirectory() as tmp:
     d = new / "data"
     ok("偏好角色：聯集、舊版順序在前", r(d / "fav_chars.json")["tags"] == ["makima", "yor briar", "maomao (kusuriya no hitorigoto)"])
     ok("偏好卡牌：新版沒有就整份搬來", r(d / "fav_hand.json")["tags"] == ["smile", "1girl"])
+    fg = r(d / "fav_groups.json")["groups"]
+    ok("偏好卡牌的群組：照 id 合併、同 id 用舊版、舊版獨有的加在後面", [(x["id"], x["name"]) for x in fg] == [("fg-same", "舊夏天"), ("fg-old", "只有舊版")])
     g = {x["id"]: x for x in r(d / "card_groups.json")["groups"]}
     ok("群組：同 id 用舊版、新版獨有的留著、舊版獨有的加進來", g["g-same"]["name"] == "舊的名字" and "g-new" in g and "g-old" in g)
     ok("群組勾選：用舊版的、已經沒有的群組拿掉", r(d / "group_picks.json")["picks"] == {"pose": {"ids": ["g-same"], "mode": "whole"}})

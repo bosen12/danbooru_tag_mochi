@@ -543,6 +543,7 @@ Comfy 未連|Comfy offline
 牌|Cards
 牌友|Card collector
 偏好卡牌|Favorite cards
+偏好卡牌的群組|Favorite card groups
 廢字簍|Blocked cards
 卡盒|Card box
 狀態|Status
@@ -2599,6 +2600,30 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 放不進合成池（被廢字簍或規則擋下）|Can't be pinned (blocked by the trash or the rules)
 以它為中心|Center on it
 兩張都留著|Both stay
+偏好卡牌群組|Favorite card groups
+新增偏好卡牌群組|New favorite group
+＋ 群組|+ Group
+未分組|Ungrouped
+看全部的偏好卡牌|Show all favorite cards
+只看還沒放進任何群組的牌|Show only cards that are in no group
+新群組的名字|New group name
+群組太多了，先刪掉幾個|Too many groups. Delete a few first
+放進群組|Add to group
+＋ 新群組…|+ New group…
+看詳情|Details
+顏色|Color
+← 往前|← Earlier
+往後 →|Later →
+刪除群組|Delete group
+選的群組裡還沒有牌：在牌上按右鍵（手機長按）放進群組，或把牌拖到膠囊上。|No cards in the selected groups yet. Right-click a card (long-press on a phone) to add it, or drag it onto a chip.
+墨色|Ink
+朱紅|Vermilion
+靛藍|Indigo
+翠綠|Jade
+赭黃|Ochre
+梅紫|Plum
+青碧|Teal
+粉紅|Rose
 `;
 
 export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n").map((line) => {
@@ -3511,6 +3536,14 @@ AI 助手用：{0}|AI assistant uses {0!}
 先 {0}，再 {1}|{0} first, then {1}
 這張的圖 {0} 也有它|{0!} of this card's images also have it
 它的圖 {0} 有這張|{0!} of its images have this card
+{0!}：{1} 張（可以複選；右鍵改名、換顏色、刪除）|{0!}: {1} cards (select several; right-click to rename, recolor or delete)
+新群組「{0!}」，放進了「{1}」|New group “{0!}” with “{1}” in it
+新群組「{0!}」：把牌拖到膠囊上就放進去|New group “{0!}”. Drag cards onto its chip to add them
+「{0}」的選單|Menu for “{0}”
+群組「{0!}」|Group “{0!}”
+刪掉了群組「{0!}」（牌還在偏好卡牌）|Deleted group “{0!}” (its cards stay in favorites)
+「{0}」拿出所有群組|Removed “{0}” from all groups
+「{0}」本來就在「{1!}」|“{0}” is already in “{1!}”
 `;
 export const templates = parameterized.trim().split("\n").map((line) => {
   const split = line.indexOf("|");

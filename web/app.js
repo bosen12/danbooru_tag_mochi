@@ -1399,6 +1399,10 @@ function buildHand() {
     },
     onRemoved: (t, undo) => toast(`「${lib.byTag.get(t)?.zh || t}」拿出偏好卡牌`, { action: { label: "復原", key: "Z", run: undo } }),
     decorate: (node, t) => drag.attach(node, { tag: t, from: "hand" }),
+    // 照花色分段；群組選單的牌名、「看詳情」（hand-groups.js）。
+    suitOf: (t) => lib.byTag.get(t)?.suit,
+    nameOf: zh,
+    onDetails: (t) => showCard(t, null),
     // 牌組、貼上（hand-tools.js；跟卡冊同一套）。
     tools: handTools({ hand: () => hand, data: () => data, isCard: (t) => lib.byTag.has(t) && !bans.has(t), zh }),
   });
@@ -5859,6 +5863,8 @@ const drag = createDrag({
   zones: () => [
     // 偏好角色：角色牌拖起來時，畫面右緣的愛心滑出來當落點（fav-chars.js）。浮在最上面，先認。
     favZone((t) => lib.byTag.get(t)?.suit === "chara"),
+    // 偏好卡牌的群組膠囊（在托盤標頭裡，比托盤先認）：托盤、字盒的牌拖上去就放進那一組。
+    ...(hand?.groupZones() || []),
     // 偏好卡牌：字盒、合成池的牌都可以拖進來（托盤浮在卡池上面，所以排第一個先認；池裡的等於收回手牌）。
     // 托盤上的牌拖一拖又放回托盤：當作沒拖（不能穿過托盤掉到底下的卡池）。
     { id: "hand", el: hand?.el, accepts: (p) => !!hand && p.from !== "trash" },
@@ -5872,9 +5878,14 @@ const drag = createDrag({
   // 拖著經過托盤：要插進去的那一格先空出來。
   onMove: (zone, p, x) => hand?.hover(zone === "hand" ? x : null, p.tag),
   // 回傳落點：影子飛到那張牌的位置落下（drag.js）。
-  onHold: (p) => showCard(p.tag, p.from === "pool" || p.from === "library" ? p.from : null),
+  // 托盤上的牌長按：開牌的選單（放進群組、看詳情…）；其他的照舊開詳情。
+  onHold: (p, node) => {
+    if (p.from === "hand" && hand?.menuAt(p.tag, node)) return;
+    showCard(p.tag, p.from === "pool" || p.from === "library" ? p.from : null);
+  },
   onDrop: (p, zone, at) => {
     if (zone === "favchars") return dropToFav(p.tag, zh(p.tag));
+    if (zone.startsWith("favgroup:")) return hand.dropToGroup(zone.slice(9), p.tag);
     if (zone === "hand") {
       // 放在哪就插在哪（托盤上的牌＝換位置）；滿了收不下，影子彈回原位。
       if (!hand.drop(p.tag, at?.x)) return false;

@@ -18,6 +18,7 @@ export const IMPORT_ITEM_ZH = {
   cards: "卡面",
   fav_chars: "偏好角色",
   fav_hand: "偏好卡牌",
+  fav_groups: "偏好卡牌的群組",
   groups: "卡片群組（含每段勾的群組）",
   decks: "牌組",
   custom: "自製牌",
@@ -47,6 +48,7 @@ export function importSummary(it) {
     case "fav_hand":
       return `${it.total} 張，新的 ${it.add} 張`;
     case "groups":
+    case "fav_groups":
     case "decks":
     case "custom":
       return it.replace ? `${it.total} 個：新的 ${it.add} 個、兩邊都有的 ${it.replace} 個用舊版的` : `${it.total} 個，都是新的`;

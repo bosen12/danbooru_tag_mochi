@@ -7475,7 +7475,7 @@ class Handler(BaseHTTPRequestHandler):
     def _is_storage_route(self) -> bool:
         path = urllib.parse.urlparse(self.path).path
         return path in (
-            "/api/fav-chars", "/api/fav-hand", "/api/group-picks", "/api/decks",
+            "/api/fav-chars", "/api/fav-hand", "/api/fav-groups", "/api/group-picks", "/api/decks",
             "/api/custom-cards", "/api/paths", "/api/negative-prompts", "/api/comfy",
         ) or path.startswith(("/api/decks/", "/api/custom-cards/"))
 
@@ -7689,6 +7689,10 @@ class Handler(BaseHTTPRequestHandler):
         # 偏好卡牌、群組勾選：所有裝置、所有房間共用一份（2026-11-18 以前只存在瀏覽器）。
         if path == "/api/fav-hand":
             self._json(200, {"ok": True, **card_decks.load_fav_hand()}, cache_control="no-store")
+            return
+        # 偏好卡牌的群組（托盤上方的膠囊）：所有裝置、房間共用一份（card_decks.py）。
+        if path == "/api/fav-groups":
+            self._json(200, {"ok": True, **card_decks.load_fav_groups()}, cache_control="no-store")
             return
         if path == "/api/group-picks":
             self._json(200, {"ok": True, **card_groups.load_picks()}, cache_control="no-store")
@@ -7955,6 +7959,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/fav-hand":
             try:
                 self._json(200, {"ok": True, **card_decks.save_fav_hand(payload)})
+            except card_decks.DeckError as exc:
+                self._json(400, {"ok": False, "error": str(exc), "code": "invalid"})
+            return
+        if path == "/api/fav-groups":
+            try:
+                self._json(200, {"ok": True, **card_decks.save_fav_groups(payload)})
             except card_decks.DeckError as exc:
                 self._json(400, {"ok": False, "error": str(exc), "code": "invalid"})
             return
@@ -8437,6 +8447,7 @@ data_import.configure({
     "cards": [Path(os.environ.get("CARD_ART_DIR") or ROOT / "web" / "cards")],
     "fav_chars": [card_decks.FAV_CHARS_PATH],
     "fav_hand": [card_decks.FAV_HAND_PATH],
+    "fav_groups": [card_decks._fav_groups_path()],
     "groups": [card_groups.GROUPS_PATH, card_groups.PICKS_PATH],
     "decks": [card_decks.DECKS_PATH],
     "custom": [custom_cards.CARDS_PATH, custom_cards.FILES_DIR],

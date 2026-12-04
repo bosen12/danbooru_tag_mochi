@@ -30,10 +30,19 @@
  *   tools          標頭右邊多擺的小按鈕 [{ label, title, onClick }]（牌組、貼上）
  *   keepTab        沒有牌也留著收起來的標籤（卡冊沒有工具列上的「偏好卡牌」鈕，標籤就是入口）
  *   openKey        托盤開著沒的存檔（卡冊跟墨池同一份牌，但開不開各記各的：卡冊展開＝在挑牌，一開頁就收著）
+ *   suitOf(t)      這張牌的花色（托盤照花色分段排；同花色的照你排的順序）
+ *   nameOf(t)      牌的中文名（群組選單的標題、提示）
+ *   onDetails(t, node)  牌的選單裡「看詳情」（沒給就不放這一項）
+ *   holdMenu       托盤的牌沒有拖曳（卡冊）：觸控長按自己開選單
+ *
+ * 群組（2026-12-04，hand-groups.js、fav-groups.js）：標頭那行說明字換成一排群組膠囊，可複選、有「全部」「未分組」。
+ * 選了群組，托盤只擺那幾組的牌（混在一起照花色排）。牌的右鍵／長按選單放進群組；牌拖到膠囊上也是。
  */
 import { flight, CURVE, DUR, css } from "./motion.js";
 import { cloneCard } from "./card-images.js";
-import { setCardFlag } from "./cards.js";
+import { setCardFlag, CARD_SUITS, CARD_SUIT_INFO } from "./cards.js";
+import { mountHandGroups } from "./hand-groups.js";
+import { favGroups, UNGROUPED as UNGROUPED_ID } from "./fav-groups.js";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const HAND_ICON =
   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="8" height="12" rx="1.5" transform="rotate(-14 7 13)"/><rect x="8" y="5" width="8" height="12" rx="1.5"/><rect x="13" y="7" width="8" height="12" rx="1.5" transform="rotate(14 17 13)"/></svg>';
@@ -69,10 +78,24 @@ export function createHand({
   keepTab = false,
   openKey = key + ".open",
   startOpen = null,
+  suitOf = () => null,
+  nameOf = (t) => t,
+  onDetails = null,
+  holdMenu = false,
 }) {
-  let tags = store.list().filter(known).slice(0, max);
+  // 照花色分段：同花色的牌排在一起（花色的順序照字盒），同花色裡照你排的順序（穩定排序）。
+  // 存回去的順序也是分好段的：拖曳、Shift＋方向鍵插進去的位置，跟畫面上看到的一樣。
+  const suitRank = (t) => {
+    const i = CARD_SUITS.indexOf(suitOf(t));
+    return i < 0 ? CARD_SUITS.length : i;
+  };
+  const bySuit = (list) => list.map((t, i) => [suitRank(t), i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+  let tags = bySuit(store.list().filter(known).slice(0, max));
   // 存回去：這個房間現在不認得的牌（被封鎖、詞庫改了、自製牌還沒讀到）照留在共用那份裡，不要因為這裡看不到就刪掉。
-  const save = () => store.set([...tags, ...store.list().filter((t) => !tags.includes(t) && !known(t))]);
+  const save = () => {
+    tags = bySuit(tags);
+    store.set([...tags, ...store.list().filter((t) => !tags.includes(t) && !known(t))]);
+  };
   // 第一次來、手牌是空的：托盤不出來，等按了「偏好卡牌」或加了第一張（keepTab：收成標籤）。
   let open = read(openKey, startOpen ?? tags.length > 0) === true;
   let editing = false;
@@ -120,7 +143,17 @@ export function createHand({
   const pick = document.createElement("button");
   pick.type = "button";
   pick.className = "fav-pick";
-  head.append(tab, hint);
+  // 群組膠囊（挑牌時藏起來，換回挑牌的說明字）。
+  const groups = favGroups();
+  const G = mountHandGroups({
+    store: groups,
+    favTags: () => tags,
+    nameOf,
+    onSelect: () => refilter(),
+    onDetails,
+    onRemove: (t) => remove(t),
+  });
+  head.append(tab, hint, G.row, G.note);
   for (const t of tools) {
     const b = document.createElement("button");
     b.type = "button";
@@ -221,7 +254,8 @@ export function createHand({
     }
   }
 
-  const shownTags = () => tags.filter((t) => !inPool(t));
+  // 擺出來的：不在卡池裡、而且在選著的群組裡（沒選＝全部）。
+  const shownTags = () => tags.filter((t) => !inPool(t) && groups.shows(t));
 
   /** 量字盒上那張牌：托盤的牌跟它一樣寬、一樣的字級。字盒還沒畫出來就沿用上一次。 */
   // 字盒變寬變窄（視窗拉動、捲軸出現、字型載完），它的牌跟著變：托盤重量一次。
@@ -452,7 +486,14 @@ export function createHand({
       e.preventDefault();
       play(tag);
     });
-    node.setAttribute("aria-keyshortcuts", "Delete ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight");
+    // 右鍵：牌的選單（放進群組、新群組、看詳情、拿掉）。觸控長按：墨池、疊印台是拖曳的 onHold 叫 menuAt；
+    // 卡冊的托盤沒有拖曳，這裡自己接長按。
+    node.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      menuAt(tag, node);
+    });
+    if (holdMenu) G.onLongPress(node, () => menuAt(tag, node));
+    node.setAttribute("aria-keyshortcuts", "Delete ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight ContextMenu");
     node.addEventListener("keydown", (e) => {
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
@@ -508,7 +549,7 @@ export function createHand({
   const picking = () => editing || (openPicks && open);
   const pickText = `點${where}裡的牌加進來，再點一次拿掉`;
   function paintHead() {
-    const placed = tags.length - shownTags().length;
+    const placed = tags.filter((t) => inPool(t)).length;
     // 張數沒變就不重寫：每次重擺都整個換掉，圖示、字都是新的（英文版還要再翻一次）。
     const tabHtml = `${HAND_ICON}<span class="fav-title">偏好卡牌</span><b class="fav-count">${Number.isFinite(max) ? `${tags.length}/${max}` : tags.length}</b>${CHEVRON}`;
     if (tab._html !== tabHtml) {
@@ -520,8 +561,16 @@ export function createHand({
     pick.textContent = editing ? "完成" : "＋ 挑牌";
     pick.setAttribute("aria-pressed", editing ? "true" : "false");
     pick.title = editing ? "挑好了（Esc）" : pickText;
+    // 挑牌時是挑牌的說明字；平常是群組膠囊（「N 張在卡池裡」寫在膠囊後面；還沒有群組時照舊是說明字）。
+    // 卡冊（openPicks）托盤開著就是在挑牌，頁面上已經有一行挑牌的說明（book-pick-hint）：膠囊照樣擺。
+    const pickingNow = editing;
+    const noteText = placed ? `${placed} 張在卡池裡` : "";
+    G.paint({ picking: pickingNow, note: noteText });
+    if (open) measureHead(JSON.stringify([pickingNow, noteText, tags.length, groups.selected(), groups.list().map((g) => [g.id, g.name, g.tags.length])]));
+    hint.hidden = !pickingNow;
+    el.dataset.groups = pickingNow ? "false" : "true";
     // 說明字換了就淡進來（放牌、拿牌、挑牌時會換），不是一格換掉（2026-11-21）。
-    const hintText = picking() ? pickText : placed ? `${placed} 張在卡池裡` : "長期常用的單張牌，不限張數。";
+    const hintText = pickingNow ? pickText : "";
     if (hint.dataset.src !== hintText) {
       const had = hint.dataset.src !== undefined;
       hint.dataset.src = hintText;
@@ -574,7 +623,7 @@ export function createHand({
     const w = size.shown || size.w;
     // 跟 CSS 一樣：手機兩邊各 8、寬螢幕兩邊各留 100 給角落的廢字簍。
     const edge = vw < 640 ? 16 : vw >= 1100 ? 200 : 20;
-    return Math.min(vw - edge, Math.max(Math.max(m, 1) * (w + GAP) - GAP + 40, 360));
+    return Math.min(vw - edge, Math.max(Math.max(m, 1) * (w + GAP) - GAP + 40, 360, headW));
   }
   function roomFor(m) {
     const pad = vw < 640 ? 16 : 20;
@@ -582,7 +631,37 @@ export function createHand({
   }
   function setWant(m) {
     const w = size.shown || size.w;
-    el.style.setProperty("--fav-want", Math.max(m, 1) * (w + GAP) - GAP + 40 + "px");
+    el.style.setProperty("--fav-want", Math.max(Math.max(m, 1) * (w + GAP) - GAP + 40, headW) + "px");
+  }
+
+  /**
+   * 托盤至少要擺得下標頭（偏好卡牌、群組膠囊、工具鈕）：選了群組、只剩一兩張牌時托盤縮到最窄，
+   * 膠囊被擠到只看得到半顆「全部」，看不出選了什麼、也切不回來。膠囊換了才量（量一次要排版）。
+   * 手機上膠囊自己一行、托盤本來就佔滿整條，不用量。
+   */
+  let headW = 0;
+  let headSig = "";
+  function measureHead(sig) {
+    if (sig === headSig) return;
+    headSig = sig;
+    if (vw < 640 || G.row.hidden) {
+      headW = 0;
+      return;
+    }
+    const cs = getComputedStyle(head);
+    const gap = parseFloat(cs.columnGap) || 8;
+    let w = 0;
+    let n = 0;
+    for (const k of head.children) {
+      if (k.hidden || k.offsetParent === null) continue;
+      n += 1;
+      // 膠囊列是 flex: 1（會被撐開／擠扁）：量裡面每一顆加起來，才是它真正要的寬度。
+      if (k === G.row) w += [...k.children].reduce((a, c) => a + (c.hidden ? 0 : c.offsetWidth + 6), 4);
+      else if (k === G.note) w += Math.min(k.scrollWidth, 160);
+      else w += k.offsetWidth;
+    }
+    // 托盤左右 padding 12＋框 1，再留一點呼吸。
+    headW = Math.ceil(w + gap * Math.max(0, n - 1) + 26 + 8);
   }
 
   /** 指標在 x：插進去會是第幾格（skip：托盤上被拖著的那張不算）。 */
@@ -596,6 +675,17 @@ export function createHand({
     const r = fan.getBoundingClientRect();
     const cx = r.left + r.width / 2;
     return Math.max(0, Math.min(m - 1, Math.round((x - cx) / step + (m - 1) / 2)));
+  }
+
+  /** 插進去的格子夾在這張牌自己花色的那一段裡：照花色分段，放到別段也會回到自己那段（空格就開在那裡，落點才對）。 */
+  function clampSuit(at, tag, skip) {
+    const list = shownTags().filter((t) => t !== skip);
+    const r = suitRank(tag);
+    let lo = list.findIndex((t) => suitRank(t) >= r);
+    if (lo < 0) lo = list.length;
+    let hi = list.findIndex((t) => suitRank(t) > r);
+    if (hi < 0) hi = list.length;
+    return Math.max(lo, Math.min(hi, at));
   }
 
   /** 把 tag 放進 tags，讓它在托盤上排第 at 格（at 算的是擺出來的牌；卡池裡的不佔格）。 */
@@ -631,7 +721,7 @@ export function createHand({
       return;
     }
     const skip = shownTags().includes(tag) ? tag : null;
-    const at = gapIndex(x, skip);
+    const at = clampSuit(gapIndex(x, skip), tag, skip);
     if (gap && gap.at === at && gap.skip === skip) return;
     gap = { at, skip };
     hot = -1;
@@ -644,7 +734,7 @@ export function createHand({
    */
   function drop(tag, x) {
     const skip = shownTags().includes(tag) ? tag : null;
-    const at = open && x != null ? gapIndex(x, skip) : null;
+    const at = open && x != null ? clampSuit(gapIndex(x, skip), tag, skip) : null;
     gap = null;
     delete el.dataset.full;
     if (tags.includes(tag)) {
@@ -667,6 +757,77 @@ export function createHand({
     snapped.add(s);
   }
 
+  /** 這一格是一段花色的第一張：上緣掛一張索引籤（suit：花色；null 拿掉）。 */
+  function segLabel(slot, suit) {
+    let tagEl = slot.querySelector(":scope > .fav-seg");
+    if (!suit) {
+      if (tagEl) tagEl.remove();
+      delete slot.dataset.segStart;
+      return;
+    }
+    if (!tagEl) {
+      tagEl = document.createElement("span");
+      tagEl.className = "fav-seg";
+      tagEl.setAttribute("aria-hidden", "true");
+      slot.prepend(tagEl);
+    }
+    const text = CARD_SUIT_INFO[suit]?.zh || "自製";
+    if (tagEl.textContent !== text) tagEl.textContent = text;
+    tagEl.style.setProperty("--seg", `var(--suit-${CARD_SUIT_INFO[suit] ? suit : "custom"})`);
+    slot.dataset.segStart = "true";
+  }
+
+  /**
+   * 選的群組換了（或群組的牌變了）：不在新選擇裡的牌沉下去淡掉，留下的滑到新位置，新進來的由中間往兩旁浮上來。
+   * 沉下去的動畫做完才重擺（DUR.micro）；動畫是 fill forwards，重擺時一定取消（牌節點會重複用，不取消下次出現是透明的）。
+   */
+  let refilterT = 0;
+  let sinking = [];
+  function refilter() {
+    clearTimeout(refilterT);
+    for (const s of sinking) {
+      s._sink?.cancel();
+      s._sink = null;
+      s.style.pointerEvents = "";
+    }
+    sinking = [];
+    const before = new Set([...fan.querySelectorAll(".fav-slot")].map((s) => s.dataset.tag));
+    const next = new Set(shownTags());
+    const going = [...fan.querySelectorAll(".fav-slot")].filter((s) => !next.has(s.dataset.tag));
+    const finish = () => {
+      for (const s of going) {
+        s._sink?.cancel();
+        s._sink = null;
+        s.style.pointerEvents = "";
+      }
+      sinking = [];
+      layout(true);
+      if (reduced() || !open) return;
+      const fresh = [...fan.querySelectorAll(".fav-slot")].filter((s) => !before.has(s.dataset.tag));
+      const mid = (fresh.length - 1) / 2;
+      fresh.forEach((s, i) => {
+        s.querySelector(".fav-card")?.animate([{ translate: "0 20px", opacity: 0 }, { translate: "0 0", opacity: 1 }], {
+          duration: DUR.medium,
+          delay: Math.round(Math.abs(i - mid) * 22),
+          easing: css(CURVE.out),
+          fill: "backwards",
+        });
+      });
+    };
+    if (!going.length || reduced() || !open || el.dataset.hidden === "true") return finish();
+    for (const s of going) {
+      s.style.pointerEvents = "none";
+      s._sink = s.querySelector(".fav-card")?.animate([{ translate: "0 0", opacity: 1 }, { translate: "0 18px", opacity: 0 }], { duration: DUR.micro, easing: css(CURVE.exit), fill: "forwards" });
+    }
+    sinking = going;
+    refilterT = setTimeout(finish, DUR.micro);
+  }
+  // 群組變了（這一頁點的、別的分頁、別的裝置）：照新的選擇重擺。托盤自己在加牌、拿牌時改群組，先擋著不重擺兩次。
+  let muteGroups = false;
+  groups.onChange(() => {
+    if (!muteGroups) refilter();
+  });
+
   /** 重擺托盤。animate：位置變化用轉場滑過去（加牌、出牌）。 */
   function layout(animate = true) {
     const m = measure();
@@ -686,8 +847,17 @@ export function createHand({
     kids.forEach((k, i) => {
       if (fan.children[i] !== k) fan.insertBefore(k, fan.children[i] || null);
     });
+    // 花色分段：每一段第一張牌上緣突出一張小索引籤（花色的顏色、寫段名）。只有一個花色就不標。
+    const multi = new Set(show.map(suitRank)).size > 1;
+    kids.forEach((k, i) => {
+      const first = multi && (i === 0 || suitRank(show[i - 1]) !== suitRank(show[i]));
+      segLabel(k, first ? suitOf(show[i]) || "custom" : null);
+    });
     if (!n) {
-      empty.textContent = tags.length
+      const filtered = groups.selected().length > 0 && tags.some((t) => !inPool(t));
+      empty.textContent = filtered
+        ? "選的群組裡還沒有牌：在牌上按右鍵（手機長按）放進群組，或把牌拖到膠囊上。"
+        : tags.length
         ? "偏好卡牌都在卡池裡了，從卡池拿下來就回到這裡。"
         : picking()
           ? `點${where}裡的牌加進來。`
@@ -726,6 +896,7 @@ export function createHand({
     const was = open;
     open = !!v;
     write(openKey, open);
+    if (!open) G.closeMenu();
     if (!open && editing) {
       editing = false;
       document.body.dataset.handEdit = "false";
@@ -907,6 +1078,16 @@ export function createHand({
     }
     insertAt(tag, at);
     save();
+    // 只選了一個群組時加的牌：直接進那一組（不用再拖一次）。選了好幾組、新牌又不在裡面：回到「全部」，
+    // 不然加進來的牌落在看不到的地方。
+    const sel = groups.selected();
+    if (sel.length) {
+      muteGroups = true;
+      const real = sel.filter((id) => id !== UNGROUPED_ID);
+      if (sel.length === 1 && real.length === 1) groups.add(real[0], tag);
+      else if (!groups.shows(tag)) groups.select([]);
+      muteGroups = false;
+    }
     layout(true);
     if (quiet) snap(tag);
     else reveal0(tag);
@@ -948,8 +1129,18 @@ export function createHand({
     if (!tags.includes(tag)) return;
     const s = slots.get(tag);
     const was = tags.indexOf(tag);
+    // 拿出偏好卡牌也從所有群組拿掉；「復原」連群組一起放回（先放回群組，選著群組時牌才看得到）。
+    muteGroups = true;
+    const had = groups.drop([tag]);
+    muteGroups = false;
     // × 很小、就在要點的牌旁邊，手滑很常見：給一次反悔的機會（挑牌模式是故意點掉的，不問）。
-    if (!quiet && !editing) onRemoved(tag, () => restore(tag, was));
+    if (!quiet && !editing)
+      onRemoved(tag, () => {
+        muteGroups = true;
+        for (const id of had) groups.add(id, tag);
+        muteGroups = false;
+        restore(tag, was);
+      });
     tags = tags.filter((t) => t !== tag);
     save();
     slots.delete(tag);
@@ -1188,7 +1379,7 @@ export function createHand({
     },
     /** 別的分頁改了同一份（墨池、卡冊開在不同分頁）：照存檔重讀。 */
     reload() {
-      const next = store.list().filter(known).slice(0, max);
+      const next = bySuit(store.list().filter(known).slice(0, max));
       if (next.length === tags.length && next.every((t, i) => t === tags[i])) return;
       const wasEmpty = !tags.length;
       tags = next;
@@ -1201,5 +1392,22 @@ export function createHand({
     },
     /** 托盤上那張牌（收起來、沒擺出來就 null）：房間拿它當飛回來的落點。 */
     nodeOf: (t) => (open && slots.get(t)?.isConnected ? slots.get(t).querySelector(".fav-card") : null),
+    /** 牌的選單（觸控長按原地放開：房間拖曳的 onHold 叫這個）。回傳 true＝開了。 */
+    menuAt,
+    /** 拖曳的落點：每顆群組膠囊（房間放在托盤那一區前面，先認）。 */
+    groupZones: () => (open && el.dataset.hidden !== "true" ? G.zones() : []),
+    /** 牌拖到膠囊上放開：不在偏好卡牌就先加進來，再放進那一組。回傳給 drag.js 的落點。 */
+    dropToGroup(gid, tag) {
+      if (!tags.includes(tag) && !add(tag, null, { quiet: true })) return false;
+      return G.dropTo(gid, tag);
+    },
   };
+
+  function menuAt(tag, node) {
+    const n = node?.isConnected ? node : slots.get(tag)?.querySelector(".fav-card");
+    if (!n || !tags.includes(tag)) return false;
+    setHot(-1);
+    G.cardMenu(tag, n.getBoundingClientRect(), n);
+    return true;
+  }
 }

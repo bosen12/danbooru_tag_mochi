@@ -52,6 +52,15 @@
   --suit-style: oklch(74% 0.09 115);
   /* 自製牌（卡冊的「自製」花色）：銅金，跟七種詞庫花色都分得開。 */
   --suit-custom: oklch(76% 0.11 55);
+  /* 偏好卡牌的群組膠囊（fav-groups.js 的 COLORS）：八個色，跟花色錯開色相，膠囊排在一起分得出來。 */
+  --fg-ink: oklch(78% 0.02 250);
+  --fg-vermilion: oklch(70% 0.15 35);
+  --fg-indigo: oklch(70% 0.11 270);
+  --fg-jade: oklch(74% 0.11 155);
+  --fg-ochre: oklch(78% 0.12 85);
+  --fg-plum: oklch(70% 0.12 330);
+  --fg-teal: oklch(74% 0.09 195);
+  --fg-rose: oklch(76% 0.1 10);
 
   --font-display: "Chiron Hei HK", "PingFang TC", "Microsoft JhengHei", sans-serif;
   /* 內文也用本機的 Chiron Hei HK（同一個檔、可變粗細 200–900）：以前內文向 Google 要 Noto Sans TC，每頁十幾個請求。 */
@@ -150,6 +159,14 @@
   --suit-scene: oklch(57% 0.12 68);
   --suit-style: oklch(52% 0.11 115);
   --suit-custom: oklch(57% 0.13 55);
+  --fg-ink: oklch(40% 0.02 250);
+  --fg-vermilion: oklch(55% 0.17 35);
+  --fg-indigo: oklch(48% 0.14 270);
+  --fg-jade: oklch(50% 0.12 155);
+  --fg-ochre: oklch(58% 0.12 80);
+  --fg-plum: oklch(50% 0.14 330);
+  --fg-teal: oklch(52% 0.1 200);
+  --fg-rose: oklch(58% 0.13 10);
 
   /* 滑鼠停在牌上浮出的放大卡（web/card-peek.js）：外框換成淺紙，牌面照舊 */
   --peek-panel: oklch(98.5% 0.006 85);
