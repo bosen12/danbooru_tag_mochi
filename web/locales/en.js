@@ -2670,6 +2670,13 @@ export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n")
 // {0} is translated again (card names, ratings); {0!} is inserted verbatim
 // because it is user content: deck, work, model and workflow names, search text.
 const parameterized = String.raw`
+角色群組：{0!}|Character groups: {0!}
+從偏好角色拿掉：{0}|Remove {0} from favorite characters
+加入偏好角色：{0}|Add {0} to favorite characters
+放上自製牌「{0!}」|Layered custom card “{0!}”
+{0} 張（{1} 張詞庫裡已經沒有）|{0} cards ({1} no longer in the library)
+{0} 張圖・先看 {1} 張|{0} images · showing {1}
+跟著「{0}」上來，{1}/{2} 張試印有它：{3}|Included with “{0}” · In {1}/{2} proofs: {3}
 LoRA 清單載入失敗：{0}|Could not load LoRA: {0}
 底模清單載入失敗：{0}|Could not load checkpoints: {0}
 連續失敗三張，停下來了：{0}|Stopped after three consecutive failures: {0}

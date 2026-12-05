@@ -196,6 +196,8 @@ const suitOf = (tag) => cardOf(tag)?.suit || null;
 // 牌在版上的哪一層：角色牌跟人數牌同一層（「人物」）。版只有六層，以前角色牌放上去照樣進提示詞，版上卻看不到。
 const regOf = (tag) => (suitOf(tag) === "chara" ? "cast" : suitOf(tag));
 const zh = (tag) => cardOf(tag)?.zh || lex.byTag.get(tag)?.zh || tag;
+// 撤回、讀屏這類只剩一行字的地方：英文版直接寫 tag。中文名有一百五十組是好幾張共用（旗袍：qipao／china dress），翻回去只認得第一張。
+const named = (tag) => (english ? tag : zh(tag));
 const cssEsc = (s) => (window.CSS && CSS.escape ? CSS.escape(s) : s.replace(/"/g, '\\"'));
 
 /** 把一串子節點換上去，null／false 略過（replaceChildren 會把 null 印成字）。 */
@@ -787,7 +789,7 @@ function place(tag, sourceEl, { viaDrag = false } = {}) {
   const leaving = events.filter((e) => e.kind === "replace").map((e) => plateNode(e.out)).filter(Boolean).map(snapshot);
   // 被擠掉的牌如果是偏好卡牌：托盤先藏著那一格，影子飛回去落地才亮。
   for (const e of events) if (e.kind === "replace" && hand?.has(e.out)) hand.arriveAt(e.out, 1200);
-  commit(next, `放上「${zh(tag)}」`, events);
+  commit(next, `放上「${named(tag)}」`, events);
   const carried = events.filter((e) => e.kind === "carry").map((e) => e.tag);
   const popCarried = (lag) => carried.forEach((t, i) => popIn(t, lag + i * 90));
   const stampDown = () => {
@@ -836,7 +838,7 @@ function place(tag, sourceEl, { viaDrag = false } = {}) {
     flyIn(tag, from);
     settle(140);
   }
-  const bits = [`放上「${zh(tag)}」`];
+  const bits = [`放上「${named(tag)}」`];
   if (carried.length) bits.push(`帶上${carried.map((t) => `「${zh(t)}」`).join("")}`);
   for (const e of events) if (e.kind === "replace") bits.push(`「${zh(e.out)}」${e.why === "era" ? "時代不合拿下" : e.why === "people" ? "拿下（沒有人物）" : "被換下"}`);
   announce(bits.join("，"));
@@ -932,12 +934,12 @@ function remove(tag, { viaDrag = false } = {}) {
   // 偏好卡牌裡的牌：托盤先留好位置藏著，影子落地（flyHome 的 onLand）才亮；拖回去的立刻亮。
   for (const t of events[0]?.tags || [tag]) if (hand?.has(t)) hand.arriveAt(t, viaDrag && t === tag ? 0 : 1200);
   const snaps = (events[0]?.tags || [tag]).filter((t) => !(viaDrag && t === tag)).map((t) => plateNode(t)).filter(Boolean).map(snapshot);
-  commit(next, `拿下「${zh(tag)}」`, events);
+  commit(next, `拿下「${named(tag)}」`, events);
   snaps.forEach((s, i) => flyHome(s, i * 60));
   sfx.lift();
   haptic(6);
   const also = (events[0]?.tags || []).filter((t) => t !== tag);
-  announce(`拿下「${zh(tag)}」${also.length ? `，連同它帶上來的${also.map((t) => `「${zh(t)}」`).join("")}` : ""}`);
+  announce(`拿下「${named(tag)}」${also.length ? `，連同它帶上來的${also.map((t) => `「${named(t)}」`).join("")}` : ""}`);
 }
 
 function toggle(tag, sourceEl) {

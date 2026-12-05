@@ -20,7 +20,7 @@ import { reducedMotion, DUR, CURVE, css, swapIn, enter } from "./motion.js";
 import { cachedGroups, loadGroups, onGroupsChange, pickOf, saveGroup, CHARACTER_SECTION, FAV_GROUP_ID } from "./card-groups.js";
 import { favChars, heartIcon } from "./fav-chars.js";
 import { groupSlotKey, heatGroupCellsOf } from "./engine.js";
-import { english } from "./i18n.js";
+import { english, t } from "./i18n.js";
 import { heatSubsBox, heatSubsTuned } from "./heat-subs.js";
 
 export const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景", character: "角色" };
@@ -98,7 +98,7 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     p.more.hidden = !more && !empty;
     const label = empty
       ? `${SECTION_ZH[section]}群組：空的，本輪不使用`
-      : on ? `${SECTION_ZH[section]}群組：${(groups || []).map((g) => g.name).join("、") || text}` : `${SECTION_ZH[section]}群組：沒有勾`;
+      : on ? `${SECTION_ZH[section]}群組：${(groups || []).map((g) => (g.fav ? t(g.name) : g.name)).join("、") || text}` : `${SECTION_ZH[section]}群組：沒有勾`;
     // 姿勢：尺度格的小分類或張數調過，膠囊右上角一個小點（關掉面板也看得出來）。
     const tuned = section === "pose" && !!heatSubs && heatSubsTuned(settings());
     p.btn.dataset.tuned = String(tuned);

@@ -2514,7 +2514,8 @@ function renderPool(fresh) {
         "div",
         { class: "pool-slot", style: poolInbound.has(t) ? "visibility: hidden" : undefined },
         node,
-        el("button", { class: "pool-x pressable", type: "button", "aria-label": `把「${card.zh}」拿出合成池`, onclick: () => unpin(t) }, "×")
+        // 英文版直接寫 tag：中文名有一百五十組是好幾張共用，翻回去只認得第一張（china dress 寫成 qipao）。
+        el("button", { class: "pool-x pressable", type: "button", "aria-label": `把「${english ? card.tag : card.zh}」拿出合成池`, onclick: () => unpin(t) }, "×")
       );
     })
   );

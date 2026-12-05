@@ -722,7 +722,7 @@ function syncSamplingNote() {
   if (!note) return;
   const custom = !!WORKFLOW_ID;
   note.textContent = custom
-    ? `目前用的是自己的工作流：生圖照它圖裡的 steps／CFG。${faceFixOn ? "Hires、修臉" : "Hires"}一律用這裡的。`
+    ? `目前用的是自己的工作流：生圖照它圖裡的 steps／CFG。${faceFixOn ? "Hires、修臉" : "Hires "}一律用這裡的。`
     : "生圖的 Steps、CFG、採樣器在「底模」視窗裡，每種底模各一套。改過的會描一道底線；清空欄位或改回預設值就回到預設。";
   $("wf-sampling").dataset.custom = custom ? "true" : "false";
 }

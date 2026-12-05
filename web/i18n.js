@@ -20,6 +20,13 @@ export function takeLanguageState() {
   } catch { return null; }
 }
 const labels = new Map();
+// 一個中文名對到好幾張牌（旗袍：qipao、china dress，一百五十組）：labels 只記第一張，
+// 英文版「china dress」那張牌面寫成 qipao。牌上有 data-tag、或寫成「旗袍（china dress）」時照那張自己的。
+const shared = new Map();
+// translateTree 翻某個元素時，它所在那張牌的 tag（共用中文名時照這張）。
+let context = "";
+let sharedRe = null;
+const namesShared = (s) => shared.size > 0 && (sharedRe ||= new RegExp([...shared.keys()].sort((a, b) => b.length - a.length).map(escape).join("|"))).test(s);
 const han = /[\u3400-\u9fff]/;
 const excluded = "script, style, code, pre, textarea, input, [contenteditable], [data-no-i18n]";
 const attrs = ["title", "aria-label", "aria-description", "placeholder", "alt"];
@@ -27,8 +34,27 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // 中文那一邊的空格位寫 {0} 或 {0!} 都認（字典裡有十幾句左邊也寫了 {0!}，以前整句對不上，英文版露出中文）。
 const compiled = [...templates].sort((a, b) => b[0].replace(/\{\d+!?\}/g, "").length - a[0].replace(/\{\d+!?\}/g, "").length).map(([source, target]) => {
   const parts = source.split(/\{\d+!?\}/);
-  return { re: new RegExp("^" + parts.map(escape).join("([\\s\\S]*?)") + "$"), target };
+  return { re: new RegExp("^" + parts.map(escape).join("([\\s\\S]*?)") + "$"), parts, target };
 });
+// 牌名自己帶括號（上目使い（眼睛向上看）、腰帶（和服），三百多張）：「{0}（{1}）」最短比對會從名字中間切開，
+// 英文版變成「上目使い (眼睛向上看）（upturned eyes)」。切出來的括號不成對時，改用最長比對再試一次。
+function balanced(s) {
+  let full = 0, half = 0;
+  for (const ch of s) {
+    if (ch === "（") full++;
+    else if (ch === "）" && --full < 0) return false;
+    else if (ch === "(") half++;
+    else if (ch === ")" && --half < 0) return false;
+  }
+  return full === 0 && half === 0;
+}
+function matchTemplate(entry, text) {
+  const match = text.match(entry.re);
+  if (!match || match.slice(1).every(balanced)) return match;
+  entry.greedy ||= new RegExp("^" + entry.parts.map(escape).join("([\\s\\S]*)") + "$");
+  const wide = text.match(entry.greedy);
+  return wide && wide.slice(1).every(balanced) ? wide : match;
+}
 // Chinese counters have no plural; English units after a lone 1 read singular.
 const singular = { uses: "use", images: "image", cards: "card", items: "item", days: "day", times: "time", proofs: "proof", additions: "addition", achievements: "achievement", categories: "category", subcategories: "subcategory", steps: "step", slots: "slot", seconds: "second", models: "model", minutes: "minute", hours: "hour", groups: "group", generations: "generation", conflicts: "conflict", checkpoints: "checkpoint", LoRAs: "LoRA" };
 const one = new RegExp(`(^|[^\\d.,/])1 ((?:[a-z]+ )?)(${Object.keys(singular).join("|")})\\b`, "g");
@@ -36,7 +62,12 @@ const one = new RegExp(`(^|[^\\d.,/])1 ((?:[a-z]+ )?)(${Object.keys(singular).jo
 const echo = /(^|[·:\n]\s*)([^()·:\n]+?) \(\2\)/g;
 
 export function registerLexicon(data) {
-  for (const item of data.tags || []) if (item.zh && !labels.has(item.zh)) labels.set(item.zh, item.tag);
+  sharedRe = null;
+  for (const item of data.tags || []) {
+    if (!item.zh) continue;
+    if (!labels.has(item.zh)) labels.set(item.zh, item.tag);
+    else if (labels.get(item.zh) !== item.tag) (shared.get(item.zh) || shared.set(item.zh, new Set([labels.get(item.zh)])).get(item.zh)).add(item.tag);
+  }
   for (const [id, zh] of Object.entries(data.groupZh || {})) {
     const en = groups[id] || data.groupEn?.[id] || id.replace(/_/g, " ").replace(/\b\w/, (c) => c.toUpperCase());
     if (!messages[zh]) labels.set(zh, en);
@@ -60,11 +91,14 @@ function translate(source, depth) {
   const trim = source.trim();
   // A function replacement: user content may contain "$&" and similar patterns.
   const keep = (text) => source.replace(trim, () => text);
-  const exact = messages[trim] ?? labels.get(trim);
+  const exact = messages[trim] ?? (context && shared.get(trim)?.has(context) ? context : labels.get(trim));
   if (exact !== undefined) return keep(exact);
+  const named = shared.size && trim.match(/^(.+)（([^（）]+)）$/);
+  if (named && shared.get(named[1])?.has(named[2])) return keep(named[2]);
   if (depth < 4) {
-    for (const { re, target } of compiled) {
-      const match = trim.match(re);
+    for (const entry of compiled) {
+      const { target } = entry;
+      const match = matchTemplate(entry, trim);
       if (match) return keep(target.replace(/\{(\d+)(!?)\}/g, (_, i, verbatim) => verbatim ? match[Number(i) + 1] : translate(match[Number(i) + 1], depth + 1)));
     }
     // UI summaries compose independently translated values with these separators.
@@ -101,11 +135,16 @@ export function translateTree(root) {
       if (rates[node.textContent]) node.textContent = rates[node.textContent];
     }
     glyph(node);
+    context = shared.size ? node.closest("[data-tag]")?.dataset.tag || "" : "";
     for (const attr of attrs) {
       if (!node.hasAttribute(attr)) continue;
-      const source = node.getAttribute(attr), result = t(source);
+      const source = node.getAttribute(attr);
+      // 提到共用中文名的牌、又還沒放進牌裡（el() 先翻子元素）：等看得到是哪一張再翻。
+      if (!context && !node.isConnected && namesShared(source)) continue;
+      const result = t(source);
       if (result !== source) node.setAttribute(attr, result);
     }
+    context = "";
     if (node.matches("meta[name='description'], meta[name='apple-mobile-web-app-title']")) {
       const source = node.content, result = t(source);
       if (result !== source) node.content = result;
@@ -123,7 +162,11 @@ export function translateTree(root) {
     // translates before the element has a parent, so it cannot tell yet. Wait for insertion;
     // the observer translates it then, with its context.
     if (!node.isConnected && /^[㐀-鿿]$/.test(node.data.trim())) continue;
+    context = shared.size ? node.parentElement.closest("[data-tag]")?.dataset.tag || "" : "";
+    // 共用中文名的牌名還沒放進牌裡：看不到是哪一張，等插進頁面時再翻（跟上面的單字印章一樣）。
+    if (!context && !node.isConnected && namesShared(node.data)) continue;
     let result = t(node.data);
+    context = "";
     // A counter in its own node (<b>1</b><span>次</span>) reads the number beside it.
     const unit = result.trim();
     if (singular[unit] && (node.previousSibling ?? node.parentElement.previousSibling)?.textContent.trim() === "1") result = result.replace(unit, singular[unit]);

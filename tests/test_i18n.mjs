@@ -95,6 +95,21 @@ assert.equal(t('LoRA 清單載入失敗：Failed to fetch'), 'Could not load LoR
 assert.equal(t('底模清單載入失敗：連不到 ComfyUI：x'), 'Could not load checkpoints: Cannot reach ComfyUI: x');
 assert.equal(t('連續失敗三張，停下來了：ComfyUI 那邊出錯：x'), 'Stopped after three consecutive failures: ComfyUI error: x');
 for (const label of ['舊版：', '要搬：', '正在搬：', '略過：', '失敗：', '原本的檔備份在：', '這台用主機的連線：', '烤失敗了：', '原始碼在 GitHub：']) assert.match(t(label), /: $/, label);
+// 牌名自己帶括號（三百多張）：以前「{0}（{1}）」從名字中間切開，變成「上目使い (眼睛向上看）（upturned eyes)」。
+assert.equal(t('上目使い（眼睛向上看）（upturned eyes）・姿勢・視線'), 'upturned eyes · Pose · Gaze');
+assert.equal(t('撤回：放上「腰帶（和服）」（Z）'), 'Undo · Layered “obi” (Z)');
+assert.equal(t('紅髮（red hair）・長相・髮色'), 'red hair · Appearance · Hair color');
+// 同一個中文名的好幾張牌（旗袍：qipao、china dress）：寫成「名（tag）」時照括號裡那張，不是字典裡的第一張。
+assert.equal(t('旗袍（china dress）・服裝'), 'china dress · Clothing');
+assert.equal(t('旗袍（qipao）'), 'qipao');
+assert.equal(t('從偏好角色拿掉：約兒'), 'Remove ' + t('約兒') + ' from favorite characters');
+assert.equal(t('角色群組：偏好角色、角色 A'), 'Character groups: 偏好角色、角色 A', 'group names are user content; group-picks.js translates the built-in one itself');
+// 幾個片段各有翻譯、拼起來的整句對不上：「{0} 張」這類短模板會吞掉整句，後半留中文。
+assert.equal(t('撤回：放上自製牌「my card」（Z）'), 'Undo · Layered custom card “my card” (Z)');
+assert.equal(t('12 張（2 張詞庫裡已經沒有）'), '12 cards (2 no longer in the library)');
+assert.equal(t('120 張圖・先看 60 張'), '120 images · showing 60');
+assert.match(t('跟著「和服」上來，2/4 張試印有它：被同一格或相剋的字擠掉'), /^Included with “.+” · In 2\/4 proofs: Replaced by a slot or tag conflict$/);
+assert.equal(t('目前用的是自己的工作流：生圖照它圖裡的 steps／CFG。Hires 一律用這裡的。'), 'Your imported workflow controls generation steps and CFG. Hires always uses these settings.');
 globalThis.location = { pathname: '/fuse.html' };
 globalThis.history = { state: null, replaceState(value) { this.state = value; } };
 const snapshots = new Map();
