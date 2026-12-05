@@ -854,6 +854,7 @@ POS 複製好了|Prompt copied
 合成池：放進來的字每張圖都一定有|Pinned cards · Included in every image
 抽牌（浮動）|Draw controls
 一張牌一層墨：照花色疊進卡池，看引擎補了什麼再付印|Layer cards by category, inspect engine additions, then generate an image
+放幾張牌進合成池：引擎補齊其餘的牌，抽一張就生圖|Pin a few cards in the Ink Pool; the engine fills in the rest and generates an image
 每張牌用過幾次：多到少、少到多，點開看它的來歷|Explore card usage and performance
 收藏的成品：大圖、用了哪些牌、帶回墨池再印|Saved images, their cards and reusable recipes
 三分鐘的介紹影片（畫面、配樂即時產生）· Intro film|Three-minute intro film with live visuals and music
