@@ -584,6 +584,10 @@ a.album-chip:focus-visible {
   object-fit: cover;
 }
 .model-art small {
+  /* 格子裡的字預設不會比最長的那個字窄：英文長字會從框兩邊凸出去（手機只有 72px 寬）。 */
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: var(--space-2xs);
   font-size: var(--text-2xs);
 }

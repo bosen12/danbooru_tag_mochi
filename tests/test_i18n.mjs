@@ -90,6 +90,11 @@ assert.equal(t('已選試印 B，尚未生成圖片'), 'Proof B selected, no ima
 assert.equal(t('正在重新讀取圖片…'), 'Reloading image…', 'Image retries expose translated waiting feedback');
 assert.match(t('只補 1 種、每種一件，點一顆換過去；釘選只佔同類格'), /Add 1 type, one item/);
 assert.match(t('種族需使用「多元／奇葩」場景。'), /Diverse or Weird/);
+// 2026-12-06：前綴字串接錯誤訊息的三則提示整句沒翻；「標籤：」後面接另一個元素的，英文冒號後要留空格。
+assert.equal(t('LoRA 清單載入失敗：Failed to fetch'), 'Could not load LoRA: Failed to fetch');
+assert.equal(t('底模清單載入失敗：連不到 ComfyUI：x'), 'Could not load checkpoints: Cannot reach ComfyUI: x');
+assert.equal(t('連續失敗三張，停下來了：ComfyUI 那邊出錯：x'), 'Stopped after three consecutive failures: ComfyUI error: x');
+for (const label of ['舊版：', '要搬：', '正在搬：', '略過：', '失敗：', '原本的檔備份在：', '這台用主機的連線：', '烤失敗了：', '原始碼在 GitHub：']) assert.match(t(label), /: $/, label);
 globalThis.location = { pathname: '/fuse.html' };
 globalThis.history = { state: null, replaceState(value) { this.state = value; } };
 const snapshots = new Map();

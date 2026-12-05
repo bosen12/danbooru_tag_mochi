@@ -791,7 +791,7 @@ POS 複製好了|Prompt copied
 從現在起印的每一張都會記下用了哪個底模、哪些 LoRA；收藏喜歡的、撤下不要的，這裡就看得出哪個模型最合你。|New images track their checkpoint and LoRA. Save or discard results to compare model performance.
 讀不到作品冊：伺服器沒開，或連不到主機|Gallery unavailable. Check that the server is running and reachable.
 讀不到作品冊。|Gallery unavailable.
-代表作在這一級分級看不到|Representative image hidden by your rating setting
+代表作在這一級分級看不到|Hidden at this rating
 還沒有印好的|No generated images yet
 平均畫|Average generation
 常配的牌|Frequently used cards
@@ -1613,7 +1613,7 @@ LoRA 面板：換到 LoRA 1／LoRA 2 那一槽|LoRA panel: switch to slot LoRA 1
 換掉這張重抽|Swap this card and redraw
 這張成品的其他牌不動，只把這張換掉、同一顆種子重抽一次|Keep the other cards, swap only this one, and redraw once with the same seed
 換一張|Swap this one
-四張都一樣：|Same on all four:
+四張都一樣：|Same on all four: 
 詞庫裡沒有這張牌了|This card is no longer in the dictionary
 卡冊工具|Card book tools
 清除篩選|Clear filters
@@ -1974,7 +1974,7 @@ Hires 放大、修臉（只重畫臉）、換底模重印，都從成品下面�
 問用法、回報問題，有人會回|Ask questions or report bugs, and someone will answer
 許願想要的牌、規則、功能|Request cards, rules and features
 新版、新卡面第一時間公告|Hear about new versions and card art first
-原始碼在 GitHub：|Source code on GitHub:
+原始碼在 GitHub：|Source code on GitHub: 
 之後想加入：按頂欄的「社群」。|To join later, press Community in the header.
 看看墨池的介紹頁 →|See the Ink Pool intro page →
 之後再說|Maybe later
@@ -2090,7 +2090,7 @@ GitHub 開源|Open source on GitHub
 種子要是數字（留空＝隨機）|The seed must be a number (empty = random)
 烤好了：這是預覽，按「存檔」才會換上。|Baked: this is a preview; it replaces the art when you press Save.
 ComfyUI 沒開：先用拼貼卡面，之後再回來烤。|ComfyUI isn’t running: the card uses a collage for now; bake later.
-烤失敗了：|Baking failed:
+烤失敗了：|Baking failed: 
 複製不了：請自己選起來複製|Couldn’t copy: select it and copy it yourself
 把分享碼貼在這裡（mochi-card: 開頭）|Paste the share code here (starts with mochi-card:)
 墨池、疊印台放進去，就是裡面這幾張牌（照樣補其他段、照樣檢查互斥）；詞庫外的字接在提示詞裡。|In the Ink Pool or Fuse Press this card is the cards inside (other sections still fill, conflicts still apply); words outside the lexicon are added to the prompt.
@@ -2139,9 +2139,9 @@ ComfyUI 沒開：先用拼貼卡面，之後再回來烤。|ComfyUI isn’t runn
 整串負面詞|Full negative prompt
 用逗號分開，例如 worst quality, bad hands|Separate with commas, e.g. worst quality, bad hands
 一定會加上、不能拿掉的字|Always added, can’t be removed
-防未成年：|Blocks minors:
-選全年齡時另外補：|Also added for General:
-選敏感時另外補：|Also added for Sensitive:
+防未成年：|Blocks minors: 
+選全年齡時另外補：|Also added for General: 
+選敏感時另外補：|Also added for Sensitive: 
 防未成年的字本來就一定會加上。|Words that block minors are always added already.
 這些字已經在裡面了。|Those words are already in the list.
 群組|Groups
@@ -2400,7 +2400,7 @@ CLI 預設模型|CLI default model
 這台不是主機，主機還沒開放聊天室。|This device isn't the host, and the host hasn't opened the chat.
 請回到主機，打開「AI 助手設定 → 讓手機、別台裝置也能用聊天室」。|On the host, turn on “AI assistant settings → Let phones and other devices use the chat”.
 主機還沒開放。打開之後再查一次。|The host hasn't opened it yet. Check again after turning it on.
-這台用主機的連線：|This device uses the host's connection:
+這台用主機的連線：|This device uses the host's connection: 
 主機已開放聊天室，但還沒選連線。|The host has opened the chat, but no connection is chosen yet.
 連線和金鑰要在主機上改。|Change the connection and the key on the host.
 尚未安裝或找不到執行檔。|It isn't installed, or the program couldn't be found.
@@ -2488,14 +2488,14 @@ config.json（埠、路徑等）|config.json (port, paths and so on)
 裝了新版之後，把舊版的卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊搬過來。貼上舊版墨池的資料夾（有 start.bat、server.py 的那一層），先看看有哪些可以搬。|After installing a new version, move card art, favorite characters, favorite cards, groups, decks, custom cards and the gallery over from the old one. Paste the old Mochi folder (the one with start.bat and server.py) to see what can be moved.
 舊版的資料夾|Old install folder
 要搬哪些|What to move
-舊版：|Old install:
+舊版：|Old install: 
 金鑰|Keys
 要重開|Needs restart
 要搬的項目|Items to move
 墨池的規則（每段抽幾個、尺度格）、成品牆、廢字簍存在瀏覽器裡，不是檔案，這裡搬不了。新版用同一個埠（同一個網址）開，就會自動沿用。|Ink Pool rules (counts per section, content-level cells), the Results wall and the discard tray live in the browser, not in files, so they can't be moved here. Open the new install on the same port (same address) and they carry over automatically.
 換一個資料夾|Choose another folder
 確定要搬嗎？|Move these now?
-要搬：|Moving:
+要搬：|Moving: 
 合併，不是整份蓋掉：兩邊都有的同一個（同一個群組、牌組、作品…）會換成舊版的；新版自己有的留著。|Merged, not replaced: anything in both (the same group, deck, work…) takes the old version; things only in this install stay.
 會動到的檔先備份到旁邊的 import-backup-日期時間 資料夾，搬壞了可以拿回來。|Files that change are first backed up to an import-backup-date-time folder next to them, so you can restore them.
 卡面只補新版沒有的，新版已有的不會被蓋掉。|Card art only fills in what this install lacks; existing card art is never replaced.
@@ -2506,13 +2506,13 @@ config.json（埠、路徑等）|config.json (port, paths and so on)
 搬資料中|Moving data
 搬資料的進度|Moving progress
 準備中…|Preparing…
-正在搬：|Moving:
+正在搬：|Moving: 
 搬到一半出錯了|Something went wrong partway
 搬好了（有幾項沒搬）|Done (some items were not moved)
 搬好了|Done
-略過：|Skipped:
-失敗：|Failed:
-原本的檔備份在：|The original files were backed up to:
+略過：|Skipped: 
+失敗：|Failed: 
+原本的檔備份在：|The original files were backed up to: 
 重新整理網頁就會看到搬過來的東西。開著的別的墨池分頁也要重新整理。|Reload the page to see what was moved. Reload any other open Mochi tabs too.
 重新整理網頁|Reload page
 換了新版：把舊版的卡面、偏好、群組、牌組、自製牌、作品冊搬過來。|New version? Move card art, favorites, groups, decks, custom cards and the gallery over from the old install.
@@ -2670,6 +2670,9 @@ export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n")
 // {0} is translated again (card names, ratings); {0!} is inserted verbatim
 // because it is user content: deck, work, model and workflow names, search text.
 const parameterized = String.raw`
+LoRA 清單載入失敗：{0}|Could not load LoRA: {0}
+底模清單載入失敗：{0}|Could not load checkpoints: {0}
+連續失敗三張，停下來了：{0}|Stopped after three consecutive failures: {0}
 撤下了 {0} 張|{0} images discarded
 印 {0} 張停|Stop after {0}
 無限抽 {0} / {1}|Continuous {0} / {1}
