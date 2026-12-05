@@ -567,7 +567,6 @@ def main(argv=None):
     throttle = Throttle(rate)
     stats = {"bytes": 0, "seconds": 0.0, "throttled": 0, "forbidden": 0, "ok": 0, "empty": 0, "not_found": 0, "failed": 0}
     started = time.monotonic()
-    forbidden_streak = 0
     interrupted = False
     say(f"要抓 {len(todo)} 個，每秒最多 {rate:g} 次；Ctrl+C 隨時停，下次接著抓。")
     try:

@@ -373,7 +373,6 @@ ERA_OF = {
     "pagoda": ["ancient_china", "edo"],
     "torii": ["edo"],
     "shrine": ["edo", "modern"],
-    "east asian architecture": ["ancient_china"],
     "east asian architecture": ["ancient_china", "edo"],
 }
 

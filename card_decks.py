@@ -281,6 +281,10 @@ def _save_list(path: Path, label: str, payload: dict) -> dict:
     ops = isinstance(payload.get("add"), list) or isinstance(payload.get("remove"), list) or isinstance(payload.get("order"), list)
     if not ops and not isinstance(payload.get("tags"), list):
         raise DeckError("tags 要是陣列")
+    if not ops and payload["tags"] and not _clean_fav(payload["tags"]):
+        # 整份換掉卻一個能用的牌名都沒有（送成物件、數字）：多半是送錯東西，不能拿它把名單清空。
+        # 要清空就送空陣列。
+        raise DeckError("tags 裡沒有一個是牌名")
     now = int(time.time() * 1000)
     fresh = False
     with _LOCK, file_lock.locked(path):

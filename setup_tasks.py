@@ -1131,11 +1131,12 @@ def answer(key: str, value: str) -> tuple[bool, str]:
     return True, ""
 
 
-def start(comfy_base, on_lora_ready=None, engine=None) -> None:
-    """server.py 開機時呼叫一次。NO_SETUP=1 整個關掉（測試、或想全部自己來）。engine：內建引擎（預熱進度）。"""
+def start(comfy_base, on_lora_ready=None, engine=None) -> bool:
+    """server.py 開機時呼叫一次。NO_SETUP=1 整個關掉（測試、或想全部自己來）。engine：內建引擎（預熱進度）。
+    有開始才回 True（開機訊息照這個決定要不要說「在背景準備」）。"""
     global _started, _comfy_base, _on_lora_ready, _engine_host
     if _started or os.environ.get("NO_SETUP"):
-        return
+        return False
     _started = True
     _comfy_base = comfy_base
     _on_lora_ready = on_lora_ready
@@ -1144,3 +1145,4 @@ def start(comfy_base, on_lora_ready=None, engine=None) -> None:
     _thread(_main)
     if engine is not None:
         _thread(_watch_engine)
+    return True

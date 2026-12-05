@@ -8530,10 +8530,10 @@ def main() -> None:
     if (WEB / "setup-panel.js").is_file():
         # 這個版面在網頁上顯示準備進度（web6/setup-panel.js）：卡面、LoRA Manager、放大模型、
         # 姿勢參考、烘焙都由 setup_tasks 在背景做，ComfyUI 什麼時候開都接得上。
-        setup_tasks.start(comfy_base, on_lora_ready=lora_scan.reset_cache, engine=ENGINE)
-        print("setup    第一次使用的準備在背景做，進度和要回答的事在網頁上（data/setup.log 有紀錄）")
-        print("         First-time setup runs in the background; progress and questions are in the page (log: data/setup.log)")
-        print("         Keep this window open while you use Mochi / 用的時候這個視窗不要關")
+        if setup_tasks.start(comfy_base, on_lora_ready=lora_scan.reset_cache, engine=ENGINE):
+            print("setup    第一次使用的準備在背景做，進度和要回答的事在網頁上（data/setup.log 有紀錄）")
+            print("         First-time setup runs in the background; progress and questions are in the page (log: data/setup.log)")
+            print("         Keep this window open while you use Mochi / 用的時候這個視窗不要關")
     else:
         start_card_fetch()
     _OUTPUT_PRUNE["enabled"] = True
