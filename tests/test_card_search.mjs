@@ -34,6 +34,10 @@ test("searchKey: lower case, underscores as spaces, traditional to simplified", 
   assert.equal(searchKey("Red_Hair"), "red hair");
   assert.equal(searchKey("紅髮"), searchKey("红发"));
   assert.equal(searchKey("  雙馬尾  "), "双马尾");
+  // 中文輸入法切到全形時打出來的英數、空白
+  assert.equal(searchKey("Ｒｅｄ＿Ｈａｉｒ"), "red hair");
+  assert.equal(first("ｋｉｍｏｎｏ"), "kimono");
+  assert.equal(first("ｒｅｄ　ｈａｉｒ"), "red hair");
 });
 
 test("the exact card comes first, so Enter places the right one", () => {

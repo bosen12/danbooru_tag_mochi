@@ -10,7 +10,8 @@ import { SEARCH_WORDS, SERIES_ALIASES } from "./search-words.js";
 
 // 異體字：兩邊都通用的寫法換成同一個（瑜「珈」／瑜「伽」、「瀏」海／「劉」海）。
 const variants = (s) => s.replace(/珈/g, "伽").replace(/浏海/g, "刘海");
-export const searchKey = (s) => variants(toSimplified(String(s ?? "").toLowerCase().replace(/_/g, " "))).replace(/\s+/g, " ").trim();
+// 全形英數（中文輸入法切到全形打出「ｒｅｄ　ｈａｉｒ」）先換回半形：NFKC，兩邊都換，比對不受影響。
+export const searchKey = (s) => variants(toSimplified(String(s ?? "").normalize("NFKC").toLowerCase().replace(/_/g, " "))).replace(/\s+/g, " ").trim();
 
 /** 一段已經 searchKey 過的長字（作品冊、日誌的名字＋提示詞＋牌名）裡，q 的每一段都有（空白分開；簡體、底線照樣對）。 */
 export function hasTerms(key, q) {
