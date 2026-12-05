@@ -1206,10 +1206,9 @@ ComfyUI 重開中，大約半分鐘|ComfyUI is restarting. This takes about half
 烘好了：重新整理網頁就有圖|Baked. Reload the page to see the art.
 等 ComfyUI 開起來|Waiting for ComfyUI to start
 內建生圖引擎|Built-in image engine
-這一版內建引擎只支援 NVIDIA 顯示卡（未偵測到 NVIDIA 顯示卡）|This version of the built-in engine requires an NVIDIA GPU. No NVIDIA GPU was detected.
-這一版內建引擎只支援 Windows x64 上的 NVIDIA 顯示卡|This version of the built-in engine requires an NVIDIA GPU on Windows x64.
 請更新 NVIDIA 顯示卡驅動程式，再重新開啟墨池|Update your NVIDIA graphics driver, then restart Mochi.
-這一版內建引擎不支援這張 NVIDIA 顯示卡的架構|This version of the built-in engine does not support your NVIDIA GPU architecture.
+內建引擎只支援 Apple 晶片（M1 以後）的 Mac；Intel Mac 請用 ComfyUI|The built-in engine supports Apple silicon Macs (M1 or later) only. On an Intel Mac, use ComfyUI.
+內建引擎需要 Windows x64、Linux x64 或 Apple 晶片的 Mac|The built-in engine needs Windows x64, Linux x64 or an Apple silicon Mac.
 正在準備內建引擎的環境…|Preparing the built-in engine runtime…
 正在安裝引擎的 Python…|Installing Python for the engine…
 正在安裝引擎套件…|Installing engine packages…
@@ -3220,6 +3219,11 @@ ComfyUI 連不上 {0}：先開 ComfyUI；位址不對就點頂欄的 Comfy 燈�
 烘焙中 {0}/{1}|Baking {0}/{1}
 下載 {0}…|Downloading {0!}…
 要安裝墨池內建生圖引擎嗎？引擎約 {0} GB，存到 data/engine-runtime。底模約 {1} GB，存到 data/engine-models/checkpoints。|Install Mochi's built-in image engine? The engine download is about {0!} GB and installs to data/engine-runtime. The checkpoint download is about {1!} GB and goes into data/engine-models/checkpoints.
+偵測到 AMD 顯示卡（{0}）。要安裝墨池內建生圖引擎嗎？AMD 支援還在實驗階段，需要 Windows 11 和 Adrenalin 26.2.2 以上的驅動。引擎約 {1} GB，存到 data/engine-runtime。底模約 {2} GB，存到 data/engine-models/checkpoints。|Found an AMD GPU ({0!}). Install Mochi's built-in image engine? AMD support is experimental and needs Windows 11 with Adrenalin 26.2.2 or newer. The engine download is about {1!} GB and installs to data/engine-runtime. The checkpoint download is about {2!} GB and goes into data/engine-models/checkpoints.
+要安裝墨池內建生圖引擎嗎？Mac 支援還在實驗階段，用 Apple 晶片的 GPU 生圖，一張約一分鐘上下。引擎約 {0} GB，存到 data/engine-runtime。底模約 {1} GB，存到 data/engine-models/checkpoints。|Install Mochi's built-in image engine? Mac support is experimental. It renders on the Apple silicon GPU, about a minute per image. The engine download is about {0!} GB and installs to data/engine-runtime. The checkpoint download is about {1!} GB and goes into data/engine-models/checkpoints.
+這張 AMD 顯示卡（{0}）還不能用 AMD 的加速，內建引擎只能用 CPU 生圖：一張圖要好幾分鐘到十幾分鐘。還是要安裝嗎？引擎約 {1} GB，存到 data/engine-runtime。底模約 {2} GB，存到 data/engine-models/checkpoints。|AMD acceleration is not available for this GPU ({0!}), so the built-in engine would render on the CPU: several minutes to over ten minutes per image. Install it anyway? The engine download is about {1!} GB and installs to data/engine-runtime. The checkpoint download is about {2!} GB and goes into data/engine-models/checkpoints.
+這張 NVIDIA 顯示卡（{0}）太舊，新版 PyTorch 不支援，內建引擎只能用 CPU 生圖：一張圖要好幾分鐘到十幾分鐘。還是要安裝嗎？引擎約 {1} GB，存到 data/engine-runtime。底模約 {2} GB，存到 data/engine-models/checkpoints。|This NVIDIA GPU ({0!}) is too old for current PyTorch, so the built-in engine would render on the CPU: several minutes to over ten minutes per image. Install it anyway? The engine download is about {1!} GB and installs to data/engine-runtime. The checkpoint download is about {2!} GB and goes into data/engine-models/checkpoints.
+沒有偵測到能加速的顯示卡，內建引擎只能用 CPU 生圖：一張圖要好幾分鐘到十幾分鐘。還是要安裝嗎？引擎約 {0} GB，存到 data/engine-runtime。底模約 {1} GB，存到 data/engine-models/checkpoints。|No GPU acceleration was found, so the built-in engine would render on the CPU: several minutes to over ten minutes per image. Install it anyway? The engine download is about {0!} GB and installs to data/engine-runtime. The checkpoint download is about {1!} GB and goes into data/engine-models/checkpoints.
 正在下載引擎套件 {0}…|Downloading the {0!} package for the engine…
 請從 Civitai 的 WAI v17 發布頁下載底模，存成 data/engine-models/checkpoints/{0}，再從設定開啟內建引擎|Download the checkpoint from the WAI v17 release on Civitai, save it as data/engine-models/checkpoints/{0!}, then turn on the built-in engine in Settings.
 安裝 {0} 的 Python 套件…|Installing Python packages for {0!}…

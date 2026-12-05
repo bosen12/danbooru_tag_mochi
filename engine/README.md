@@ -18,7 +18,14 @@
 
 將墨池的 ComfyUI 網址設為 `http://127.0.0.1:8190`。指定 `--comfy-root` 時，引擎會讀取該目錄的 `models/` 和 `extra_model_paths.yaml`。同時指定兩個模型參數時，`--models-dir` 取代原本的 `models/`，額外搜尋路徑仍會載入。預設模型資料夾為 `engine/models/`，輸出預設為 `engine/output/`，可透過 `--output-dir` 設定。
 
-推論預設使用 `--force-fp16 --use-sage-attention --fast fp16_accumulation autotune --reserve-vram 1.0 --preview-method latent2rgb`。可用 `--port`、`--listen` 與 `--enable-cors-header` 設定服務。預設監聽 `0.0.0.0:8190` 並啟用 CORS。上方指令將監聽範圍限制在本機。
+推論參數依裝的 PyTorch 而定（引擎讀 `torch/version.py`，不 import；`MOCHI_ENGINE_BACKEND=cuda|rocm|mps|cpu` 可以指定）：
+
+- NVIDIA（CUDA）：`--force-fp16 --use-sage-attention --fast fp16_accumulation autotune --reserve-vram 1.0 --preview-method latent2rgb`。
+- AMD（ROCm，實驗）：`--force-fp16 --reserve-vram 1.0`，不加 `--fast`。
+- Apple Silicon（MPS，實驗）：精度交給核心挑，不加 `--fast`。
+- CPU：`--cpu`，不強制 fp16，很慢。
+
+獨立環境由 `scripts/fetch_engine_runtime.py` 安裝，會照 `engine_host.pick_backend()` 偵測到的顯示卡選 PyTorch；`--backend cpu` 可以強制裝 CPU 版。可用 `--port`、`--listen` 與 `--enable-cors-header` 設定服務。預設監聽 `0.0.0.0:8190` 並啟用 CORS。上方指令將監聽範圍限制在本機。
 
 ## 驗證
 

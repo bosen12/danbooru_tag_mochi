@@ -539,11 +539,32 @@ st._engine_comfy_up = lambda: False
 with patch.object(st, "_configured_comfy_installed", lambda: True):
     st._engine()
     ok("已設定本機 ComfyUI 路徑、目前還沒開：不顯示內建引擎", all(it["id"] != "engine" for it in st.snapshot()["items"]))
-st.gpu_probe = lambda: [{"vendor": "AMD"}]
+# 哪一種顯示卡：用假的偵測結果（這台只有 NVIDIA，AMD、Mac 測不到真的）。平台固定成 Windows x64。
+_real_pick = st._pick_backend
+st._pick_backend = lambda gpus: _real_pick(gpus, system="Windows", machine="AMD64")
+st.gpu_probe = lambda: [{"vendor": "AMD", "name": "AMD Radeon RX 9070 XT"}]
 st._engine()
-ok("沒有 NVIDIA：說明支援範圍，不詢問", state("engine") != "ask" and "只支援 NVIDIA" in st._state["engine"]["text"] and not ran)
+ok("AMD RX 9000：詢問，說是實驗、要 Windows 11 和新驅動",
+   state("engine") == "ask" and "實驗" in st._state["engine"]["text"] and "Adrenalin 26.2.2" in st._state["engine"]["text"]
+   and "RX 9070 XT" in st._state["engine"]["text"] and "引擎約 4 GB" in st._state["engine"]["text"] and not ran, st._state["engine"]["text"])
+st.gpu_probe = lambda: [{"vendor": "AMD", "name": "AMD Radeon RX 6600"}]
+st._engine()
+ok("舊 AMD：詢問用 CPU，先說很慢", state("engine") == "ask" and "CPU" in st._state["engine"]["text"]
+   and "好幾分鐘" in st._state["engine"]["text"] and "引擎約 1 GB" in st._state["engine"]["text"], st._state["engine"]["text"])
+st.gpu_probe = lambda: []
+st._engine()
+ok("沒有顯示卡：詢問用 CPU", state("engine") == "ask" and "沒有偵測到能加速的顯示卡" in st._state["engine"]["text"])
+st.gpu_probe = lambda: [{"vendor": "NVIDIA", "name": "NVIDIA GeForce RTX 3060", "driver": "500.00", "computeCap": "8.6"}]
+st._engine()
+ok("NVIDIA 驅動太舊：叫人更新，不詢問", state("engine") == "error" and "更新 NVIDIA" in st._state["engine"]["text"])
+st._pick_backend = lambda gpus: _real_pick(gpus, system="Darwin", machine="arm64")
+st._engine()
+ok("Apple Silicon：詢問，說是實驗", state("engine") == "ask" and "Mac 支援還在實驗" in st._state["engine"]["text"], st._state["engine"]["text"])
+st._pick_backend = lambda gpus: _real_pick(gpus, system="Darwin", machine="x86_64")
+st._engine()
+ok("Intel Mac：說只支援 Apple 晶片，不詢問", state("engine") == "error" and "Apple 晶片" in st._state["engine"]["text"] and not ran)
+st._pick_backend = lambda gpus: _real_pick(gpus, system="Windows", machine="AMD64")
 st.gpu_probe = lambda: [{"vendor": "NVIDIA", "driver": "610.88", "computeCap": "12.0"}]
-st._engine_platform_supported = lambda: True
 st._engine()
 ok("可裝內建引擎：先詢問，寫清楚大小和路徑", state("engine") == "ask" and "GB" in st._state["engine"]["text"] and "data/engine-runtime" in st._state["engine"]["text"])
 with patch.object(st, "_thread", lambda fn, *args: fn(*args)), patch.object(st.workflows, "save_settings", lambda data: ran.append(data)):

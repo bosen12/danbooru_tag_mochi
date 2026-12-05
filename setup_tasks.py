@@ -43,10 +43,10 @@ from pathlib import Path
 import civitai_meta
 import engine_host
 import file_lock
-from engine_host import engine_platform_supported as _engine_platform_supported, gpu_probe, torch_cuda
+from engine_host import gpu_probe, pick_backend as _pick_backend
 from scripts.app_config import cfg
 from scripts.fetch_engine_model import MANUAL_REQUIRED, MODEL_NAME, MODEL_SIZE
-from scripts.fetch_engine_runtime import DISK_FULL, DOWNLOAD_GB
+from scripts.fetch_engine_runtime import DISK_FULL, DOWNLOAD_GB, DOWNLOAD_GB_BY
 import workflows
 
 ROOT = Path(__file__).resolve().parent
@@ -524,24 +524,31 @@ def _engine() -> None:
                     or any(path.is_file() for path in (models / "checkpoints").rglob("*.safetensors"))):
         _set("engine", "idle")
         return
-    gpu = next((gpu for gpu in gpu_probe() if gpu["vendor"] == "NVIDIA"), None)
-    if not gpu:
-        _set("engine", "error", "這一版內建引擎只支援 NVIDIA 顯示卡（未偵測到 NVIDIA 顯示卡）")
-        return
-    if not _engine_platform_supported():
-        _set("engine", "error", "這一版內建引擎只支援 Windows x64 上的 NVIDIA 顯示卡")
-        return
-    try:
-        torch_cuda(gpu)
-    except ValueError as exc:
-        text = ("請更新 NVIDIA 顯示卡驅動程式，再重新開啟墨池" if str(exc) == "driver" else
-                "這一版內建引擎不支援這張 NVIDIA 顯示卡的架構")
-        _set("engine", "error", text)
+    choice = _pick_backend(gpu_probe())
+    backend = choice["backend"]
+    if backend is None:
+        _set("engine", "error", {
+            "driver": "請更新 NVIDIA 顯示卡驅動程式，再重新開啟墨池",
+            "intel-mac": "內建引擎只支援 Apple 晶片（M1 以後）的 Mac；Intel Mac 請用 ComfyUI",
+        }.get(choice["reason"], "內建引擎需要 Windows x64、Linux x64 或 Apple 晶片的 Mac"))
         return
 
     size_gb = f"{MODEL_SIZE / 1e9:.1f}"
-    _set("engine", "ask", f"要安裝墨池內建生圖引擎嗎？引擎約 {DOWNLOAD_GB} GB，存到 data/engine-runtime。"
-         f"底模約 {size_gb} GB，存到 data/engine-models/checkpoints。", answers=["yes", "no", "never"])
+    sizes = (f"引擎約 {DOWNLOAD_GB_BY.get(backend, DOWNLOAD_GB)} GB，存到 data/engine-runtime。"
+             f"底模約 {size_gb} GB，存到 data/engine-models/checkpoints。")
+    gpu_name = str((choice.get("gpu") or {}).get("name") or "").strip()
+    if backend == "rocm":
+        head = (f"偵測到 AMD 顯示卡（{gpu_name}）。要安裝墨池內建生圖引擎嗎？AMD 支援還在實驗階段，"
+                "需要 Windows 11 和 Adrenalin 26.2.2 以上的驅動。")
+    elif backend == "mps":
+        head = "要安裝墨池內建生圖引擎嗎？Mac 支援還在實驗階段，用 Apple 晶片的 GPU 生圖，一張約一分鐘上下。"
+    elif backend == "cpu":
+        why = {"amd-old": f"這張 AMD 顯示卡（{gpu_name}）還不能用 AMD 的加速",
+               "nvidia-arch": f"這張 NVIDIA 顯示卡（{gpu_name}）太舊，新版 PyTorch 不支援"}.get(choice["reason"], "沒有偵測到能加速的顯示卡")
+        head = f"{why}，內建引擎只能用 CPU 生圖：一張圖要好幾分鐘到十幾分鐘。還是要安裝嗎？"
+    else:
+        head = "要安裝墨池內建生圖引擎嗎？"
+    _set("engine", "ask", head + sizes, answers=["yes", "no", "never"])
 
 
 def _engine_install() -> None:

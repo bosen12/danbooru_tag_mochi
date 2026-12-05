@@ -124,29 +124,76 @@ def gpu_probe(*, run=_probe_command, system=None) -> list[dict]:
     return cards
 
 
-def engine_platform_supported() -> bool:
-    return platform.system() == "Windows" and platform.machine().lower() in ("amd64", "x86_64")
+def _arch(machine: str | None = None) -> str:
+    m = (machine if machine is not None else platform.machine()).lower()
+    return {"amd64": "x86_64", "x64": "x86_64", "aarch64": "arm64"}.get(m, m)
 
 
-def torch_cuda(gpu: dict) -> str:
-    """Pick from the Windows PyTorch 2.11.0 wheels using NVIDIA's toolkit driver floors."""
+def engine_platform_supported(system: str | None = None, machine: str | None = None) -> bool:
+    """這台電腦裝得了獨立的引擎環境嗎：Windows／Linux x64、Apple Silicon Mac。"""
+    system = system or platform.system()
+    arch = _arch(machine)
+    if system == "Darwin":
+        return arch == "arm64"
+    return system in ("Windows", "Linux") and arch == "x86_64"
+
+
+def torch_cuda(gpu: dict, system: str = "Windows") -> str:
+    """Pick from the PyTorch 2.11.0 CUDA wheels using NVIDIA's toolkit driver floors (Windows／Linux 的驅動版本號不同)."""
     def pair(key):
         match = re.fullmatch(r"(\d+)\.(\d+)", str(gpu.get(key, "")))
         return tuple(map(int, match.groups())) if match else (0, 0)
 
     capability = pair("computeCap")
     driver = pair("driver")
+    floors = {"cu128": (570, 26), "cu126": (560, 28)} if system == "Linux" else {"cu128": (572, 61), "cu126": (561, 17)}
     if capability[0] not in (5, 6, 7, 8, 9, 10, 12):
         raise ValueError("architecture")
-    if capability >= (7, 5) and driver >= (572, 61):
+    if capability >= (7, 5) and driver >= floors["cu128"]:
         return "cu128"
-    if capability < (10, 0) and driver >= (561, 17):
+    if capability < (10, 0) and driver >= floors["cu126"]:
         return "cu126"
     raise ValueError("driver")
 
 
+# AMD 官方 Windows PyTorch（ROCm 7.2.1）列出的卡：RX 9000（gfx1200／1201）、RX 7900／7800／7700（gfx1100／1101）、
+# Radeon PRO W7900／W7800、AI PRO R9700。RX 7600（gfx1102）和更舊的不在名單裡，改用 CPU。
+ROCM_WINDOWS_GPU = re.compile(r"RX\s*9\d{3}|RX\s*7[789]\d{2}|PRO\s*W7[89]\d{2}|AI\s*PRO\s*R9\d{3}", re.I)
+
+
+def pick_backend(gpus: list[dict] | None = None, *, system: str | None = None, machine: str | None = None) -> dict:
+    """內建引擎在這台要裝哪一種 PyTorch。
+
+    回 {"backend", "gpu", "experimental", "reason"}；backend 是 cu128／cu126（NVIDIA）、rocm（AMD，Windows）、
+    mps（Apple Silicon）、cpu（沒有能用的顯示卡），裝不了是 None（reason 說為什麼）。
+    """
+    system = system or platform.system()
+    arch = _arch(machine)
+    if system == "Darwin":
+        if arch == "arm64":
+            return dict(backend="mps", gpu=dict(vendor="Apple", name="Apple Silicon"), experimental=True, reason="")
+        return dict(backend=None, gpu=None, experimental=False, reason="intel-mac")
+    if not engine_platform_supported(system, machine):
+        return dict(backend=None, gpu=None, experimental=False, reason="platform")
+    cards = gpu_probe(system=system) if gpus is None else gpus
+    nvidia = next((g for g in cards if g.get("vendor") == "NVIDIA"), None)
+    if nvidia:
+        try:
+            return dict(backend=torch_cuda(nvidia, system), gpu=nvidia, experimental=False, reason="")
+        except ValueError as exc:
+            if str(exc) == "driver":
+                return dict(backend=None, gpu=nvidia, experimental=False, reason="driver")
+            return dict(backend="cpu", gpu=nvidia, experimental=False, reason="nvidia-arch")
+    amd = next((g for g in cards if g.get("vendor") == "AMD"), None)
+    if amd and system == "Windows" and ROCM_WINDOWS_GPU.search(str(amd.get("name") or "")):
+        return dict(backend="rocm", gpu=amd, experimental=True, reason="")
+    return dict(backend="cpu", gpu=amd, experimental=False, reason="amd-old" if amd else "no-gpu")
+
+
 def runtime_python(directory: Path) -> Path:
-    return directory / "venv" / "Scripts" / "python.exe"
+    if os.name == "nt":
+        return directory / "venv" / "Scripts" / "python.exe"
+    return directory / "venv" / "bin" / "python"
 
 
 def runtime_ready(directory: Path) -> bool:

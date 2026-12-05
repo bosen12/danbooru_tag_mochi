@@ -31,6 +31,71 @@ def attention_args(core_args):
     return ["--use-sage-attention"] if found else []
 
 
+BACKENDS = ("cuda", "rocm", "mps", "cpu")
+
+
+def torch_build(system=None, machine=None, version=None):
+    """裝的是哪一種 PyTorch：cuda／rocm／mps／cpu。不 import torch（要等 configure_compute 先設好環境變數），
+    讀 torch/version.py 的版本字串：+cpu、+rocm…；Mac 的 arm64 是 MPS。MOCHI_ENGINE_BACKEND 可以手動指定。"""
+    import platform
+
+    forced = os.environ.get("MOCHI_ENGINE_BACKEND", "").strip().lower()
+    if forced.startswith("cu"):
+        forced = "cuda"
+    if forced in BACKENDS:
+        return forced
+    system = system or platform.system()
+    if system == "Darwin":
+        return "mps" if (machine or platform.machine()).lower() in ("arm64", "aarch64") else "cpu"
+    if version is None:
+        version = ""
+        import importlib.util
+        import re
+
+        try:
+            spec = importlib.util.find_spec("torch")
+            where = list(spec.submodule_search_locations or []) if spec else []
+            if where:
+                text = (Path(where[0]) / "version.py").read_text(encoding="utf-8", errors="replace")
+                got = re.search(r"""__version__\s*=\s*['"]([^'"]+)['"]""", text)
+                version = got.group(1) if got else ""
+        except (ImportError, ValueError, OSError):
+            version = ""
+    version = str(version).lower()
+    if "rocm" in version or "hip" in version:
+        return "rocm"
+    if "+cpu" in version:
+        return "cpu"
+    return "cuda"
+
+
+def device_defaults(backend, core_args, no_fast=False):
+    """依顯示卡種類給 ComfyUI 核心的預設參數。NVIDIA（cuda）跟以前一模一樣。
+    - CPU：--cpu（不然核心會去找 CUDA），不強制 fp16（CPU 上 fp16 很慢、有些運算不支援），不加 --fast。
+    - Mac（MPS）：精度讓核心自己挑（它知道 MPS 哪些能用 fp16），不加 --fast（fp16_accumulation 只有 CUDA）。
+    - AMD（ROCm）：照樣 fp16，不加 --fast。"""
+    defaults = []
+    if os.name == "nt":
+        defaults.append("--windows-standalone-build")
+    if backend != "cpu":
+        defaults += ["--reserve-vram", "1.0"]
+    defaults += [
+        "--preview-method", "latent2rgb",
+        "--listen", "0.0.0.0",
+        "--port", "8190",
+        "--enable-cors-header",
+    ]
+    if backend == "cpu" and "--cpu" not in core_args:
+        defaults.append("--cpu")
+    if backend == "cuda" and not no_fast and "--fast" not in core_args:
+        defaults += ["--fast", "fp16_accumulation", "autotune"]
+    if backend in ("cuda", "rocm") and "--force-fp32" not in core_args:
+        defaults.append("--force-fp16")
+    if backend in ("cuda", "rocm"):
+        defaults += attention_args(core_args)
+    return defaults
+
+
 def configure_args():
     local = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     local.add_argument("--comfy-root", type=Path, help="Read models and extra_model_paths.yaml from this ComfyUI root.")
@@ -65,19 +130,8 @@ def configure_args():
     import comfy.options
 
     comfy.options.enable_args_parsing()
-    defaults = [
-        "--windows-standalone-build",
-        "--reserve-vram", "1.0",
-        "--preview-method", "latent2rgb",
-        "--listen", "0.0.0.0",
-        "--port", "8190",
-        "--enable-cors-header",
-    ]
-    if not local_args.no_fast and "--fast" not in core_args:
-        defaults += ["--fast", "fp16_accumulation", "autotune"]
-    if "--force-fp32" not in core_args:
-        defaults.append("--force-fp16")
-    defaults += attention_args(core_args)
+    backend = torch_build()
+    defaults = device_defaults(backend, core_args, no_fast=local_args.no_fast)
     original_argv = sys.argv[:]
     try:
         sys.argv[1:] = [*defaults, *core_args]
@@ -90,6 +144,7 @@ def configure_args():
     effective_argv = [original_argv[0], "--output-directory", str(output),
                       "--preview-method", args.preview_method.value, *defaults, *core_args]
     args.mochi_parent_pid = local_args.parent_pid
+    args.mochi_backend = backend
     return args, root, output, effective_argv
 
 
@@ -103,9 +158,14 @@ def configure_compute(args):
     if os.name == "nt" and args.cuda_device is None and args.default_device is None:
         os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 
-    import comfy_aimdo.control as aimdo
+    # comfy-aimdo（DynamicVRAM）只管 NVIDIA／AMD 的顯示卡記憶體。CPU、Mac 不載入：Mac 上只有純 Python 版，
+    # 它找不到原生函式庫會丟例外，引擎整個開不起來。
+    gpu_backend = getattr(args, "mochi_backend", "cuda") in ("cuda", "rocm")
+    aimdo = None
+    if gpu_backend:
+        import comfy_aimdo.control as aimdo
 
-    if enables_dynamic_vram():
+    if aimdo is not None and enables_dynamic_vram():
         headroom = None if args.reserve_vram is None else int(args.reserve_vram * 1024 ** 3)
         aimdo.init(simple_vram_headroom=headroom, nvml_pressure=not args.disable_nvml_pressure)
 
@@ -136,7 +196,7 @@ def configure_compute(args):
     import engine.nodes
 
     supported = management.is_nvidia() or (management.is_amd() and management.rocm_version >= (7, 14))
-    if args.enable_dynamic_vram or (enables_dynamic_vram() and supported):
+    if aimdo is not None and (args.enable_dynamic_vram or (enables_dynamic_vram() and supported)):
         if not args.enable_dynamic_vram and management.torch_version_numeric < (2, 8):
             logging.warning("DynamicVRAM requires PyTorch 2.8 or newer. Using legacy ModelPatcher.")
         else:

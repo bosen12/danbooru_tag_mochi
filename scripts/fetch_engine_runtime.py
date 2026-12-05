@@ -1,5 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Install Mochi's standalone Windows x64 inference environment into data/engine-runtime."""
+"""Install Mochi's standalone inference environment into data/engine-runtime.
+
+Which PyTorch comes from engine_host.pick_backend():
+  cu128／cu126  NVIDIA. Windows: pinned wheels with resumable, verified downloads. Linux: the PyTorch CUDA index.
+  rocm          AMD Radeon RX 9000／7900／7800／7700 on Windows 11 (AMD's official ROCm 7.2.1 wheels, experimental).
+  mps           Apple Silicon Macs (PyTorch's macOS arm64 wheels, experimental).
+  cpu           No usable GPU. Works everywhere, but an SDXL image takes minutes.
+"""
 from __future__ import annotations
 
 import argparse
@@ -9,8 +16,10 @@ import os
 from pathlib import Path
 import re
 import shutil
+import platform
 import subprocess
 import sys
+import tarfile
 import time
 import urllib.request
 import zipfile
@@ -25,12 +34,51 @@ import file_lock
 RUNTIME_DIR = ROOT / "data" / "engine-runtime"
 REQUIREMENTS = ROOT / "engine" / "requirements-runtime.txt"
 DOWNLOAD_GB = 3
+# 準備面板那句「引擎約幾 GB」：各種 PyTorch 差很多（CUDA 的 torch 一個檔就 2.7 GB，CPU、Mac 的不到 300 MB）。
+DOWNLOAD_GB_BY = {"cu128": 3, "cu126": 3, "rocm": 4, "mps": 1, "cpu": 1}
+# 安裝途中要留的空間（解開的 DLL、uv 的快取）。
+SPACE_BY = {"cu128": 11_000_000_000, "cu126": 11_000_000_000, "rocm": 12_000_000_000, "mps": 4_000_000_000, "cpu": 4_000_000_000}
 UV_VERSION = "0.9.18"
 UV_ARCHIVE = "uv-x86_64-pc-windows-msvc.zip"
 UV_URL = f"https://github.com/astral-sh/uv/releases/download/{UV_VERSION}/{UV_ARCHIVE}"
 UV_SIZE = 21509695
 UV_SHA256 = "28cbe5d30907a774bfe27a517a39b494ec6f7d3816bda8bbf6f9645490449182"
+# 各平台的 uv（大小、sha256 照 GitHub 發布頁的 API）。
+UV_ASSETS = {
+    ("Windows", "x86_64"): (UV_ARCHIVE, UV_SIZE, UV_SHA256),
+    ("Darwin", "arm64"): ("uv-aarch64-apple-darwin.tar.gz", 18986443,
+                          "dc3bee4abbb3bac267a3985a23ea7617d19d41ff381dbaf560ba415ad65af68f"),
+    ("Linux", "x86_64"): ("uv-x86_64-unknown-linux-gnu.tar.gz", 22270189,
+                          "c2def3db178ade63933fa15ffc96e882c196ce53e06173dcee05b36c5f6f68f5"),
+}
 PYTHON_VERSION = "3.12.12"
+TORCH_INDEX = "https://download.pytorch.org/whl"
+# CPU（Windows、Linux x64）和 Mac（arm64）：PyTorch 自己的索引，照 sha256 驗。
+# 同一個檔名在 PyPI 和 PyTorch 索引上的 sha256 不一樣，這裡的是 PyTorch 索引那份，所以一定從那裡裝。
+HASHED_TORCH = {
+    "cpu": (f"{TORCH_INDEX}/cpu", (
+        ("torch==2.11.0+cpu", ("1abeaa46fa7532ed35ed79146f4de5d7a9d4b30462c98052ea4ddfe781ea3eca",
+                               "f82e2ae20c1545bb03997d1cc3143d94e14b800038669ee1aca45808a9acc338")),
+        ("torchvision==0.26.0+cpu", ("52aa8401850a9792e71a8a1e65ac004e2b23622a6b6fd278cd11179efbefc65b",
+                                     "cf547dc0975eb40bc3249be4ccbeb736597d2c3ece305b1c4e5b7a5dd7363567")),
+    )),
+    "mps": (f"{TORCH_INDEX}/cpu", (
+        ("torch==2.11.0", ("43b35116802c85fb88d99f4a396b8bd4472bfca1dd82e69499e5a4f9b8b4e252",)),
+        ("torchvision==0.26.0", ("c409e1c3fdebec7a3834465086dbda8bf7680eff79abf7fd2f10c6b59520a7a4",)),
+    )),
+}
+# AMD 官方 Windows PyTorch（ROCm 7.2.1，只有 Python 3.12）。AMD 沒公布 sha256，靠 HTTPS 和它自己的網址。
+ROCM_BASE = "https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1"
+ROCM_SDK = (f"{ROCM_BASE}/rocm_sdk_core-7.2.1-py3-none-win_amd64.whl",
+            f"{ROCM_BASE}/rocm_sdk_devel-7.2.1-py3-none-win_amd64.whl",
+            f"{ROCM_BASE}/rocm_sdk_libraries_custom-7.2.1-py3-none-win_amd64.whl",
+            f"{ROCM_BASE}/rocm-7.2.1.tar.gz")
+ROCM_TORCH = (f"{ROCM_BASE}/torch-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl",
+              f"{ROCM_BASE}/torchvision-0.24.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl")
+
+
+def platform_key(system: str | None = None, machine: str | None = None) -> tuple[str, str]:
+    return (system or platform.system(), engine_host._arch(machine))
 WHEELS = {
     "cu126": (
         ("torch", "2.11.0", 2596453924, "1b7d728ddcf84b12f64ca10ec5f6ce91dd9edcc5e62ed5f0a7260ca00f029e8b"),
@@ -130,7 +178,69 @@ def download(url: str, dest: Path, size: int, sha256: str) -> None:
             time.sleep(2 ** attempt)
 
 
-def install(directory: Path, cuda: str) -> None:
+def self_check(backend: str) -> str:
+    """裝好之後在新環境裡跑一次：引擎的開機順序（含裝置參數）、import、在選定的裝置上算一個數。"""
+    if backend.startswith("cu"):
+        device = f"""
+if not torch.cuda.is_available() or torch.version.cuda != {backend[2:4] + '.' + backend[4:]!r}:
+    raise RuntimeError('The installed PyTorch cannot use the selected CUDA runtime')
+torch.ones(1, device='cuda').add_(1).cpu()
+print('CUDA self-check:', torch.__version__, torch.cuda.get_device_name())
+"""
+    elif backend == "rocm":
+        device = """
+if not torch.cuda.is_available() or not getattr(torch.version, 'hip', None):
+    raise RuntimeError('The installed PyTorch cannot see the AMD GPU (needs Windows 11 and Adrenalin 26.2.2 or newer)')
+torch.ones(1, device='cuda').add_(1).cpu()
+print('ROCm self-check:', torch.__version__, torch.cuda.get_device_name())
+"""
+    elif backend == "mps":
+        device = """
+if not torch.backends.mps.is_available():
+    raise RuntimeError('This Mac cannot use the Apple GPU (MPS)')
+torch.ones(1, device='mps').add_(1).cpu()
+print('MPS self-check:', torch.__version__)
+"""
+    else:
+        device = """
+torch.ones(1).add_(1)
+print('CPU self-check:', torch.__version__)
+"""
+    return f"""
+import os, sys
+sys.path.insert(0, {str(ROOT)!r})
+from engine import __main__ as entry
+args, _, _, _ = entry.configure_args()
+entry.configure_compute(args)
+import torch
+import engine.api
+import engine.runtime
+{device}"""
+
+
+def fetch_uv(directory: Path, downloads: Path, key: tuple[str, str]) -> Path:
+    name, size, sha256 = UV_ASSETS[key]
+    archive = downloads / name
+    download(f"https://github.com/astral-sh/uv/releases/download/{UV_VERSION}/{name}", archive, size, sha256)
+    exe_name = "uv.exe" if key[0] == "Windows" else "uv"
+    uv = directory / exe_name
+    if name.endswith(".zip"):
+        with zipfile.ZipFile(archive) as bundle, uv.open("wb") as out:
+            member = next(n for n in bundle.namelist() if n.rsplit("/", 1)[-1] == exe_name)
+            with bundle.open(member) as exe:
+                shutil.copyfileobj(exe, out)
+    else:
+        with tarfile.open(archive) as bundle, uv.open("wb") as out:
+            member = next(m for m in bundle.getmembers() if m.isfile() and m.name.rsplit("/", 1)[-1] == exe_name)
+            shutil.copyfileobj(bundle.extractfile(member), out)
+        uv.chmod(0o755)
+    return uv
+
+
+def install(directory: Path, backend: str, *, system: str | None = None, machine: str | None = None) -> None:
+    key = platform_key(system, machine)
+    if key not in UV_ASSETS:
+        raise OSError(f"No engine runtime for {key[0]} {key[1]}")
     directory.mkdir(parents=True, exist_ok=True)
     ready = directory / engine_host.RUNTIME_READY
     with file_lock.locked(ready):
@@ -141,64 +251,66 @@ def install(directory: Path, cuda: str) -> None:
         downloads.mkdir(exist_ok=True)
         # Allow room for PyTorch's expanded DLLs and uv's cache during installation.
         reusable = sum(path.stat().st_size for path in downloads.iterdir() if path.is_file())
-        require_space(directory, 11_000_000_000 - min(reusable, 3_000_000_000))
+        require_space(directory, SPACE_BY.get(backend, 11_000_000_000) - min(reusable, 3_000_000_000))
 
-        archive = downloads / UV_ARCHIVE
-        download(UV_URL, archive, UV_SIZE, UV_SHA256)
-        uv = directory / "uv.exe"
-        with zipfile.ZipFile(archive) as bundle, uv.open("wb") as out:
-            member = next(name for name in bundle.namelist() if name.rsplit("/", 1)[-1] == "uv.exe")
-            with bundle.open(member) as exe:
-                shutil.copyfileobj(exe, out)
+        uv = fetch_uv(directory, downloads, key)
 
-        env = {key: value for key, value in os.environ.items()
-               if not key.startswith(("UV_", "PYTHON")) and key != "VIRTUAL_ENV"}
+        env = {k: v for k, v in os.environ.items()
+               if not k.startswith(("UV_", "PYTHON")) and k != "VIRTUAL_ENV"}
         env.update(UV_CACHE_DIR=str(directory / "cache"), UV_PYTHON_INSTALL_DIR=str(directory / "python"),
                    UV_NO_PROGRESS="1", UV_NO_MODIFY_PATH="1", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
 
-        def run(exe, *args):
-            subprocess.run([str(exe), *map(str, args)], cwd=ROOT, env=env, check=True)
+        def run(exe, *args, check=True):
+            return subprocess.run([str(exe), *map(str, args)], cwd=ROOT, env=env, check=check).returncode
 
         print("Engine: installing Python", flush=True)
-        run(uv, "--no-config", "python", "install", "--no-bin", "--no-registry", PYTHON_VERSION)
+        # --no-registry 只有 Windows 有（不寫進 Windows 登錄檔）。
+        run(uv, "--no-config", "python", "install", "--no-bin", *(["--no-registry"] if key[0] == "Windows" else []), PYTHON_VERSION)
         python = engine_host.runtime_python(directory)
         if not python.is_file() or not (python.parent.parent / "pyvenv.cfg").is_file():
             run(uv, "--no-config", "venv", "--allow-existing", "--managed-python", "--python", PYTHON_VERSION, python.parent.parent)
 
         wheels = []
-        for name, version, size, sha256 in WHEELS[cuda]:
-            filename = f"{name}-{version}+{cuda}-cp312-cp312-win_amd64.whl"
-            wheel = downloads / filename
-            url = f"https://download-r2.pytorch.org/whl/{cuda}/{filename.replace('+', '%2B')}"
-            print(f"Engine: downloading {name}", flush=True)
-            download(url, wheel, size, sha256)
-            wheels.append(wheel)
+        if backend in WHEELS and key[0] == "Windows":
+            for name, version, size, sha256 in WHEELS[backend]:
+                filename = f"{name}-{version}+{backend}-cp312-cp312-win_amd64.whl"
+                wheel = downloads / filename
+                url = f"https://download-r2.pytorch.org/whl/{backend}/{filename.replace('+', '%2B')}"
+                print(f"Engine: downloading {name}", flush=True)
+                download(url, wheel, size, sha256)
+                wheels.append(wheel)
 
         print("Engine: installing packages", flush=True)
         run(uv, "--no-config", "pip", "sync", "--python", python, "--only-binary", ":all:",
             "--default-index", "https://pypi.org/simple", REQUIREMENTS)
-        run(uv, "--no-config", "pip", "install", "--python", python, "--no-index", "--no-deps", *wheels)
-        run(uv, "--no-config", "pip", "check", "--python", python)
-        print("Engine: checking CUDA and imports", flush=True)
-        run(python, "-I", "-B", "-c", f"""
-import os, sys
-sys.path.insert(0, {str(ROOT)!r})
-from engine import __main__ as entry
-args, _, _, _ = entry.configure_args()
-entry.configure_compute(args)
-import torch
-import engine.api
-import engine.runtime
-if not torch.cuda.is_available() or torch.version.cuda != {cuda[2:4] + '.' + cuda[4:]!r}:
-    raise RuntimeError('The installed PyTorch cannot use the selected CUDA runtime')
-torch.ones(1, device='cuda').add_(1).cpu()
-print('CUDA self-check:', torch.__version__, torch.cuda.get_device_name())
-""")
+        print(f"Engine: installing PyTorch ({backend})", flush=True)
+        if wheels:
+            run(uv, "--no-config", "pip", "install", "--python", python, "--no-index", "--no-deps", *wheels)
+        elif backend in HASHED_TORCH:
+            index, pins = HASHED_TORCH[backend]
+            pinned = downloads / f"torch-{backend}.txt"
+            pinned.write_bytes("".join(
+                spec + "".join(f" --hash=sha256:{h}" for h in hashes) + "\n" for spec, hashes in pins).encode("ascii"))
+            run(uv, "--no-config", "pip", "install", "--python", python, "--no-deps", "--only-binary", ":all:",
+                "--require-hashes", "--index-url", index, "-r", pinned)
+        elif backend == "rocm":
+            # AMD 的說明：先裝 ROCm SDK（其中 rocm 是原始碼包，要讓 uv 自己建），再裝 torch。
+            run(uv, "--no-config", "pip", "install", "--python", python, "--no-deps", *ROCM_SDK)
+            run(uv, "--no-config", "pip", "install", "--python", python, "--no-deps", *ROCM_TORCH)
+        else:
+            # Linux 的 NVIDIA：PyTorch 的 CUDA 索引（沒有釘 sha256 的那組只有 Windows）。
+            run(uv, "--no-config", "pip", "install", "--python", python, "--no-deps", "--only-binary", ":all:",
+                "--index-url", f"{TORCH_INDEX}/{backend}", "torch==2.11.0", "torchvision==0.26.0")
+        if run(uv, "--no-config", "pip", "check", "--python", python, check=backend != "rocm"):
+            # AMD 的 torch 2.9.1 跟釘好的其他套件（照 2.11 選的）版本要求可能對不齊；能不能跑交給下面的自我檢查。
+            print("Engine: pip check reported version mismatches; relying on the self-check", flush=True)
+        print(f"Engine: checking {backend} and imports", flush=True)
+        run(python, "-I", "-B", "-c", self_check(backend))
         # A successful run no longer needs the archives or the uv cache. Interrupted runs do.
         shutil.rmtree(downloads)
         shutil.rmtree(directory / "cache", ignore_errors=True)
         marker = ready.with_suffix(".tmp")
-        marker.write_bytes((cuda + "\n").encode("ascii"))
+        marker.write_bytes((backend + "\n").encode("ascii"))
         os.replace(marker, ready)
 
 
@@ -206,6 +318,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Return 0 if installed, 3 otherwise.")
     parser.add_argument("--runtime-dir", type=Path, default=RUNTIME_DIR)
+    parser.add_argument("--backend", choices=sorted(DOWNLOAD_GB_BY),
+                        help="Install this PyTorch instead of the detected one (e.g. cpu when the GPU path fails).")
     args = parser.parse_args(argv)
     directory = args.runtime_dir.resolve()
     if engine_host.runtime_ready(directory):
@@ -214,21 +328,20 @@ def main(argv=None) -> int:
     if args.check:
         print(f"Engine runtime missing: {directory}")
         return 3
-    if not engine_host.engine_platform_supported():
-        print("The standalone engine requires Windows x64 and an NVIDIA GPU.", file=sys.stderr)
-        return 1
-    gpu = next((gpu for gpu in engine_host.gpu_probe() if gpu["vendor"] == "NVIDIA"), None)
-    if gpu is None:
-        print("No NVIDIA GPU was detected.", file=sys.stderr)
+    choice = engine_host.pick_backend()
+    if args.backend:
+        choice = dict(choice, backend=args.backend)
+    backend = choice["backend"]
+    if backend is None:
+        print({"driver": "Update the NVIDIA driver and try again.",
+               "intel-mac": "The built-in engine supports Apple Silicon Macs only.",
+               }.get(choice["reason"], "The standalone engine needs Windows x64, Linux x64 or an Apple Silicon Mac."),
+              file=sys.stderr)
         return 1
     try:
-        cuda = engine_host.torch_cuda(gpu)
-        print(f"Engine runtime: {gpu['name']} / {cuda}", flush=True)
-        install(directory, cuda)
-    except ValueError as exc:
-        print("Update the NVIDIA driver and try again." if str(exc) == "driver" else
-              "The GPU architecture is not supported by these PyTorch wheels.", file=sys.stderr)
-        return 1
+        name = (choice.get("gpu") or {}).get("name") or "CPU"
+        print(f"Engine runtime: {name} / {backend}", flush=True)
+        install(directory, backend)
     except InsufficientSpace as exc:
         print(exc, file=sys.stderr)
         return DISK_FULL
