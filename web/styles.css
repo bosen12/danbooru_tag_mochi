@@ -1816,6 +1816,14 @@ body #wf-pick-btn.has {
   text-decoration-color: currentColor;
 }
 
+/* 停用：字變淡、拿掉底線。以前只寫在 fuse.css，墨池、卡冊、作品冊上停用的字按鈕（牌組的「存成自製牌」、
+ * 解析池小窗的「在解析池打開」）看起來跟能按的一樣。 */
+.link-btn:disabled {
+  color: var(--color-muted);
+  text-decoration: none;
+  cursor: default;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pool-note {
     animation: none;
@@ -9924,6 +9932,10 @@ html:not([lang="en"]) :is(.wordmark, .panel-head h2, #wall-title, #pool-title, #
   justify-self: start;
   color: var(--color-pool);
   font-size: var(--text-sm);
+}
+/* 淺色紙上池水藍只有 4.4:1（小字要 4.5），換深一階的同色。 */
+:root[data-theme="light"] .community-about {
+  color: var(--color-pool-2);
 }
 a.btn {
   text-decoration: none;

@@ -329,6 +329,8 @@ body .lg-rail .lm-manager-link {
   font-family: var(--font-mono);
   color: var(--color-muted);
   font-variant-numeric: tabular-nums;
+  /* 已經是淡色字；lora.css 再疊的 0.75 透明度會降到 4.1:1。 */
+  opacity: 1;
 }
 .lm-base[aria-pressed="true"] {
   border-color: transparent;

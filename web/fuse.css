@@ -995,13 +995,6 @@ body.fuse {
   animation: note-in var(--dur-short) var(--ease-out);
 }
 
-/* .link-btn 本身在 styles.css（墨池工作臺也用）；這裡只補停用的樣子。 */
-.link-btn:disabled {
-  color: var(--color-muted);
-  text-decoration: none;
-  cursor: default;
-}
-
 /* 指著一張牌：跟它有關係的那一張描一圈。 */
 .plate-card.is-partner {
   box-shadow: 0 0 0 2px var(--suit), var(--shadow-card);
