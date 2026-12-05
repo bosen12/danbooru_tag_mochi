@@ -1470,25 +1470,27 @@ body.fuse {
   display: none;
 }
 
-.lg {
+/* 只限卡池圖例：LoRA／底模／工作流面板的外框也叫 .lg（models.css），以前這裡的 .lg::before 在疊印台
+ * 給面板外框多塞一個空格子，三欄全部錯位一格（清單跑到最右欄、左欄名字被切）。 */
+.pool-legend .lg {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
 
-.lg::before {
+.pool-legend .lg::before {
   content: "";
   flex: none;
 }
 
-.lg-mine::before {
+.pool-legend .lg-mine::before {
   width: 0.6rem;
   height: 0.85rem;
   border-radius: 2px;
   background: var(--color-stock);
 }
 
-.lg-ghost::before {
+.pool-legend .lg-ghost::before {
   width: 0.5rem;
   height: 0.7rem;
   border-radius: 2px;
@@ -1497,7 +1499,7 @@ body.fuse {
   outline-offset: 1px;
 }
 
-.lg-ink::before {
+.pool-legend .lg-ink::before {
   width: 1.6rem;
   height: 0.4rem;
   background: radial-gradient(circle, var(--color-ink-2) 42%, transparent 48%) 0 50% / 0.4rem 0.4rem repeat-x;
