@@ -3980,6 +3980,8 @@ html[data-go-float] .wall-busy {
   z-index: 25;
   display: grid;
   place-items: center;
+  /* 三列（圖示、數字、字）整組置中；沒寫的話三列撐滿整個圓，字貼在下緣。 */
+  align-content: center;
   gap: 2px;
   width: 76px;
   height: 76px;
@@ -5800,9 +5802,16 @@ html[data-overlay] .toast.toast[data-show="true"] {
   .library {
     overflow: visible;
   }
+  /* 64px 裡圖示 24＋數字＋字三行剛好 62px，「廢字簍」貼著圓的下緣：圖示縮一點、行距收緊。 */
   .trash {
     width: 64px;
     height: 64px;
+    gap: 0;
+    line-height: 1.2;
+  }
+  .trash svg {
+    width: 20px;
+    height: 20px;
   }
 }
 

@@ -6006,7 +6006,8 @@ watchGoBar();
 $("trash").addEventListener("click", () => trashPanel?.toggle());
 $("trash").setAttribute("aria-controls", "trash-panel");
 $("trash").setAttribute("aria-expanded", "false");
-$("trash").innerHTML = ICONS.trash + "<b>0</b><span>廢字簍</span>";
+// 76px 的圓鈕裡，英文「Blocked cards」折成兩行、cards 壓到圓的下緣：鈕上只寫 Blocked（面板標題照舊）。
+$("trash").innerHTML = ICONS.trash + `<b>0</b><span>${english ? "Blocked" : "廢字簍"}</span>`;
 // 牌組：合成池存成一組、或套用存過的（decks.js；伺服器上一份，手機電腦共用）。
 $("pool-decks").addEventListener("click", () =>
   openDecks({ where: "合成池", current: () => [...pool], weightsNow: () => Object.fromEntries(weights), has: (t) => lib.byTag.has(t), zh, apply: applyDeck, paste: () => openPastePool() })
