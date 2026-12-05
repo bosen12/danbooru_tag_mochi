@@ -60,6 +60,8 @@ const isBanned = (t) => BANNED.has(bareTag(t));
 // 不然 draw_prompt 回成功、generate_image 才被伺服器退件。
 const HARD = new Set(HARD_BANNED.map((t) => String(t).toLowerCase().replace(/_/g, " ").trim()));
 const isHard = (t) => HARD.has(bareTag(t));
+// 結果檢查會擋的詞庫牌（未成年字、禁用角色、一律不畫的）：抽之前就加進封鎖，引擎根本不會抽到。
+const UNDRAWABLE = data.tags.map((x) => x.tag).filter((t) => isMinor(t) || isBanned(t) || isHard(t));
 const BANNED_TEXT = "禁用角色（年齡不明或看起來未成年），墨池不畫";
 
 const HEAT_ZH = { activity: "活動", tease: "誘惑", flash: "走光", sex: "性愛" };
@@ -466,6 +468,9 @@ async function prepare(spec) {
     }
   }
   for (const t of bansIn) ({ pinned, userBanned: banned } = E.applyBan(lex, pinned, banned, t));
+  // 結果檢查（finishTags）會擋的牌，抽之前就不讓引擎抽：以前抽到「kindergarten」（幼稚園，場景牌）整次 draw_prompt 失敗，
+  // 約四百次一次，同一顆種子重抽也一樣失敗（2026-12-06 MCP 測試偶爾紅找到）。
+  for (const t of UNDRAWABLE) banned.add(t);
   return { pinsIn: [...new Set(pinsIn)], bansIn, extras: [...new Set([...extraIn, ...notInLexicon])], notInLexicon, defaulted, settings, heatCells, pinned, banned, displaced, weights: { ...weights, ...extraW }, notes, eraWarnings: eraPlan.warnings };
 }
 

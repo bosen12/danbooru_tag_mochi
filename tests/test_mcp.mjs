@@ -428,6 +428,10 @@ try {
   const favSeed = favA.data.results?.[0]?.drawSeed;
   const favB = await tool("draw_prompt", { favoriteCharacter: true, rating: "general", heats: ["activity"], seed: favSeed });
   ok("偏好角色：沒給種子抽的，帶回傳的 drawSeed 重抽一模一樣", !favA.error && favA.data.results[0].positive === favB.data.results[0].positive, `${favA.data.results?.[0]?.positive} / ${favB.data?.results?.[0]?.positive}`);
+  // 2026-12-06：上面那條偶爾紅——沒給種子時約四百次一次，引擎抽到 kindergarten（幼稚園，場景牌），結果檢查擋下、整次失敗。
+  // 結果檢查會擋的牌，現在抽之前就封鎖。這顆種子以前一定失敗。
+  const kg = await tool("draw_prompt", { favoriteCharacter: true, rating: "general", heats: ["activity"], seed: 3541994911 });
+  ok("結果檢查會擋的牌（幼稚園…）抽之前就封鎖，不會整次失敗", !kg.error && !!kg.data.results[0].positive && !/kindergarten/.test(kg.data.results[0].positive), kg.text || JSON.stringify(kg.data).slice(0, 200));
   const lost = await tool("generate_image", { positive: "1girl, solo, smile, dropme", wait_seconds: 5 });
   ok("連線中途斷了：不記成印壞", !lost.error && lost.data.state !== "error", JSON.stringify(lost.data));
   const back = await tool("image_status", { job: lost.data.job, wait_seconds: 0 });
