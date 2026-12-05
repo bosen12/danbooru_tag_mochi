@@ -893,8 +893,6 @@ POS 複製好了|Prompt copied
 Comfy 報錯|ComfyUI error
 Hires 中|Upscaling
 修臉中|Fixing faces
-Hires 中，還有 {0} 張|Upscaling · {0} images
-修臉中，還有 {0} 張|Fixing faces · {0} images
 去看|View
 收起偏好卡牌|Collapse favorites
 打開偏好卡牌|Open favorites
@@ -1607,7 +1605,6 @@ LoRA 面板：換到 LoRA 1／LoRA 2 那一槽|LoRA panel: switch to slot LoRA 1
 換成這張的底模和 LoRA 了|Switched to this image's checkpoint and LoRA
 預設底模|Default checkpoint
 沒有 LoRA|No LoRA
-LoRA {0} 個|{0} LoRA
 用目前模型|Use current model
 照原圖的底模和 LoRA|Uses this image's checkpoint and LoRA
 跟原圖一樣|Same as this image
@@ -2212,32 +2209,21 @@ AI 助手設定|AI assistant settings
 墨池助手（Ctrl+/）|Ink Pool assistant (Ctrl+/)
 AI 助手（聊天室）|AI assistant (chat)
 內建生圖引擎（ComfyUI 沒開時自動用）|Built-in image engine (used when ComfyUI is off)
-完成 · {0} 個|Done · {0} characters
 卡片群組：長相、服裝、姿勢、場景、角色各自可以建好幾組牌，墨池抽牌時選要從哪幾組抽。按「＋」建一組，再點牌加進去。|Card groups: build several groups each for appearance, clothing, pose, scene and characters, then choose in Mochi which groups to draw from. Press “＋” to make one, then tap cards to add them.
 勾了的群組：抽角色只從這幾組裡抽（照「人物」的性別，一張最多三個）。釘的角色不受影響；勾的組裡沒有那個性別的角色，那個人就是一般人物。|Checked groups: characters are drawn only from them (following the Cast genders, up to three per image). Pinned characters are not affected; if the checked groups have no character of a needed gender, that person stays generic.
-抽得到 {0} 個角色（女 {1}・男 {2}）；每張圖先挑一組，這張的角色都從那組出。|{0} characters can be drawn ({1} female · {2} male); each image picks one group first and takes all its characters from it.
-抽得到 {0} 個角色（女 {1}・男 {2}）。|{0} characters can be drawn ({1} female · {2} male).
 還沒有偏好角色：在字盒、卡冊按角色牌的愛心加進來|No favourite characters yet: press the heart on a character card in the library or the Card Book
 這組的角色在現在的設定下都抽不到（分級、性別）|None of this group's characters can be drawn with the current settings (rating, gender)
-{0} 個在現在的設定下抽不到（分級、性別）|{0} cannot be drawn with the current settings (rating, gender)
-把合成池裡的 {0} 個角色存成群組（以後抽角色從勾的群組裡抽，合成池不會被換掉）：|Save the {0} characters in the pool as a group (characters will then be drawn from the checked groups; the pool is not replaced):
 每張圖先挑一組，這張的角色都從那組出：適合要同框的陣容（例如同一部作品的三人組）。|Each image picks one group first and takes all its characters from it: good for casts that belong together (say, a trio from one series).
 勾到的組合成一個池子：不同組的角色可能同框。|The checked groups form one pool: characters from different groups can share an image.
 其他作品|Other series
 從群組抽|Draw from groups
 抽角色時只從勾的群組抽：偏好角色、你在卡冊建的角色群組|Characters are drawn only from the checked groups: your favourites and the character groups you built in the Card Book
-{0} · {1} 個|{0} · {1}
 顯存|VRAM
 卸載顯存|Free VRAM
-ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by ComfyUI: {0} in use (including other apps) · {1} free
-內建引擎所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by the built-in engine: {0} in use (including other apps) · {1} free
 卸載中…|Freeing…
 正在畫的這張畫完就卸載|VRAM will be freed after the current image finishes
-卸載了 {0}|Freed {0}
 顯存裡沒有模型可以卸載了|No models left in VRAM to free
-卸載不了：{0!}|Could not free VRAM: {0!}
 內建引擎預熱|Built-in engine warm-up
-內建引擎預熱中 {0}%|Warming up the built-in engine {0}%
 開好了，可以生圖了|Ready. You can generate images now.
 內建引擎沒開起來，紀錄在 data/engine.log|The built-in engine did not start. See data/engine.log
 正在用內建引擎：這項是裝進 ComfyUI 的，ComfyUI 開了會接著準備|Using the built-in engine: this goes into ComfyUI, so it will be set up once ComfyUI starts
@@ -2245,33 +2231,22 @@ ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU use
 內建引擎支援 SDXL 底模＋LoRA 和高清修復；不開放修臉、姿勢參考，其他底模家族要開 ComfyUI。ComfyUI 一開，墨池會自動換回去。|The built-in engine supports SDXL checkpoints, LoRAs and hires fix. Face fix and pose reference are not offered; other model families need ComfyUI. Mochi switches back as soon as ComfyUI is running.
 內建引擎找不到放大模型：深度 Hires 做不了，快速 Hires 可以用|The built-in engine has no upscale model: deep hires is unavailable, quick hires still works
 Comfy 未連，內建引擎預熱中|Comfy offline, warming up the built-in engine
-內建引擎預熱中：{0}（{1}）|Warming up the built-in engine: {0} ({1!})
-內建引擎預熱中：{0}|Warming up the built-in engine: {0}
 內建引擎開好了|Built-in engine ready
 內建引擎開好了，可以生圖了|The built-in engine is ready. You can generate images now.
-ComfyUI 沒開：內建引擎預熱中（{0}），好了就能生圖|ComfyUI is off: warming up the built-in engine ({0}). You can generate once it is ready.
 開啟引擎|Starting the engine
 開啟 Python|Starting Python
 載入 PyTorch、偵測顯示卡|Loading PyTorch and detecting the GPU
 載入生圖節點|Loading the image nodes
 準備接圖|Getting ready for images
 LoRA 介紹與預覽圖（Civitai）|LoRA details and previews (Civitai)
-{0} 個 LoRA 沒有介紹、觸發詞和預覽圖：要從 Civitai 補嗎？會把檔案的指紋（SHA256）送去 Civitai 查，查到的存在 LoRA 旁邊|{0} LoRAs have no details, trigger words or previews. Fill them in from Civitai? Each file's fingerprint (SHA256) is sent to Civitai, and what it finds is saved next to the LoRA.
 補|Fill in
 算 LoRA 的指紋…|Fingerprinting the LoRAs…
-查 Civitai {0}/{1}…|Checking Civitai {0}/{1}…
-停了：補好的 {0} 個留著，下次啟動會再問剩下的|Stopped. The {0} already filled in are kept; you will be asked about the rest next launch
-補好 {0} 個；{1} 個 Civitai 查不到（自己訓練的、已下架的），7 天後再查；{2} 個連不上 Civitai，下次啟動再試|Filled in {0}; Civitai has no record of {1} (self-trained or removed), checking again in 7 days; {2} could not reach Civitai and will retry next launch
-補好 {0} 個；{1} 個 Civitai 查不到（自己訓練的、已下架的），7 天後再查|Filled in {0}; Civitai has no record of {1} (self-trained or removed), checking again in 7 days
-補好 {0} 個；{1} 個連不上 Civitai，下次啟動再試|Filled in {0}; {1} could not reach Civitai and will retry next launch
-補好 {0} 個|Filled in {0}
 補資料失敗，詳情在 data/setup.log|Could not fill in the details. Details are in data/setup.log
 不再問（刪掉 .no-civitai-fetch 就會再問）|Will not ask again (delete .no-civitai-fetch to be asked)
 正在下載 Hires 放大模型…|Downloading the hires upscale model…
 內建生圖引擎開了，但這台還沒有可以跑內建引擎的環境：先開一次 ComfyUI（墨池會記下它的 Python），或等準備面板問要不要下載內建引擎|Built-in engine on, but this computer has nothing to run it yet: start ComfyUI once (Mochi remembers its Python), or wait for the setup panel to offer downloading the built-in engine
 內建引擎已連（點一下看顯示卡）|Built-in engine connected (click to see the GPU)
 Comfy 未連，內建引擎沒開起來|Comfy offline, the built-in engine did not start
-Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engine did not start: {0!}
 讀不到內建引擎的狀態：伺服器沒回應|Could not read the built-in engine status: the server did not respond
 使用中（ComfyUI 沒開）|In use (ComfyUI is off)
 啟動中|Starting
@@ -2279,9 +2254,7 @@ Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engin
 沒在跑（ComfyUI 開著時用 ComfyUI）|Not running (ComfyUI is used while it is on)
 原因|Reason
 顯示卡|GPU
-顯示卡 {0}|GPU {0}
 顯示卡記憶體|Video memory
-{0}（現在可用 {1}）|{0!} ({1!} free now)
 讀不到（引擎沒有回報）|Unknown (the engine did not report it)
 借用的 Python|Borrowed Python
 模型（讀 ComfyUI 的）|Models (read from ComfyUI)
@@ -2291,7 +2264,6 @@ Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engin
 找不到可以跑內建引擎的 Python（先開一次 ComfyUI 讓墨池記下來）|No Python that can run the built-in engine was found (start ComfyUI once so Mochi can remember it)
 內建生圖引擎開了：ComfyUI 沒開時會自動改用它|Built-in engine on: it is used automatically when ComfyUI is off
 內建生圖引擎關了|Built-in engine off
-改不了內建引擎的設定：{0!}|Could not change the built-in engine setting: {0!}
 內建|Built-in
 內建引擎已連（ComfyUI 沒開）|Built-in engine connected (ComfyUI is off)
 打開後頂欄多一顆朱色印章（墨池助手），可以用一句話交代助手查牌、配牌、改規則、抽一輪。關掉就跟原本一模一樣，還沒執行的助手操作都會取消。|When on, a red seal (Ink Pool assistant) appears in the header: tell the assistant in one sentence to look up cards, pick cards, change rules or draw a round. When off, everything is exactly as before, and pending assistant actions are cancelled.
@@ -2482,17 +2454,13 @@ Danbooru 說明|Danbooru wiki
 以上|+
 讀取中…|Loading…
 沒有符合的相關牌|No related cards match
-符合的只有 {0} 張|Only {0} match
-帶入 {0} 張|Add {0}
 帶入|Add
 沒有可以帶入的|Nothing to add
-帶入 {0} 張相關牌|Added {0} related cards
 補相關牌|Related fill
 相關牌|Related
 補相關|Related
 ●○○ 以上|●○○ or more
 ●●○ 以上|●●○ or more
-最多 {0} 張|Up to {0}
 補幾個點以上的相關牌|Minimum relatedness to add
 最多補幾張相關牌|Most related cards to add
 開：從合成池的牌找 Danbooru 上常一起出現的牌，照相關度由高到低補進這張圖（過不了規則的跳過）；成品上標「補相關」|On: add cards often tagged with your pool cards on Danbooru, most related first (skipping any the rules reject); results mark them "Related"
@@ -2500,9 +2468,6 @@ Danbooru 說明|Danbooru wiki
 相關度：一格|Relatedness: one dot
 相關度：兩格|Relatedness: two dots
 相關度：三格|Relatedness: three dots
-相關度：一格（{0}）|Relatedness: one dot ({0})
-相關度：兩格（{0}）|Relatedness: two dots ({0})
-相關度：三格（{0}）|Relatedness: three dots ({0})
 卡片群組（含每段勾的群組）|Card groups (and the groups ticked in each section)
 出圖日誌|Image history
 卡冊的使用次數|Card Book usage counts
@@ -3646,6 +3611,47 @@ webhook 網址的網域不是 Discord：{0!}|The webhook URL is not a Discord ad
 最多存 {0} 個|Up to {0} can be saved
 mapping 指向不存在的 node {0!}|The mapping points to a missing node {0!}
 node {0!} 沒有 input「{1!}」|Node {0!} has no input “{1!}”
+Hires 中，還有 {0} 張|Upscaling · {0} images
+修臉中，還有 {0} 張|Fixing faces · {0} images
+LoRA {0} 個|{0} LoRA
+完成 · {0} 個|Done · {0} characters
+抽得到 {0} 個角色（女 {1}・男 {2}）；每張圖先挑一組，這張的角色都從那組出。|{0} characters can be drawn ({1} female · {2} male); each image picks one group first and takes all its characters from it.
+抽得到 {0} 個角色（女 {1}・男 {2}）。|{0} characters can be drawn ({1} female · {2} male).
+{0} 個在現在的設定下抽不到（分級、性別）|{0} cannot be drawn with the current settings (rating, gender)
+把合成池裡的 {0} 個角色存成群組（以後抽角色從勾的群組裡抽，合成池不會被換掉）：|Save the {0} characters in the pool as a group (characters will then be drawn from the checked groups; the pool is not replaced):
+{0} · {1} 個|{0} · {1}
+ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by ComfyUI: {0} in use (including other apps) · {1} free
+內建引擎所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by the built-in engine: {0} in use (including other apps) · {1} free
+卸載了 {0}|Freed {0}
+卸載不了：{0!}|Could not free VRAM: {0!}
+內建引擎預熱中 {0}%|Warming up the built-in engine {0}%
+內建引擎預熱中：{0}（{1}）|Warming up the built-in engine: {0} ({1!})
+內建引擎預熱中：{0}|Warming up the built-in engine: {0}
+ComfyUI 沒開：內建引擎預熱中（{0}），好了就能生圖|ComfyUI is off: warming up the built-in engine ({0}). You can generate once it is ready.
+{0} 個 LoRA 沒有介紹、觸發詞和預覽圖：要從 Civitai 補嗎？會把檔案的指紋（SHA256）送去 Civitai 查，查到的存在 LoRA 旁邊|{0} LoRAs have no details, trigger words or previews. Fill them in from Civitai? Each file's fingerprint (SHA256) is sent to Civitai, and what it finds is saved next to the LoRA.
+查 Civitai {0}/{1}…|Checking Civitai {0}/{1}…
+停了：補好的 {0} 個留著，下次啟動會再問剩下的|Stopped. The {0} already filled in are kept; you will be asked about the rest next launch
+補好 {0} 個；{1} 個 Civitai 查不到（自己訓練的、已下架的），7 天後再查；{2} 個連不上 Civitai，下次啟動再試|Filled in {0}; Civitai has no record of {1} (self-trained or removed), checking again in 7 days; {2} could not reach Civitai and will retry next launch
+補好 {0} 個；{1} 個 Civitai 查不到（自己訓練的、已下架的），7 天後再查|Filled in {0}; Civitai has no record of {1} (self-trained or removed), checking again in 7 days
+補好 {0} 個；{1} 個連不上 Civitai，下次啟動再試|Filled in {0}; {1} could not reach Civitai and will retry next launch
+補好 {0} 個|Filled in {0}
+Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engine did not start: {0!}
+顯示卡 {0}|GPU {0}
+{0}（現在可用 {1}）|{0!} ({1!} free now)
+改不了內建引擎的設定：{0!}|Could not change the built-in engine setting: {0!}
+符合的只有 {0} 張|Only {0} match
+帶入 {0} 張|Add {0}
+帶入 {0} 張相關牌|Added {0} related cards
+最多 {0} 張|Up to {0} cards
+相關度：一格（{0}）|Relatedness: one dot ({0})
+相關度：兩格（{0}）|Relatedness: two dots ({0})
+相關度：三格（{0}）|Relatedness: three dots ({0})
+{0!} 的生圖參數|{0!} generation settings
+{0!} 採樣器|{0!} sampler
+{0!} 排程|{0!} scheduler
+{0} Steps|{0} steps
+{0} CFG|{0} CFG
+{0} Denoise|{0} denoise
 `;
 export const templates = parameterized.trim().split("\n").map((line) => {
   const split = line.indexOf("|");

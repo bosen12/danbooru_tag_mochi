@@ -46,6 +46,13 @@ for (const slots of Object.values(SKELETON)) for (const [, label] of slots) {
   assert.ok(!/[\u3400-\u9fff]/.test(t(label)), `Supplement kind must be translated: ${label}`);
 }
 assert.equal(t('紅髮'), 'red hair');
+// 帶 {0} 的句子要放在 parameterized：放在一般字典裡永遠對不上（以前有 35 句這樣，英文版一直露出中文）。
+const { messages: plainMessages } = await import(new URL('./locales/en.js', pathToFileURL(resolve(root, 'web/i18n.js'))));
+const misplaced = Object.keys(plainMessages).filter((k) => /\{\d+!?\}/.test(k));
+assert.deepEqual(misplaced, [], `templates must live in parameterized: ${misplaced.join(' / ')}`);
+assert.equal(t('15.9 GB（現在可用 14.7 GB）'), '15.9 GB (14.7 GB free now)');
+assert.equal(t('Hires 中，還有 2 張'), 'Upscaling · 2 images');
+assert.equal(t('ComfyUI 連不上 http://127.0.0.1:8188：先開 ComfyUI；位址不對就點頂欄的 Comfy 燈號改'), 'Cannot reach ComfyUI at http://127.0.0.1:8188. Start ComfyUI, or click the Comfy indicator in the top bar to change the URL.');
 assert.equal(t('紅髮 1.2'), 'red hair 1.2');
 assert.equal(t('試印 C：你的 1 張，引擎補 28 張'), 'Proof C · 1 pinned · 28 engine additions');
 assert.equal(t('一張圖只留一個：跟黑髮、棕髮 等 12 個互斥'), 'One per image · 12 cards share this slot, including black hair, brown hair');
