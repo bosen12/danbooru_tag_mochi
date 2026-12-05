@@ -8100,6 +8100,8 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
 }
 .deck-title {
   font-weight: 700;
+  /* 一整串沒空格的英文名字（最多 40 字）不能斷，會把整個面板撐得比手機還寬：說明、按鈕都被擠出畫面。 */
+  overflow-wrap: anywhere;
 }
 .deck-meta {
   color: var(--color-muted);

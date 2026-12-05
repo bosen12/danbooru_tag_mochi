@@ -2362,6 +2362,20 @@ try:
     _st5, _h5, _body5 = _rget("tiny.png", "?w=480")
     ok("album files: 縮不了（不是真的圖）照舊給原圖", _st5 == 200 and _body5 == _b2 and _h5.get("Content-Type") == "image/png", f"{_st5} {_h5.get('Content-Type')}")
     ok("album files: 找不到回 404", _rget("nope.png")[0] == 404)
+    # 網址打錯、瀏覽器直接開：給看得懂的 404 頁；網頁程式 fetch、/api/ 照舊回 JSON。
+    _root = f"http://127.0.0.1:{_rsrv.server_address[1]}"
+    def _nf(path, headers):
+        try:
+            with _ur.urlopen(_ur.Request(_root + path, headers=headers), timeout=10) as r:
+                return r.status, r.headers.get("Content-Type", ""), r.read()
+        except _ue.HTTPError as e:
+            return e.code, e.headers.get("Content-Type", ""), e.read()
+    _s, _ct, _b = _nf("/no-such-page", {"Sec-Fetch-Mode": "navigate", "Accept": "text/html"})
+    ok("404：瀏覽器開打錯的網址給 HTML 頁和回首頁連結", _s == 404 and _ct.startswith("text/html") and b'href="/"' in _b, f"{_s} {_ct}")
+    _s, _ct, _b = _nf("/no-such.js", {"Accept": "*/*"})
+    ok("404：程式抓檔照舊回 JSON", _s == 404 and _ct.startswith("application/json"), f"{_s} {_ct}")
+    _s, _ct, _b = _nf("/api/no-such", {"Sec-Fetch-Mode": "navigate", "Accept": "text/html"})
+    ok("404：/api/ 就算是瀏覽器直接開也回 JSON", _s == 404 and _ct.startswith("application/json"), f"{_s} {_ct}")
 finally:
     _rsrv.shutdown()
     _rsrv.server_close()

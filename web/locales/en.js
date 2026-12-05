@@ -2647,6 +2647,53 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 梅紫|Plum
 青碧|Teal
 粉紅|Rose
+Comfy 沒有產出圖片|ComfyUI produced no image
+Comfy 沒給圖|ComfyUI returned no image
+Comfy 關掉了 websocket|ComfyUI closed the WebSocket connection
+出圖流程中途結束|Generation ended unexpectedly
+Comfy 沒有放大模型，深度 Hires 做不了；快速 Hires 不需要|ComfyUI has no upscale model, so deep Hires is unavailable. Quick Hires does not need one.
+Comfy 沒有收下要放大的圖|ComfyUI did not accept the image to upscale
+ComfyUI 沒有臉部偵測模型（models/ultralytics/bbox 底下的 face_yolov8*.pt）|ComfyUI has no face detection model (face_yolov8*.pt in models/ultralytics/bbox)
+這張原圖已經到放大上限，放不進 4096 的邊長或總像素|This image is already at the upscale limit (4096 px per side or in total pixels)
+跟 Comfy 要原圖失敗|Could not get the original image from ComfyUI
+這張圖在 ComfyUI 的輸出資料夾裡已經不在了（檔名被別張圖用掉）|This image is no longer in ComfyUI's output folder (its file name was reused)
+找不到這張（伺服器重開過，或已經結束太久）|This job is gone (the server restarted, or it finished too long ago)
+這張按過停了|This one was already stopped
+ComfyUI 裡找不到 OpenPose 的 ControlNet：重開啟動檔會自動下載（約 2.5GB），下載完就能用|ComfyUI has no OpenPose ControlNet. Restart the launcher to download it (about 2.5 GB); it works once the download finishes.
+ComfyUI 還沒有 AIO Aux Preprocessor（comfyui_controlnet_aux 節點）：重開啟動檔會自動裝，裝完重開一次 ComfyUI|ComfyUI does not have AIO Aux Preprocessor (comfyui_controlnet_aux) yet. Restart the launcher to install it, then restart ComfyUI.
+圖片太大（上限 4MB；網頁會先縮小，還是太大就換一張）|Image too large (4 MB max). The page shrinks it first; if it is still too large, use another image.
+不是姿勢參考圖|Not a pose reference image
+骨架沒畫出來（Comfy 沒有回圖）|No skeleton was drawn (ComfyUI returned no image)
+ComfyUI 沒有產出卡面|ComfyUI produced no card art
+這張牌沒有卡面|This card has no art
+Telegram 還沒設定或沒開|Telegram is not set up or is turned off
+Discord 還沒設定或沒開|Discord is not set up or is turned off
+Discord 暫停了：連續送不出去（到 Discord 設定按「恢復」）|Discord is paused after repeated send failures (press Resume in Discord settings)
+webhook 網址看不懂|Could not read the webhook URL
+webhook 網址必須是 https|The webhook URL must use https
+webhook 網址的路徑不是 /api/webhooks/…|The webhook URL path is not /api/webhooks/…
+webhook 網址少了 id 或 token|The webhook URL is missing its id or token
+沒有 webhook 網址|No webhook URL
+這個頻道已經刪掉了|This channel was already deleted
+找不到這個頻道|Channel not found
+沒有符合的頻道|No matching channel
+要貼上這個頻道的 webhook 網址|Paste this channel's webhook URL
+頻道要取個名字|The channel needs a name
+頻道設定看不懂|Could not read the channel settings
+分級只能是全年齡、敏感、色情|Rating must be General, Sensitive or Explicit
+找不到這個 workflow profile。|Workflow profile not found.
+找不到這個配方。|Recipe not found.
+牌組裡至少要有一張詞庫裡的牌|A deck needs at least one card from the lexicon
+牌組要有名字|The deck needs a name
+找不到這組牌|Deck not found
+正面提示詞不能是空的|The positive prompt cannot be empty
+卡面自訂提示詞的存檔樣子不對，沒有存（原檔沒動）|The saved custom card-art prompts are malformed, so nothing was saved (the file was not changed)
+不是有效的 ComfyUI API workflow JSON。|Not a valid ComfyUI API workflow JSON.
+這是一般 ComfyUI workflow，不是 API 格式。|This is a regular ComfyUI workflow, not the API format.
+ComfyUI 網址不是有效的 http(s) 位址。|The ComfyUI address is not a valid http(s) URL.
+ComfyUI 網址不能帶帳號密碼。|The ComfyUI address cannot include a username or password.
+ComfyUI 網址只接受 http 或 https。|The ComfyUI address must use http or https.
+ComfyUI 網址缺少主機名稱。|The ComfyUI address is missing a host name.
 `;
 
 export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n").map((line) => {
@@ -3578,6 +3625,27 @@ AI 助手用：{0}|AI assistant uses {0!}
 刪掉了群組「{0!}」（牌還在偏好卡牌）|Deleted group “{0!}” (its cards stay in favorites)
 「{0}」拿出所有群組|Removed “{0}” from all groups
 「{0}」本來就在「{1!}」|“{0}” is already in “{1!}”
+ComfyUI 那邊出錯：{0!}|ComfyUI error: {0!}
+Comfy 超過 {0} 秒沒有產出（prompt {1!}）|ComfyUI produced nothing for {0} seconds (prompt {1!})
+Comfy 沒有回 prompt_id：{0!}|ComfyUI returned no prompt_id: {0!}
+{0} 的圖還不能 Hires／修臉|{0} images cannot use Hires or face fix yet
+這張最多放大到 ×{0!}|This image can be upscaled to ×{0!} at most
+{0} 底模還不能用姿勢參考|{0} checkpoints cannot use a pose reference yet
+{0} 是 diffusion model，要放在 ComfyUI 的 models/diffusion_models（或 models/unet），不是 checkpoints：搬過去、重開 ComfyUI|{0} is a diffusion model. Put it in ComfyUI's models/diffusion_models (or models/unet), not checkpoints, then restart ComfyUI.
+正面提示詞裡有不能用的字（未成年、禁用角色）：{0!}|The positive prompt has blocked words (minors, banned characters): {0!}
+Telegram 佇列塞住了（{0} 張待送），這張不排|The Telegram queue is full ({0} waiting); this image was not queued
+Discord 佇列塞住了（{0} 張待送），這張不排|The Discord queue is full ({0} waiting); this image was not queued
+webhook 網址的網域不是 Discord：{0!}|The webhook URL is not a Discord address: {0!}
+名字最多 {0} 個字|Names are up to {0} characters
+角色和系列合起來最多 {0} 個|Up to {0} characters and series combined
+牌組最多 {0} 組，先刪掉一些|Up to {0} decks. Delete some first.
+群組最多 {0} 個|Up to {0} groups
+自製牌最多 {0} 張，先刪掉一些|Up to {0} custom cards. Delete some first.
+詞庫外的字太多了（最多 {0} 個、{1} 字）|Too many words outside the lexicon (up to {0} words, {1} characters)
+提示詞太長（上限 {0} 字）|Prompt too long ({0} characters max)
+最多存 {0} 個|Up to {0} can be saved
+mapping 指向不存在的 node {0!}|The mapping points to a missing node {0!}
+node {0!} 沒有 input「{1!}」|Node {0!} has no input “{1!}”
 `;
 export const templates = parameterized.trim().split("\n").map((line) => {
   const split = line.indexOf("|");

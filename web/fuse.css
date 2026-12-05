@@ -1418,6 +1418,8 @@ body.fuse {
   font-family: var(--font-display);
   font-weight: 800;
   font-size: var(--text-md);
+  /* 牌組名稱可以是一整串沒空格的英文（最多 40 字）：手機上不換行會頂出畫面。 */
+  overflow-wrap: anywhere;
 }
 
 .starter-tags {

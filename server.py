@@ -7401,9 +7401,40 @@ class Handler(BaseHTTPRequestHandler):
         _HTML_OUT[str(dest)] = new
         return new
 
+    def _page_not_found(self, body: bool) -> None:
+        """網址打錯、在瀏覽器直接開：給一頁看得懂的字和回首頁的連結，不是一行 JSON。
+        網頁程式自己 fetch 的（沒有 navigate）照舊拿 JSON。"""
+        html = (
+            '<!doctype html><html lang="zh-Hant"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            "<title>404 · 找不到這一頁 · Page not found</title>"
+            "<body style=\"font:16px/1.7 system-ui,sans-serif;max-width:32rem;margin:18vh auto;padding:0 1.5rem;color:#222\">"
+            "<h1 style=\"font-size:1.4rem;margin:0 0 .5rem\">找不到這一頁 · Page not found</h1>"
+            "<p style=\"margin:0 0 1.2rem;color:#555\">網址可能打錯了 · The address may be mistyped.</p>"
+            '<p><a href="/">回首頁 · Back to home</a></p></body></html>'
+        ).encode("utf-8")
+        self.send_response(404)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(html)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if body:
+            self.wfile.write(html)
+
+    def _wants_page(self) -> bool:
+        path = urllib.parse.urlparse(self.path).path
+        if path.startswith("/api/"):
+            return False
+        if self.headers.get("Sec-Fetch-Mode") == "navigate":
+            return True
+        return "text/html" in (self.headers.get("Accept") or "")
+
     def _serve_static(self, body: bool) -> None:
         dest = self._static_dest()
         if dest is None:
+            if self._wants_page():
+                self._page_not_found(body)
+                return
             self._json(404, {"ok": False, "error": "not found"})
             return
         rec = self._cached_file(dest)
