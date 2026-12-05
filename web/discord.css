@@ -249,9 +249,11 @@
   background: transparent;
 }
 
-/* 自動送的開關 */
+/* 自動送的開關。寫了 min-height 就沒有「不比內容矮」的預設：在直排的 flex 裡會被壓回 48px，
+ * 說明字長一點（英文、手機）就從框上下凸出去。不讓它縮。 */
 .same-switch.tg-switch {
   appearance: none;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
