@@ -1522,9 +1522,12 @@ body[data-hand-edit="true"] :is(#case-grid, #lib-grid) .card[data-in-hand="true"
 .hand-btn b {
   font-size: 0.8em;
   font-weight: 700;
-  /* 0.7 在淺色紙上只有 4.1:1（10px 的小數字要 4.5）。 */
-  opacity: 0.82;
+  /* 0.7 在淺色紙上只有 4.1:1（10px 的小數字要 4.5）；0.82 也差一點（4.46），托盤開著（朱色）只剩 3.96。 */
+  opacity: 0.9;
   font-variant-numeric: tabular-nums;
+}
+.hand-btn[aria-pressed="true"] b {
+  opacity: 1;
 }
 
 .hand-btn[aria-pressed="true"] {

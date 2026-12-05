@@ -3142,8 +3142,9 @@ body.fuse {
     white-space: nowrap;
   }
 }
-/* 再窄（384 以下）還是放不下：「偏好卡牌」只留圖示和張數（按鈕的 title 照舊說明）。 */
-@media (max-width: 24rem) {
+/* 多了「從圖」變五顆按鈕：432 以下放不下，「偏好卡牌」只留圖示和張數（按鈕的 title 照舊說明）。
+ * 以前沒收的話「卡池」兩個字被按鈕蓋掉一半。 */
+@media (max-width: 27rem) {
   .plate-acts .hand-btn > span {
     position: absolute;
     width: 1px;
@@ -3151,6 +3152,15 @@ body.fuse {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+/* 384 以下再省一點：按鈕左右留白、間距收小（高度照舊 32px，好按）。 */
+@media (max-width: 24rem) {
+  .plate-acts {
+    gap: 4px;
+  }
+  .plate-acts .quiet-btn {
+    padding-inline: 0.5rem;
   }
 }
 

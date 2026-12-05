@@ -5507,7 +5507,9 @@ def _secrets_write(path: Path, body: dict) -> None:
 # 的 GET 只回末四碼，前端拿不到 token 本體。上傳跑在背景執行緒，抽圖不等它。
 
 TG_API = str(cfg("telegram.api", "TELEGRAM_API", "https://api.telegram.org"))
-TG_SECRETS = ROOT / ".secrets" / "telegram.json"
+# 跟 DISCORD_SECRETS_PATH 同理：沙箱、測試用 TELEGRAM_SECRETS_PATH 導去別的檔。不然沙箱讀到真的設定
+# （自動送開著），用內建引擎試印的圖會投進使用者自己的頻道。
+TG_SECRETS = Path(os.environ.get("TELEGRAM_SECRETS_PATH") or ROOT / ".secrets" / "telegram.json")
 TG_CAPTION_MAX = 1024
 TG_TEXT_MAX = 4096
 TG_GAP = 1.0  # 頻道大約 20 則/分鐘，每則之間隔一秒

@@ -524,13 +524,15 @@ export function cardNode(card, assets, { tagName = "button", flag, src } = {}) {
   const { spine, len, wrap, marks, size } = spineFace(card);
   const art = assets.art(card.tag);
   const suit = CARD_SUIT_INFO[card.suit];
+  // 人數的小組叫「人數・女」：開頭跟花色同名，螢幕報讀會念成「人數、人數、女」。去掉重複的那段。
+  const group = card.seal ? String(card.groupZh || "").replace(new RegExp(`^${suit.zh}・`), "") : "";
   const node = el(
     tagName,
     {
       class: "card",
       type: tagName === "button" ? "button" : undefined,
       dataset: { suit: card.suit, tag: card.tag },
-      "aria-label": `${card.zh}（${card.tag}）・${suit.zh}${card.seal ? "・" + card.groupZh : ""}${card.rating !== "general" ? "・" + RATING_ZH[card.rating] : ""}`,
+      "aria-label": `${card.zh}（${card.tag}）・${suit.zh}${group ? "・" + group : ""}${card.rating !== "general" ? "・" + RATING_ZH[card.rating] : ""}`,
       role: tagName === "button" ? undefined : "img",
     },
     el(

@@ -387,7 +387,8 @@
   padding: 2px 8px;
   border-radius: 999px;
   border: 1px solid color-mix(in oklch, var(--gp-suit) 55%, transparent);
-  color: var(--gp-suit);
+  /* 花色原色當 12px 字太淡（淺色紙上「場景」只有 3.8:1）：往墨色靠一點，深色版一樣往字色靠。 */
+  color: color-mix(in oklch, var(--gp-suit) 78%, var(--color-ink));
   font-size: var(--text-xs);
   font-weight: 700;
   white-space: nowrap;
