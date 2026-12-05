@@ -43,9 +43,11 @@ function miniCard(tag, w = 64) {
 
 async function boot() {
   try {
+    // 用 <link rel=preload> 的網址（伺服器補了 ?v=）：寫死 "lexicon.json" 對不上預載那份，詞庫、卡面清單各抓兩次。
+    const href = (prefix) => document.querySelector(`link[rel="preload"][href^="${prefix}"]`)?.href || prefix;
     const [lexicon, manifest] = await Promise.all([
-      fetch("lexicon.json").then((r) => r.json()),
-      fetch("cards/manifest.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+      fetch(href("lexicon.json")).then((r) => r.json()),
+      fetch(href("cards/manifest.json")).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
     ]);
     data = lexicon;
     lex = indexLexicon(data);
