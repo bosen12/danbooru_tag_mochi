@@ -88,7 +88,9 @@ function group(title, rows) {
 }
 
 export function openKeysHelp(room) {
-  const groups = [...(ROOMS[room] || []), ["每一頁", COMMON]];
+  // 解析池沒有找牌的框，按 / 什麼都不會發生：那一行不列。
+  const common = room === "parse" ? COMMON.filter(([k]) => k !== "/") : COMMON;
+  const groups = [...(ROOMS[room] || []), ["每一頁", common]];
   openSheet(
     `快捷鍵・${ROOM_ZH[room] || ""}`,
     el(
