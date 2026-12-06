@@ -595,7 +595,8 @@ function hiddenNote(target) {
     "div",
     { class: "album-empty album-empty-rating" },
     el("b", {}, `${n.toLocaleString(dateLocale)} 件作品在${RATING_LABEL[rating]}看不到`),
-    el("span", {}, `${RATING_LABEL[need]}以上才有，或打開分級左邊的「不限制」。`),
+    // 色情已經是最高一級，不說「色情以上」。
+    el("span", {}, `${need === "explicit" ? `${RATING_LABEL[need]}才有` : `${RATING_LABEL[need]}以上才有`}，或打開分級左邊的「不限制」。`),
     el(
       "span",
       { class: "album-empty-acts" },

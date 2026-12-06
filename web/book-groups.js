@@ -177,6 +177,8 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       },
       stack(g),
       el("span", { class: "bs-name", dataset: { noI18n: "" } }, g.name),
+      // 名字和張數中間的空白：grid 裡看不出來，讀屏才不會念成「長相 A20 cards」。
+      " ",
       el("span", { class: "bs-count" }, `${g.tags.length} ${unitOf(g)}`)
     );
   }
@@ -306,7 +308,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     );
     shelf.replaceChildren(
       ...[
-        el("div", { class: "bs-title" }, el("b", {}, "群組"), el("span", { class: "bs-sub" }, all.length ? `${all.length} 組` : ""), fold),
+        el("div", { class: "bs-title" }, el("b", {}, "群組"), " ", el("span", { class: "bs-sub" }, all.length ? `${all.length} 組` : ""), " ", fold),
         folded ? null : intro,
         folded ? (all.length ? compact : null) : el("div", { class: "bs-lanes" }, lanes),
       ].filter(Boolean)

@@ -1768,8 +1768,11 @@ function renderPreview({ develop = false } = {}) {
   pv.roller.style.setProperty("--p", String(state === "running" ? p.progress || 0 : 0));
   put(
     pv.cap,
+    // 中間的空白：flex 裡看不出來，讀屏才不會念成「PreviewReady to generateseed 1926…」。
     el("b", { class: "pv-cap-letter" }, p ? `試印 ${t.letter}` : "預覽"),
+    " ",
     el("span", { class: "pv-cap-state", dataset: { state } }, previewState(p)),
+    " ",
     el("span", { class: "pv-cap-seed" }, `${isFixedSeed() ? "固定 seed" : "seed"} ${p ? p.seed : printSeedOf(t)}`)
   );
   // 狀態換了（印製中 → 印好了、印壞了）：說明那行淡進來。
@@ -2433,6 +2436,8 @@ function deckStarters() {
           d.tags.filter((tg) => assets.art(tg)).slice(0, 3).map((tg) => applyArtSources(el("img", { alt: "" }), fixedSizes(assets.sources(tg), 80)))
         ),
         el("span", { class: "starter-name", dataset: { noI18n: "" } }, d.name),
+        // 名字和牌中間的空白：grid 裡看不出來，按鈕的名稱才不會念成「Hot springHot spring · steam」。
+        " ",
         el("span", { class: "starter-tags" }, d.tags.map(zh).join("・"))
       )
     )
@@ -2475,6 +2480,7 @@ function startBlock() {
                 s.tags.slice(0, 3).map((tg) => (assets.art(tg) ? applyArtSources(el("img", { alt: "" }), fixedSizes(assets.sources(tg), 80)) : null))
               ),
               el("span", { class: "starter-name" }, s.name),
+              " ",
               el("span", { class: "starter-tags" }, s.tags.map(zh).join("・"))
             )
           )
@@ -3608,7 +3614,8 @@ function syncLineEmpty() {
   // 手機上空的晾紙繩是收起來的一條：第一張掛上去時慢慢展開，整頁不會一格被推下去。
   const grow = heightChange($("line"));
   $("line").dataset.empty = prints.length ? "false" : "true";
-  $("line-count").textContent = `・${prints.length}`;
+  // 英文版用半形的 · ，前後空格（中文的「・」在英文裡太擠）。
+  $("line-count").textContent = english ? ` · ${prints.length}` : `・${prints.length}`;
   $("line-empty").hidden = prints.length > 0;
   grow.done();
 }

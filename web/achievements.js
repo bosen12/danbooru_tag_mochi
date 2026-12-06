@@ -1,4 +1,4 @@
-import { dateLocale } from "./i18n.js";
+import { dateLocale, english } from "./i18n.js";
 /**
  * 卡冊的成就牆：收集進度（每個花色點亮幾張）＋成就（分銅、銀、金、白金幾級）。
  * 只看不擋：沒解鎖的牌照樣能用，成就不鎖任何東西。
@@ -12,6 +12,10 @@ import { enter, reducedMotion, DUR, CURVE, css } from "./motion.js";
 import { CARD_SUITS, CARD_SUIT_INFO } from "./cards.js";
 
 const ACH_KEY = "mochi.achieve.v1";
+const n = (x) => x.toLocaleString(dateLocale);
+// 進度後面的單位：英文版照每一項自己的（印好幾「張」是 images，不是 cards；集滿幾「個」是 subcategories）。
+const ONE = { cards: "card", subcategories: "subcategory", categories: "category", times: "time", images: "image", "saved images": "saved image", days: "day" };
+const unitOf = (a, goal) => (english && a.en ? (goal === 1 ? ONE[a.en] : a.en) : a.unit);
 const TIER = ["銅", "銀", "金", "白金"];
 
 /**
@@ -22,17 +26,17 @@ const TIER = ["銅", "銀", "金", "白金"];
 const ACH_SUITS = CARD_SUITS.filter((s) => s !== "chara");
 
 export const ACHIEVEMENTS = [
-  { id: "kinds", name: "牌友", glyph: "牌", goals: [50, 200, 500, 1000], unit: "種", desc: (g) => `用過 ${g} 種不同的牌`, value: (f) => f.kinds },
-  { id: "group", name: "一門到底", glyph: "門", goals: [1, 10, 30], unit: "個", desc: (g) => `集滿 ${g} 個細分類（裡面每張都用過）`, value: (f) => f.groupsFull },
-  { id: "suit", name: "花色大全", glyph: "花", goals: [1, 3, ACH_SUITS.length], unit: "個", desc: (g) => (g === ACH_SUITS.length ? `${g} 個花色全部集滿` : `集滿 ${g} 個花色`), value: (f) => f.suitsFull },
-  { id: "loyal", name: "老朋友", glyph: "友", goals: [25, 100, 500], unit: "次", desc: (g) => `同一張牌用過 ${g} 次`, value: (f) => f.maxCard },
-  { id: "hands", name: "親手挑", glyph: "手", goals: [50, 300, 1000], unit: "次", desc: (g) => `親手放進池子的牌累計 ${g} 次`, value: (f) => f.mine },
-  { id: "prints", name: "印刷工", glyph: "印", goals: [10, 100, 500, 2000], unit: "張", desc: (g) => `印好 ${g} 張`, value: (f) => f.prints, needsLog: true },
-  { id: "works", name: "收藏家", glyph: "藏", goals: [1, 10, 50, 200], unit: "件", desc: (g) => `作品冊收了 ${g} 件`, value: (f) => f.works, needsLog: true },
+  { id: "kinds", name: "牌友", glyph: "牌", goals: [50, 200, 500, 1000], unit: "種", en: "cards", desc: (g) => `用過 ${n(g)} 種不同的牌`, value: (f) => f.kinds },
+  { id: "group", name: "一門到底", glyph: "門", goals: [1, 10, 30], unit: "個", en: "subcategories", desc: (g) => `集滿 ${n(g)} 個細分類（裡面每張都用過）`, value: (f) => f.groupsFull },
+  { id: "suit", name: "花色大全", glyph: "花", goals: [1, 3, ACH_SUITS.length], unit: "個", en: "categories", desc: (g) => (g === ACH_SUITS.length ? `${g} 個花色全部集滿` : `集滿 ${g} 個花色`), value: (f) => f.suitsFull },
+  { id: "loyal", name: "老朋友", glyph: "友", goals: [25, 100, 500], unit: "次", en: "times", desc: (g) => `同一張牌用過 ${n(g)} 次`, value: (f) => f.maxCard },
+  { id: "hands", name: "親手挑", glyph: "手", goals: [50, 300, 1000], unit: "次", en: "times", desc: (g) => `親手放進池子的牌累計 ${n(g)} 次`, value: (f) => f.mine },
+  { id: "prints", name: "印刷工", glyph: "印", goals: [10, 100, 500, 2000], unit: "張", en: "images", desc: (g) => `印好 ${n(g)} 張`, value: (f) => f.prints, needsLog: true },
+  { id: "works", name: "收藏家", glyph: "藏", goals: [1, 10, 50, 200], unit: "件", en: "saved images", desc: (g) => `作品冊收了 ${n(g)} 件`, value: (f) => f.works, needsLog: true },
   { id: "eye", name: "好眼光", glyph: "眼", goals: [25], unit: "%", desc: () => "印好 40 張以上，收藏率到兩成五", value: (f) => (f.prints >= 40 ? Math.round((f.fav / f.prints) * 100) : 0), needsLog: true },
-  { id: "streak", name: "天天印", glyph: "日", goals: [3, 7, 30], unit: "天", desc: (g) => `連續 ${g} 天都有印`, value: (f) => f.streak, needsLog: true },
-  { id: "marathon", name: "一日百張", glyph: "百", goals: [30, 100], unit: "張", desc: (g) => `同一天印好 ${g} 張`, value: (f) => f.maxDay, needsLog: true },
-  { id: "night", name: "夜貓", glyph: "夜", goals: [10, 100], unit: "張", desc: (g) => `半夜十二點到五點印好 ${g} 張`, value: (f) => f.night, needsLog: true },
+  { id: "streak", name: "天天印", glyph: "日", goals: [3, 7, 30], unit: "天", en: "days", desc: (g) => `連續 ${g} 天都有印`, value: (f) => f.streak, needsLog: true },
+  { id: "marathon", name: "一日百張", glyph: "百", goals: [30, 100], unit: "張", en: "images", desc: (g) => `同一天印好 ${g} 張`, value: (f) => f.maxDay, needsLog: true },
+  { id: "night", name: "夜貓", glyph: "夜", goals: [10, 100], unit: "張", en: "images", desc: (g) => `半夜十二點到五點印好 ${g} 張`, value: (f) => f.night, needsLog: true },
 ];
 
 /** 卡冊的資料 → 算成就要的數字。cards：目前分級看得到的牌。 */
@@ -172,7 +176,7 @@ export function openWall(f, list) {
               "span",
               { class: "ach-progress" },
               el("span", { class: "ach-bar", style: `--lit: ${pctOf(a.value, goal)}` }, el("i")),
-              el("small", {}, `${a.value.toLocaleString(dateLocale)} / ${goal.toLocaleString(dateLocale)}${a.unit === "%" ? "" : " "}${a.unit}`)
+              el("small", {}, `${n(a.value)} / ${n(goal)}${a.unit === "%" ? "" : " "}${unitOf(a, goal)}`)
             )
           : null,
         at ? el("small", { class: "ach-at" }, `解鎖於 ${new Date(at).toLocaleDateString(dateLocale)}`) : null
@@ -185,7 +189,7 @@ export function openWall(f, list) {
     el(
       "section",
       {},
-      el("h3", {}, "收集進度", el("small", {}, `點亮 ${f.kinds} 種・集滿 ${f.groupsFull} / ${f.groupsTotal} 個細分類・以目前分級看得到的牌算`)),
+      el("h3", {}, "收集進度", el("small", {}, `點亮 ${n(f.kinds)} 種・集滿 ${n(f.groupsFull)} / ${n(f.groupsTotal)} 個細分類・以目前分級看得到的牌算`)),
       el("div", { class: "ach-suits" }, suitRows)
     ),
     el("section", {}, el("h3", {}, "成就", el("small", {}, `${done} / ${list.length} 項・只看不擋，沒解鎖的牌照樣能用`)), el("div", { class: "ach-grid", role: "list" }, badges))

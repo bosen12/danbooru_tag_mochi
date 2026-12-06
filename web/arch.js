@@ -196,6 +196,8 @@ function buildMap() {
       "button",
       { class: "map-node", type: "button", dataset: { id }, style: `left:${n.x / 10}%;top:${(n.y / 560) * 100}%` },
       el("b", {}, n.t),
+      // 中間的空白：版面是 grid 看不出來，讀屏才不會把名稱和路徑念成一個字。
+      " ",
       el("small", {}, n.s)
     );
     b.addEventListener("click", () => pick(id));
@@ -364,7 +366,7 @@ function buildDraw() {
     );
   paintRating();
   $("draw-stages").replaceChildren(
-    ...STAGES.map(([k, t, d], i) => el("li", { dataset: { k } }, el("b", {}, `${i + 1}`), el("span", {}, el("strong", {}, t), el("small", {}, d))))
+    ...STAGES.map(([k, t, d], i) => el("li", { dataset: { k } }, el("b", {}, `${i + 1}`), " ", el("span", {}, el("strong", {}, t), " ", el("small", {}, d))))
   );
   $("draw-legend").replaceChildren(
     ...["pin", "implies", "era_anchor", "random", "repair"].map((s) => el("span", { class: "src", dataset: { src: s } }, SOURCE_ZH[s]))

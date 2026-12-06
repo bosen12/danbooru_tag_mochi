@@ -39,9 +39,12 @@ export function vramMeter({ busy } = {}) {
   node = el(
     "div",
     { id: "go-vram", class: "vram-meter", role: "group", "aria-label": "顯存" },
+    // 字和數字中間的空白：flex 裡看不出來，讀屏才不會念成「VRAM1.2 / 15.9 GBFree VRAM」。
     el("span", { class: "vram-label" }, "顯存"),
+    " ",
     bar,
     el("span", { class: "vram-num", dataset: { noI18n: "" }, "aria-live": "off" }, "—"),
+    " ",
     btn
   );
   node.hidden = true; // 第一次讀到數字才出現

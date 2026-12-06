@@ -411,7 +411,8 @@ export function createLog(ctx) {
       "button",
       { class: "log-row pressable", type: "button", role: "listitem", dataset: { id: e.id, ok: e.ok ? "true" : "false", chip: chipKey(e) } },
       thumb(e),
-      el("span", { class: "log-main" }, el("b", {}, title(e)), el("small", {}, meta.join("・")), !e.ok && e.error ? el("small", { class: "log-error" }, e.error) : null),
+      // 兩行都會被「…」截掉（底模名常在最後被切）：滑過去看得到整行。
+      el("span", { class: "log-main" }, el("b", { title: title(e) }, title(e)), el("small", { title: meta.join("・") }, meta.join("・")), !e.ok && e.error ? el("small", { class: "log-error", title: e.error }, e.error) : null),
       stateChip(e)
     );
     node.addEventListener("click", () => openEntry(e, () => node.querySelector(".log-thumb img")));

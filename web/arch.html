@@ -38,16 +38,16 @@
 
     <!-- 目錄：電腦上黏在左邊，捲到哪一章亮哪一格。 -->
     <nav class="arch-toc" id="arch-toc" aria-label="章節">
-      <a href="#ch-start"><b>01</b><span>從啟動開始</span></a>
-      <a href="#ch-map"><b>02</b><span>架構一張圖</span></a>
-      <a href="#ch-deck"><b>03</b><span>牌與詞庫</span></a>
-      <a href="#ch-draw"><b>04</b><span>抽一張</span></a>
-      <a href="#ch-mutex"><b>05</b><span>互斥與附帶</span></a>
-      <a href="#ch-rating"><b>06</b><span>分級、尺度、時代</span></a>
-      <a href="#ch-safe"><b>07</b><span>怎麼擋未成年</span></a>
-      <a href="#ch-rooms"><b>08</b><span>五個房間</span></a>
-      <a href="#ch-gen"><b>09</b><span>生圖之後</span></a>
-      <a href="#ch-qa"><b>10</b><span>品質</span></a>
+      <a href="#ch-start"><b>01</b> <span>從啟動開始</span></a>
+      <a href="#ch-map"><b>02</b> <span>架構一張圖</span></a>
+      <a href="#ch-deck"><b>03</b> <span>牌與詞庫</span></a>
+      <a href="#ch-draw"><b>04</b> <span>抽一張</span></a>
+      <a href="#ch-mutex"><b>05</b> <span>互斥與附帶</span></a>
+      <a href="#ch-rating"><b>06</b> <span>分級、尺度、時代</span></a>
+      <a href="#ch-safe"><b>07</b> <span>怎麼擋未成年</span></a>
+      <a href="#ch-rooms"><b>08</b> <span>五個房間</span></a>
+      <a href="#ch-gen"><b>09</b> <span>生圖之後</span></a>
+      <a href="#ch-qa"><b>10</b> <span>品質</span></a>
     </nav>
 
     <main class="arch" id="arch">
@@ -76,16 +76,16 @@
         </header>
         <div class="boot" data-reveal>
           <ol class="boot-steps" id="boot-steps">
-            <li data-kind="auto"><b>卡面插畫</b><span>從 GitHub Release 下載公開的全年齡卡面（先抓幾十 MB 的縮圖，原圖背景接著抓）。不用 ComfyUI。</span></li>
-            <li data-kind="auto"><b>預覽縮圖（Pillow）</b><span>沒裝就裝：LoRA、底模的預覽圖縮成小檔，面板開得快。</span></li>
-            <li data-kind="wait"><b>等 ComfyUI 開起來</b><span>還沒開的話，下面這些先等著；一開就接著做，不用再跑一次 bat。</span></li>
-            <li data-kind="ask"><b>LoRA Manager</b><span>問過你才裝進 ComfyUI：LoRA 清單、預覽圖、觸發詞都從它來。</span></li>
-            <li data-kind="auto"><b>Hires 放大模型</b><span>約 18 MB，放進 ComfyUI 的 upscale_models。</span></li>
-            <li data-kind="ask"><b>姿勢參考</b><span>OpenPose 節點＋模型（約 2.5 GB）：照一張圖的姿勢擺。</span></li>
-            <li data-kind="ask"><b>修臉（FaceDetailer）</b><span>只重畫臉的那顆按鈕要的節點、偵測模型、SAM（約 425 MB）。</span></li>
-            <li data-kind="ask"><b>圖片解析（WD14 Tagger）</b><span>解析池要的節點和 wd-vit-tagger-v3 模型（約 380 MB）。</span></li>
-            <li data-kind="auto"><b>烘焙卡面</b><span>缺的、提示詞改過的全年齡卡面，用你的 ComfyUI 直接畫。</span></li>
-            <li data-kind="ask"><b>敏感、色情、角色卡面</b><span>不公開下載的那些：問一聲，要的話在你的電腦上烤。</span></li>
+            <li data-kind="auto"><b>卡面插畫</b> <span>從 GitHub Release 下載公開的全年齡卡面（先抓幾十 MB 的縮圖，原圖背景接著抓）。不用 ComfyUI。</span></li>
+            <li data-kind="auto"><b>預覽縮圖（Pillow）</b> <span>沒裝就裝：LoRA、底模的預覽圖縮成小檔，面板開得快。</span></li>
+            <li data-kind="wait"><b>等 ComfyUI 開起來</b> <span>還沒開的話，下面這些先等著；一開就接著做，不用再跑一次 bat。</span></li>
+            <li data-kind="ask"><b>LoRA Manager</b> <span>問過你才裝進 ComfyUI：LoRA 清單、預覽圖、觸發詞都從它來。</span></li>
+            <li data-kind="auto"><b>Hires 放大模型</b> <span>約 18 MB，放進 ComfyUI 的 upscale_models。</span></li>
+            <li data-kind="ask"><b>姿勢參考</b> <span>OpenPose 節點＋模型（約 2.5 GB）：照一張圖的姿勢擺。</span></li>
+            <li data-kind="ask"><b>修臉（FaceDetailer）</b> <span>只重畫臉的那顆按鈕要的節點、偵測模型、SAM（約 425 MB）。</span></li>
+            <li data-kind="ask"><b>圖片解析（WD14 Tagger）</b> <span>解析池要的節點和 wd-vit-tagger-v3 模型（約 380 MB）。</span></li>
+            <li data-kind="auto"><b>烘焙卡面</b> <span>缺的、提示詞改過的全年齡卡面，用你的 ComfyUI 直接畫。</span></li>
+            <li data-kind="ask"><b>敏感、色情、角色卡面</b> <span>不公開下載的那些：問一聲，要的話在你的電腦上烤。</span></li>
           </ol>
           <div class="boot-side">
             <div class="boot-legend">
@@ -129,21 +129,21 @@
           <p class="ch-lead">牌分七種花色，每種花色再分細分類。點一種花色看裡面有什麼。所有數字都是現在這份詞庫即時算的。</p>
         </header>
         <div class="deck-stats" data-reveal>
-          <div><b class="num" data-stat="cards">—</b><span>張牌</span></div>
-          <div><b class="num" data-stat="groups">—</b><span>個細分類</span></div>
-          <div><b class="num" data-stat="mutex">—</b><span>個互斥格</span></div>
-          <div><b class="num" data-stat="implies">—</b><span>張會附帶別張</span></div>
+          <div><b class="num" data-stat="cards">—</b> <span>張牌</span></div>
+          <div><b class="num" data-stat="groups">—</b> <span>個細分類</span></div>
+          <div><b class="num" data-stat="mutex">—</b> <span>個互斥格</span></div>
+          <div><b class="num" data-stat="implies">—</b> <span>張會附帶別張</span></div>
         </div>
         <div class="suits" id="suits" role="tablist" aria-label="花色" data-reveal></div>
         <div class="suit-view" id="suit-view" data-reveal></div>
         <div class="pipe-build" data-reveal>
           <h3>詞庫是怎麼做出來的</h3>
           <ol class="build-steps">
-            <li><b>原料</b><span><code>web/lexicon_parts/</code> 裡的原料、角色表、建議清單：一行一個字，寫它屬於哪裡、跟誰互斥、附帶什麼、哪些時代、哪些尺度。</span></li>
-            <li><b>合併</b><span><code>merge_lexicon.py</code> 把原料併成一份，對 Danbooru 改名表，擋掉禁用字。</span></li>
-            <li><b>中文名</b><span><code>add_zh.py</code> 補上每張的中文名。</span></li>
-            <li><b>卡面工作表</b><span><code>card_art.mjs</code> 算出每張牌的卡面提示詞；<code>bake_card_art.py</code> 照它烤。</span></li>
-            <li><b>互斥圖、加入日</b><span>誰跟誰不能同框的總表；每張牌第一次進詞庫的時間（卡冊排序用）。</span></li>
+            <li><b>原料</b> <span><code>web/lexicon_parts/</code> 裡的原料、角色表、建議清單：一行一個字，寫它屬於哪裡、跟誰互斥、附帶什麼、哪些時代、哪些尺度。</span></li>
+            <li><b>合併</b> <span><code>merge_lexicon.py</code> 把原料併成一份，對 Danbooru 改名表，擋掉禁用字。</span></li>
+            <li><b>中文名</b> <span><code>add_zh.py</code> 補上每張的中文名。</span></li>
+            <li><b>卡面工作表</b> <span><code>card_art.mjs</code> 算出每張牌的卡面提示詞；<code>bake_card_art.py</code> 照它烤。</span></li>
+            <li><b>互斥圖、加入日</b> <span>誰跟誰不能同框的總表；每張牌第一次進詞庫的時間（卡冊排序用）。</span></li>
           </ol>
           <p class="note">新字要先對 Danbooru（有沒有這個字、多少張圖），再用固定的五個種子試畫；畫不出來、畫錯、畫成小孩的不收。</p>
         </div>
@@ -220,10 +220,10 @@
           <div class="rating-cards" id="rating-cards"></div>
         </div>
         <div class="heat-row" data-reveal>
-          <div><b>活動</b><span>穿著整齊，做事情：讀書、跑步、做菜。</span></div>
-          <div><b>誘惑</b><span>撩人但不露點：泳裝、睡衣、姿勢。</span></div>
-          <div><b>走光</b><span>衣服掀開、意外露出。只在敏感以上。</span></div>
-          <div><b>性愛</b><span>只在色情分級。要兩個人以上的動作，人數不夠就不抽。</span></div>
+          <div><b>活動</b> <span>穿著整齊，做事情：讀書、跑步、做菜。</span></div>
+          <div><b>誘惑</b> <span>撩人但不露點：泳裝、睡衣、姿勢。</span></div>
+          <div><b>走光</b> <span>衣服掀開、意外露出。只在敏感以上。</span></div>
+          <div><b>性愛</b> <span>只在色情分級。要兩個人以上的動作，人數不夠就不抽。</span></div>
         </div>
         <div class="era-demo" data-reveal>
           <div class="segmented" id="era-pick" role="radiogroup" aria-label="時代"></div>
@@ -241,11 +241,11 @@
         <div class="shields" data-reveal>
           <div class="shield-throw" aria-hidden="true"><span>loli</span><span>未成年角色</span><span>child</span></div>
           <ol class="shield-list" id="shield-list">
-            <li><b>不做成牌</b><span>loli、shota、baby 這類未成年相關的字：詞庫認得、但永遠不做成牌，抽不到、釘不住；從別處貼上的提示詞也不收（貼上會說「不收」）。</span></li>
-            <li><b>禁用角色</b><span><b class="num" data-stat="banned">—</b> 個角色查過年齡：未滿 18、學生、外觀像兒童、真人，一律不能抽。卡冊打開「含禁用」只列名字，不能用。</span></li>
-            <li><b>新字要試畫</b><span>每個新字用五個種子試畫，畫成小孩的不收。</span></li>
-            <li><b>卡面提示詞</b><span>每張有人物的卡面都寫 adult、mature female／male，負面詞擋 loli、child、teenage；兩人以上的不畫成全家福。</span></li>
-            <li><b>送出前再查一次</b><span>伺服器送 ComfyUI 之前把整段提示詞再對一次禁用表，有就整張不送。</span></li>
+            <li><b>不做成牌</b> <span>loli、shota、baby 這類未成年相關的字：詞庫認得、但永遠不做成牌，抽不到、釘不住；從別處貼上的提示詞也不收（貼上會說「不收」）。</span></li>
+            <li><b>禁用角色</b> <span><b class="num" data-stat="banned">—</b> 個角色查過年齡：未滿 18、學生、外觀像兒童、真人，一律不能抽。卡冊打開「含禁用」只列名字，不能用。</span></li>
+            <li><b>新字要試畫</b> <span>每個新字用五個種子試畫，畫成小孩的不收。</span></li>
+            <li><b>卡面提示詞</b> <span>每張有人物的卡面都寫 adult、mature female／male，負面詞擋 loli、child、teenage；兩人以上的不畫成全家福。</span></li>
+            <li><b>送出前再查一次</b> <span>伺服器送 ComfyUI 之前把整段提示詞再對一次禁用表，有就整張不送。</span></li>
           </ol>
         </div>
       </section>
@@ -271,12 +271,12 @@
           <p class="ch-lead">按下「抽並生圖」之後，一張圖會走過這幾站。</p>
         </header>
         <ol class="gen-flow" data-reveal>
-          <li><b>排隊</b><span>伺服器把提示詞套進工作流程（底模、LoRA、尺寸、種子），交給 ComfyUI。同時印好幾張會排隊。</span></li>
-          <li><b>邊畫邊看</b><span>ComfyUI 每一步的預覽即時傳回網頁；卡住、斷線會自己接回來，手機換頁也看得到進度。</span></li>
-          <li><b>印好了</b><span>成品掛上牆。每張都記著「你放的牌」和「引擎補的牌」，可以單張撤下、收藏、照這張再印。</span></li>
-          <li><b>再加工</b><span>Hires 放大、修臉（只重畫臉）、換底模重印，都從成品下面的按鈕。</span></li>
-          <li><b>記帳</b><span>每張圖寫進出圖日誌；用到的牌各加一次，卡冊就知道誰常出好圖。</span></li>
-          <li><b>送出去</b><span>設定了 Discord，就照分級、角色、標籤分頻道送過去。</span></li>
+          <li><b>排隊</b> <span>伺服器把提示詞套進工作流程（底模、LoRA、尺寸、種子），交給 ComfyUI。同時印好幾張會排隊。</span></li>
+          <li><b>邊畫邊看</b> <span>ComfyUI 每一步的預覽即時傳回網頁；卡住、斷線會自己接回來，手機換頁也看得到進度。</span></li>
+          <li><b>印好了</b> <span>成品掛上牆。每張都記著「你放的牌」和「引擎補的牌」，可以單張撤下、收藏、照這張再印。</span></li>
+          <li><b>再加工</b> <span>Hires 放大、修臉（只重畫臉）、換底模重印，都從成品下面的按鈕。</span></li>
+          <li><b>記帳</b> <span>每張圖寫進出圖日誌；用到的牌各加一次，卡冊就知道誰常出好圖。</span></li>
+          <li><b>送出去</b> <span>設定了 Discord，就照分級、角色、標籤分頻道送過去。</span></li>
         </ol>
       </section>
 
@@ -288,9 +288,9 @@
           <p class="ch-lead">每改一次，整套測試跑一遍再推上去。</p>
         </header>
         <div class="qa" data-reveal>
-          <div><b class="num">45</b><span>段測試，同時跑約 16 分鐘：抽牌規則、互斥、分級、時代、伺服器、網頁畫面、英文版。</span></div>
-          <div><b class="num">2,400</b><span>張固定種子的抽牌指紋：引擎的抽法一變就知道。</span></div>
-          <div><b class="num">2</b><span>個 repo：墨池另外開源成 danbooru_tag_mochi，每次同步、在 Windows、Mac、Linux 上自動測。</span></div>
+          <div><b class="num">45</b> <span>段測試，同時跑約 16 分鐘：抽牌規則、互斥、分級、時代、伺服器、網頁畫面、英文版。</span></div>
+          <div><b class="num">2,400</b> <span>張固定種子的抽牌指紋：引擎的抽法一變就知道。</span></div>
+          <div><b class="num">2</b> <span>個 repo：墨池另外開源成 danbooru_tag_mochi，每次同步、在 Windows、Mac、Linux 上自動測。</span></div>
         </div>
         <div class="arch-end" data-reveal>
           <p>看懂了，就去試一次。</p>

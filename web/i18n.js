@@ -102,7 +102,9 @@ function translate(source, depth) {
     for (const entry of compiled) {
       const { target } = entry;
       const match = matchTemplate(entry, trim);
-      if (match) return keep(target.replace(/\{(\d+)(!?)\}/g, (_, i, verbatim) => verbatim ? match[Number(i) + 1] : translate(match[Number(i) + 1], depth + 1)));
+      // 不是原樣插入的那幾格（數字、介面字）裡的「・」也換成英文的 · ：「・293 張在全年齡看不到」的 {0} 是「・293」，
+      // 沒有漢字、不會再進來翻，英文版就留著全形的點（「・293 images hidden」）。使用者的內容用 {0!}，不動。
+      if (match) return keep(target.replace(/\{(\d+)(!?)\}/g, (_, i, verbatim) => verbatim ? match[Number(i) + 1] : translate(match[Number(i) + 1], depth + 1).replace(/\s*・\s*/g, " · ")));
     }
     // UI summaries compose independently translated values with these separators.
     if (/[・·\n、]/.test(trim)) return source.split(/([・·\n、])/).map((part) => /[・·\n、]/.test(part) ? part.replace("・", " · ").replace("、", ", ") : translate(part, depth + 1)).join("");
@@ -172,7 +174,10 @@ export function translateTree(root) {
     context = "";
     // A counter in its own node (<b>1</b><span>次</span>) reads the number beside it.
     const unit = result.trim();
-    if (singular[unit] && (node.previousSibling ?? node.parentElement.previousSibling)?.textContent.trim() === "1") result = result.replace(unit, singular[unit]);
+    // 跳過中間只有空白的字（數字和單位中間留空白，讀屏才不會念成「1uses」）。
+    let before = node.previousSibling ?? node.parentElement.previousSibling;
+    while (before?.nodeType === 3 && !before.data.trim()) before = before.previousSibling;
+    if (singular[unit] && before?.textContent.trim() === "1") result = result.replace(unit, singular[unit]);
     if (result !== node.data) node.data = result;
   }
   return root;

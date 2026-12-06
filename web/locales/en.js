@@ -1615,7 +1615,7 @@ LoRA 面板：換到 LoRA 1／LoRA 2 那一槽|LoRA panel: switch to slot LoRA 1
 換一張|Swap this one
 四張都一樣：|Same on all four: 
 詞庫裡沒有這張牌了|This card is no longer in the dictionary
-卡冊工具|Card book tools
+卡冊工具|Card Book tools
 清除篩選|Clear filters
 清除|Clear
 全部花色|All categories
@@ -1729,7 +1729,7 @@ ComfyUI 沒開，先存著；下次開墨池時會照這段提示詞烤。|Comfy
 卡面插畫|Card art
 從 GitHub Release 下載公開的全年齡卡面（先抓幾十 MB 的縮圖，原圖背景接著抓）。不用 ComfyUI。|Downloads the public General card art from GitHub Releases (a few dozen MB of thumbnails first; full images follow in the background). No ComfyUI needed.
 預覽縮圖（Pillow）|Preview thumbnails (Pillow)
-沒裝就裝：LoRA、底模的預覽圖縮成小檔，面板開得快。|Installed if missing: shrinks LoRA and base model previews so the panel opens fast.
+沒裝就裝：LoRA、底模的預覽圖縮成小檔，面板開得快。|Installed if missing: shrinks LoRA and checkpoint previews so the panel opens fast.
 等 ComfyUI 開起來|Wait for ComfyUI
 還沒開的話，下面這些先等著；一開就接著做，不用再跑一次 bat。|If it isn't running yet, the steps below wait, then continue as soon as it starts. No need to run the launcher again.
 問過你才裝進 ComfyUI：LoRA 清單、預覽圖、觸發詞都從它來。|Installed into ComfyUI only after asking you. The LoRA list, previews and trigger words come from it.
@@ -1769,7 +1769,7 @@ OpenPose 節點＋模型（約 2.5 GB）：照一張圖的姿勢擺。|OpenPose 
 在你的電腦上跑的小伺服器：把提示詞套進工作流程送 ComfyUI、傳回進度和成品、存你的資料、送 Discord、解析圖片。|A small server on your computer: puts the prompt into a workflow for ComfyUI, relays progress and results, stores your data, posts to Discord and parses images.
 真正畫圖的地方。墨池不碰模型本身，只把工作流程交給它、等它畫完。|Where the pictures are actually painted. Mochi never touches the models; it hands over a workflow and waits for the result.
 底模、LoRA|Base models, LoRA
-ComfyUI 裡的模型。底模決定畫風；LoRA 加角色、服裝、風格。在墨池的面板裡挑。|Models inside ComfyUI. The base model sets the look; LoRAs add characters, outfits and styles. Pick them in Mochi's panel.
+ComfyUI 裡的模型。底模決定畫風；LoRA 加角色、服裝、風格。在墨池的面板裡挑。|Models inside ComfyUI. The checkpoint sets the look; LoRAs add characters, outfits and styles. Pick them in Mochi's panel.
 你的資料|Your data
 使用次數、牌組、偏好角色、作品冊、出圖日誌、設定。所有裝置共用一份，搬家帶這個資料夾就好。|Usage counts, decks, favorite characters, gallery, history and settings. One copy is shared by all your devices; to move, take this folder.
 卡面|Card art
@@ -1783,7 +1783,7 @@ ComfyUI 裡的模型。底模決定畫風；LoRA 加角色、服裝、風格。�
 排好提示詞|The prompt is ready
 送伺服器|Send to the server
 套進工作流程|Fill in the workflow
-載入底模、LoRA|Load the base model and LoRA
+載入底模、LoRA|Load the checkpoint and LoRA
 邊畫邊傳預覽|Live previews while painting
 寫進日誌、記次數|Log it and count usage
 成品掛上牆|The result goes on the wall
@@ -1900,7 +1900,7 @@ loli、shota、baby 這類未成年相關的字：詞庫認得、但永遠不做
 尺度、時代、人物、尺寸、姿勢參考；每段抽幾個、只補哪幾種；場景、職業、抽角色。|Content level, era, cast, size, pose reference; how many per section and which kinds to add; scenes, jobs, random characters.
 抽|Draw
 一次幾張、無限抽（可設張數停）、同一個人、只抽牌不生圖、固定種子。|How many at once, continuous drawing (with an optional stop count), same person, draw without generating, fixed seed.
-每張的牌攤開看；撤下、收藏、照這張再印；Hires 放大、修臉；選 LoRA、底模、工作流程。|See each picture's cards; remove, save or print again; Hires upscale and face fix; choose LoRA, base model and workflow.
+每張的牌攤開看；撤下、收藏、照這張再印；Hires 放大、修臉；選 LoRA、底模、工作流程。|See each picture's cards; remove, save or print again; Hires upscale and face fix; choose LoRA, checkpoint and workflow.
 放的牌照花色疊進六列；灰色的影子是引擎補的。|Your cards stack into six rows by category; gray shadows are what the engine added.
 四張試印|Four proofs
 同一個種子抽四組提示詞，加一張牌四組一起重抽，差在哪一眼看出來。|Four prompts from the same seed; add a card and all four redraw, so the difference is plain to see.
@@ -1918,22 +1918,22 @@ loli、shota、baby 這類未成年相關的字：詞庫認得、但永遠不做
 成就、偏好角色、含禁用|Achievements, favorite characters, blocked
 收集進度；常用角色；禁用角色只列名字。|Collection progress; characters you use; blocked characters by name only.
 大圖、用了哪些牌；照時代、髮色、服裝、場景分輯，看相似的作品。|Large view and the cards used; browse by era, hair color, outfit or scene, and find similar pictures.
-牌、份量、時代、種子、尺寸、底模、LoRA 一起帶回墨池。|Cards, weights, era, seed, size, base model and LoRA all go back to the Ink Pool.
+牌、份量、時代、種子、尺寸、底模、LoRA 一起帶回墨池。|Cards, weights, era, seed, size, checkpoint and LoRA all go back to the Ink Pool.
 印過的每一張（沒收藏的也在）：時間、花多久、從哪一頁印的。|Every picture printed, saved or not: when, how long it took, and from which room.
 模型成績單|Model report
-每個底模、LoRA 印了幾張、收藏幾張、撤下幾張。|For each base model and LoRA: how many printed, saved and removed.
+每個底模、LoRA 印了幾張、收藏幾張、撤下幾張。|For each checkpoint and LoRA: how many printed, saved and removed.
 拖進來、貼上、選檔；網頁先縮小再送。|Drag, paste or choose a file; the page shrinks it before sending.
 ComfyUI 認出畫面裡的字；跑兩個門檻，分出「確定」和「可能」。|ComfyUI reads the tags in the picture at two thresholds, sorting them into Sure and Likely.
 對詞庫|Match the vocabulary
 詞庫有的變成牌、照花色排；沒有的列出來可以複製；不能用的字不收。|Known tags become cards sorted by category; unknown ones are listed to copy; disallowed tags are dropped.
 挑好的牌帶去合成池或疊印台；解析設定可以換模型、門檻、不要的字。|Take the chosen cards to Pinned cards or the Fuse Bed; parse settings change the model, thresholds and excluded tags.
 按下「抽並生圖」之後，一張圖會走過這幾站。|After you press Draw & generate, a picture passes through these stops.
-伺服器把提示詞套進工作流程（底模、LoRA、尺寸、種子），交給 ComfyUI。同時印好幾張會排隊。|The server fills the prompt into a workflow (base model, LoRA, size, seed) and hands it to ComfyUI. Several at once wait in line.
+伺服器把提示詞套進工作流程（底模、LoRA、尺寸、種子），交給 ComfyUI。同時印好幾張會排隊。|The server fills the prompt into a workflow (checkpoint, LoRA, size, seed) and hands it to ComfyUI. Several at once wait in line.
 邊畫邊看|Watch it paint
 ComfyUI 每一步的預覽即時傳回網頁；卡住、斷線會自己接回來，手機換頁也看得到進度。|ComfyUI's preview for every step streams back to the page. Stalls and dropped connections recover on their own, and a phone that switches pages still sees progress.
 成品掛上牆。每張都記著「你放的牌」和「引擎補的牌」，可以單張撤下、收藏、照這張再印。|The result goes on the wall. Each one remembers your cards and the engine's, and can be removed, saved or printed again.
 再加工|Touch-ups
-Hires 放大、修臉（只重畫臉）、換底模重印，都從成品下面的按鈕。|Hires upscale, face fix (redraws only the face) and printing again with another base model, from the buttons under each result.
+Hires 放大、修臉（只重畫臉）、換底模重印，都從成品下面的按鈕。|Hires upscale, face fix (redraws only the face) and printing again with another checkpoint, from the buttons under each result.
 記帳|Bookkeeping
 每張圖寫進出圖日誌；用到的牌各加一次，卡冊就知道誰常出好圖。|Each picture goes into the history and every card used gets +1, so the Card Book knows which cards do well.
 送出去|Send it out
@@ -2212,13 +2212,13 @@ AI 助手（聊天室）|AI assistant (chat)
 內建生圖引擎（ComfyUI 沒開時自動用）|Built-in image engine (used when ComfyUI is off)
 卡片群組：長相、服裝、姿勢、場景、角色各自可以建好幾組牌，墨池抽牌時選要從哪幾組抽。按「＋」建一組，再點牌加進去。|Card groups: build several groups each for appearance, clothing, pose, scene and characters, then choose in Mochi which groups to draw from. Press “＋” to make one, then tap cards to add them.
 勾了的群組：抽角色只從這幾組裡抽（照「人物」的性別，一張最多三個）。釘的角色不受影響；勾的組裡沒有那個性別的角色，那個人就是一般人物。|Checked groups: characters are drawn only from them (following the Cast genders, up to three per image). Pinned characters are not affected; if the checked groups have no character of a needed gender, that person stays generic.
-還沒有偏好角色：在字盒、卡冊按角色牌的愛心加進來|No favourite characters yet: press the heart on a character card in the library or the Card Book
+還沒有偏好角色：在字盒、卡冊按角色牌的愛心加進來|No favorite characters yet: press the heart on a character card in the library or the Card Book
 這組的角色在現在的設定下都抽不到（分級、性別）|None of this group's characters can be drawn with the current settings (rating, gender)
 每張圖先挑一組，這張的角色都從那組出：適合要同框的陣容（例如同一部作品的三人組）。|Each image picks one group first and takes all its characters from it: good for casts that belong together (say, a trio from one series).
 勾到的組合成一個池子：不同組的角色可能同框。|The checked groups form one pool: characters from different groups can share an image.
 其他作品|Other series
 從群組抽|Draw from groups
-抽角色時只從勾的群組抽：偏好角色、你在卡冊建的角色群組|Characters are drawn only from the checked groups: your favourites and the character groups you built in the Card Book
+抽角色時只從勾的群組抽：偏好角色、你在卡冊建的角色群組|Characters are drawn only from the checked groups: your favorite characters and the character groups you built in the Card Book
 顯存|VRAM
 卸載顯存|Free VRAM
 卸載中…|Freeing…
@@ -2957,7 +2957,9 @@ LoRA 觸發詞|LoRA trigger
 「{0}」在{1}看不到|“{0}” is hidden at {1}
 一共 {0} 張搜得到的被擋住；{1}以上才有，或打開分級左邊的「不限制」。|{0} matching cards are hidden; they appear at {1} and above, or turn on No limit next to the rating.
 {0}以上才有，或打開分級左邊的「不限制」。|Appears at {0} and above, or turn on No limit next to the rating.
-{0} 件作品在{1}看不到|{0} works are hidden at {1}
+色情才有，或打開分級左邊的「不限制」。|Appears only at Explicit, or turn on No limit next to the rating.
+一共 {0} 張搜得到的被擋住；色情才有，或打開分級左邊的「不限制」。|{0} matching cards are hidden; they appear only at Explicit, or turn on No limit next to the rating.
+{0} 件作品在{1}看不到|{0} saved images are hidden at {1}
 種子固定 {0}|Seed fixed {0}
 尺寸 {0}×{1} 墨池沒有，照現在的 {2}|Mochi has no {0}×{1} size; using {2}
 {0} 張會一定進圖|{0} pinned cards

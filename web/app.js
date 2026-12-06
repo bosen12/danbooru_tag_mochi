@@ -2711,19 +2711,20 @@ function renderRules() {
     const whoNow = settings.girl && settings.boy ? "不限" : settings.boy ? "男" : "女";
     const size = (SIZES.find((x) => x.w === settings.width && x.h === settings.height) || SIZES[0]).zh;
     const pins = [settings.pinCompanions !== false ? "附帶" : "", settings.pinMutex !== false ? "互斥" : ""].filter(Boolean);
-    const item = (label, value, own) => el("span", { class: "rule-sum-item" }, el("span", {}, label), el("b", own ? { dataset: { noI18n: "" } } : {}, ...[value].flat()));
+    // 名稱和值、項目之間都留空白：版面是 flex 看不出來，讀屏念這顆按鈕才不會是「EraModernCastAny…」。
+    const item = (label, value, own) => el("span", { class: "rule-sum-item" }, el("span", {}, label), " ", el("b", own ? { dataset: { noI18n: "" } } : {}, ...[value].flat()));
+    const items = [
+      item("時代", era),
+      item("人物", whoNow),
+      item("尺寸", size),
+      // 姿勢鈕自己的字已經翻好了（「照這張・中」），原樣搬過來。
+      item("姿勢", poseBtn.querySelector("span")?.textContent || t("不用"), true),
+      // 一個字一個字節點：英文版才翻得到（整串「附帶＋互斥」對不到 en.js）。英文版用半形加號。
+      item("放牌", pins.length ? pins.flatMap((x, i) => (i ? [english ? " + " : "＋", x] : [x])) : "關"),
+    ];
     sum.replaceChildren(
-      el(
-        "span",
-        { class: "rule-sum-items" },
-        item("時代", era),
-        item("人物", whoNow),
-        item("尺寸", size),
-        // 姿勢鈕自己的字已經翻好了（「照這張・中」），原樣搬過來。
-        item("姿勢", poseBtn.querySelector("span")?.textContent || t("不用"), true),
-        // 一個字一個字節點：英文版才翻得到（整串「附帶＋互斥」對不到 en.js）。
-        item("放牌", pins.length ? pins.flatMap((x, i) => (i ? ["＋", x] : [x])) : "關")
-      ),
+      el("span", { class: "rule-sum-items" }, items.flatMap((x, i) => (i ? [" ", x] : [x]))),
+      " ",
       el("span", { class: "rule-sum-act" }, ui.rulesOpen ? "收起" : "改設定")
     );
     sum.setAttribute("aria-expanded", ui.rulesOpen ? "true" : "false");

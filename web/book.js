@@ -1240,7 +1240,8 @@ function cellOf(card) {
   for (const img of node.querySelectorAll(".card-art > img")) holdArt(img);
   // 點牌打開詳情：整格網格一個監聽（wireGrid），不再每張牌各掛一個。
   const n = el("b", { class: "book-n" });
-  const meta = el("span", { class: "book-meta" }, n, el("span", { class: "book-unit" }), el("span", { class: "book-when" }));
+  // 中間的空白：inline-flex 看不出來，讀屏才不會念成「1,376uses2026-09-06」。
+  const meta = el("span", { class: "book-meta" }, n, " ", el("span", { class: "book-unit" }), " ", el("span", { class: "book-when" }));
   cell = el("div", { class: "book-cell", role: "listitem", dataset: { tag: card.tag } }, node, meta);
   cell._card = card;
   // 禁用角色沒有「＋」、也沒有愛心：不能帶去抽。電腦上等滑鼠移過去才做（wireGrid）。
@@ -2062,9 +2063,10 @@ function emptyNote() {
       el(
         "span",
         {},
+        // 色情已經是最高一級，不說「色情以上」。
         hidden.length > 1
-          ? `一共 ${hidden.length} 張搜得到的被擋住；${RATING_LABEL[need]}以上才有，或打開分級左邊的「不限制」。`
-          : `${RATING_LABEL[need]}以上才有，或打開分級左邊的「不限制」。`
+          ? `一共 ${hidden.length} 張搜得到的被擋住；${need === "explicit" ? `${RATING_LABEL[need]}才有` : `${RATING_LABEL[need]}以上才有`}，或打開分級左邊的「不限制」。`
+          : `${need === "explicit" ? `${RATING_LABEL[need]}才有` : `${RATING_LABEL[need]}以上才有`}，或打開分級左邊的「不限制」。`
       ),
       el(
         "div",
