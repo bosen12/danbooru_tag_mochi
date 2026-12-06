@@ -15,7 +15,7 @@ const LEGACY_STORE = "yz-sampling";
 
 export const FAMILIES = ["illustrious", "pony", "anima", "krea2", "zimage", "moss"];
 export const FAMILY_LABEL = {
-  illustrious: "Illustrious／NoobAI",
+  illustrious: "Illustrious/NoobAI",
   pony: "Pony",
   anima: "Anima",
   krea2: "Krea 2",

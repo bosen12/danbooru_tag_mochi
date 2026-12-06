@@ -41,11 +41,13 @@ export function createModels(ctx) {
     const art = best
       ? el("span", { class: "model-art", style: best.width && best.height ? `aspect-ratio: ${best.width} / ${best.height}` : "" }, el("img", { src: viewSrc(best.image), alt: "", loading: "lazy", decoding: "async", onerror: (e) => e.currentTarget.parentElement.replaceChildren(el("small", {}, "原圖不在了")) }))
       : el("span", { class: "model-art is-empty" }, el("small", {}, m.best ? "代表作在這一級分級看不到" : "還沒有印好的"));
+    // 數字和單位放在同一格：英文的單數要自己判斷（1 image），也要有千分位。
+    const imgs = (n) => (english ? `${n.toLocaleString(dateLocale)} ${n === 1 ? "image" : "images"}` : `${n.toLocaleString(dateLocale)} 張`);
     const facts = [
-      ["印好", english ? `${m.n} images` : `${m.n} 張`],
+      ["印好", imgs(m.n)],
       ["收藏", `${pct(m.fav, m.n)}%`, m.fav ? "good" : ""],
       ["撤下", `${pct(m.discard, m.n)}%`, m.discard ? "bad" : ""],
-      ["印壞", english ? `${m.failed} images` : `${m.failed} 張`, m.failed ? "bad" : ""],
+      ["印壞", imgs(m.failed), m.failed ? "bad" : ""],
       ["平均畫", m.drawMs ? secs(m.drawMs) : "—"],
       ["最近", ago(m.last)],
     ];
@@ -85,7 +87,8 @@ export function createModels(ctx) {
     return el(
       "section",
       { class: "model-section" },
-      el("h3", { class: "log-day-head" }, title, el("small", {}, note)),
+      // 標題和張數中間要有空白：flex 裡看不出來，讀屏才不會念成「Checkpoint16 items」。
+      el("h3", { class: "log-day-head" }, title, " ", el("small", {}, note)),
       el("div", { class: "model-grid", role: "list" }, list.map((m) => card(m, rating)))
     );
   }
@@ -109,7 +112,9 @@ export function createModels(ctx) {
       return { shown: 0 };
     }
     const out = [];
-    if (ckpts.length) out.push(section("底模", `${ckpts.length} 個`, ckpts, rating));
+    // 英文版「16 個」會翻成 16 items，跟下面 LoRA 的「19 models」不一樣：直接寫 models。
+    const ckptNote = english ? `${ckpts.length} ${ckpts.length === 1 ? "model" : "models"}` : `${ckpts.length} 個`;
+    if (ckpts.length) out.push(section("底模", ckptNote, ckpts, rating));
     if (loras.length) out.push(section("LoRA", `${loras.length} 個・一張圖掛幾個就各算一次`, loras, rating));
     if (!out.length) out.push(el("p", { class: "album-empty" }, `找不到「${query}」`));
     container.replaceChildren(...out);

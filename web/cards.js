@@ -532,7 +532,8 @@ export function cardNode(card, assets, { tagName = "button", flag, src } = {}) {
       class: "card",
       type: tagName === "button" ? "button" : undefined,
       dataset: { suit: card.suit, tag: card.tag },
-      "aria-label": `${card.zh}（${card.tag}）・${suit.zh}${group ? "・" + group : ""}${card.rating !== "general" ? "・" + RATING_ZH[card.rating] : ""}`,
+      // 英文版只念 tag：中文名本身不帶漢字的（OL、NTR、3P）翻譯接不到，會念成「OL（office lady）」。
+      "aria-label": `${english ? card.tag : `${card.zh}（${card.tag}）`}・${suit.zh}${group ? "・" + group : ""}${card.rating !== "general" ? "・" + RATING_ZH[card.rating] : ""}`,
       role: tagName === "button" ? undefined : "img",
     },
     el(

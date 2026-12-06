@@ -446,7 +446,7 @@ export function createLog(ctx) {
     return el(
       "section",
       { class: "log-day", dataset: { day: k } },
-      el("h3", { class: "log-day-head" }, dayLabel(at), el("small", { dataset: { src: "" } }, "")),
+      el("h3", { class: "log-day-head" }, dayLabel(at), " ", el("small", { dataset: { src: "" } }, "")),
       el("div", { class: "log-list", role: "list" })
     );
   }
@@ -700,7 +700,8 @@ export function createLog(ctx) {
           const section = el(
             "section",
             { class: "log-day", dataset: { day: k } },
-            el("h3", { class: "log-day-head" }, dayLabel(e.at), el("small", { dataset: { src: text } }, text)),
+            // 日期和張數中間的空白：讀屏念「Nov 20 7 images」，不是「Nov 207 images」。
+            el("h3", { class: "log-day-head" }, dayLabel(e.at), " ", el("small", { dataset: { src: text } }, text)),
             el("div", { class: "log-list", role: "list" })
           );
           list = section.querySelector(".log-list");

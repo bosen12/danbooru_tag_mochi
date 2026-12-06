@@ -184,8 +184,9 @@ export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => 
       const on = gid === "" ? !sel.length : sel.includes(gid);
       c.dataset.color = g ? g.color : "";
       c.dataset.kind = gid === "" ? "all" : gid === UNGROUPED ? "none" : "group";
-      if (g) c.dataset.noI18n = "";
       const nameNode = c.querySelector(".fav-gname");
+      // 只有群組名照原樣；整顆標起來的話，滑過的說明在英文版也會是中文。
+      if (g) nameNode.dataset.noI18n = "";
       if (nameNode.textContent !== name) nameNode.textContent = name;
       const count = n.get(gid) ?? 0;
       const cn = c.querySelector(".fav-gn");

@@ -182,7 +182,7 @@ function recipeFan(w, kind) {
     "span",
     { class: `album-fan is-${kind}`, style: `--n:${n}`, "aria-hidden": "true" },
     cards,
-    extra > 0 ? el("span", { class: "album-fan-more", title: `還有 ${extra} 張牌` }, `＋${extra}`) : null
+    extra > 0 ? el("span", { class: "album-fan-more", title: `還有 ${extra} 張牌` }, `${english ? "+" : "＋"}${extra}`) : null
   );
 }
 
@@ -594,7 +594,7 @@ function hiddenNote(target) {
   const node = el(
     "div",
     { class: "album-empty album-empty-rating" },
-    el("b", {}, `${n} 件作品在${RATING_LABEL[rating]}看不到`),
+    el("b", {}, `${n.toLocaleString(dateLocale)} 件作品在${RATING_LABEL[rating]}看不到`),
     el("span", {}, `${RATING_LABEL[need]}以上才有，或打開分級左邊的「不限制」。`),
     el(
       "span",
@@ -620,12 +620,12 @@ function paintLogSum(r) {
   }
   let num = sum.querySelector("[data-log-n]");
   if (!num) {
-    num = el("span", { dataset: { logN: "1" } }, String(r.shown));
+    num = el("span", { dataset: { logN: "1" } }, r.shown.toLocaleString(dateLocale));
     const unit = el("span", { dataset: { logUnit: "1" } }, " 張");
     sum.replaceChildren(num, unit);
     num.dataset.swapKey = `n:${r.shown}`;
   } else if (num.dataset.swapKey !== `n:${r.shown}`) {
-    num.textContent = String(r.shown);
+    num.textContent = r.shown.toLocaleString(dateLocale);
     swapIn(num, `n:${r.shown}`, { firstToo: true });
   }
   let more = sum.querySelector("[data-log-more]");
@@ -634,7 +634,7 @@ function paintLogSum(r) {
     sum.querySelector("[data-log-unit]")?.after(more);
     enter(more);
   } else if (!r.more && more) leave(more, () => more.remove());
-  const hidText = r.hidden ? `・${r.hidden} 張在${RATING_LABEL[rating]}看不到` : "";
+  const hidText = r.hidden ? `・${r.hidden.toLocaleString(dateLocale)} 張在${RATING_LABEL[rating]}看不到` : "";
   let hid = sum.querySelector("[data-log-hid]");
   if (hidText && !hid) {
     hid = el("span", { dataset: { logHid: "1", src: hidText } }, hidText);
@@ -681,7 +681,7 @@ function render({ deal = false } = {}) {
   if (tab === "models") {
     $("album-hint").hidden = true;
     const r = models.render(modelBox, { query, rating: seeRating() }, { deal });
-    setSum(r.total ? `從日誌裡印好的 ${r.total} 張算` : "");
+    setSum(r.total ? `從日誌裡印好的 ${r.total.toLocaleString(dateLocale)} 張算` : "");
     return;
   }
   if (tab === "log") {
@@ -692,7 +692,7 @@ function render({ deal = false } = {}) {
   const shown = works.filter((w) => visible(w) && (!query || w._text.includes(query) || hasTerms(w._key, query)));
   const hidden = works.filter((w) => !visible(w)).length;
   $("album-hint").hidden = works.length > 0 || loadFailed;
-  setSum(works.length ? `${shown.length} 件作品${hidden ? `・${hidden} 件在${RATING_LABEL[rating]}看不到` : ""}` : "");
+  setSum(works.length ? `${shown.length.toLocaleString(dateLocale)} 件作品${hidden ? `・${hidden.toLocaleString(dateLocale)} 件在${RATING_LABEL[rating]}看不到` : ""}` : "");
   const groups = groupWorks(shown, shown.length ? grouping : "none", { lib, eraZh: ERA_ZH, cardsOf });
   const grouped = groups.length > 1 || (groups[0] && groups[0].label);
   grid.classList.toggle("is-grouped", !!grouped);
@@ -704,7 +704,7 @@ function render({ deal = false } = {}) {
         return el(
           "section",
           { class: "album-group", dataset: { rest: g.rest ? "true" : "false" } },
-          el("h3", { class: "log-day-head" }, g.label, el("small", {}, `${g.items.length} 件`)),
+          el("h3", { class: "log-day-head" }, g.label, " ", el("small", {}, `${g.items.length} 件`)),
           el("div", { class: "album-grid-in", role: "list" }, ts)
         );
       })

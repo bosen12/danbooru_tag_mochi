@@ -90,7 +90,7 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     // 組名可以被截短，「＋幾組」另一顆小章不截：手機上窄也看得出勾了幾組。
     const empty = on && groups && groups.every(g => !g.tags.length);
     const text = on && groups ? groups[0].name : on ? `${ids.length} 組` : "";
-    const more = on && groups && groups.length > 1 ? `＋${groups.length - 1}` : "";
+    const more = on && groups && groups.length > 1 ? `${english ? "+" : "＋"}${groups.length - 1}` : "";
     p.name.textContent = text;
     p.name.hidden = !on;
     // 勾的組全是空的：小章寫「空」，完整的話在 title。

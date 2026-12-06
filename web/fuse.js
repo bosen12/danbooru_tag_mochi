@@ -80,7 +80,7 @@ import { REGISTERS, REGISTER_ROLE, emptyBed, sanitizeBed, placeCard, removeCard,
 import { createSfx } from "./fuse-sfx.js";
 import { genSeed, isFixedSeed, mountSeedControl, onSeedChange, restoreSeed, seedState, seedUseButton, useSeed } from "./seed-control.js";
 import { mountDiscord, openRouteFromShot } from "./discord-link.js";
-import { t as translate, takeLanguageState, english } from "./i18n.js";
+import { t as translate, takeLanguageState, english, dateLocale } from "./i18n.js";
 import { trialSummaries } from "./composition.js";
 import { pickStarters as chooseStarters, refreshStarters } from "./starters.js";
 import { SIZES, sizeTip } from "./sizes.js";
@@ -4146,7 +4146,7 @@ function renderCase() {
   caseReuse = new Map([...grid.querySelectorAll(":scope > .card[data-tag]")].map((n) => [n.dataset.tag, n]));
   grid.replaceChildren();
   grid._reasons = reasons;
-  $("case-count").textContent = `${list.length} 張`;
+  $("case-count").textContent = `${list.length.toLocaleString(dateLocale)} 張`;
   tickIfChanged($("case-count"), "case-count");
   const qEl = $("case-q");
   const miss = !!q && !list.length;

@@ -1515,7 +1515,7 @@ ComfyUI 沒有回報 checkpoint|ComfyUI returned no checkpoints.
 只看收藏的、撤下的、印壞的、Hires。點一列看配方，可以補收藏、把牌帶回墨池。|Filter saved, discarded, failed or upscaled images. Open a row to inspect its recipe, save it or reuse the cards.
 使用教學|Tutorial
 墨池 · 介紹影片|Mochi · Intro film
-墨池 · 疊印台 · 使用教學|Mochi · Fuse Bed · Tutorial
+墨池 · 疊印台 · 使用教學|Mochi · Ink Pool & Fuse Bed Tutorial
 排字匣 · Danbooru case|Danbooru Case
 排字匣 · 墨池 · 疊印台|Danbooru Case · Ink Pool · Fuse Bed
 墨池 & 疊印台 · How to|Ink Pool & Fuse Bed
@@ -1618,7 +1618,7 @@ LoRA 面板：換到 LoRA 1／LoRA 2 那一槽|LoRA panel: switch to slot LoRA 1
 卡冊工具|Card book tools
 清除篩選|Clear filters
 清除|Clear
-全部花色|All suits
+全部花色|All categories
 篩選都清掉了|Filters cleared
 解析池|Parse Pool
 墨池 · 解析池|Mochi · Parse Pool
@@ -1633,7 +1633,7 @@ LoRA 面板：換到 LoRA 1／LoRA 2 那一槽|LoRA panel: switch to slot LoRA 1
 換一張圖|Use another image
 解析出來的牌|Parsed cards
 要哪些牌|Which cards
-解析出來的牌會落在這裡：照花色排好，每張標「確定」或「可能」，點一下就不帶它。|Parsed cards land here, sorted by suit and marked Sure or Likely. Click a card to leave it out.
+解析出來的牌會落在這裡：照花色排好，每張標「確定」或「可能」，點一下就不帶它。|Parsed cards land here, sorted by category and marked Sure or Likely. Click a card to leave it out.
 送到疊印台|Send to Fuse Bed
 帶去合成池|Take to Ink Pool
 要一張圖（PNG、JPEG、WebP）|Please use an image (PNG, JPEG or WebP)
@@ -1677,7 +1677,7 @@ Tagger 出錯（ComfyUI 的主控台有詳細原因）|The tagger failed (detail
 放圖|Add an image
 把圖拖進來、貼上（Ctrl+V），或點一下選圖。放進來就開始解析，大約幾秒。|Drag an image in, paste it (Ctrl+V), or click to choose one. Parsing starts right away and takes a few seconds.
 換模型、調最低信心（低一點認得多、也比較會亂猜）、角色門檻、不要的字。|Change the model, the minimum confidence (lower finds more but guesses more), the character threshold, and tags to exclude.
-牌照花色排好，每張標「確定」或「可能」。點一張就不帶它；上面可以切換只要確定的。|Cards are sorted by suit and marked Sure or Likely. Click one to leave it out, or switch to sure ones only at the top.
+牌照花色排好，每張標「確定」或「可能」。點一張就不帶它；上面可以切換只要確定的。|Cards are sorted by category and marked Sure or Likely. Click one to leave it out, or switch to sure ones only at the top.
 帶走|Take them
 選好的牌放進墨池的合成池，或送到疊印台一層層疊。|Add the chosen cards to the Ink Pool, or send them to the Fuse Bed to layer them.
 貼上一張圖就開始解析|Paste an image to start parsing
@@ -2003,7 +2003,7 @@ Hires 放大、修臉（只重畫臉）、換底模重印，都從成品下面�
 開源，免費|Open source and free
 每個房間做一件事，牌可以在房間之間帶來帶去。|Each room does one job, and cards travel between rooms.
 放幾張牌，按一下「抽並生圖」：引擎補齊其餘的牌，送 ComfyUI 畫。成品掛在牆上，可以收藏、放大、修臉、照這張再印。|Pin a few cards and press Draw & generate. The engine fills in the rest and ComfyUI renders it. Prints hang on the wall, ready to save, upscale, fix faces or print again.
-一張牌一層墨，照花色疊進卡池。先看四張試印的提示詞，挑一張再付印。|One card, one layer of ink, stacked by suit. Compare four proof prompts, pick one, then print.
+一張牌一層墨，照花色疊進卡池。先看四張試印的提示詞，挑一張再付印。|One card, one layer of ink, stacked by category. Compare four proof prompts, pick one, then print.
 每張牌用過幾次、出過哪些好圖；收集進度和成就，喜歡的牌收進偏好卡牌。|How often each card was used and which prints it made. Collection progress, achievements, and a tray for your favorite cards.
 收藏的、印過的每一張：大圖、用了哪些牌、哪個模型，一鍵帶回墨池再印。|Every saved and printed image, with its cards and model. Send any of them back to Ink Pool in one click.
 丟一張圖進來，認出畫面裡的標籤，詞庫有的變成牌，帶去合成池或疊印台。|Drop in an image. Tags found in it become cards you can take to the pool or Fuse Bed.
@@ -2074,7 +2074,7 @@ GitHub 開源|Open source on GitHub
 放牌進來|Add cards
 這張牌|This card
 找不到。打的字詞庫沒有的話，可以切到「貼提示詞」直接打進來。|Nothing found. If the word isn’t in the lexicon, switch to “Paste prompt” and type it there.
-這個花色沒有牌。|No cards in this suit.
+這個花色沒有牌。|No cards in this category.
 一張自製牌最多 20 張牌|A custom card holds at most 20 cards
 詞庫外|Not in lexicon
 詞庫外：引擎不會檢查|Not in lexicon: the engine won’t check it
@@ -2161,7 +2161,7 @@ ComfyUI 沒開：先用拼貼卡面，之後再回來烤。|ComfyUI isn’t runn
 空的|Empty
 空|Empty
 空的群組|Empty group
-其餘被花色、分類或搜尋篩掉|The rest are filtered out by suit, category or search
+其餘被花色、分類或搜尋篩掉|The rest are filtered out by category, subcategory or search
 把禁用角色也列出來（不能帶去墨池）|Also list blocked characters (they can't go to Ink Pool)
 抽的角色都跟釘的角色同一部作品；沒釘就先挑一部人數、性別湊得齊的（要開「抽角色」）|Drawn characters all come from the pinned character's series; with none pinned, one series that fits the cast is picked first (needs Draw characters on)
 暫時讀不到|Can't load now
@@ -2588,9 +2588,9 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 從圖認出的牌|Cards from an image
 墨池、疊印台解析完|After parsing in Ink Pool and Fuse Bed
 在墨池、疊印台直接放圖（拖進來、貼上、按「從圖」）解析完怎麼放。直接放的一秒多後自己放進去，碰一下面板就停。|What happens after you parse an image right in the Ink Pool or Fuse Bed (drag in, paste, or From image). Direct modes add the cards after a second or so; touch the panel to stop.
-照花色分段|Group by suit
-照花色分段（點一下改成自己排順序）|Grouped by suit (click to arrange freely)
-自己排順序（點一下改成照花色分段）|Your own order (click to group by suit)
+照花色分段|Group by category
+照花色分段（點一下改成自己排順序）|Grouped by category (click to arrange freely)
+自己排順序（點一下改成照花色分段）|Your own order (click to group by category)
 ＋ 群組|+ Group
 未分組|Ungrouped
 看全部的偏好卡牌|Show all favorite cards
@@ -3317,7 +3317,7 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 只重抽試印 {0} 的這個位置，其他補的牌不動|Redraw only this slot in proof {0}; other engine cards stay
 試印 {0} 的這個位置抽不出別張了（規則、廢字簍擋掉了其他的）|No other card fits this slot in proof {0} (rules and Blocked cards rule out the rest)
 試印 {0} 換了：{1} → {2}|Proof {0} swapped: {1} → {2}
-花色：{0}|Suit: {0}
+花色：{0}|Category: {0}
 排序：{0}|Sort: {0}
 解析中 {0} 秒|Parsing {0} sec
 認出 {0} 個字|{0} tags found
