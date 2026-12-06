@@ -56,8 +56,11 @@ function matchTemplate(entry, text) {
   return wide && wide.slice(1).every(balanced) ? wide : match;
 }
 // Chinese counters have no plural; English units after a lone 1 read singular.
-const singular = { uses: "use", images: "image", cards: "card", items: "item", days: "day", times: "time", proofs: "proof", additions: "addition", achievements: "achievement", categories: "category", subcategories: "subcategory", steps: "step", slots: "slot", seconds: "second", models: "model", minutes: "minute", hours: "hour", groups: "group", generations: "generation", conflicts: "conflict", checkpoints: "checkpoint", LoRAs: "LoRA" };
+const singular = { uses: "use", images: "image", cards: "card", items: "item", days: "day", times: "time", proofs: "proof", additions: "addition", achievements: "achievement", categories: "category", subcategories: "subcategory", steps: "step", slots: "slot", seconds: "second", models: "model", minutes: "minute", hours: "hour", groups: "group", generations: "generation", conflicts: "conflict", checkpoints: "checkpoint", LoRAs: "LoRA", characters: "character", tags: "tag", words: "word", works: "work", files: "file", results: "result", poses: "pose", types: "type", samplers: "sampler", entries: "entry", channels: "channel", decks: "deck", lookups: "lookup" };
 const one = new RegExp(`(^|[^\\d.,/])1 ((?:[a-z]+ )?)(${Object.keys(singular).join("|")})\\b`, "g");
+// 「1 件作品在全年齡看不到」：名詞改成單數後，緊接的 are／were／have 也要跟著（1 work is hidden）。
+const oneVerb = new RegExp(`((?:^|[^\\d.,/])1 (?:[a-z]+ )?(?:${Object.values(singular).join("|")}) )(are|were|have)\\b`, "g");
+const VERB = { are: "is", were: "was", have: "has" };
 // 「紅髮（red hair）」 translates to "red hair (red hair)"; say the name once.
 const echo = /(^|[·:\n]\s*)([^()·:\n]+?) \(\2\)/g;
 
@@ -83,7 +86,7 @@ export function registerLexicon(data) {
 export function t(value) {
   const source = String(value ?? "");
   if (!english || !han.test(source)) return source;
-  return translate(source, 0).replace(one, (_, pre, adj, unit) => `${pre}1 ${adj}${singular[unit]}`).replace(echo, "$1$2");
+  return translate(source, 0).replace(one, (_, pre, adj, unit) => `${pre}1 ${adj}${singular[unit]}`).replace(oneVerb, (_, head, verb) => head + VERB[verb]).replace(echo, "$1$2");
 }
 
 function translate(source, depth) {

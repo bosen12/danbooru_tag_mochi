@@ -642,9 +642,12 @@ a.album-chip:focus-visible {
  * 分輯時大圖牆變成一段一段：段名＋件數，段裡還是照長寬比排的幾欄。「沒有那一類牌的」那段淡一點。 */
 .works-group-lead {
   align-self: center;
+  flex-shrink: 0;
   margin-right: var(--space-2xs);
   color: var(--color-muted);
   font-size: var(--text-xs);
+  /* 英文「Group by」在手機上被擠成兩行；後面的選項本來就橫向捲動，標籤不必讓。 */
+  white-space: nowrap;
 }
 .works-group[hidden] {
   display: none;

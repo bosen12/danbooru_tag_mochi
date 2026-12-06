@@ -150,8 +150,8 @@ export function openWall(f, list) {
       { class: "ach-suit", style: `--suit: var(--suit-${s.suit}); --lit: ${pctOf(s.used, s.total)}` },
       el("b", { class: "ach-suit-glyph", "aria-hidden": "true" }, CARD_SUIT_INFO[s.suit].glyph),
       el("span", { class: "ach-suit-name" }, CARD_SUIT_INFO[s.suit].zh),
-      el("span", { class: "ach-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(s.total), "aria-valuenow": String(s.used), "aria-label": `${CARD_SUIT_INFO[s.suit].zh}點亮 ${s.used} / ${s.total}` }, el("i")),
-      el("span", { class: "ach-suit-n" }, `${s.used} / ${s.total}`)
+      el("span", { class: "ach-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(s.total), "aria-valuenow": String(s.used), "aria-label": `${CARD_SUIT_INFO[s.suit].zh}點亮 ${s.used.toLocaleString(dateLocale)} / ${s.total.toLocaleString(dateLocale)}` }, el("i")),
+      el("span", { class: "ach-suit-n" }, `${s.used.toLocaleString(dateLocale)} / ${s.total.toLocaleString(dateLocale)}`)
     )
   );
   const badges = list.map((a) => {

@@ -71,6 +71,8 @@ html[lang="en"] {
   --font-heading: var(--font-display);
   --locale-register: #d9b17b;
 }
+/* 淺色紙上那個金色只有 1.5:1：頂欄「目前在這頁」的字幾乎看不見。壓深到 4.5:1 以上。 */
+html[lang="en"][data-theme="light"] { --locale-register: oklch(45% 0.1 70); }
 html[lang="en"] .wordmark {
   flex: none;
   font-size: 1.05rem;

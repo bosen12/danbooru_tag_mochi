@@ -12,7 +12,7 @@
 import { el } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
 import { relatedDots, relatedValue } from "./related.js";
-import { t } from "./i18n.js";
+import { t, english } from "./i18n.js";
 
 export const FILL_MAX = 8;
 /**
@@ -54,6 +54,7 @@ export function openRelatedFill(anchor, { name = "", dots = 2, max = 3, pick, on
     )
   );
   const maxOut = el("output", { class: "rf-n" }, String(state.max));
+  const unit = el("span", { class: "rf-unit" }, "張");
   const minus = el("button", { class: "rf-step pressable", type: "button", "aria-label": "少一張", onclick: () => setMax(state.max - 1) }, "−");
   const plus = el("button", { class: "rf-step pressable", type: "button", "aria-label": "多一張", onclick: () => setMax(state.max + 1) }, "+");
   const list = el("div", { class: "rf-list", "aria-live": "polite" });
@@ -64,7 +65,7 @@ export function openRelatedFill(anchor, { name = "", dots = 2, max = 3, pick, on
     { class: "rf-pop", role: "dialog", "aria-label": t("帶入相關牌") },
     el("div", { class: "rf-head" }, el("b", {}, "帶入相關牌"), el("span", { class: "rf-sub" }, el("span", { dataset: { noI18n: "" } }, name), el("span", {}, " 在 Danbooru 上常一起出現的"))),
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, "相關度"), el("div", { class: "rf-segs", role: "group" }, dotBtns)),
-    el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, "最多"), el("div", { class: "rf-stepper" }, minus, maxOut, plus), el("span", { class: "rf-unit" }, "張")),
+    el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, "最多"), el("div", { class: "rf-stepper" }, minus, maxOut, plus), unit),
     list,
     note,
     el("div", { class: "rf-foot" }, go)
@@ -104,6 +105,8 @@ export function openRelatedFill(anchor, { name = "", dots = 2, max = 3, pick, on
   function paintControls() {
     dotBtns.forEach((b, i) => b.setAttribute("aria-pressed", i + 1 === state.dots ? "true" : "false"));
     maxOut.textContent = String(state.max);
+    // 單獨一個「張」字典裡是 images；這裡數的是牌，1 張要單數。
+    if (english) unit.textContent = state.max === 1 ? "card" : "cards";
     minus.disabled = state.max <= 1;
     plus.disabled = state.max >= FILL_MAX;
   }

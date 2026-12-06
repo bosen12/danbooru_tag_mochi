@@ -100,7 +100,7 @@ import { FIRST_RUN_SETTINGS } from "./first-run.js";
 import { recordUses } from "./usage.js";
 import { getSfx } from "./sfx.js";
 import { mountDiscord, openRouteFromShot } from "./discord-link.js";
-import { english, t, takeLanguageState } from "./i18n.js";
+import { english, t, takeLanguageState, dateLocale } from "./i18n.js";
 import { danbooruLinks } from "./danbooru-link.js";
 import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated, tagMapButton } from "./related.js";
 import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
@@ -953,13 +953,15 @@ function countLine(shown) {
     else if (!visible(c)) hid.era += 1;
   }
   const why = [
-    hid.rating && `${hid.rating} 張被分級收起來`,
-    hid.gender && `${hid.gender} 張是${settings.boy ? "女生" : "男生"}專用（${settings.boy ? "女生" : "男生"}沒開）`,
-    hid.era && `${hid.era} 張不屬於這個時代`,
+    hid.rating && `${hid.rating.toLocaleString(dateLocale)} 張被分級收起來`,
+    hid.gender && `${hid.gender.toLocaleString(dateLocale)} 張是${settings.boy ? "女生" : "男生"}專用（${settings.boy ? "女生" : "男生"}沒開）`,
+    hid.era && `${hid.era.toLocaleString(dateLocale)} 張不屬於這個時代`,
   ].filter(Boolean);
   const box = $("lib-count");
-  settleText(box, `${shown} / ${total} 張`);
-  const head = `字盒共 ${total} 張，這裡顯示 ${shown} 張`;
+  // 千分位跟卡冊、教學影片一樣（10,018 / 11,897）。
+  const n = (x) => x.toLocaleString(dateLocale);
+  settleText(box, `${n(shown)} / ${n(total)} 張`);
+  const head = `字盒共 ${n(total)} 張，這裡顯示 ${n(shown)} 張`;
   const rest = shown < total - hid.rating - hid.gender - hid.era ? "其餘被花色、分類或搜尋篩掉" : "";
   // 英文版一句一句翻再接起來：整串交給字典時，句中的「、」被當成分隔切開，前後半句都翻不到。
   box.title = english

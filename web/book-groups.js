@@ -26,7 +26,8 @@ import { groupChips } from "./cards.js";
 // 書架的段落：四段之外多一段角色（2026-12-03 角色群組；偏好角色在愛心那邊管，不在這裡）。
 const BOOK_SECTIONS = [...GROUP_SECTIONS, CHARACTER_SECTION];
 // 角色數「個」，牌數「張」
-const unitOf = (g) => (g.section === CHARACTER_SECTION ? "個" : "張");
+// 角色群組數的是角色：字典裡「{0} 個」是 items，英文版改用「位」那句（{0} characters）。
+const unitOf = (g) => (g.section === CHARACTER_SECTION ? (english ? "位" : "個") : "張");
 
 // 跟 card_groups.py 一樣：實際上不限（整類的牌全放進一組也放得下），以前是 120。
 const MAX_TAGS = 5000;
@@ -357,7 +358,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
         name.blur();
       }
     });
-    const count = el("span", { class: "bsh-count" }, `${SECTION_ZH[g.section]} · ${g.tags.length} ${g.section === CHARACTER_SECTION ? "個" : "張"}`);
+    const count = el("span", { class: "bsh-count" }, `${SECTION_ZH[g.section]} · ${g.tags.length} ${unitOf(g)}`);
     const edit = el(
       "button",
       { class: editing ? "btn btn-primary bsh-edit" : "btn bsh-edit", type: "button", onclick: () => setEditing(!editing) },

@@ -95,7 +95,7 @@ const copy = String.raw`
 確認替換|Replace selection
 確認加入|Add to pool
 加入合成池時會換牌|Adding these cards will remove existing cards
-帶牌去疊印台|Take cards to the press
+帶牌去疊印台|Take cards to Fuse Bed
 帶牌去墨池|Take cards to Ink Pool
 無法交接選牌，請檢查瀏覽器儲存空間。|Could not transfer cards. Check browser storage.
 更多規則：每段張數與選格、場景、職業、角色|More rules: counts and slots, scene, jobs, characters
@@ -414,7 +414,7 @@ Python 3 · 標準函式庫，不用裝任何套件|Python 3 · Standard library
 搜尋：紅髮、red hair…（按 / 跳到這裡）|Search red hair, smile… (press /)
 搜尋：紅髮、kimono…（按 / 跳到這裡）|Search red hair, kimono… (press /)
 找牌：紅髮、kimono…（按 /）|Search red hair, kimono… (press /)
-找牌：紅髮、kimono…|Search red hair, kimono…
+找牌：紅髮、kimono…|Red hair, kimono…
 找作品：牌名、提示詞…|Search cards or prompts…
 找印過的：牌名、提示詞、底模、LoRA…|Search cards, prompts, models, LoRA…
 找模型：底模、LoRA 的名字…|Search models or LoRA…
@@ -2057,7 +2057,7 @@ GitHub 開源|Open source on GitHub
 新增自製牌|New custom card
 貼上分享碼|Paste share code
 還沒有自製牌|No custom cards yet
-把常用的幾張牌（可以調權重）加上詞庫沒有的字，包成一張自己的牌；墨池、疊印台放進去就是那幾張。|Bundle cards you use together (with weights) plus words the lexicon lacks into one card of your own. Put it in the Ink Pool or Fuse Press and you get those cards.
+把常用的幾張牌（可以調權重）加上詞庫沒有的字，包成一張自己的牌；墨池、疊印台放進去就是那幾張。|Bundle cards you use together (with weights) plus words the lexicon lacks into one card of your own. Put it in the Ink Pool or Fuse Bed and you get those cards.
 名字，例如：法琳海邊|Name, e.g. Falin at the beach
 名字|Name
 編輯方式|Editing mode
@@ -2093,7 +2093,7 @@ ComfyUI 沒開：先用拼貼卡面，之後再回來烤。|ComfyUI isn’t runn
 烤失敗了：|Baking failed: 
 複製不了：請自己選起來複製|Couldn’t copy: select it and copy it yourself
 把分享碼貼在這裡（mochi-card: 開頭）|Paste the share code here (starts with mochi-card:)
-墨池、疊印台放進去，就是裡面這幾張牌（照樣補其他段、照樣檢查互斥）；詞庫外的字接在提示詞裡。|In the Ink Pool or Fuse Press this card is the cards inside (other sections still fill, conflicts still apply); words outside the lexicon are added to the prompt.
+墨池、疊印台放進去，就是裡面這幾張牌（照樣補其他段、照樣檢查互斥）；詞庫外的字接在提示詞裡。|In the Ink Pool or Fuse Bed this card is the cards inside (other sections still fill, conflicts still apply); words outside the lexicon are added to the prompt.
 複製分享碼|Copy share code
 一行文字，貼到 Discord 給別人；對方在卡冊「自製」按「貼上分享碼」就拿到同一張|One line of text to post on Discord; others press “Paste share code” under Custom in the Card Book to get the same card
 分享碼複製好了：貼給別人，對方在卡冊「自製」按「貼上分享碼」|Share code copied: send it, and they press “Paste share code” under Custom in the Card Book
@@ -2562,7 +2562,7 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 送去墨池|Sending to Ink Pool
 不擠掉池裡的牌|Squeezes out nothing
 已經在合成池裡|Already pinned
-放不進合成池（被廢字簍或規則擋下）|Can't be pinned (blocked by the trash or the rules)
+放不進合成池（被廢字簍或規則擋下）|Can't be pinned (in Blocked cards, or ruled out)
 以它為中心|Center on it
 兩張都留著|Both stay
 偏好卡牌群組|Favorite card groups
@@ -2586,8 +2586,8 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 認出來的字詞庫都沒有。換一張輪廓清楚的圖，或到解析池調低門檻。|None of the recognized tags are in the lexicon. Try a clearer image, or lower the threshold in the Parse Pool.
 這張圖認不出字。換一張輪廓清楚的圖試試。|No tags were recognized. Try a clearer image.
 從圖認出的牌|Cards from an image
-墨池、疊印台解析完|After parsing in Ink Pool and Fuse Press
-在墨池、疊印台直接放圖（拖進來、貼上、按「從圖」）解析完怎麼放。直接放的一秒多後自己放進去，碰一下面板就停。|What happens after you parse an image right in the Ink Pool or Fuse Press (drag in, paste, or From image). Direct modes add the cards after a second or so; touch the panel to stop.
+墨池、疊印台解析完|After parsing in Ink Pool and Fuse Bed
+在墨池、疊印台直接放圖（拖進來、貼上、按「從圖」）解析完怎麼放。直接放的一秒多後自己放進去，碰一下面板就停。|What happens after you parse an image right in the Ink Pool or Fuse Bed (drag in, paste, or From image). Direct modes add the cards after a second or so; touch the panel to stop.
 照花色分段|Group by suit
 照花色分段（點一下改成自己排順序）|Grouped by suit (click to arrange freely)
 自己排順序（點一下改成照花色分段）|Your own order (click to group by suit)
@@ -3303,7 +3303,7 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 連不到 {0}|Cannot reach {0!}
 印好 {0} 張了|{0} images ready
 照這張再印：{0}帶去墨池…|Print this again: sending {0} to Ink Pool…
-{0}・在卡冊看這張牌|{0!} · View this card in the card book
+{0}・在卡冊看這張牌|{0!} · View this card in the Card Book
 {0}・看這張牌|{0!} · View this card
 時代：{0}|Era: {0}
 這張用 {0}|This image used {0!}
@@ -3311,11 +3311,11 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 換好了，但這台找不到：{0}|Switched, but this computer is missing: {0!}
 這台找不到 {0}，其他照那張|Missing {0!} here; everything else matches
 模型換成 {0} 了|Models switched to {0!}
-「{0}」這個位置抽不出別張了：規則、廢字簍把其他的都擋掉了|No other card fits “{0}”'s slot: rules and the trash block the rest
+「{0}」這個位置抽不出別張了：規則、廢字簍把其他的都擋掉了|No other card fits “{0}”'s slot: rules and Blocked cards rule out the rest
 換了：{0} → {1}，送去印了|Swapped: {0} → {1}, sent to print
 換了：{0} → {1}|Swapped: {0} → {1}
 只重抽試印 {0} 的這個位置，其他補的牌不動|Redraw only this slot in proof {0}; other engine cards stay
-試印 {0} 的這個位置抽不出別張了（規則、廢字簍擋掉了其他的）|No other card fits this slot in proof {0} (rules and the trash block the rest)
+試印 {0} 的這個位置抽不出別張了（規則、廢字簍擋掉了其他的）|No other card fits this slot in proof {0} (rules and Blocked cards rule out the rest)
 試印 {0} 換了：{1} → {2}|Proof {0} swapped: {1} → {2}
 花色：{0}|Suit: {0}
 排序：{0}|Sort: {0}
@@ -3389,7 +3389,7 @@ ComfyUI 不收：{0}|ComfyUI rejected it: {0!}
 卡面提示詞有不能用的字：{0}|The card art prompt has words that aren’t allowed: {0!}
 擋掉了 {0} 個不能用的字|Blocked {0} words that aren’t allowed
 「{0}」存好了|“{0!}” saved
-「{0}」做好了：墨池、疊印台的字盒「自製」裡找得到|“{0!}” is ready: find it under Custom in the Ink Pool and Fuse Press
+「{0}」做好了：墨池、疊印台的字盒「自製」裡找得到|“{0!}” is ready: find it under Custom in the Ink Pool and Fuse Bed
 自製・{0}・{1} 張牌|Custom · {0} · {1} cards
 自製・{0}・{1} 張牌・詞庫外 {2} 個|Custom · {0} · {1} cards · {2} not in lexicon
 「{0}」刪掉了|“{0!}” deleted

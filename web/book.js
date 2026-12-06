@@ -371,8 +371,8 @@ async function boot() {
       // 已經開著的詳情（作品冊、日誌點牌名過來，開頁就打開）：那一行「加入」也補上。
       for (const dd of document.querySelectorAll("dd[data-added-of]")) {
         const added = lib.byTag.get(dd.dataset.addedOf)?.added;
-        if (added && dd.textContent !== added) {
-          dd.textContent = added;
+        if (added && dd.textContent !== dayOf(added)) {
+          dd.textContent = dayOf(added);
           swapIn(dd, `added:${added}`, { firstToo: true });
         }
       }
@@ -602,7 +602,7 @@ function renderSuits({ groups = true } = {}) {
           // --lit：這個花色點亮了幾成，畫成圖章外圈的一圈（book.css）。
           style: `--suit: var(--suit-${s}); --lit: ${(usedIn(s) / totalIn(s)).toFixed(3)}`,
           "aria-pressed": ui.suit === s && !shelf?.active() ? "true" : "false",
-          title: `${CARD_SUIT_INFO[s].zh}：點亮 ${usedIn(s)} / ${totalIn(s)} 張`,
+          title: `${CARD_SUIT_INFO[s].zh}：點亮 ${fmt(usedIn(s))} / ${fmt(totalIn(s))} 張`,
           onclick: (e) => pickSuit(s, e.currentTarget),
         },
         el("b", { "aria-hidden": "true" }, CARD_SUIT_INFO[s].glyph),
@@ -1325,7 +1325,7 @@ function paintCell(cell, card, rank) {
     delete cell.dataset.warZero;
     delete cell.dataset.face;
     n.textContent = c ? fmt(c) : "—";
-    unit.textContent = c ? "次" : "未使用";
+    unit.textContent = !c ? "未使用" : english && c === 1 ? "use" : "次";
     when.textContent = card.added || "";
   }
   const old = cell.querySelector(".book-rank");
@@ -1343,17 +1343,17 @@ function paintCell(cell, card, rank) {
   if (card.suit === "custom" && blocked(card, seeRating())) setCardFlag(cell.querySelector(".card"), { kind: "ban", text: "分級擋掉" });
   paintCustom(cell, card.tag);
   const [w, fav, drop] = warOf(card.tag);
-  const addedNote = card.added ? `，${card.added} 加入` : "";
+  const addedNote = card.added ? `，${dayOf(card.added)} 加入` : "";
   cell
     .querySelector(".card")
     .setAttribute(
       "aria-description",
       isWar()
-        ? `印過 ${w} 張，收藏 ${fav} 張、撤下 ${drop} 張${rank ? `，第 ${rank} 名` : ""}${addedNote}`
+        ? `印過 ${fmt(w)} 張，收藏 ${fmt(fav)} 張、撤下 ${fmt(drop)} 張${rank ? `，第 ${fmt(rank)} 名` : ""}${addedNote}`
         : c
-          ? `用過 ${c} 次${rank ? `，第 ${rank} 名` : ""}${addedNote}`
+          ? `用過 ${fmt(c)} 次${rank ? `，第 ${fmt(rank)} 名` : ""}${addedNote}`
           : card.added
-            ? `還沒用過，${card.added} 加入`
+            ? `還沒用過，${dayOf(card.added)} 加入`
             : "還沒用過"
     );
 }
@@ -2136,7 +2136,7 @@ function peekInfo(node) {
   if (!card) return null;
   const c = countOf(card.tag);
   const facts = cardFacts(card, lexNow(), data).filter(([k]) => k !== "分級");
-  if (!card.custom) facts.unshift(["加入", card.added || "沒有日期"]);
+  if (!card.custom) facts.unshift(["加入", card.added ? dayOf(card.added) : "沒有日期"]);
   if (card.banned) facts.unshift(["禁用", banReason(card)]);
   facts.unshift(["用過", c ? `${fmt(c)} 次・最近 ${ago(lastOf(card.tag))}` : "還沒用過"]);
   return {
@@ -2343,6 +2343,10 @@ function rankIn(card, cards) {
   return cards.filter((x) => countOf(x.tag) > c).length + 1;
 }
 
+// 加入日（2026-09-06）照「最近一次」那一行的寫法（2026/9/6、9/6/2026）：同一張表裡兩種日期格式。
+// 只用在詳情、滑過的小卡；卡冊格子上的短日期照舊。
+const dayOf = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(dateLocale, { timeZone: "UTC" }) : iso);
+
 function ago(ms) {
   if (!ms) return "還沒用過";
   const d = Date.now() - ms;
@@ -2381,7 +2385,7 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
     "dl",
     { class: "book-stats" },
     el("dt", {}, "名次"),
-    el("dd", {}, c ? `全部第 ${all} 名・${CARD_SUIT_INFO[card.suit].zh}第 ${inSuit} 名` : "還沒上榜"),
+    el("dd", {}, c ? `全部第 ${fmt(all)} 名・${CARD_SUIT_INFO[card.suit].zh}第 ${fmt(inSuit)} 名` : "還沒上榜"),
     el("dt", {}, "你親手放"),
     el("dd", {}, `${mine} 次`),
     el("dt", {}, "引擎補的"),
@@ -2390,7 +2394,7 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
     el("dd", {}, ago(usage.last[card.tag] || 0)),
     el("dt", {}, "加入"),
     // 標著牌名：加入日晚到（網址 #card= 直接開詳情時還沒讀到）就補上，不留著「沒有日期」。
-    el("dd", { dataset: { addedOf: card.tag } }, card.added || "沒有日期"),
+    el("dd", { dataset: { addedOf: card.tag } }, card.added ? dayOf(card.added) : "沒有日期"),
     card.banned ? el("dt", {}, "禁用") : null,
     card.banned ? el("dd", {}, banReason(card)) : null,
     el("dt", {}, "戰績"),
@@ -2421,7 +2425,7 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
           "div",
           { class: "book-big", style: `--share: ${share}` },
           big,
-          el("span", {}, c ? "張圖用過它" : "還沒進過任何一張圖"),
+          el("span", {}, !c ? "還沒進過任何一張圖" : english && c === 1 ? "image used this card" : "張圖用過它"),
           // 跟用最多的那張比的長條：一眼看出它算常用還是冷門。
           c ? el("i", { class: "book-bar-fill", "aria-hidden": "true" }) : null
         ),

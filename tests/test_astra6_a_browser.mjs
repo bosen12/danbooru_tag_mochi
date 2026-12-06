@@ -345,7 +345,7 @@ try {
     await go(p, origin + "/book.html#card=red%20hair");
     await p.locator(".book-stats").waitFor({ timeout: 20000 });
     const dated = await p
-      .waitForFunction(() => /\d{4}-\d{2}-\d{2}/.test(document.querySelector("dd[data-added-of], .book-stats dd:nth-of-type(5)")?.textContent || ""), null, { timeout: 8000 })
+      .waitForFunction(() => /\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(document.querySelector("dd[data-added-of], .book-stats dd:nth-of-type(5)")?.textContent || ""), null, { timeout: 8000 })
       .then(() => true)
       .catch(() => false);
     ok("Y. 加入日晚到：詳情裡那一行補上日期", dated, await p.evaluate(() => [...document.querySelectorAll(".book-stats dd")].map((d) => d.textContent).join(" | ")));
