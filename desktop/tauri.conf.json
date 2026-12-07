@@ -22,7 +22,7 @@
     "homepage": "https://github.com/bosen12/danbooru_tag_mochi",
     "copyright": "GPL-3.0-only",
     "license": "GPL-3.0-only",
-    "category": "Graphics",
+    "category": "GraphicsAndDesign",
     "shortDescription": "Mochi: Danbooru tag card workbench for ComfyUI",
     "icon": [
       "icons/32x32.png",
