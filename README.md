@@ -76,7 +76,9 @@ The **Intro film** (`/intro.html`, 3 min) and the **Tutorial** (`/tutorial.html`
 
 ## Getting started
 
-**Windows, no Python needed:** download `Mochi-…-windows-portable.zip` from the [latest release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest), unzip it anywhere, and double-click `start.bat` (Python is inside). Then continue from step 1 below. Or get the code with git:
+**Windows desktop app (easiest):** download `Mochi-…-windows-setup.exe` from the [latest release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest) and run it. It installs for your user only (no administrator), opens Mochi in its own window with Python inside, and offers each new version when you launch it. The installer is not code-signed, so Windows SmartScreen may say it is unrecognised: choose *More info → Run anyway*. Your data lives in `%LOCALAPPDATA%\Mochi\app\data` and is kept through updates and uninstalls. Coming from an older install? *Settings → Move data from an old install*. The desktop app listens on this computer only; to reach it from a phone, set `server.host` in `app\config.json`.
+
+**Windows, no install:** download `Mochi-…-windows-portable.zip` from the [latest release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest), unzip it anywhere, and double-click `start.bat` (Python is inside). Then continue from step 1 below. Or get the code with git:
 
 ```bash
 git clone https://github.com/bosen12/danbooru_tag_mochi.git
@@ -302,7 +304,9 @@ Python 3.9 以上（只用標準函式庫；第一次啟動會裝 Pillow 做預�
 
 ## 上手
 
-**Windows、不想裝 Python：** 到[最新的 Release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest) 下載 `Mochi-…-windows-portable.zip`，解壓到任何地方，雙擊 `start.bat`（裡面附了 Python），接著從下面第 1 步開始。或是用 git 抓程式：
+**Windows 桌面版（最簡單）：** 到[最新的 Release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest) 下載 `Mochi-…-windows-setup.exe` 執行。只裝給你自己（不用系統管理員），墨池開在自己的視窗裡、附了 Python，每次開啟會告訴你有沒有新版。安裝檔沒有程式碼簽章，Windows SmartScreen 可能說「無法辨識的應用程式」：按「其他資訊 → 仍要執行」。你的資料在 `%LOCALAPPDATA%\Mochi\app\data`，更新、解除安裝都會留著。從舊版換過來：「設定 → 從舊版搬資料」。桌面版只讓這台電腦連；要讓手機連，在 `app\config.json` 設 `server.host`。
+
+**Windows、不想安裝：** 到[最新的 Release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest) 下載 `Mochi-…-windows-portable.zip`，解壓到任何地方，雙擊 `start.bat`（裡面附了 Python），接著從下面第 1 步開始。或是用 git 抓程式：
 
 ```bash
 git clone https://github.com/bosen12/danbooru_tag_mochi.git

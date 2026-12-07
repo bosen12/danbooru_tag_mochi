@@ -1,5 +1,28 @@
 # Release notes
 
+## v1.12 — 2026-12-07
+
+Changes since [v1.11](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.11).
+
+- **Desktop app for Windows.** `Mochi-v1.12-windows-setup.exe` installs Mochi for your user only (no administrator) with Python inside, and opens it in its own window. A second launch brings the open window forward.
+  - **Updates itself**: on launch it checks the latest release; when there is a new version a small card offers *Update and restart*. Updates are signed and only install if the signature matches.
+  - Your data (`%LOCALAPPDATA%\Mochi\app\data`) is kept through updates and uninstalls. Coming from an older install: *Settings → Move data from an old install*.
+  - The installer is not code-signed, so SmartScreen may warn the first time (*More info → Run anyway*).
+  - It listens on this computer only, so Windows Firewall does not ask on first launch; to reach it from a phone, set `server.host` in `app\config.json`.
+- **Opening animation**: looking down into a clear pool, ink blooms from the centre and curls through the water. In the dark theme it fills the pool and 墨池 rises in white; in the light theme the ink washes out and gathers into black characters. Then the ink pulls back to reveal the page. It plays every time the desktop app opens, and in the browser once each time the server starts (not on reloads or room changes). Click or press any key to skip; it does not play with reduced motion.
+- **Character groups**: build groups of characters in the Card Book and draw characters only from the checked groups. Series chips start folded; gender and favourites filters.
+- **Favourite card groups**: chips above the tray; suit grouping can be turned off.
+- **Image to cards in place**: the Ink Pool and the Fuse Bed turn a dropped image into cards without a trip to the Parse Pool.
+- **VRAM meter** above the draw bar (and in the Fuse Bed print bar), with *Free VRAM* for ComfyUI and the built-in engine.
+- **Built-in engine**: AMD (experimental), Apple silicon Macs (experimental) and CPU.
+- **Dozens of small fixes**, mostly found by going through every page in both languages:
+  - English wording made consistent (Fuse Bed, Blocked cards, category, checkpoint, saved images, favorite), singular and plural units ("1 use", "1 saved image"), thousands separators everywhere, half-width symbols in the English UI.
+  - Screen readers no longer run words together in flex and grid layouts ("11,897cards", "VRAM1.2 / 15.9 GBFree VRAM").
+  - Cards whose names contain brackets are no longer cut in half; cards that share a Chinese name show their own English name.
+  - Truncated text in the history log shows in full on hover; light-theme contrast in the top bar; text cut off or wrapping on phones.
+  - MCP draws no longer fail now and then when the engine picks a blocked card.
+  - Full-width input mode finds English card names; friendly 404 page; long deck names no longer break the phone panel; the page no longer jumps while it loads.
+
 ## v1.10 — 2026-12-01
 
 Changes since [v1.9.1](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.9.1).
