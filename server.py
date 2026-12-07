@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import gzip
 import hashlib
+import secrets
 import ipaddress
 import json
 import mimetypes
@@ -6578,6 +6579,10 @@ def dc_apply_config(payload: dict) -> dict:
     return dc_status()
 
 
+# 這次開伺服器的編號（每次啟動都換）：網頁的開場動畫照它判斷「這次啟動播過沒有」。
+BOOT_ID = secrets.token_hex(6)
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
@@ -7429,6 +7434,13 @@ class Handler(BaseHTTPRequestHandler):
             return True
         return "text/html" in (self.headers.get("Accept") or "")
 
+    def _boot_cookie(self, dest: Path) -> None:
+        """網頁（.html）帶上這次啟動的編號：開場動畫（ink-intro.js）每次開伺服器只播一次。
+        cookie 不分埠，名字帶埠號，同一台開好幾份（沙箱、開源版）才不會互相蓋掉。"""
+        if dest.suffix.lower() == ".html":
+            port = self.server.server_address[1]
+            self.send_header("Set-Cookie", f"mochi_boot_{port}={BOOT_ID}; Path=/; SameSite=Lax")
+
     def _serve_static(self, body: bool) -> None:
         dest = self._static_dest()
         if dest is None:
@@ -7467,6 +7479,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(304)
             self.send_header("ETag", etag)
             self.send_header("Cache-Control", cache)
+            self._boot_cookie(dest)
             self.end_headers()
             return
         use_gz = (
@@ -7483,6 +7496,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Vary", "Accept-Encoding")
         if use_gz:
             self.send_header("Content-Encoding", "gzip")
+        self._boot_cookie(dest)
         self.end_headers()
         if body:
             self.wfile.write(data)

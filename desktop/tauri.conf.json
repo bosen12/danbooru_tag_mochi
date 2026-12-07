@@ -1,0 +1,58 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Mochi",
+  "version": "0.1.0",
+  "identifier": "io.github.bosen12.mochi",
+  "build": {
+    "frontendDist": "splash"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "createUpdaterArtifacts": true,
+    "publisher": "bosen12",
+    "homepage": "https://github.com/bosen12/danbooru_tag_mochi",
+    "copyright": "GPL-3.0-only",
+    "license": "GPL-3.0-only",
+    "category": "Graphics",
+    "shortDescription": "Mochi: Danbooru tag card workbench for ComfyUI",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "English",
+          "TradChinese",
+          "SimpChinese",
+          "Japanese"
+        ],
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZCRkUwQ0JBREUyQkY4RTcKUldUbitDdmV1Z3orYXdZNU1zbmxuRG5zQ0FEM1pLamVQOTRYV1JCbDFXZGFwQlVwMjlkbHQ1dTMK",
+      "endpoints": [
+        "https://github.com/bosen12/danbooru_tag_mochi/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

@@ -69,6 +69,8 @@ checks = [
     ("test_gen_log_bytag_rating.py", "test_gen_log_bytag_rating.py"),
     ("test_launchers.py", "test_mochi_launchers.py"), ("test_smoke.py", "test_mochi_smoke.py"),
     ("test_lexicon_rebuild.py", "test_lexicon_rebuild.py"),
+    ("test_ink_intro_browser.mjs", "test_ink_intro_browser.mjs"),
+    ("test_build_desktop.py", "test_build_desktop.py"),
 ]
 if "--full" in sys.argv:
     # test_engine.mjs split into parallel shards (about 7 minutes instead of 28).

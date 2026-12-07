@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant" data-ink-splash>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>墨池</title>
+<style>
+  @font-face { font-family: "Noto Serif TC"; font-weight: 900; src: url("noto-serif-tc-film.woff2") format("woff2"); }
+  :root { color-scheme: dark; }
+  /* 開場第一格是一池清水的顏色（跟殼的視窗底色一樣），不會先閃黑 */
+  html, body { margin: 0; height: 100%; background: #c8c7c1; color: #d8dce3; overflow: hidden; }
+  body { display: grid; place-items: center; font-family: "Noto Serif TC", "Source Han Serif TC", "PMingLiU", serif; }
+  /* 沒有開場（沒有 WebGL2、減少動態）時的樣子：原本的直排墨池 */
+  main { display: none; justify-items: center; gap: 22px; }
+  body.plain { background: #0f1217; }
+  body.plain main, body.fail main { display: grid; }
+  h1 {
+    margin: 0; font-size: 56px; font-weight: 600; letter-spacing: .3em;
+    writing-mode: vertical-rl; color: #eef1f5;
+    animation: ink 1.6s cubic-bezier(.2, .7, .2, 1) both;
+  }
+  .bar { width: 140px; height: 2px; overflow: hidden; background: #1e232c; border-radius: 2px; }
+  .bar::after { content: ""; display: block; width: 40%; height: 100%; background: #c9a86a; animation: run 1.2s ease-in-out infinite; }
+  /* 狀態字：有開場時貼在下面、很淡（伺服器慢才看得到） */
+  #msg { margin: 0; font: 13px/1.6 system-ui, "Microsoft JhengHei", sans-serif; color: #8a92a0; text-align: center; max-width: 70vw; white-space: pre-wrap; }
+  body:not(.plain):not(.fail) #msg { position: fixed; left: 0; right: 0; bottom: 46px; margin: auto; z-index: 2147483602; color: rgba(150,158,170,.7); font-size: 12px; }
+  body.fail { background: #0f1217; }
+  body.fail .bar { display: none; }
+  body.fail #msg { position: static; color: #e0a39a; font-size: 13px; }
+  .ver { position: fixed; right: 16px; bottom: 12px; font: 11px/1 system-ui, sans-serif; color: rgba(120,128,140,.55); letter-spacing: .06em; z-index: 2147483602; }
+  @keyframes ink { from { opacity: 0; filter: blur(6px); transform: translateY(8px); } to { opacity: 1; filter: none; transform: none; } }
+  @keyframes run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { h1, .bar::after { animation: none; } }
+</style>
+<script>
+  // 殼（src/main.rs）帶來的：__MOCHI_THEME（上次網頁的深淺色；沒有就跟系統）、__MOCHI_DESKTOP（版本）
+  globalThis.MochiTheme = { resolve: () => globalThis.__MOCHI_THEME || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark") };
+</script>
+<script src="ink-intro.js"></script>
+</head>
+<body>
+<main>
+  <h1>墨池</h1>
+  <div class="bar" aria-hidden="true"></div>
+</main>
+<p id="msg"></p>
+<div class="ver" id="ver"></div>
+<script>
+  const msg = document.getElementById("msg");
+  let intro = null;
+  let held = false;
+  let target = "";
+  let gone = false;
+  // 殼用 eval 呼叫這三個
+  window.setMsg = (t) => { msg.textContent = t; };
+  window.fail = (t) => { intro?.finish(); document.body.classList.add("fail"); window.setMsg(t); };
+  // 伺服器好了：開場演到字浮出來（或被按略過）才換到網頁，網頁接著演墨退開
+  window.mochiGo = (url) => { target = url; go(); };
+  function go() {
+    if (gone || !target) return;
+    if (intro && !held) return;
+    gone = true;
+    location.href = intro ? target + (target.includes("?") ? "&" : "?") + "intro=reveal" : target;
+  }
+  if (window.__MOCHI_DESKTOP) document.getElementById("ver").textContent = "v" + window.__MOCHI_DESKTOP;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const gl = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
+  if (globalThis.MochiInk && !calm && gl) {
+    intro = MochiInk.play("splash", {
+      held: () => { held = true; go(); },
+      // 略過：伺服器已經好了就直接換過去；還沒好就照樣演，好了再走
+      skip: () => { held = true; go(); },
+      done: () => { intro = null; if (!document.body.classList.contains("fail")) document.body.classList.add("plain"); go(); },
+    });
+  } else {
+    document.body.classList.add("plain");
+    window.setMsg("啟動中…");
+  }
+</script>
+</body>
+</html>

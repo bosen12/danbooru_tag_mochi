@@ -1,0 +1,5 @@
+target/
+gen/
+# build.rs 從網頁那邊複製過來的
+splash/ink-intro.js
+splash/noto-serif-tc-film.woff2

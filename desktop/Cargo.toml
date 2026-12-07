@@ -1,0 +1,32 @@
+[package]
+name = "mochi-desktop"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "墨池桌面版：開一個視窗顯示墨池網頁，背景跑 server.py（照舊呼叫使用者自己的 ComfyUI）；安裝版會自己檢查更新"
+
+[[bin]]
+name = "mochi"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# custom-protocol：不經 tauri CLI、直接 cargo build 也是正式版（啟動畫面從 exe 裡讀）
+tauri = { version = "2", features = ["custom-protocol", "devtools"] }
+serde_json = "1"
+# 安裝版：啟動後到 GitHub Release 看有沒有新版（更新檔有簽章，對不上不裝）
+tauri-plugin-updater = "2"
+# 第二次雙擊不另開一份，叫出已經開著的視窗
+tauri-plugin-single-instance = "2"
+# 跟 wry 用的同一版：拿 WebView2 的全螢幕事件
+webview2-com = "0.39.1"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_Security"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

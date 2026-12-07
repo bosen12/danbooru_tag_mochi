@@ -2252,6 +2252,28 @@ _srv.shutdown()
 _srv.server_close()
 server.ALLOW_NETS = _old_nets
 
+# 開場動畫（web6/ink-intro.js）：網頁帶這次啟動的編號（cookie 名字帶埠號），304 也帶；js、API 不帶。
+_srv = server.AppServer(("127.0.0.1", 0), server.Handler)
+_th.Thread(target=_srv.serve_forever, daemon=True).start()
+_port = _srv.server_address[1]
+_base_url = f"http://127.0.0.1:{_port}"
+try:
+    _r = _ur.urlopen(_base_url + "/", timeout=5)
+    _ck = _r.headers.get("Set-Cookie") or ""
+    ok("boot cookie: page carries this run's id", _ck.startswith(f"mochi_boot_{_port}={server.BOOT_ID};") and "Path=/" in _ck, _ck)
+    _etag = _r.headers.get("ETag")
+    try:
+        _ur.urlopen(_ur.Request(_base_url + "/", headers={"If-None-Match": _etag}), timeout=5)
+        ok("boot cookie: 304 carries it too", False, "expected 304")
+    except _ue.HTTPError as _e:
+        ok("boot cookie: 304 carries it too", _e.code == 304 and server.BOOT_ID in (_e.headers.get("Set-Cookie") or ""), str(_e.code))
+    _js = _ur.urlopen(_base_url + "/engine.js", timeout=5)
+    ok("boot cookie: scripts don't carry it", _js.headers.get("Set-Cookie") is None)
+    ok("boot cookie: id is fresh hex", len(server.BOOT_ID) == 12 and all(c in "0123456789abcdef" for c in server.BOOT_ID), server.BOOT_ID)
+finally:
+    _srv.shutdown()
+    _srv.server_close()
+
 # 出圖日誌：上次寫到半行就斷電，下一筆不能黏在殘行後面一起丟掉。
 import gen_log as _gl
 _glp = _gl._path()
