@@ -2666,6 +2666,7 @@ body #wf-pick-btn.has {
   initial-value: 0;
 }
 .vram-meter {
+  container: vram / inline-size;
   display: flex;
   align-items: center;
   gap: var(--space-sm);
@@ -2734,10 +2735,71 @@ body #wf-pick-btn.has {
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
 }
+/* GPU 使用率・溫度：跟數字同一種等寬字，淡一階；溫度高了轉黃、轉紅 */
+.vram-load {
+  flex: none;
+  display: inline-flex;
+  gap: var(--space-sm);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-2);
+}
+.vram-load[hidden],
+.vram-load > [hidden] {
+  display: none;
+}
+/* 1%～100%、9°C～99°C 寬度不一樣：留足位置、靠右，數字變了墨線和按鈕不跟著左右跳 */
+.vram-util {
+  min-width: 8ch;
+  text-align: right;
+}
+.vram-k {
+  color: var(--color-muted);
+}
+.vram-load > .vram-temp {
+  min-width: 4ch;
+  text-align: right;
+  transition: color var(--dur-medium) var(--ease-out);
+}
+.vram-temp[data-level="warm"] {
+  color: var(--color-warn);
+}
+.vram-temp[data-level="hot"] {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
 .vram-free {
   flex: none;
   min-height: 26px;
   padding-block: 0;
+}
+/* 窄的時候（手機、疊印台窄欄）：整行還是一排。收掉「GPU」、間距小一階、墨線短一點（滑過去或讀屏有完整說明） */
+@container vram (max-width: 27.5rem) {
+  /* 容器查詢改不到自己的 gap：每格往回收 4px，等於 gap 從 12px 變 8px */
+  .vram-meter > :not(:last-child) {
+    margin-inline-end: calc(var(--space-xs) - var(--space-sm));
+  }
+  .vram-load {
+    gap: 0.25rem;
+  }
+  .vram-bar {
+    min-width: 2.5rem;
+  }
+  .vram-free {
+    padding-inline: var(--space-xs);
+  }
+  .vram-k {
+    display: none;
+  }
+  .vram-util {
+    min-width: 4ch;
+  }
+}
+/* 再窄（疊印台 1100px 寬時右欄約 309px）：收掉「顯存」兩個字，看「GB」就知道是什麼（讀屏還是念「顯存」） */
+@container vram (max-width: 20.5rem) {
+  .vram-label {
+    display: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .vram-meter[data-freeing] .vram-bar::after {

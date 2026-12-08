@@ -3635,6 +3635,8 @@ LoRA {0} 個|{0} LoRA
 {0} · {1} 個|{0} · {1}
 ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by ComfyUI: {0} in use (including other apps) · {1} free
 內建引擎所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by the built-in engine: {0} in use (including other apps) · {1} free
+ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}・使用率 {2}・溫度 {3}|GPU used by ComfyUI: {0} in use (including other apps) · {1} free · {2} load · {3}
+內建引擎所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}・使用率 {2}・溫度 {3}|GPU used by the built-in engine: {0} in use (including other apps) · {1} free · {2} load · {3}
 卸載了 {0}|Freed {0}
 卸載不了：{0!}|Could not free VRAM: {0!}
 內建引擎預熱中 {0}%|Warming up the built-in engine {0}%

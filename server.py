@@ -467,8 +467,54 @@ def vram_status() -> dict:
     d = devices[0]
     total = max(0, int(d.get("vram_total") or 0))
     free = max(0, min(total, int(d.get("vram_free") or 0)))
-    return {"ok": True, "gpu": True, "engine": on_engine, "name": gpu_name(d.get("name")),
-            "total": total, "used": total - free}
+    name = gpu_name(d.get("name"))
+    out = {"ok": True, "gpu": True, "engine": on_engine, "name": name, "total": total, "used": total - free}
+    # 使用率、溫度：/system_stats 沒有，問這台電腦的 nvidia-smi。ComfyUI 在別台電腦就不問（問到的是這台的卡）。
+    host = (urllib.parse.urlparse(ENGINE.url if on_engine else comfy_base()).hostname or "").strip("[]").lower()
+    if host in {"127.0.0.1", "localhost", "::1"}:
+        load = gpu_load(name)
+        if load:
+            out.update(load)
+    return out
+
+
+_GPU_LOAD = {"t": -1e9, "rows": [], "off": False}
+
+
+def gpu_load(name: str) -> dict:
+    """{"util": 0–100, "temp": °C}（只有 NVIDIA；AMD、Intel、Mac 回 {}）。nvidia-smi 一次約 0.07 秒：
+    快取 1.5 秒（兩個分頁一起問也只跑一次）。找不到 nvidia-smi 就不再試。好幾張卡時照名稱挑 ComfyUI 用的那張。"""
+    now = time.monotonic()
+    if _GPU_LOAD["off"]:
+        return {}
+    if now - _GPU_LOAD["t"] > 1.5:
+        _GPU_LOAD["t"] = now
+        try:
+            done = subprocess.run(
+                ["nvidia-smi", "--query-gpu=name,utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"],
+                capture_output=True, timeout=3, creationflags=engine_host.CREATE_NO_WINDOW if os.name == "nt" else 0)
+            text = done.stdout.decode("utf-8", errors="replace") if done.returncode == 0 else ""
+        except FileNotFoundError:
+            _GPU_LOAD["off"] = True
+            return {}
+        except (OSError, subprocess.SubprocessError):
+            text = ""
+        _GPU_LOAD["rows"] = parse_gpu_load(text)
+    rows = _GPU_LOAD["rows"]
+    pick = next((r for r in rows if r["name"] and r["name"] == name), None) or (rows[0] if len(rows) == 1 else None)
+    return {k: v for k, v in (pick or {}).items() if k != "name" and v is not None}
+
+
+def parse_gpu_load(text: str) -> list[dict]:
+    """nvidia-smi 的「NVIDIA GeForce RTX 5070 Ti, 37, 46」一行一張卡。讀不到的欄位（[N/A]）是 None。"""
+    rows = []
+    for line in (text or "").splitlines():
+        parts = [p.strip() for p in line.rsplit(",", 2)]
+        if len(parts) != 3 or not parts[0]:
+            continue
+        num = lambda s, hi: (int(s) if s.isdigit() and 0 <= int(s) <= hi else None)  # noqa: E731
+        rows.append({"name": parts[0], "util": num(parts[1], 100), "temp": num(parts[2], 150)})
+    return rows
 
 
 def vram_free() -> None:

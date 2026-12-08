@@ -2932,6 +2932,38 @@ try:
 finally:
     server.api, server.comfy_drop = _saved5
 
+# ---------- 顯存那行的 GPU 使用率、溫度（nvidia-smi）----------
+_rows = server.parse_gpu_load("NVIDIA GeForce RTX 5070 Ti, 37, 46\nNVIDIA RTX A2000, [N/A], 51\n\ngarbage\n")
+ok("gpu load: 一行一張卡，[N/A] 是 None", _rows == [
+    {"name": "NVIDIA GeForce RTX 5070 Ti", "util": 37, "temp": 46},
+    {"name": "NVIDIA RTX A2000", "util": None, "temp": 51}], str(_rows))
+_saved6 = (server.api, server.comfy_base, server.engine_enabled, server.gpu_load)
+try:
+    server.engine_enabled = lambda: False
+    server.api = lambda *a, **k: {"devices": [{"name": "cuda:0 NVIDIA GeForce RTX 5070 Ti : cudaMallocAsync", "type": "cuda",
+                                               "vram_total": 16 * 1024 ** 3, "vram_free": 12 * 1024 ** 3}]}
+    _asked = []
+    server.gpu_load = lambda name: _asked.append(name) or {"util": 37, "temp": 46}
+    server.comfy_base = lambda *a, **k: "http://127.0.0.1:8188"
+    _v = server.vram_status()
+    ok("gpu load: ComfyUI 在本機才問，照卡名挑", _v.get("util") == 37 and _v.get("temp") == 46 and _asked == ["NVIDIA GeForce RTX 5070 Ti"], str(_v))
+    _asked.clear()
+    server.comfy_base = lambda *a, **k: "http://192.168.1.20:8188"
+    _v = server.vram_status()
+    ok("gpu load: ComfyUI 在別台不問（問到的會是這台的卡）", "util" not in _v and not _asked and _v.get("used") == 4 * 1024 ** 3, str(_v))
+finally:
+    server.api, server.comfy_base, server.engine_enabled, server.gpu_load = _saved6
+_saved7 = dict(server._GPU_LOAD)
+try:
+    server._GPU_LOAD.update(t=_time.monotonic(), off=False, rows=[{"name": "A", "util": 5, "temp": 40}, {"name": "B", "util": 90, "temp": 88}])
+    ok("gpu load: 好幾張卡照名稱挑", server.gpu_load("B") == {"util": 90, "temp": 88})
+    ok("gpu load: 好幾張卡卻對不上名稱就不猜", server.gpu_load("C") == {})
+    server._GPU_LOAD.update(rows=[{"name": "A", "util": None, "temp": 40}])
+    ok("gpu load: 只有一張卡時名稱不同也用它，讀不到的欄位不放", server.gpu_load("A (laptop)") == {"temp": 40})
+finally:
+    server._GPU_LOAD.clear()
+    server._GPU_LOAD.update(_saved7)
+
 if failed:
     print(f"\n{failed} failed")
     sys.exit(1)
