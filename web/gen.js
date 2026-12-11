@@ -60,13 +60,14 @@ async function errorOf(res) {
   return err;
 }
 
-async function* sseEvents(res) {
+async function* sseEvents(res, onActivity) {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
+    onActivity(); // 包含只有「: keepalive」的區塊，載入大模型時可能很久才有第一步。
     buf += decoder.decode(value, { stream: true });
     let at;
     while ((at = buf.indexOf("\n\n")) !== -1) {
@@ -235,8 +236,7 @@ export function createGenerator(hooks) {
             run.job = job;
             hooks.update(shot);
           }
-          for await (const { event, data } of sseEvents(res)) {
-            kick();
+          for await (const { event, data } of sseEvents(res, kick)) {
             if (event !== "preview") seen++;
             if (data && data.prompt_id && data.prompt_id !== shot.promptId) {
               run.promptId = data.prompt_id;

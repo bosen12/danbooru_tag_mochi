@@ -140,6 +140,8 @@ export function createLog(ctx) {
     favs = new Map();
     const bySrc = new Map();
     for (const w of ctx.getWorks()) {
+      // 只有配方、還沒收進圖片的那一筆，不能讓日誌顯示「已收藏」。
+      if (!w.image?.file) continue;
       const src = w.image?.src;
       if (!src) {
         favs.set(favKey(w.seed, w.positive, ctx.isCard), w);
@@ -877,7 +879,17 @@ export function createLog(ctx) {
       drawn: c.map((tag) => ({ tag })),
       albumId: e._fav,
     };
-    const fav = e.ok ? favButton(item, { zh: ctx.zh, persist: () => {
+    // 日誌詳情每次打開都重建 item；保留未確認的收藏，重整後也能接回。
+    const pendingKey = `mochi.album.pending.${e.id}`;
+    try { item._albumPending = sessionStorage.getItem(pendingKey); } catch {}
+    const persistPending = () => {
+      try {
+        if (item._albumPending) sessionStorage.setItem(pendingKey, item._albumPending);
+        else sessionStorage.removeItem(pendingKey);
+      } catch {}
+    };
+    const fav = e.ok ? favButton(item, { zh: ctx.zh, persistPending, persist: () => {
+      persistPending();
       e._fav = item.albumId;
       syncFavs(e);
       return ctx.reloadWorks();

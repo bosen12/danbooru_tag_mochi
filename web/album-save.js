@@ -33,32 +33,50 @@ export function workName(item, zh) {
 }
 
 /**
- * 存進作品冊，回傳伺服器上的那一筆。圖片複製不成就把剛建的那筆刪掉（沒有圖的作品沒有意義）。
- * 斷線時（手機走 Tailscale 常見）圖可能其實存好了、只是回應沒回來，刪也刪不掉：記著那一筆（item._albumPending），
- * 再按一次先看它 —— 圖在就算收好了，沒圖就接著補圖。以前每按一次發一個新編號，作品冊裡多出一件一模一樣的。
+ * 存進作品冊，回傳伺服器上的那一筆。先記住編號，建立作品或補圖斷線時，下次先查同一筆。
+ * 已有圖就完成，只有配方就補圖。只有伺服器明確拒收圖片才清掉空作品。
  */
-export async function saveToAlbum(item, name) {
+const saving = new WeakMap();
+export async function saveToAlbum(item, name, persist = () => {}) {
+  if (saving.has(item)) return saving.get(item);
+  const request = storeWork(item, name, persist);
+  saving.set(item, request);
+  try { return await request; }
+  finally { saving.delete(item); }
+}
+
+async function storeWork(item, name, persist) {
   const s = item.sampling || {};
   let id = null;
   if (item._albumPending) {
-    const had = await fetch(`/api/recipes/${encodeURIComponent(item._albumPending)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null);
+    const response = await fetch(`/api/recipes/${encodeURIComponent(item._albumPending)}`, { cache: "no-store" });
+    if (!response.ok && response.status !== 404) throw new Error(`伺服器回 ${response.status}`);
+    const had = response.ok ? await response.json() : null;
+    if (response.ok && !had?.recipe?.id) throw new Error("暫時無法確認收藏，請再試一次");
     if (had?.recipe?.image?.file) {
       item._albumPending = null;
       return had.recipe;
     }
     if (had?.recipe) id = had.recipe.id;
-    else item._albumPending = null;
   }
-  if (!id) id = (await createRecipe(item, name, s)).id;
+  if (!id) {
+    item._albumPending ||= `w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    persist();
+    id = (await createRecipe(item, name, s)).id;
+  }
   item._albumPending = id;
   try {
     const j = await call(`/api/recipes/${encodeURIComponent(id)}/image`, "POST", imageRef(item.image));
     item._albumPending = null;
     return j.recipe;
   } catch (err) {
-    await call(`/api/recipes/${encodeURIComponent(id)}`, "DELETE").then(() => (item._albumPending = null), () => {});
+    // 回應可能是在寫入後才斷掉。只有明確的無效圖片才清掉空作品。
+    if ([400, 409, 410].includes(err.status)) {
+      await call(`/api/recipes/${encodeURIComponent(id)}`, "DELETE").then(() => {
+        item._albumPending = null;
+        persist();
+      }, () => {});
+    }
     throw new Error(`圖存不下來：${friendlyError(err)}`);
   }
 }
@@ -67,7 +85,7 @@ async function createRecipe(item, name, s) {
   const { recipe } = await call("/api/recipes", "POST", {
     // 編號自己給、不重複：伺服器照名字轉的編號，中文名常常只剩幾個數字（「1個女性」→ 1），
     // 刪掉之後下一件可能又拿到同一個，舊成品上的「已收藏」就會指到別張。
-    id: `w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    id: item._albumPending,
     name,
     positive: item.positive || "",
     seed: item.seed,
@@ -94,7 +112,7 @@ export const removeFromAlbum = (id) => call(`/api/recipes/${encodeURIComponent(i
  *   persist()：記著 albumId 的那份清單存回去（重新整理之後還是「已收藏」）。
  * 已收藏的再按：先問伺服器那筆還在不在（可能在作品冊刪掉了），不在就重新收一次。
  */
-export function favButton(item, { zh, persist, className = "btn btn-small btn-ghost" }) {
+export function favButton(item, { zh, persist, persistPending = persist, className = "btn btn-small btn-ghost" }) {
   const b = el("button", { class: `${className} fav-btn pressable`, type: "button" });
   const open = () => (location.href = `album.html#${encodeURIComponent(item.albumId)}`);
   const paint = () => {
@@ -138,13 +156,13 @@ export function favButton(item, { zh, persist, className = "btn btn-small btn-gh
         paint();
       }
       // 原圖已經被清掉（output 只留最近的圖）：按了也存不到，先說為什麼。
-      if (item._goneSrc || item._gone) {
+      if (!item._albumPending && (item._goneSrc || item._gone)) {
         toast("原圖已經不在 ComfyUI 的 output 了：收不進作品冊");
         return refuse(b);
       }
       if (!canSave(item)) return refuse(b);
       b.textContent = "收藏中…";
-      const rec = await saveToAlbum(item, workName(item, zh));
+      const rec = await saveToAlbum(item, workName(item, zh), persistPending);
       item.albumId = rec.id;
       persist();
       paint();

@@ -5,6 +5,7 @@
 // 假伺服器只回這支自己的 JSON 和圖，不連 ComfyUI，不打 /api/gen、/api/interrupt，不寫專案的 data/。
 // BASELINE 拿 git 上的舊版 album.js、album-save.js、album-log.js、book.js、parse.js。
 import { createServer } from "node:http";
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { resolve, extname, sep } from "node:path";
@@ -611,6 +612,41 @@ try {
       groups: document.querySelector("#parse-groups")?.innerText || "",
     }));
     ok("11 回來仍是新圖、可再試，不是舊的成功", back.state === "error" && back.ratio.includes("32") && back.status.includes("再試一次") && !back.groups.includes("紅髮"), JSON.stringify(back));
+  });
+
+  await scenario("收藏時圖片已寫入、回應斷線，重開後接回同一筆", async (page) => {
+    let creates = 0, uploads = 0, deletes = 0, reads = 0, id;
+    await page.route("**/api/recipes**", async (route) => {
+      const req = route.request();
+      if (req.method() === "DELETE") deletes++;
+      if (req.method() === "POST" && req.url().endsWith("/image")) {
+        uploads++;
+        return route.abort();
+      }
+      if (req.method() === "POST") {
+        creates++;
+        id = req.postDataJSON().id;
+        return route.fulfill({ json: { ok: true, recipe: { id } } });
+      }
+      if (++reads === 1) return route.fulfill({ status: 502, json: { ok: false } });
+      return route.fulfill({ json: { ok: true, recipe: { id, image: { file: "saved.png" } } } });
+    });
+    await page.goto(origin + "/blank.html");
+    await page.evaluate(async () => {
+      const { saveToAlbum } = await import("./album-save.js");
+      const item = { positive: "teacup", image: "/api/image?filename=cup.png" };
+      const persist = () => sessionStorage.setItem("pending-test", JSON.stringify(item));
+      await Promise.allSettled([saveToAlbum(item, "cup", persist), saveToAlbum(item, "cup", persist)]);
+    });
+    await page.reload();
+    const rec = await page.evaluate(async () => {
+      const { saveToAlbum } = await import("./album-save.js");
+      const item = JSON.parse(sessionStorage.getItem("pending-test"));
+      try { await saveToAlbum(item, "cup"); } catch {}
+      return saveToAlbum(item, "cup");
+    });
+    assert.deepEqual([creates, uploads, deletes, reads], [1, 1, 0, 2]);
+    assert.equal(rec.id, id);
   });
 
   await scenario("7 暫時錯誤不另建作品", async (page) => {

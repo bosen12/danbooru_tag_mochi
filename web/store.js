@@ -356,6 +356,7 @@ function serShot(s) {
     image: s.image || null,
     // 收進作品冊的那一筆（album-save.js）：成品上顯示「已收藏」。
     albumId: s.albumId || null,
+    _albumPending: s._albumPending || null,
     weights: s.weights || null,
     // 成品詳情的「換掉這張重抽」換出來的：換了哪幾張（app.js 的 rerollCard），成品上標「換了：A → B」。
     swap: s.swap || null,
@@ -393,6 +394,7 @@ const SHOT_FIELDS = ["promptId", "seed", "positive", "mine", "drawn", "missing",
  * 下次存檔才不會被當成「這邊改過」又把舊的寫回去。
  */
 export function applyStored(s, t) {
+  s._albumPending = t._albumPending || null;
   for (const k of SHOT_FIELDS) s[k] = t[k];
   s.job = t.job || null;
   s.status = t.status === "done" ? "done" : t.status === "failed" ? "failed" : t.live || t.waiting ? "queued" : "stopped";

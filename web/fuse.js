@@ -1309,7 +1309,7 @@ function printNow({ fresh = false } = {}) {
   recordUses([{ tags: tagsOfPositive(p.positive).filter((tg) => lib.byTag.has(tg)), mine: p.mine }], (tg) => lib.byTag.has(tg));
   // 超過上限從最舊的收掉，但還在排隊、還在畫的不收：收掉了 ComfyUI 照樣畫，畫好卻沒地方看。
   // 它們畫完之後，下一次付印就會照常被收掉。
-  for (let i = prints.length - 1; i >= 0 && prints.length > PRINT_MAX; i--) {
+  for (let i = prints.length - 1; i > 0 && prints.length > PRINT_MAX; i--) {
     if (prints[i].status !== "queued" && prints[i].status !== "running" && !hiresBusy(prints[i])) prints.splice(i, 1);
   }
   // 先夾上繩子再交給佇列：enqueue 會馬上回報狀態，那時繩上要已經有這張，
@@ -1364,6 +1364,7 @@ const printShelf = makeShelf({
   read: () => (readJ(FK.prints, []) || []).filter((p) => p && p.id),
   write: (v) => writeJ(FK.prints, v),
   max: PRINT_MAX,
+  protect: (p) => p.live || p.waiting || !!p.hiresJob,
   when: (p) => Number(p.at) || Date.parse(p.at) || 0,
   // 另一個分頁撤下的（這邊沒動過）：這邊也從繩上拿掉，不存回去。在這邊排著、在印的不動。
   gone: (ids) =>
@@ -1394,7 +1395,7 @@ function loadPrints() {
 }
 
 function savePrints() {
-  adoptPrints(printShelf.save(prints.slice(0, PRINT_MAX).map(serPrint)));
+  adoptPrints(printShelf.save(prints.map(serPrint)));
 }
 
 /** 別的分頁改過的那幾張（存檔的樣子）套回繩上：套完 serPrint(p) 跟它一樣，下次存檔才不會又寫回舊的。 */
@@ -1419,6 +1420,7 @@ function serPrint(p) {
   return {
     id: p.id,
     albumId: p.albumId || null,
+    _albumPending: p._albumPending || null,
     sig: p.sig,
     seed: p.seed,
     positive: p.positive,
@@ -1450,7 +1452,7 @@ function serPrint(p) {
     live: !!p.job && (p.status === "running" || p.status === "queued"),
     waiting: S.isWaiting(p),
     waitedAt: S.isWaiting(p) ? Date.now() : 0,
-    reserved: S.isWaiting(p) ? p._reserved || null : null,
+    reserved: S.isWaiting(p) ? p._reserved || p.reserved || null : null,
     note: p.status === "done" ? "" : p.note || "",
     at: p.at,
   };
@@ -1668,12 +1670,16 @@ function renderPreview({ develop = false } = {}) {
   if (!pv || !t) return;
   // 空白的版換成一張紙（付印、換試印）時預覽變高：高度慢慢長，底下的試印、付印列跟著被推過去，
   // 不是一格被推走（手機上捲動錨點讓它往上長，畫面也是慢慢走）。
-  const grow = heightChange($("preview"));
   const p = printForTrial(t);
   const w = p ? p.width : settings.width;
   const h = p ? p.height : settings.height;
+  const ratio = `${w} / ${h}`;
+  // 同尺寸的取樣進度只改文字、透明度與滾筒，保留進行中的高度動畫。
+  const sameRunning = p?.status === "running" && pv.sheet.dataset.state === "running" &&
+    pv.sheet.style.getPropertyValue("--ar") === ratio;
+  const grow = sameRunning ? null : heightChange($("preview"));
   pv.frame.style.setProperty("--arn", String(w / h));
-  pv.sheet.style.setProperty("--ar", `${w} / ${h}`);
+  pv.sheet.style.setProperty("--ar", ratio);
   const state = p ? p.status : "none";
   $("preview").dataset.empty = p ? "false" : "true";
   pv.sheet.dataset.state = state;
@@ -1777,7 +1783,7 @@ function renderPreview({ develop = false } = {}) {
   );
   // 狀態換了（印製中 → 印好了、印壞了）：說明那行淡進來。
   swapIn(pv.cap, `${t.letter}|${state}`);
-  grow.done();
+  grow?.done();
 }
 
 /** 付印：一條滾筒的陰影從成品那張紙上壓過去。 */

@@ -13,6 +13,14 @@ function storage() {
 }
 const shelfOn = (box) => makeShelf({ read: box.read, write: box.write, max: 5, when: (s) => s.at });
 
+test("retain older active jobs from another tab when the newest prints fill the shelf", () => {
+  const box = storage();
+  const shelf = makeShelf({ ...box, max: 1, when: (s) => s.at, protect: (s) => s.live });
+  box.write([{ id: "printing", at: 2, live: true }, { id: "old", at: 1 }]);
+  shelf.save([{ id: "new", at: 3 }]);
+  assert.deepEqual(box.get().map((s) => s.id), ["new", "printing"]);
+});
+
 test("B saving its untouched copy keeps A's newer collect", () => {
   const box = storage();
   box.write([{ id: "x", at: 1, albumId: null }, { id: "y", at: 2, albumId: null }]);

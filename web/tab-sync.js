@@ -28,7 +28,7 @@ const fpOf = (o) => {
  * read()：存檔裡的那份（陣列，每筆有 id）；write(list)：整份寫回；max：存幾筆；when(item)：排序用的時間。
  * gone(ids)：別的分頁撤下了、這邊沒動過的那幾張（這邊也從畫面拿掉）。
  */
-export function makeShelf({ read, write, max, when, gone = () => {} }) {
+export function makeShelf({ read, write, max, when, gone = () => {}, protect }) {
   // 這個分頁讀過、存過的編號。存檔裡多出來、這裡沒見過的，是另一個分頁新印的：一起留著。
   // 這個分頁自己撤下、裁掉的見過，不會被撿回來。
   const here = new Set();
@@ -93,7 +93,9 @@ export function makeShelf({ read, write, max, when, gone = () => {} }) {
       });
       const others = stored.filter((s) => !here.has(s.id));
       const all = others.length ? [...out, ...others].sort((a, b) => when(b) - when(a)) : out;
-      const kept = all.slice(0, max);
+      const kept = all.length <= max ? all : protect
+        ? all.filter((s, i) => i < max || protect(s))
+        : all.slice(0, max);
       write(kept);
       remember(kept);
       if (dropped.length) forget(dropped);
