@@ -470,6 +470,19 @@ globalThis.addEventListener?.("mochi-store-full", () => {
   toast("瀏覽器的儲存空間滿了（或不允許存）：剛才的變更只在這個分頁，重新整理就不見了。清一下這個網站的瀏覽資料再試", { ms: 12000 });
 });
 
+// 拖一個檔案進來放開，頁面上沒人接（卡冊、作品冊；墨池、疊印台開著視窗或在挑牌時）：瀏覽器會直接打開那個檔、離開墨池
+// （桌面版整個視窗換成那張圖，沒有上一頁可按）。這裡先擋下來，游標顯示不能放。要收圖的地方（quick-parse.js、parse.js）
+// 也掛在 window 上、比這裡晚掛，收的時候把 dropEffect 改回 copy、自己處理 drop。
+const dragsFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+globalThis.addEventListener?.("dragover", (e) => {
+  if (!dragsFiles(e) || e.defaultPrevented) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "none";
+});
+globalThis.addEventListener?.("drop", (e) => {
+  if (dragsFiles(e)) e.preventDefault();
+});
+
 /** 那則提示的按鈕已經不對了（它講的那一步之後又動過）：提示還掛著就收掉。換成別則了就不動。 */
 export function dropToastAction(action) {
   if (action && toastNow === action) hideToast();

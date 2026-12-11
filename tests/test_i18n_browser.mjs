@@ -359,6 +359,33 @@ try {
   await page.selectOption('#language-select', 'auto'); await page.waitForFunction(() => document.documentElement.lang === 'zh-Hant');
   assert.equal(await page.evaluate(() => localStorage.getItem('mochi.language.v1')), null);
   await context.close();
+  {
+    // 放大卡（card-peek.js）：英文牌名跟 tag 一樣（1girl）時那行不再寫兩次；共用中文名的牌（旗袍：qipao、china dress）
+    // 照放大卡的 data-tag 翻成自己的英文名；說明那幾行字和內容中間有空白（讀屏不會念成「CategoryWardrobe」）。
+    const peekContext = await browser.newContext({ colorScheme: 'dark', locale: 'en-US' });
+    await peekContext.route('https://**/*', (r) => r.abort());
+    const peekPage = await peekContext.newPage();
+    await peekPage.goto(origin + '/');
+    await peekPage.waitForFunction(() => !('booting' in document.documentElement.dataset) && document.querySelector('.card[data-tag]'));
+    const peeks = await peekPage.evaluate(async () => {
+      const url = performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/card-peek.js'));
+      const m = await import(url);
+      const anchor = document.querySelector('.card[data-tag]');
+      const out = [];
+      for (const [zh, tag] of [['旗袍', 'qipao'], ['旗袍', 'china dress'], ['1個女性', '1girl']]) {
+        m.showPeek(anchor, { zh, tag, glyph: '衣', facts: [['花色', '服裝']] });
+        await new Promise((r) => setTimeout(r, 30));
+        const p = document.getElementById('card-peek');
+        out.push({ name: p.querySelector('.card-peek-name').textContent, hidden: p.querySelector('.card-peek-en').hidden, fact: p.querySelector('.card-peek-facts div').textContent });
+      }
+      m.hidePeek(anchor);
+      return out;
+    });
+    assert.deepEqual(peeks.map((p) => p.name), ['qipao', 'china dress', '1girl'], 'card peek names follow their own card');
+    assert.deepEqual(peeks.map((p) => p.hidden), [true, true, true], 'card peek does not repeat a tag that equals the name');
+    assert.ok(peeks.every((p) => /^[A-Za-z]+ \S/.test(p.fact)), 'card peek facts keep a space after the label: ' + peeks[0].fact);
+    await peekContext.close();
+  }
   assert.equal(requests.some((r) => ['/api/gen', '/api/discord'].includes(r.path)), false, 'Must not generate images or send messages');
   await writeFile(resolve(out, 'results.json'), JSON.stringify({ results, untranslated: [...untranslated] }, null, 2));
   const geometryIssues = results.filter((r) => r.overflow || r.issues.length).map((r) => ({ name: r.name, issues: r.issues, overflow: r.overflow }));

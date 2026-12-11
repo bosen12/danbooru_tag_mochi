@@ -167,6 +167,7 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
   function openPanel(img) {
     const shot = { ...img, tags: null, settings: null, secs: 0 };
     let parsed = null; // { cards: [{ tag, sure }], unknown: [] }
+    let failed = ""; // 解析失敗的原因：「在解析池打開」帶過去，那邊可以調門檻、換模型再試
     let trust = parseAfter() === "all" ? "all" : "sure";
     const offSet = new Set();
     let ac = null;
@@ -238,6 +239,9 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       ac?.abort();
       const mine = (ac = new AbortController());
       body.dataset.state = "loading";
+      // 再試一次：解析中不交給解析池（跟第一次一樣），上一次的失敗原因也作廢
+      failed = "";
+      if (!shot.tags) moreBtn.disabled = true;
       const t0 = performance.now();
       const say = () => {
         if (closed || ac !== mine) return;
@@ -270,10 +274,13 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       clearInterval(tick);
       if (err) {
         body.dataset.state = "error";
+        failed = err.error || "解析失敗";
+        moreBtn.disabled = false;
         const retry = el("button", { class: "link-btn pressable", type: "button", onclick: () => run() }, "再試一次");
         status(el("span", { class: "qp-err" }, err.error || "解析失敗"), " ", err.code === "no_tagger" ? null : retry);
         return;
       }
+      failed = "";
       shot.tags = j.tags || [];
       shot.settings = j.settings || taggerSettings();
       shot.secs = (performance.now() - t0) / 1000;
@@ -434,7 +441,7 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
     // 交給解析池：同一份分頁紀錄（parse.js 的 restore 讀這個），換頁過去不必重跑。
     moreBtn.addEventListener("click", async () => {
       stopAuto();
-      const snap = shot.tags ? { tags: shot.tags, settings: shot.settings, secs: shot.secs, off: [...offSet], trust } : { error: "解析未完成" };
+      const snap = shot.tags ? { tags: shot.tags, settings: shot.settings, secs: shot.secs, off: [...offSet], trust } : { error: failed || "解析未完成" };
       let url = shot.url;
       try {
         url = (await shrinkImage(await (await fetch(shot.url)).blob(), KEEP_EDGE)).url;

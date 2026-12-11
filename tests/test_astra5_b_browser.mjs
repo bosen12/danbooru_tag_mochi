@@ -463,6 +463,42 @@ try {
     ok("4 本機全年齡成品還在", srcs.some((s) => s.includes("general.png")), srcs.join(" "));
   });
 
+  await scenario("17 卡冊沒人收圖：拖檔案進來放開不打開那個檔", async (page) => {
+    // 頁面沒接住的檔案，瀏覽器會打開它、離開墨池（桌面版整個視窗換成那張圖）。ui.js 先擋下來；拖牌、拖文字不管。
+    await prep(page, { settings: { rating: "general" } });
+    await page.goto(origin + "/book.html", { timeout: 60000 });
+    await page.waitForSelector("#book-grid", { timeout: 60000 });
+    const r = await page.evaluate(() => {
+      const ev = (type, file) => {
+        const dt = new DataTransfer();
+        if (file) dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], "a.png", { type: "image/png" }));
+        else dt.setData("text/plain", "1girl");
+        const e = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt });
+        document.body.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      return { over: ev("dragover", true), drop: ev("drop", true), text: ev("dragover", false) };
+    });
+    ok("17 檔案的 dragover、drop 都被擋下", r.over && r.drop, JSON.stringify(r));
+    ok("17 拖文字照舊不管", !r.text, JSON.stringify(r));
+  });
+
+  await scenario("18 原地從圖變成牌失敗：交給解析池帶著原因、可再試", async (page) => {
+    state.parse503 = true;
+    await prep(page, { settings: { rating: "general" } });
+    await page.goto(origin + "/", { timeout: 60000 });
+    await page.waitForFunction(() => !("booting" in document.documentElement.dataset), null, { timeout: 60000 });
+    await page.locator("body > input[type=file][hidden]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG });
+    await page.locator('.qp[data-state="error"]').waitFor();
+    const more = page.locator(".qp-more");
+    ok("18 失敗後「在解析池打開」可以按", await more.isEnabled());
+    await more.click();
+    await page.waitForURL(/parse\.html/);
+    await page.locator("#parse-plate[data-state]").waitFor();
+    const got = await page.evaluate(() => ({ state: document.querySelector("#parse-plate")?.dataset.state, status: document.querySelector("#parse-status")?.textContent || "" }));
+    ok("18 解析池顯示失敗原因和再試一次", got.state === "error" && got.status.includes("解析失敗") && got.status.includes("再試一次"), JSON.stringify(got));
+  });
+
   await scenario("4 日誌成品照分級", async (page) => {
     state.bytag = [
       { id: "g", at: 2, image: "/api/image?filename=log-general.png", width: 832, height: 1216, positive: "red hair", rating: "general", origin: "mochi" },

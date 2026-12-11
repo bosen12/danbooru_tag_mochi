@@ -44,7 +44,8 @@ font-family:var(--peek-display,"Chiron Hei HK","Noto Serif TC",sans-serif)}
 .card-peek-en{margin:8px 2px 0;font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12px;color:var(--peek-muted,oklch(72% .014 240));
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card-peek-facts{margin:4px 2px 0;font-size:12px;line-height:1.55;color:var(--peek-ink2,oklch(83% .012 240))}
-.card-peek-facts b{font-weight:500;color:var(--peek-muted,oklch(66% .014 240));margin-right:6px}
+.card-peek-facts b{font-weight:500;color:var(--peek-muted,oklch(66% .014 240));margin-right:3px}
+.card-peek-en[hidden]{display:none}
 @media (prefers-reduced-motion: reduce){.card-peek{transform:none;transition:opacity 120ms linear}}
 `;
 
@@ -77,8 +78,16 @@ function h(tag, cls, text) {
   return n;
 }
 
+// 「1girl」「long_hair」「Long Hair」當成同一個字（英文版比牌名和 tag 用）
+const sameWord = (a, b) => {
+  const norm = (s) => String(s || "").toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  return !!norm(a) && norm(a) === norm(b);
+};
+
 function render(info) {
   const p = ensure();
+  // 標上是哪張牌：英文版翻牌名時照這個認（幾張牌共用一個中文名時，才不會翻成別張的英文名）。
+  p.dataset.tag = info.tag || "";
   const face = h("div", "card-peek-face");
   const spine = h("div", "card-peek-spine");
   const suit = h("span", "card-peek-suit", info.glyph || "");
@@ -122,17 +131,24 @@ function render(info) {
   }
   face.append(spine, art);
   // 自製牌（web6 卡冊做的）的 tag 是內部代號 custom:c_xxxx，寫「自製牌」就好。
-  const nodes = [face, h("p", "card-peek-en", String(info.tag || "").startsWith("custom:") ? "自製牌" : info.tag)];
+  const en = h("p", "card-peek-en", String(info.tag || "").startsWith("custom:") ? "自製牌" : info.tag);
+  const nodes = [face, en];
   if (info.facts && info.facts.length) {
     const facts = h("div", "card-peek-facts");
     for (const [k, v] of info.facts) {
       const line = h("div");
-      line.append(h("b", "", k), document.createTextNode(v));
+      // 中間的空白：讀屏才不會把「分類」和內容黏成一個字念（英文版「CategoryCast」）
+      line.append(h("b", "", k), document.createTextNode(" " + v));
       facts.append(line);
     }
     nodes.push(facts);
   }
   p.replaceChildren(...nodes);
+  // 英文版：牌名換成英文後常跟 tag 一模一樣（1girl、long hair），底下那行就不再寫一次。
+  // 換字的是 web6/i18n.js 的 MutationObserver：它的回呼在這次插入時就排進微任務，這裡排在它後面。
+  queueMicrotask(() => {
+    en.hidden = sameWord(name.textContent, en.textContent);
+  });
 }
 
 function place(anchor) {

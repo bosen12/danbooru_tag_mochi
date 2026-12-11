@@ -336,6 +336,11 @@ fn configure<'a>(app: &AppHandle, b: WebviewWindowBuilder<'a, Wry, AppHandle>) -
                 std::thread::spawn(move || on_update_action(&what));
                 return false;
             }
+            // 把電腦裡的檔案拖進視窗：網頁沒接住的話 WebView2 會整個視窗換成那個檔，沒有上一頁可按。
+            // 網頁那邊已經擋了（web6/ui.js），這裡再擋一次。
+            if url.scheme() == "file" {
+                return false;
+            }
             true
         })
         // 換頁（墨池、疊印台、卡冊、作品冊是不同頁）之後，小卡還在就再放一次
