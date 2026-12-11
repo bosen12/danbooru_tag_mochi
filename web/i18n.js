@@ -130,25 +130,29 @@ function glyph(node) {
   return true;
 }
 
+const excludedElement = "script, style, [data-no-i18n], [contenteditable]";
+
+function translateAttribute(node, attr) {
+  const source = node.getAttribute(attr);
+  if (!source || !han.test(source)) return;
+  // el() 先翻子元素時，看不到共用中文名對應哪張牌，等插進頁面再翻。
+  if (!context && !node.isConnected && namesShared(source)) return;
+  const result = t(source);
+  if (result !== source) node.setAttribute(attr, result);
+}
+
 export function translateTree(root) {
   if (!english || !root) return root;
   const elements = root.nodeType === 1 ? [root, ...root.querySelectorAll("*")] : [];
   for (const node of elements) {
-    if (node.closest("script, style, [data-no-i18n], [contenteditable]")) continue;
+    if (node.closest(excludedElement)) continue;
     if (node.matches(".card-rate, .card-peek-rate")) {
       const rates = { 色: "E", 敏: "S" };
       if (rates[node.textContent]) node.textContent = rates[node.textContent];
     }
     glyph(node);
     context = shared.size ? node.closest("[data-tag]")?.dataset.tag || "" : "";
-    for (const attr of attrs) {
-      if (!node.hasAttribute(attr)) continue;
-      const source = node.getAttribute(attr);
-      // 提到共用中文名的牌、又還沒放進牌裡（el() 先翻子元素）：等看得到是哪一張再翻。
-      if (!context && !node.isConnected && namesShared(source)) continue;
-      const result = t(source);
-      if (result !== source) node.setAttribute(attr, result);
-    }
+    for (const attr of attrs) translateAttribute(node, attr);
     context = "";
     if (node.matches("meta[name='description'], meta[name='apple-mobile-web-app-title']")) {
       const source = node.content, result = t(source);
@@ -234,11 +238,22 @@ function start() {
   const observer = new MutationObserver((records) => {
     const roots = new Set();
     for (const record of records) {
-      if (record.type === "childList") for (const node of record.addedNodes) roots.add(node);
+      if (record.type === "attributes") {
+        const node = record.target;
+        if (!node.isConnected || node.closest(excludedElement)) continue;
+        context = shared.size ? node.closest("[data-tag]")?.dataset.tag || "" : "";
+        translateAttribute(node, record.attributeName);
+        context = "";
+      } else if (record.type === "childList") for (const node of record.addedNodes) roots.add(node);
       else roots.add(record.target);
     }
     // Observe only presentation text and the five UI attributes, never animation styles.
-    for (const node of roots) if (node.isConnected) translateTree(node);
+    for (const node of roots) {
+      if (!node.isConnected) continue;
+      let parent = node.parentNode;
+      while (parent && !roots.has(parent)) parent = parent.parentNode;
+      if (!parent) translateTree(node);
+    }
   });
   observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: attrs });
 }

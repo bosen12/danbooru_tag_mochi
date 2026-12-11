@@ -57,8 +57,11 @@ async function poll() {
   if (j && j.ok && j.state === "starting") {
     const p = j.progress || {};
     const pct = Math.max(now?.pct || 0, Math.min(1, Number(p.pct) || 0));
-    now = { pct, stage: p.stage || "launch", label: WARM_STAGE[p.stage] || WARM_STAGE.launch };
-    tell();
+    const stage = p.stage || "launch";
+    if (now?.pct !== pct || now.stage !== stage) {
+      now = { pct, stage, label: WARM_STAGE[stage] || WARM_STAGE.launch };
+      tell();
+    }
     timer = setTimeout(poll, EVERY);
     return;
   }

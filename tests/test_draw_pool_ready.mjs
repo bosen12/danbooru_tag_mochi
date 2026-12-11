@@ -32,7 +32,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
   let release;
   const gate = new Promise((r) => { release = r; });
   const { onmessage, posts } = loadWorker({
-    fetch: () => Promise.resolve({ json: () => gate }),
+    fetch: () => Promise.resolve({ ok: true, json: () => gate }),
   });
   const job = onmessage({ data: { id: 7, lexUrl: "http://lex", settings: {}, pins: [], banned: [], seeds: [3] } });
   await flush();
@@ -47,7 +47,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
   let release;
   const gate = new Promise((r) => { release = r; });
   const { onmessage, posts } = loadWorker({
-    fetch: () => Promise.resolve({ json: () => gate }),
+    fetch: () => Promise.resolve({ ok: true, json: () => gate }),
   });
   onmessage({ data: { warm: "http://lex" } });
   const job = onmessage({ data: { id: 1, lexUrl: "http://lex", settings: {}, pins: ["red hair"], banned: [], seeds: [1] } });
@@ -61,12 +61,20 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 }
 
 {
+  let attempts = 0;
   const { onmessage, posts } = loadWorker({
-    fetch: () => Promise.reject(new Error("net")),
+    fetch: async () => {
+      if (++attempts === 1) throw new Error("net");
+      return { ok: true, json: async () => ({ tags: [] }) };
+    },
   });
   await onmessage({ data: { warm: "http://lex" } });
   await flush();
   assert.equal(posts.some((p) => p.ready), false, "索引失敗不要說 ready");
+  await Promise.all([2, 3].map((id) => onmessage({ data: { id, lexUrl: "http://lex", seeds: [id] } })));
+  assert.equal(attempts, 2, "同一詞庫失敗後，並行的抽牌共用一次重試");
+  assert.equal(posts.filter((p) => p.out).length, 2);
+  assert.equal(posts.filter((p) => p.ready).length, 1);
 }
 
 const pool = await import("../" + W + "/draw-pool.js");

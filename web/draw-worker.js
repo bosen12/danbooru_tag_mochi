@@ -22,9 +22,17 @@ const markReady = () => {
 const lexOf = (url) => {
   if (!lexP || url !== lexUrl) {
     lexUrl = url;
-    lexP = fetch(url)
-      .then((r) => r.json())
-      .then(indexLexicon);
+    const request = fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`Lexicon HTTP ${r.status}`);
+        return r.json();
+      })
+      .then(indexLexicon)
+      .catch((err) => {
+        if (lexP === request) lexP = null;
+        throw err;
+      });
+    lexP = request;
   }
   return lexP;
 };

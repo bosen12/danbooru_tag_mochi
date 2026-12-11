@@ -185,9 +185,14 @@ function warmChips(chips) {
   for (const c of chips) if (!warmed.has(c.textContent)) warmQueue.push(c);
   if (warmBusy || !warmQueue.length) return;
   warmBusy = true;
-  const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 60));
+  const idle = window.requestIdleCallback || ((f) => setTimeout(() => {
+    const end = performance.now() + 8;
+    f({ timeRemaining: () => Math.max(0, end - performance.now()) });
+  }, 60));
   const step = (deadline) => {
-    while (warmQueue.length && deadline.timeRemaining() > 4) {
+    let first = true;
+    while (warmQueue.length && (deadline.timeRemaining() > 4 || (first && deadline.didTimeout))) {
+      first = false;
       const batch = [];
       while (batch.length < 6 && warmQueue.length) {
         const c = warmQueue.shift();

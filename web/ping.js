@@ -8,6 +8,7 @@ import { openEnginePanel } from "./engine-lab.js";
 import { watchEngineWarm, onEngineWarm } from "./engine-warm.js";
 import { seat, refuse } from "./motion.js";
 import { el } from "./ui.js";
+import { t } from "./i18n.js";
 
 /**
  * 樣子（2026-11-18）：一律寫「Comfy」，旁邊連上是綠點、沒連上是紅叉；完整的狀態（已連、未連、連不到主機）
@@ -58,17 +59,21 @@ function hookWarm() {
     }
     p.dataset.warm = w.stage === "ready" ? "done" : "1";
     p.style.setProperty("--warm", String(w.pct));
-    p.querySelector(".ping-name").textContent = "內建";
+    const name = p.querySelector(".ping-name");
+    const builtIn = t("內建");
+    if (name.textContent !== builtIn) name.textContent = builtIn;
     if (!pct) {
       pct = el("b", { class: "ping-pct", "aria-hidden": "true" });
-      p.querySelector(".ping-name").after(pct);
+      name.after(pct);
     }
     const n = `${Math.round(w.pct * 100)}%`;
     if (pct.textContent !== n) pct.textContent = n;
     const label = w.stage === "ready" ? "內建引擎開好了" : `內建引擎預熱中：${w.label}`;
     const span = p.querySelector("span");
-    if (span && span.textContent !== label) span.textContent = label;
-    p.title = w.stage === "ready" ? label : `${label}（${n}）`;
+    const shown = t(label);
+    if (span && span.textContent !== shown) span.textContent = shown;
+    const title = w.stage === "ready" ? shown : t(`${label}（${n}）`);
+    if (p.title !== title) p.title = title;
   });
 }
 
