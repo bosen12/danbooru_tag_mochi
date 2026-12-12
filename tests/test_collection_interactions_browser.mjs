@@ -91,6 +91,90 @@ async function deckPanel(page, seed = false) {
   await page.evaluate(() => deckModule.openDecks({ where: '卡盒', current: () => ['red hair'], has: () => true, zh: t => t, apply: () => {} }));
 }
 try {
+  await test('card size transitions restart from the visible frame and respect reduced motion', async page => {
+    await book(page);
+    const check = await page.evaluate(() => {
+      const grid = document.querySelector('#book-grid');
+      const cell = grid.querySelector('.book-cell:not(.is-skel)');
+      const width = () => cell.getBoundingClientRect().width;
+      const change = size => document.querySelector('#book-scale [data-size="' + size + '"]').click();
+      const running = () => cell.getAnimations().filter(a => a.id === 'card-resize');
+      const start = width();
+      change('large');
+      const first = running()[0];
+      const initial = width();
+      first.currentTime = 95;
+      const middle = width();
+      change('small');
+      return { start, initial, middle, restart: width(), count: running().length, target: cell.offsetWidth };
+    });
+    assert.ok(Math.abs(check.start - check.initial) < 1, JSON.stringify(check));
+    assert.ok(check.middle > check.start && check.target < check.start);
+    assert.ok(Math.abs(check.middle - check.restart) < 1);
+    assert.equal(check.count, 1);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => !document.getAnimations().some(a => a.id === 'card-resize'));
+    await page.locator('#book-scale [data-size="medium"]').click();
+    assert.equal(await page.evaluate(() => document.getAnimations().some(a => a.id === 'card-resize')), false);
+  }, 'no-preference');
+  await test('failed last removal keeps the card in the review and handoff', async page => {
+    await book(page);
+    const cell = page.locator('.book-cell:not(.is-skel)').first();
+    await cell.hover();
+    await cell.locator('.box-add').click();
+    await page.locator('#book-selection').click();
+    await page.evaluate(() => {
+      const remove = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = function (key) {
+        if (key.includes('handoff')) throw new DOMException('Denied', 'SecurityError');
+        return remove.call(this, key);
+      };
+    });
+    await page.locator('#book-sent button').click();
+    assert.equal(await page.locator('#book-sent button').count(), 1);
+    assert.equal(await page.locator('#book-selection b').innerText(), '1');
+    assert.equal(await page.evaluate(async () => (await import('./store.js')).peekPoolHandoff('book').length), 1);
+  });
+  await test('desktop card size, keyboard navigation and cross-search selection', async page => {
+    await book(page);
+    const q = page.locator('#book-q');
+    const width = () => page.locator('.book-cell:not(.is-skel)').first().evaluate(n => n.offsetWidth);
+    const standard = await width();
+    await page.locator('#book-scale [data-size="small"]').click();
+    assert.ok(await width() < standard);
+    await q.fill('red hair');
+    await q.press('ArrowDown');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.tag), 'red hair');
+    await page.keyboard.press('ArrowUp');
+    assert.ok(await q.evaluate(n => n === document.activeElement));
+    for (const tag of ['red hair', 'kimono']) {
+      await q.fill(tag);
+      const cell = page.locator('.book-cell[data-tag="' + tag + '"]');
+      await cell.hover();
+      await cell.locator('.box-add').click();
+    }
+    await page.locator('#book-selection').click();
+    assert.equal(await page.locator('#book-sent button').count(), 2);
+    await page.locator('#book-sent button').first().click();
+    assert.equal(await page.locator('#book-sent button').count(), 1);
+    await page.locator('#book-reset').click();
+    assert.equal(await q.inputValue(), '');
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight * .7));
+    await page.waitForTimeout(350);
+    const tag = await page.evaluate(() => {
+      const edge = document.querySelector('#book-tools').getBoundingClientRect().bottom;
+      return [...document.querySelectorAll('.book-cell[data-tag]')].find(n => n.getBoundingClientRect().bottom > edge + 8).dataset.tag;
+    });
+    await page.locator('#book-scale [data-size="large"]').click();
+    assert.ok(await width() > standard);
+    assert.ok(await page.locator('.book-cell[data-tag="' + tag + '"]').evaluate(n => {
+      const r = n.getBoundingClientRect();
+      return r.top < innerHeight && r.bottom > document.querySelector('#book-tools').getBoundingClientRect().bottom;
+    }));
+    await page.reload();
+    await page.locator('.book-cell').first().waitFor();
+    assert.equal(await page.locator('#book-scale [aria-pressed=true]').getAttribute('data-size'), 'large');
+  });
   await test('transfer destinations stay distinct with favorite cards open', async page => {
     await book(page);
     await page.keyboard.press('b');

@@ -171,11 +171,14 @@ export function peekPoolHandoff(from) {
 /** 卡冊的「＋」全部拿回來：便條撕掉。 */
 export function clearPoolHandoff() {
   try {
-    localStorage.removeItem(tabKey(KEY.handoff));
-    // 舊版的共用那張是這個分頁的也撕掉
-    if (forThisTab(read(KEY.handoff, null))) localStorage.removeItem(KEY.handoff);
+    const mine = tabKey(KEY.handoff);
+    // 先清掉本分頁的舊版便條。若失敗，保留目前的便條，讓卡冊能重試。
+    const legacy = mine !== KEY.handoff && read(KEY.handoff, null);
+    if (legacy && forThisTab(legacy)) localStorage.removeItem(KEY.handoff);
+    localStorage.removeItem(mine);
+    return true;
   } catch {
-    /* 刪不了就算了 */
+    return false;
   }
 }
 /** 交接便條的 localStorage 鑰匙（卡冊看別的分頁有沒有把它拿走）。 */

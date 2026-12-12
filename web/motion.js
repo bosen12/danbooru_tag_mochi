@@ -715,6 +715,9 @@ function animateFlip(node, from, to, duration) {
   const dy = from.top - to.top;
   if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
   const animation = node.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration, easing: css(CURVE.out) });
+  trackFlip(node, animation);
+}
+function trackFlip(node, animation) {
   flipAnimations.set(node, animation);
   activeFlips.set(animation, node);
   if (!flipMedia) {
@@ -728,6 +731,45 @@ function animateFlip(node, from, to, duration) {
   };
   animation.onfinish = release;
   animation.oncancel = release;
+}
+
+/** 換牌面大小：先記下眼前的位置（含上次尚未跑完的動畫），排好整張網格後只動畫可見的牌。
+ * 一次跨過很多欄的牌就近浮入，避免大量交叉飛行。不要逐格改寬度，虛擬牌格需要穩定的列高。 */
+export function resizeCardGrid(container, selector, viewport, arrange) {
+  const reduce = reducedMotion();
+  const visible = () => {
+    const { top, bottom } = viewport();
+    const rects = new Map();
+    for (const node of container.querySelectorAll(selector)) {
+      const r = node.getBoundingClientRect();
+      if (r.top >= bottom) break;
+      if (r.width && r.bottom > top) rects.set(node, r);
+    }
+    return rects;
+  };
+  const before = reduce ? null : visible();
+  // 首屏進場同樣寫入 scale / translate。先量呈現中的尺寸再取消，才不會把 0.985 倍當成新格寬。
+  for (const node of before?.keys() || []) {
+    for (const a of node.getAnimations()) if (a.id === "web6-page-enter") a.cancel();
+  }
+  for (const node of activeFlips.values()) if (container.contains(node)) cancelFlip(node);
+  arrange();
+  if (reduce || !before.size) return;
+  for (const [node, r] of visible()) {
+    const old = before.get(node);
+    const dx = old ? old.left + old.width / 2 - r.left - r.width / 2 : 0;
+    const ratio = old ? old.width / r.width : 1;
+    const dy = old ? old.top - r.top + (ratio - 1) * r.height / 2 : 0;
+    const near = old && Math.hypot(dx, dy) < 3 * Math.max(old.width, r.width);
+    const first = near
+      ? { translate: `${dx}px ${dy}px`, scale: String(ratio), opacity: 1 }
+      : { translate: "0 8px", scale: "0.92", opacity: 0 };
+    const animation = node.animate(
+      [first, { translate: "0 0", scale: "1", opacity: 1 }],
+      { id: "card-resize", duration: near ? DUR.long : DUR.medium, easing: css(CURVE.out) }
+    );
+    trackFlip(node, animation);
+  }
 }
 // 偏好在讓位途中改成減少動作：直接落定，只取消這兩個 helper 自己開的動畫。
 // change 只在有讓位動畫時監聽，全部落定就放掉。

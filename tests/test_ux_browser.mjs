@@ -62,6 +62,24 @@ page.on('pageerror', e => errors.push(e.message));
 try {
   await page.goto(origin);
   await page.waitForFunction(() => document.querySelectorAll('.quick-starters [data-starter]').length === 3);
+  assert.equal(await page.locator('.starter-copy small').count(), 3);
+  await page.locator('.pool-browse').click();
+  assert.ok(await page.locator('#lib-q').evaluate(n => n === document.activeElement));
+  assert.ok(await page.locator('.lib-keys').isVisible());
+  const columns = () => page.locator('#lib-grid').evaluate(n => getComputedStyle(n).gridTemplateColumns.split(' ').length);
+  assert.equal(await columns(), 3);
+  await page.locator('#lib-compact').click();
+  assert.equal(await columns(), 4);
+  await page.reload();
+  await page.locator('.starter-choice').first().waitFor();
+  assert.equal(await columns(), 4);
+  await page.locator('#lib-compact').click();
+  assert.equal(await columns(), 3);
+  const advanced = page.locator('.more-rules');
+  if (!(await advanced.evaluate(n => n.open))) await advanced.locator(':scope > summary').click();
+  await page.locator('.count-cell').first().locator('button').nth(1).click();
+  await advanced.locator(':scope > summary').click();
+  assert.equal(await page.locator('#draw-summary b').first().innerText(), '1');
   // Start with the reported settings: pose 1, expression only, adult heat allowed.
   await page.evaluate(async () => {
     const S = await import('./store.js'), E = await import('./engine.js');
@@ -91,8 +109,13 @@ try {
   const selectedName = refreshedStarters[0];
   const selectedTags = await page.evaluate(async name => (await import('./starters.js')).STARTERS.find(s => s.name === name).tags, selectedName);
   await page.locator('.quick-starters [data-starter]').first().click();
+  const preview = await page.locator('#pin-text').innerText();
+  for (const tag of selectedTags) assert.ok(preview.split(', ').includes(tag));
+  await page.locator('#pin-copy').click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), preview);
   for (const tag of selectedTags) assert.ok(await page.locator('#pool-well [data-tag]').evaluateAll((nodes, tag) => nodes.some(n => n.dataset.tag === tag), tag), `starter retains ${tag}`);
   await page.locator('#pool-clear').click();
+  assert.ok(await page.locator('#pin-preview').isHidden());
   await page.waitForFunction(() => document.querySelectorAll('.quick-starters [data-starter]').length === 3);
   const size = page.locator('#rules select[aria-label="尺寸"]');
   assert.equal(await size.count(), 1);
@@ -147,6 +170,7 @@ try {
   assert.equal(await page.evaluate(async () => (await import('./weights.js')).weightsOfPositive('(red hair:1.2)')['red hair']), 1.2);
   const noteWeights = await page.locator('#pool-well [data-tag="red hair"]').evaluate(n => n.textContent);
   assert.match(noteWeights, /1\.2/);
+  assert.ok((await page.locator('#pin-text').innerText()).includes('(red hair:1.2)'));
   await page.locator('#pool-to-fuse').click();
   await page.waitForURL('**/fuse.html');
   await page.waitForFunction(() => document.querySelector('.trial-summary'));

@@ -267,11 +267,15 @@
         <div class="panel-head">
           <h2>字盒</h2>
           <p><span class="lib-count" id="lib-count"></span></p>
+          <button type="button" class="btn btn-small" id="lib-compact" aria-pressed="false" aria-controls="lib-grid" title="切換每列三張或四張牌">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="currentColor"><path d="M1 1h6v6H1zm8 0h6v6H9zM1 9h6v6H1zm8 0h6v6H9z"/></svg>緊湊
+          </button>
           <button class="btn btn-small btn-ghost lib-toggle" id="lib-toggle" type="button" aria-controls="lib-grid">收起字盒</button>
         </div>
         <div class="lib-search">
           <input id="lib-q" type="search" placeholder="搜尋：紅髮、red hair…（按 / 跳到這裡）" aria-label="搜尋字盒" autocomplete="off" />
         </div>
+        <div class="lib-keys" aria-hidden="true"><kbd>Enter</kbd><span>放入首張</span><kbd>↓</kbd><span>移到牌面</span><kbd>/</kbd><span>搜尋字盒</span></div>
         <div class="suit-tabs" id="suit-tabs" role="group" aria-label="花色"></div>
         <div class="group-now" id="lib-group-now" hidden></div>
         <!-- 細分類籤跟牌一起捲（電腦的字盒、手機的挑牌抽屜；styles.css 的 .lib-scroll）：籤多的花色牌格才不會只剩一小條。 -->
@@ -289,6 +293,11 @@
             <p><span id="pool-count"></span> <button class="btn btn-small btn-ghost hand-btn" id="hand-btn" type="button" aria-pressed="false" title="偏好卡牌：常用的牌收在視窗底部，點一下就放進合成池"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="8" height="12" rx="1.5" transform="rotate(-14 7 13)"/><rect x="8" y="5" width="8" height="12" rx="1.5"/><rect x="13" y="7" width="8" height="12" rx="1.5" transform="rotate(14 17 13)"/></svg><span>偏好卡牌</span><b id="hand-count">0</b></button> <button class="btn btn-small btn-ghost" id="pool-image" type="button" title="從一張圖認出畫面裡的字變成牌（電腦上也可以把圖拖進來，或在空白處按 Ctrl+V 貼圖）">從圖</button> <button class="btn btn-small btn-ghost" id="pool-paste" type="button" title="貼上一段提示詞，詞庫有的變成牌（電腦上也可以在空白處直接按 Ctrl+V）">貼上</button> <button class="btn btn-small btn-ghost" id="pool-decks" type="button" title="把合成池存成牌組，或套用存過的牌組">牌組</button> <button class="btn btn-small btn-ghost is-off" id="pool-clear" type="button" inert>清空</button></p>
           </div>
           <div class="pool-well" id="pool-well" aria-label="合成池：放進來的字每張圖都一定有"></div>
+          <div id="pin-preview" hidden>
+            <span>已選詞</span>
+            <code id="pin-text" tabindex="0" data-no-i18n></code>
+            <button type="button" class="btn btn-small" id="pin-copy" title="只複製目前分級可用的已選詞，不含隨機補抽">複製已選詞</button>
+          </div>
           <div class="rules" id="rules"></div>
           <div class="go-bar" id="go-bar"></div>
         </section>

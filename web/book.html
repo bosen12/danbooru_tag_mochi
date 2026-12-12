@@ -262,6 +262,21 @@
       <!-- 電腦上捲下去時黏在頂欄底下（book.css）：換花色、排序不必捲回最上面。 -->
       <div class="book-tools" id="book-tools">
         <div class="book-tools-in">
+          <div class="book-desk">
+            <div id="book-search-slot"><kbd aria-hidden="true">/</kbd></div>
+            <span class="book-results" role="status"><span>符合張數</span> <b id="book-results"></b></span>
+            <button class="btn btn-small btn-ghost" type="button" id="book-reset" disabled>清除篩選</button>
+            <div id="book-scale" role="group" aria-label="牌面大小">
+              <button type="button" data-size="small">緊湊</button>
+              <button type="button" data-size="medium">標準</button>
+              <button type="button" data-size="large">大圖</button>
+            </div>
+            <button type="button" id="book-selection" class="btn btn-small" aria-expanded="false" aria-controls="book-review" title="查看已送往墨池的牌" disabled>已選 <b>0</b></button>
+          </div>
+          <div id="book-review" hidden>
+            <div id="book-sent"></div>
+            <a class="btn btn-small btn-primary" href="./">回到墨池</a>
+          </div>
           <!-- 正在看的群組：組名、加牌、在墨池用、刪除；黏在工具列裡，加牌捲到多下面都按得到「完成」。 -->
           <div class="book-shelf-head" id="book-shelf-head" hidden></div>
           <div class="book-bar">

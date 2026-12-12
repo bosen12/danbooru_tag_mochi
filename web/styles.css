@@ -1849,16 +1849,6 @@ body #wf-pick-btn.has {
   overflow-wrap: anywhere;
 }
 .workspace-purpose .link-btn { margin-inline-start: 0.4rem; }
-.quick-starters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  /* 跟上面的說明、「或者從這裡起手」同一條左邊線（置中的話三顆按鈕會縮在中間，跟字對不齊） */
-  justify-content: flex-start;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-.quick-starters > span { flex-basis: 100%; }
 /* 兩個工作區共用起手換組節奏；普通重畫不重播。 */
 .starters.is-shuffled .starter,
 .quick-starters.is-shuffled [data-starter] {
@@ -10163,4 +10153,229 @@ a.btn {
 @media (prefers-reduced-motion: reduce) {
   .di-bar-fill, .di-row, .di-step-dot { transition: none; }
   .di-bar::after { animation: none; display: none; }
+}
+
+/* 墨池主工作區。沿用套準線與紙色，牌組縮圖直接取自字盒。 */
+#pool-well .pool-empty {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  justify-items: stretch;
+  color: var(--color-ink-2);
+}
+.pool-intro, .quick-starters > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.pool-intro strong {
+  font: 700 var(--text-lg)/1.4 var(--font-heading);
+  color: var(--color-ink);
+}
+.pool-browse {
+  background: var(--color-pool-soft);
+  border-color: var(--color-pool);
+  color: var(--color-ink);
+}
+.quick-starters {
+  display: grid;
+  margin-top: .5rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  min-width: 0;
+  gap: .35rem .75rem;
+  container-type: inline-size;
+}
+.quick-starters > span {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.quick-starters-more {
+  min-height: 32px;
+  color: var(--color-accent-text);
+}
+.starter-choice {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  min-width: 0;
+  height: 100%;
+  padding: .85rem;
+  text-align: start;
+  border: 1px solid var(--color-rule);
+  border-radius: .55rem;
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  cursor: pointer;
+}
+.starter-art {
+  display: flex;
+  justify-content: center;
+  padding-inline: .2rem;
+}
+.starter-art:empty { display: none; }
+.starter-art img {
+  width: 2.65rem;
+  aspect-ratio: 480/702;
+  object-fit: cover;
+  border-radius: .25rem;
+  background: var(--color-stock);
+  box-shadow: 0 1px 4px var(--color-shade);
+  rotate: -9deg;
+}
+.starter-art img + img { margin-left: -1.55rem; rotate: 0deg; }
+.starter-art img:last-child { rotate: 9deg; }
+.starter-copy { display: grid; gap: .25rem; overflow-wrap: anywhere; }
+.starter-copy strong { font-size: 1rem; line-height: 1.35; }
+.starter-copy small { font-size: var(--text-xs); color: var(--color-ink-2); line-height: 1.5; }
+@media (hover: hover) {
+  .starter-choice:hover, .pool-browse:hover {
+    border-color: var(--color-pool);
+    background: var(--color-pool-soft);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .starter-art img { transition: translate var(--dur-short) var(--ease-out); }
+  .starter-choice:is(:hover, :focus-visible) img:nth-child(2) { translate: 0 -5px; }
+}
+@container (max-width: 46rem) {
+  .starter-choice {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+    padding: .7rem .25rem;
+    gap: .5rem;
+  }
+  .starter-art img { width: 2.2rem; }
+  .starter-copy strong { font-size: var(--text-sm); }
+}
+#rules .more-rules > summary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: .5rem .65rem;
+  font-size: var(--text-sm);
+  color: var(--color-ink);
+  background: var(--color-paper-2);
+  border-radius: .4rem;
+  border: 1px solid var(--color-rule-2);
+  gap: .25rem;
+}
+#rules .more-rules > summary:hover { border-color: var(--color-pool); }
+#draw-summary, #draw-summary span {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+#draw-summary {
+  margin-left: auto;
+  flex-wrap: wrap;
+  gap: .15rem .95rem;
+  color: var(--color-ink-2);
+  font-size: var(--text-xs);
+}
+#draw-summary b { font-family: var(--font-mono); }
+#draw-summary .active { color: var(--color-accent-text); font-weight: 700; }
+#go-bar {
+  margin-top: var(--space-sm);
+  padding-block: var(--space-md);
+  border-block: 1px solid var(--color-rule);
+  background: var(--color-paper-2);
+}
+#pool-count:empty { display: none; }
+#work .pool .workspace-purpose > span { display: none; }
+#work .pool .workspace-purpose:has(.is-off) { display: none; }
+#work .pool .workspace-purpose {
+  flex: 0 0 auto;
+  order: 0;
+}
+#work .pool > .panel-head { flex-wrap: wrap; }
+#library .lib-search input {
+  background-color: var(--color-paper-2);
+  min-height: 42px;
+}
+@media (max-width: 40rem) {
+  .quick-starters { gap: .25rem .4rem; margin-top: 0; }
+  .pool-intro strong { font-size: 1rem; }
+  .pool-intro .pool-browse, .quick-starters-more { min-height: 40px; }
+  #pool-well .pool-empty { font-size: var(--text-xs); }
+  #draw-summary { gap: .2rem .5rem; }
+  #draw-summary span { gap: .2rem; }
+  #pool-well:has(> .pool-empty) { padding: .6rem; }
+  .pool > .panel-head > p:last-child { flex-wrap: wrap; }
+}
+#pin-preview:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin: .65rem var(--space-md) var(--space-sm);
+  padding: .45rem .65rem;
+  background: var(--color-pool-soft);
+  border-inline-start: 3px solid var(--color-pool);
+  font-size: var(--text-sm);
+}
+#pin-preview > span { font-weight: 600; }
+#pin-text {
+  flex: 1;
+  min-width: 0;
+  max-height: 4.8em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-family: var(--font-mono);
+  user-select: text;
+}
+#wall-empty { margin-inline: var(--space-md); padding-right: 5rem; }
+@media (max-width: 40rem) {
+  #pin-preview > span { display: none; }
+  #pin-copy { min-height: 42px; }
+  #wall-empty { padding-right: 0; }
+}
+
+#lib-compact, .lib-keys { display: none; }
+@media (min-width: 64rem) {
+  #library .panel-head { align-items: center; }
+  #library .panel-head p { margin-inline-end: auto; }
+  #lib-compact {
+    display: inline-flex;
+    gap: .4rem;
+    background: transparent;
+    color: var(--color-ink-2);
+  }
+  #lib-compact[aria-pressed="true"] {
+    background: var(--color-pool-soft);
+    border-color: var(--color-pool);
+    color: var(--color-ink);
+  }
+  #library:has(#lib-compact[aria-pressed="true"]) #lib-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #library .lib-keys {
+    display: flex;
+    align-items: center;
+    gap: .35rem;
+    padding: .6rem var(--space-md) 0;
+    font-size: var(--text-xs);
+    color: var(--color-ink-2);
+  }
+  .lib-keys kbd {
+    font-family: var(--font-mono);
+    border: 1px solid var(--color-rule);
+    border-bottom-width: 2px;
+    padding: 0 .3rem;
+    border-radius: .25rem;
+    background: var(--color-paper-2);
+  }
+  .lib-keys span { margin-inline-end: .35rem; }
+}
+/* 在小筆電上讓浮動按鈕留在工作區，避開左側字盒和右側廢字簍。 */
+@media (min-width: 64rem) and (max-width: 88rem) {
+  #go-float {
+    left: calc(50% + 11rem);
+    width: max-content;
+    max-width: calc(100% - 36rem);
+    background: var(--color-paper-2);
+  }
 }

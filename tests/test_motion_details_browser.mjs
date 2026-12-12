@@ -70,7 +70,7 @@ try {
     });
     if (!(await page.locator('.more-rules').evaluate(n => n.open))) await page.locator('.more-rules > summary').click();
     await page.waitForTimeout(380);
-    const details = page.locator('.skel-row[data-section="pose"] .skel-more');
+    const details = page.locator('.skel-row[data-section="feature"] .skel-more');
     await check(label + ' nested disclosure belongs to its own open state', async () => {
       const state = await details.evaluate(n => ({ open: n.open, rotate: getComputedStyle(n.querySelector('summary'), '::before').rotate }));
       assert.equal(state.open, false);

@@ -33,7 +33,7 @@ import { createHand, HAND_ICON } from "./hand.js";
 import { handStore } from "./hand-store.js";
 import { handTools } from "./hand-tools.js";
 import { measure, evaluate, announce, openWall } from "./achievements.js";
-import { initMotion, settleMotion, seat, refuse, flight, reducedMotion, swapIn, rowChange, heightChange, ghostOut, holdWidth, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
+import { initMotion, settleMotion, resizeCardGrid, seat, refuse, flight, reducedMotion, swapIn, rowChange, heightChange, ghostOut, holdWidth, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
 import { mountRelated, refreshRelated, relatedTrail, trailTo, tagMapButton } from "./related.js";
 import { waitImage, unwaitImage, retrySrc } from "./img-wait.js";
 import { holdArt, resumeArt } from "./card-images.js";
@@ -322,6 +322,7 @@ async function boot() {
   renderBannedToggle();
   renderSuits();
   wireSearch();
+  wireBookDesk();
   mountMiniBar();
   sizeCells($("book-grid"));
   wireGrid();
@@ -946,6 +947,67 @@ function renderUsedToggle() {
   };
 }
 
+const desktopBook = matchMedia("(min-width: 64rem)");
+
+function wireBookDesk() {
+  const input = $("book-q");
+  const home = input.parentElement;
+  const moveSearch = () => {
+    const focused = document.activeElement === input;
+    if (desktopBook.matches) $("book-search-slot").prepend(input);
+    else home.append(input);
+    input.title = desktopBook.matches ? t("按 ↓ 瀏覽牌面，Enter 開啟第一張") : "";
+    if (focused) input.focus({ preventScroll: true });
+    if (!desktopBook.matches) setReview(false);
+  };
+  moveSearch();
+  desktopBook.addEventListener("change", moveSearch);
+  $("book-reset").onclick = async () => {
+    if (shelf?.active() && !shelf.editing()) await shelf.clear();
+    clearFilters();
+    backToTop();
+    input.focus({ preventScroll: true });
+  };
+  $("book-selection").onclick = () => setReview($("book-review").hidden);
+  $("book-review").onkeydown = e => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation();
+    setReview(false);
+    $("book-selection").focus();
+  };
+}
+
+function setReview(open) {
+  $("book-selection").setAttribute("aria-expanded", String(open));
+  $("book-review").hidden = !open;
+  if (open) paintReview();
+}
+
+function paintReview() {
+  const toggle = $("book-selection");
+  toggle.querySelector("b").textContent = sending.length;
+  toggle.disabled = !sending.length;
+  if (!sending.length) setReview(false);
+  const box = $("book-sent");
+  if ($("book-review").hidden) return;
+  box.replaceChildren(...sending.map(tag => {
+    const card = lib.byTag.get(tag);
+    const name = card && !card.banned && !blocked(card, seeRating())
+      ? (english && card.suit !== "custom" ? tag : card.zh) : t("分級擋掉");
+    const remove = el("button", {
+      type: "button", "aria-label": t("取消送出") + " " + name,
+      onclick: () => {
+        const index = sending.indexOf(tag);
+        if (index < 0) return;
+        updateSend({ tag }, remove, null, false);
+        if (!sending.length) $("book-q").focus({ preventScroll: true });
+        else box.children[Math.min(index, sending.length - 1)]?.querySelector("button")?.focus();
+      }
+    }, "×");
+    return el("span", { dataset: { noI18n: "" } }, name, remove);
+  }));
+}
+
 function wireSearch() {
   const q = $("book-q");
   q.value = ui.query;
@@ -980,12 +1042,18 @@ function wireSearch() {
       q.value = "";
       ui.query = "";
       render();
+    } else if (e.key === "ArrowDown" && desktopBook.matches) {
+      e.preventDefault();
+      apply();
+      focusBookCard(0);
     } else if (e.key === "Enter") openTopMatch(q);
   });
   addEventListener("keydown", (e) => {
-    if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && !document.querySelector(".overlay")) {
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey &&
+        !e.target.closest?.("input, textarea, select, [contenteditable]") && !document.querySelector(".overlay, .tmv")) {
       e.preventDefault();
       q.focus();
+      q.select();
     }
   });
 }
@@ -1275,8 +1343,38 @@ function addButtons(cell, card) {
 }
 
 /** 網格上的事件：點牌開詳情；滑鼠移到（或 Tab 到）一格才做那一格的按鈕。 */
+// 虛擬牌格只掛載視窗附近的牌。先捲到目標列，再把鍵盤焦點交給牌面。
+function focusBookCard(index) {
+  if (!list[index] || !rowH) return;
+  const top = gridTopY() + Math.floor(index / cols) * rowH;
+  const edge = $("book-tools").getBoundingClientRect().bottom + 8;
+  const y = top - scrollY;
+  const bottom = innerHeight - 68;
+  if (y < edge || y + rowH > bottom) {
+    scrollTo({ top: top - (y < edge ? edge : Math.max(edge, bottom - rowH)), behavior: "instant" });
+    layoutWindow();
+  }
+  const k = index - winStart;
+  if (live[k]?._skel) {
+    const node = nodeAt(index, Infinity);
+    live[k].replaceWith(node);
+    live[k] = node;
+    pumpArt();
+  }
+  live[k]?.querySelector(".card")?.focus({ preventScroll: true });
+}
+
 function wireGrid() {
   const grid = $("book-grid");
+  grid.addEventListener("keydown", e => {
+    if (!desktopBook.matches || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || !e.target.matches(".book-cell > .card")) return;
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: cols, ArrowUp: -cols }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const index = e.target.parentElement._i;
+    if (e.key === "ArrowUp" && index < cols) $("book-q").focus({ preventScroll: true });
+    else focusBookCard(index + step);
+  });
   grid.addEventListener("click", (e) => {
     const node = e.target.closest?.(".book-cell > .card");
     const cell = node?.parentElement;
@@ -1401,7 +1499,7 @@ let lastTopAt = 0;
  */
 function sizeCells(grid) {
   let lastW = 0;
-  const fit = () => {
+  const fit = (spot = null) => {
     // 網格的高一直在變（捲動時上下的空白）：寬沒變就不重算。
     if (grid.clientWidth === lastW) return;
     lastW = grid.clientWidth;
@@ -1421,13 +1519,46 @@ function sizeCells(grid) {
     if (grid.style.getPropertyValue("--book-cell-w") !== cell) grid.style.setProperty("--book-cell-w", cell);
     // 欄數、格寬變了：格高跟著變。拿畫面上的格子（已經是新寬度）直接重量，捲回剛才那張，再重接這一段。
     // 以前先清掉 rowH 重畫：中間那一下網格只剩前幾排，頁面變短、捲動位置被瀏覽器夾掉，畫面一片空白。
-    if (live.length && measureRow()) {
-      if (anchor >= 0) scrollTo({ top: gridTopY() + Math.floor(anchor / cols) * rowH, behavior: "instant" });
+    if (!live.length) {
+      grid.style.removeProperty("--book-cell-h");
+      rowH = 0;
+    } else if (measureRow()) {
+      if (spot) {
+        // 放大時先撐出新的總高度，避免瀏覽器把捲動位置截在舊頁尾。
+        setPad(padTop, Math.floor(winStart / cols));
+        setPad(padBottom, Math.ceil(list.length / cols) - Math.ceil(winEnd / cols));
+        scrollTo({ top: gridTopY() + Math.floor(spot.index / cols) * rowH - spot.y, behavior: "instant" });
+      }
+      else if (anchor >= 0) scrollTo({ top: gridTopY() + Math.floor(anchor / cols) * rowH, behavior: "instant" });
       layoutWindow(true);
     }
   };
-  fit();
-  if (typeof ResizeObserver === "function") new ResizeObserver(fit).observe(grid);
+  const key = "mochi.book.scale.v1";
+  let scale = "medium";
+  try { scale = localStorage.getItem(key) || scale; } catch {}
+  const buttons = [...$("book-scale").children];
+  if (!buttons.some(b => b.dataset.size === scale)) scale = "medium";
+  const applyScale = () => {
+    const edge = $("book-tools").getBoundingClientRect().bottom + 8;
+    const cell = live.find(c => !c._skel && c.getBoundingClientRect().bottom > edge);
+    const index = cell ? list.indexOf(cell._card) : -1;
+    const spot = index >= 0 && scrollY > 0 ? { index, y: Math.max(edge, cell.getBoundingClientRect().top) } : null;
+    grid.dataset.size = scale;
+    for (const b of buttons) b.setAttribute("aria-pressed", String(b.dataset.size === scale));
+    lastW = 0;
+    fit(spot);
+  };
+  for (const b of buttons) b.onclick = () => {
+    if (scale === b.dataset.size) return;
+    scale = b.dataset.size;
+    try { localStorage.setItem(key, scale); } catch {}
+    resizeCardGrid(grid, ":scope > .book-cell:not(.is-skel)", () => ({
+      top: $("book-tools").getBoundingClientRect().bottom,
+      bottom: innerHeight,
+    }), applyScale);
+  };
+  applyScale();
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => fit()).observe(grid);
 }
 
 /** 網格內容（第一排）在整頁的哪個高度。 */
@@ -1930,6 +2061,9 @@ function render({ animate = true, shuffle = false, deal = false } = {}) {
   gridRatingShown = rankNow;
   const ghost = !motion || lowered ? null : deal ? ghostOut(grid, ".book-cell:not(.is-skel)") : ghostOut(grid, ".book-cell:not(.is-skel)", { key: (n) => n.dataset.tag, onlyGone: true });
   list = listNow();
+  $("book-results").textContent = fmt(list.length);
+  $("book-reset").disabled = !filtersOn() && !(shelf?.active() && !shelf.editing());
+  if (!$("book-review").hidden) paintReview();
   searchNote($("book-grid"), lastFound, ui.query);
   padTop ||= el("div", { class: "book-pad", "aria-hidden": "true" });
   padBottom ||= el("div", { class: "book-pad", "aria-hidden": "true" });
@@ -1940,7 +2074,7 @@ function render({ animate = true, shuffle = false, deal = false } = {}) {
   const any = Object.values(usage.counts).some((n) => n > 0);
   grid.dataset.any = any ? "true" : "false";
   // 戰績排序看的是日誌，不是使用次數：「還沒有使用紀錄」的引導不出現（沒資料時格子裡自己會說）。
-  $("book-hint").hidden = any || isWar();
+  $("book-hint").hidden = any || isWar() || !!ui.query;
   if (!motion) return;
   if (deal) return;
   let entering = 0;
@@ -3227,7 +3361,7 @@ function toggleSend(card, node, rect = null) {
 function updateSend(card, node, rect, adding) {
   const was = sending;
   sending = adding ? [...sending, card.tag] : sending.filter((t) => t !== card.tag);
-  const ok = sending.length ? S.handOffPool(sending, "book") : (S.clearPoolHandoff(), true);
+  const ok = sending.length ? S.handOffPool(sending, "book") : S.clearPoolHandoff();
   if (!ok) {
     sending = was;
     refuse(node);
@@ -3235,6 +3369,7 @@ function updateSend(card, node, rect, adding) {
   }
   const cell = cells.get(card.tag);
   if (cell) paintMark(cell, card.tag);
+  if (adding && !reducedMotion()) paintReview();
   refreshRelated();
   // 開著的牌系（確認窗按了確定才送出去的也一樣）：章、＋、托盤跟著換。
   document.dispatchEvent(new Event("mochi:pool-changed"));
@@ -3249,6 +3384,7 @@ function mochiTab() {
   return document.querySelector('.page-switch a[href="./"]');
 }
 function renderSendBadge({ bump = false } = {}) {
+  paintReview();
   const a = mochiTab();
   if (!a) return;
   let badge = a.querySelector(".send-badge");

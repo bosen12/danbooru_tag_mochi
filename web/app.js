@@ -78,7 +78,7 @@ import { mountQuickParse } from "./quick-parse.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive } from "./weights.js";
 import { favButton } from "./album-save.js";
 import { createDrag, inkRing } from "./drag.js";
-import { initMotion, settleMotion, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
+import { initMotion, settleMotion, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
 import { cloneCard } from "./card-images.js";
 import { createHand } from "./hand.js";
 import { handStore } from "./hand-store.js";
@@ -486,6 +486,7 @@ function setSettings(patch) {
   const prev = settings;
   settings = sanitizeSettings({ ...settings, ...patch }, data);
   saveSettings(prev);
+  if (patch.counts) updateDrawSummary();
   // 空池的說明照「每段抽幾個是不是全 0」寫：數字換了要跟著換。
   if (!pool.size && ["feature", "clothing", "pose", "env"].some((k) => prev.counts?.[k] !== settings.counts?.[k])) renderPool();
   workVersion++;
@@ -551,6 +552,26 @@ function renderLibraryChrome() {
       )
     )
   );
+  // 電腦字盒密度只改欄數，保留搜尋、選牌與捲動位置，不重建卡牌。
+  const compact = $("lib-compact");
+  const densityKey = "mochi.library.compact.v1";
+  try { compact.setAttribute("aria-pressed", String(localStorage.getItem(densityKey) === "true")); } catch {}
+  compact.onclick = () => {
+    const scroller = $("lib-scroll");
+    const grid = $("lib-grid");
+    const next = compact.getAttribute("aria-pressed") !== "true";
+    resizeCardGrid(grid, ":scope > .card", () => scroller.getBoundingClientRect(), () => {
+      const top = scroller.getBoundingClientRect().top;
+      const anchor = [...grid.querySelectorAll(":scope > .card")].find(card => card.getBoundingClientRect().bottom > top);
+      const before = anchor?.getBoundingClientRect().top;
+      compact.setAttribute("aria-pressed", String(next));
+      if (anchor) {
+        const after = anchor.getBoundingClientRect();
+        scroller.scrollTop += after.top - Math.max(before, top - after.height + 20);
+      }
+    });
+    try { localStorage.setItem(densityKey, String(next)); } catch {}
+  };
   const q = $("lib-q");
   q.value = ui.query;
   q.oninput = () => {
@@ -643,7 +664,7 @@ function buildPicker() {
     syncCollapse();
     // 跨過手機寬度：字盒換一種畫法（只留畫面附近的牌 ↔ 一路往下補）。
     renderLibrary();
-    // 空合成池的提示照版面寫（手機「按上面的挑牌」、電腦「點字盒的牌」）：平板轉向、拉窄視窗跨過去要換字。
+    // 轉向時更新空池的挑牌／搜尋入口。
     if (!pool.size) renderPool();
   });
   updatePickerFoot();
@@ -2205,6 +2226,7 @@ function setWeight(tag, w) {
   // 份量也是工作台的一部分：助手想到一半你調了份量，它的寫入要知道（stale），不能把你的蓋掉。
   workVersion++;
   paintWeight(poolNode(tag), w, { pop: true });
+  renderPinPreview();
   sfx.stamp?.();
 }
 
@@ -2381,8 +2403,42 @@ function fadeOutPoolEmpty(well) {
 /** 長相、服裝、姿勢、場景都設 0（引擎只放合成池的牌，加上人物和畫質字）。 */
 const allCountsZero = () => ["feature", "clothing", "pose", "env"].every((k) => !(Number(settings?.counts?.[k]) > 0));
 
+// 僅列出當前分級可用的選牌。自製牌展開為成員與額外提示詞。
+function renderPinPreview() {
+  const rating = ratingOf(settings);
+  const tags = [...pool].filter(tag => {
+    const card = lib.byTag.get(tag);
+    return card && !isCustomTag(tag) && !ratingBlocked(card.item, rating);
+  });
+  const text = [weightPositive(tags.join(", "), Object.fromEntries(weights)), poolExtras(rating)].filter(Boolean).join(", ");
+  $("pin-preview").hidden = !text;
+  if ($("pin-text").textContent !== text) {
+    $("pin-text").textContent = text;
+    $("pin-text").scrollTop = 0;
+    const btn = $("pin-copy");
+    if (btn.classList.contains("is-confirmed")) {
+      clearTimeout(btn._confirmTimer);
+      btn.classList.remove("is-confirmed");
+      btn.textContent = btn.dataset.label;
+    }
+  }
+}
+
+$("pin-copy").addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  const text = $("pin-text").textContent;
+  const copied = await copyText(text);
+  if (text !== $("pin-text").textContent) return;
+  if (copied) confirmButton(btn);
+  else {
+    window.getSelection()?.selectAllChildren($("pin-text"));
+    toast("請手動複製已選取的文字");
+  }
+});
+
 function renderPool(fresh) {
   updatePickerFoot();
+  renderPinPreview();
   const well = $("pool-well");
   // 自製牌：牌本身畫成一格，它帶進來的牌收在裡面（引擎那頭照樣是一張張的牌，關係也照全部的牌算）。
   const owner = customOwners();
@@ -2414,27 +2470,32 @@ function renderPool(fresh) {
       el(
         "div",
         { class: "pool-empty" },
-        // 觸控裝置沒有「拖」這個第一直覺：寫點一下就放（拖也還是可以）。
-        el("b", {}, pickerMode() ? "按上面的「挑牌」選牌放進來" : "點字盒的牌放進來，也可以拖曳"),
-        // 一行就好：兩句操作說明（點字盒也能放、點 × 拿出來）做了就會發現，寫在這裡只是把合成池撐高。
-        // 每段抽幾個都是 0（第一次打開的預設）：引擎不補長相、服裝、姿勢、場景，按下去只有人物和畫質字 ——
-        // 這裡先說清楚，免得以為壞了（2026-11-30）。
-        allCountsZero()
-          ? el("span", {}, "放進來的字，每一張圖都一定有。現在每段抽幾個都是 0：引擎不另外補牌，要它補就到「更多規則」把那一段調上去。")
-          : el("span", {}, "放進來的字，每一張圖都一定有；其他格子引擎補。"),
-        // 手機上看詳情只有長按（沒有右鍵、沒有懸停），寫在第一次要放牌的這裡。
+        el("div", { class: "pool-intro" },
+          el("strong", {}, pickerMode() ? "按上面的「挑牌」選牌放進來" : "選牌，組成你的提示詞"),
+          pickerMode() ? null : el("button", { type: "button", class: "pool-browse btn btn-small", onclick: () => {
+            expandLibrary();
+            $("lib-q").focus();
+            $("lib-q").select();
+          } }, "搜尋字盒")
+        ),
+        el("span", {}, allCountsZero() ? "選好的牌會用在每張圖。想隨機補牌，可到「更多規則」調整張數。" : "選好的牌會用在每張圖，其餘依規則補抽。"),
         matchMedia("(hover: none)").matches ? el("span", {}, "長按一張牌放開，可以看它的詳情。") : null,
         starters.length ? el("div", { class: "quick-starters" },
-          el("span", {}, "或者從這裡起手", " ", el("button", { class: "quick-starters-more link-btn pressable", type: "button", onclick: reshuffleStarters }, "換一組")),
+          el("span", {}, "起手組", " ", el("button", { class: "quick-starters-more link-btn pressable", type: "button", onclick: reshuffleStarters }, "換一組")),
           starters.map(starter => {
             const tags = starter.tags;
-            return el("button", { class: "btn btn-small btn-ghost", type: "button", dataset: { starter: starter.name }, title: tags.map(zh).join("、"), onclick: () => {
+            const names = tags.map(tag => english ? tag.replaceAll("_", " ") : zh(tag)).join(english ? " · " : "、");
+            const art = tags.filter(tag => assets.art(tag)).slice(0, 3);
+            return el("button", { class: "starter-choice pressable", type: "button", dataset: { starter: starter.name }, title: names, onclick: () => {
               let next = new Set(pool);
               for (const tag of tags) next = applyPin(lex, next, bans, tag, pinOpts()).pinned;
               pool = next;
               commitPins();
               announce(`起手：${starter.name}`);
-            } }, starter.name);
+            } },
+              art.length ? el("span", { class: "starter-art", "aria-hidden": "true" }, art.map(handArt)) : null,
+              el("span", { class: "starter-copy" }, el("strong", {}, starter.name), el("small", {}, names))
+            );
           })
         ) : null
       )
@@ -2541,6 +2602,19 @@ function renderPoolClash(pairs) {
 
 /* ================= 規則 ================= */
 
+const drawSections = [["feature", "長相"], ["clothing", "服裝"], ["pose", "姿勢"], ["env", "場景"]];
+
+function updateDrawSummary() {
+  const summary = $("draw-summary");
+  if (!summary) return;
+  for (const [key] of drawSections) {
+    const count = settings.counts[key];
+    const item = summary.querySelector(`[data-section="${key}"]`);
+    item.querySelector("b").textContent = count;
+    item.classList.toggle("active", count > 0);
+  }
+}
+
 function renderRules() {
   const box = $("rules");
   // 第一次畫：改過骨架格或服裝種類的話直接展開，不然設定藏在收起來的摺疊裡，
@@ -2549,7 +2623,7 @@ function renderRules() {
   const customised =
     (settings.offGroups || []).length > 0 ||
     Object.keys(SKELETON).some((k) => Number(settings.counts?.[k]) > 0 && Number(settings.counts[k]) < skeletonCap(k));
-  const moreOpen = prev ? prev.open : customised;
+  const moreOpen = prev ? prev.open : customised && !allCountsZero();
   const eraSel = el(
     "select",
     { class: "select", "aria-label": "時代" },
@@ -2597,12 +2671,7 @@ function renderRules() {
   const counts = el(
     "div",
     { class: "rule-field", role: "group", "aria-label": "每段抽幾個" },
-    [
-      ["feature", "長相"],
-      ["clothing", "服裝"],
-      ["pose", "姿勢"],
-      ["env", "場景"],
-    ].map(([k, label]) =>
+    drawSections.map(([k, label]) =>
       el(
         "span",
         { class: "count-cell" },
@@ -2759,7 +2828,12 @@ function renderRules() {
     el(
       "details",
       { class: "more-rules", open: moreOpen },
-      el("summary", { class: "pressable" }, "更多規則：每段張數、姿勢選格與尺度、場景等"),
+      el("summary", { class: "pressable", title: "更多規則：每段張數、姿勢選格與尺度、場景等" },
+        el("strong", {}, "更多規則"),
+        el("span", { id: "draw-summary" }, drawSections.map(([key, label]) =>
+          el("span", { dataset: { section: key } }, label, el("b"))
+        ))
+      ),
       el(
         "div",
         {},
@@ -2771,6 +2845,7 @@ function renderRules() {
       )
     )
   );
+  updateDrawSummary();
   if (wasPressed.size && !reducedMotion()) {
     for (const n of box.querySelectorAll(".chip-toggle[aria-pressed]")) {
       const was = wasPressed.get(pressKey(n));
@@ -3342,6 +3417,9 @@ function watchGoBar() {
     liftTrash();
   };
   new IntersectionObserver(update, { threshold: Array.from({ length: 11 }, (_, i) => i / 10) }).observe(bar);
+  // 開機時空白佔位和實際按鈕列可能都在畫面內，交集比例沒變。按鈕換好後再量一次。
+  new MutationObserver(update).observe(bar, { childList: true });
+  if (typeof ResizeObserver === "function") new ResizeObserver(update).observe(bar.closest(".pool"));
   addEventListener("resize", update, { passive: true });
   // 只靠 IntersectionObserver 不夠：捲回來時整排一露全（比例到 1）就不再回報，那一刻主按鈕常常還貼在畫面底下
   // 那 8px 裡（或頂欄底下），算成看不到 —— 之後主按鈕明明整顆回到畫面裡，浮動列卻一直留著（2026-11-19 專案主）。
@@ -4865,7 +4943,7 @@ function draftHand(shot) {
 /** 手牌的插畫：跟牌面一樣照實際大小挑細縮圖（card-images.js），沒有就照舊用縮圖／原圖。 */
 function handArt(tag) {
   const i = bindArt(el("img", { alt: "", decoding: "async", draggable: "false" }), assets.mini(tag), assets.sources(tag), "hand");
-  i.addEventListener("error", () => artFallback(i));
+  i.addEventListener("error", () => { if (!artFallback(i)) i.remove(); });
   return i;
 }
 

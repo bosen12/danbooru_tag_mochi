@@ -178,6 +178,27 @@ tag（最多 5 個）|Tags (up to 5)
 還沒有牌|No cards yet
 空白的版|Start your composition
 從字盒挑牌，或用下方起手式；留白的層由引擎補上。|Choose cards from the library or try a starter below. The engine fills empty layers.
+符合張數|Matches
+按 ↓ 瀏覽牌面，Enter 開啟第一張|Press ↓ to browse cards or Enter to open the first match
+牌面大小|Card size
+標準|Standard
+大圖|Large
+查看已送往墨池的牌|Review cards sent to Ink Pool
+回到墨池|Go to Ink Pool
+取消送出|Remove from selection
+緊湊|Compact
+切換每列三張或四張牌|Switch between three and four cards per row
+放入首張|Pin first
+移到牌面|Browse
+選牌，組成你的提示詞|Build your prompt
+已選詞|Pinned tags
+複製已選詞|Copy tags
+只複製目前分級可用的已選詞，不含隨機補抽|Copy only pinned tags allowed by the current rating, without random draws
+請手動複製已選取的文字|Copy the selected text manually
+選好的牌會用在每張圖。想隨機補牌，可到「更多規則」調整張數。|Pinned cards appear in every image. Set counts in More rules to add random cards.
+選好的牌會用在每張圖，其餘依規則補抽。|Pinned cards appear in every image. Your rules fill the remaining slots.
+起手組|Starter sets
+更多規則|More rules
 或者從這裡起手|Try a starter
 換一組|More starters
 雨後公園|Park after the rain
