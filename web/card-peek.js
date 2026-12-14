@@ -248,7 +248,7 @@ export function hidePeek(anchor) {
 }
 
 /** 事件委派：root 底下符合 selector 的元素，滑鼠一移上去就浮出放大卡。 */
-export function attachPeek(root, selector, getInfo) {
+export function attachPeek(root, selector, getInfo, intent = INTENT_MS) {
   if (!root) return;
   if (FINE) {
     // 用 pointermove，不只 pointerover：牌在滑鼠底下被重畫（換成新的節點）、放大卡被捲動或按下收掉之後，
@@ -282,7 +282,7 @@ export function attachPeek(root, selector, getInfo) {
         // 看滑鼠「現在」指著哪一張：等的這 120ms 裡牌可能被重畫過，原本那個節點已經不在了。
         const hit = document.elementFromPoint(lastX, lastY)?.closest(selector);
         if (hit && root.contains(hit) && hit !== pressedEl) showPeek(hit, getInfo(hit));
-      }, INTENT_MS);
+      }, intent);
     };
     root.addEventListener("pointerover", track);
     root.addEventListener("pointermove", track, { passive: true });
@@ -316,6 +316,8 @@ export function attachPeek(root, selector, getInfo) {
   });
   if (!scrollWired) {
     scrollWired = true;
+    window.addEventListener("blur", () => hidePeek());
+    window.addEventListener("resize", () => hidePeek());
     // Esc 收起放大卡（2026-11-20 外部檢查：放大卡蓋住右邊四張，按 Esc 還在，只能挪滑鼠）。
     // 收掉那張在滑鼠離開之前不再浮出來（跟按下去一樣，pressedEl）；這一下 Esc 只做這件事，
     // 不會順手停掉正在生圖的工作、也不會關掉底下的視窗（window 的捕獲階段最先收到）。

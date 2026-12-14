@@ -91,6 +91,91 @@ async function deckPanel(page, seed = false) {
   await page.evaluate(() => deckModule.openDecks({ where: '卡盒', current: () => ['red hair'], has: () => true, zh: t => t, apply: () => {} }));
 }
 try {
+  await test('desktop toolbar folds without displacing the grid or losing selections', async page => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await book(page);
+    const first = page.locator('.book-cell:not(.is-skel)').first();
+    await first.hover();
+    await first.locator('.box-add').click();
+    await page.locator('#book-selection').click();
+    const gridY = () => page.locator('#book-grid').evaluate(n => n.getBoundingClientRect().top + scrollY);
+    const start = await gridY();
+    await page.mouse.move(0, 0);
+    await page.evaluate(() => scrollTo(0, 3000));
+    const folded = page.locator('#book-tools[data-folded]');
+    await folded.waitFor({ timeout: 3000 });
+    assert.ok((await folded.boundingBox()).height < 85);
+    assert.ok(Math.abs(await gridY() - start) < 1);
+    assert.ok(await page.locator('#book-q').isVisible());
+    assert.ok(await page.locator('#book-suits').isHidden());
+    await page.evaluate(() => scrollBy(0, -100));
+    await folded.waitFor({ state: 'detached', timeout: 3000 });
+    assert.ok(await page.locator('#book-review').isVisible());
+    assert.ok(Math.abs(await gridY() - start) < 1);
+    await page.locator('#book-filters').click();
+    await page.locator('#book-selection').click();
+    assert.ok(await page.locator('#book-review').isVisible());
+    assert.ok(await page.locator('#book-suits').isVisible());
+    await page.evaluate(() => scrollBy(0, 800));
+    await folded.waitFor({ timeout: 3000 });
+    await page.locator('#book-q').fill('hair');
+    await folded.waitFor({ state: 'detached', timeout: 3000 });
+    const tools = await page.locator('#book-tools').boundingBox();
+    assert.ok((await first.boundingBox()).y >= tools.y + tools.height, 'first match clears expanded toolbar');
+  });
+  await test('desktop hover, original preview keys, filter motion and detail return', async page => {
+    await book(page);
+    const first = page.locator('.book-cell:not(.is-skel) > .card').first();
+    await first.hover();
+    const preview = page.locator('#card-peek[data-show="true"]');
+    await preview.waitFor({ timeout: 3000 });
+    assert.equal(await preview.locator('kbd').count(), 0);
+    assert.equal(await first.getAttribute('data-tilt'), 'on');
+    await page.keyboard.press('NumpadAdd');
+    assert.equal(await page.locator('.book-cell[data-sent="true"]').count(), 0);
+    assert.ok(await preview.isVisible());
+    await page.keyboard.press('Escape');
+    await preview.waitFor({ state: 'detached', timeout: 1000 });
+    await page.locator('.book-cell:not(.is-skel) .box-add').first().click();
+    await page.locator('.book-cell[data-sent="true"]').first().waitFor({ timeout: 2500 });
+    await page.evaluate(() => {
+      window.motionIds = [];
+      const animate = Element.prototype.animate;
+      Element.prototype.animate = function (frames, options) {
+        if (options?.id) window.motionIds.push(options.id);
+        return animate.apply(this, arguments);
+      };
+    });
+    await page.locator('#book-q').fill('kimono');
+    const card = page.locator('.book-cell[data-tag="kimono"] > .card');
+    await card.waitFor();
+    await page.waitForFunction(() => window.motionIds.includes('card-filter'), null, { timeout: 2500 });
+    await card.click();
+    await page.locator('.book-detail').waitFor();
+    await page.locator('body > .card-art').waitFor({ state: 'detached' });
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => window.motionIds.includes('detail-return'), null, { timeout: 2500 });
+    await page.locator('body > .card-art').waitFor({ state: 'detached' });
+    await page.locator('.book-detail').waitFor({ state: 'detached' });
+    const reversed = await card.evaluate(node => {
+      node.click();
+      const flight = document.querySelector('body > .card-art')?.getAnimations().find(a => a.effect.getKeyframes().some(f => f.clipPath));
+      if (!flight) return false;
+      flight.currentTime = 120;
+      document.querySelector('.sheet-close').click();
+      return flight.playbackRate < 0 || flight.pending;
+    });
+    assert.ok(reversed, 'early close reverses the current flight');
+    await page.locator('body > .card-art').waitFor({ state: 'detached' });
+    await page.locator('.book-detail').waitFor({ state: 'detached' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => { window.motionIds = []; });
+    await page.locator('#book-q').fill('red hair');
+    await page.locator('.book-cell[data-tag="red hair"] > .card').click();
+    await page.locator('.book-detail').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.evaluate(() => window.motionIds.some(id => ['card-filter', 'detail-return'].includes(id))), false);
+  }, 'no-preference');
   await test('card size transitions restart from the visible frame and respect reduced motion', async page => {
     await book(page);
     const check = await page.evaluate(() => {

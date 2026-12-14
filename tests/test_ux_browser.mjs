@@ -80,6 +80,49 @@ try {
   await page.locator('.count-cell').first().locator('button').nth(1).click();
   await advanced.locator(':scope > summary').click();
   assert.equal(await page.locator('#draw-summary b').first().innerText(), '1');
+  // Keep the floating buttons clear of both the card list and advanced rules.
+  await page.locator('.starter-choice').first().click();
+  await advanced.locator(':scope > summary').click();
+  for (const id of ['scene', 'character', 'related']) await page.locator('#rule-' + id + ' > summary').evaluate(n => n.click());
+  await page.locator('#rule-related input').check();
+  assert.ok(await page.locator('#rule-related select').first().isEnabled());
+  await page.locator('#rule-related select').last().selectOption('5');
+  assert.match(await page.locator('#rule-related summary').innerText(), /5/);
+  await page.locator('#rule-related input').uncheck();
+  for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForFunction(() => document.querySelector('#go-float[data-show="true"]') && document.documentElement.hasAttribute('data-dock-go'));
+    await page.waitForFunction(() => {
+      const rect = sel => document.querySelector(sel).getBoundingClientRect();
+      const lib = rect('#lib-scroll'), go = rect('#go-float'), trash = rect('#trash');
+      return go.bottom <= innerHeight && lib.bottom <= Math.min(go.top, trash.top) &&
+        go.right < trash.left && trash.right <= rect('#rules').left;
+    }, null, { timeout: 3000 });
+  }
+  // Measure long English labels while busy without starting a generation job.
+  const fits = await page.evaluate(() => {
+    const live = document.querySelector('#go-float');
+    const bar = live.cloneNode(true);
+    bar.dataset.busy = '';
+    bar.style.transition = 'none';
+    const stop = bar.querySelector('button').cloneNode();
+    stop.textContent = 'Stop';
+    bar.querySelector('button').textContent = 'Draw only';
+    const main = bar.querySelector('.btn-primary');
+    main.firstChild.textContent = 'Draw & generate';
+    main.querySelector('.count').textContent = '×10 ∞';
+    bar.firstElementChild.after(stop);
+    live.replaceWith(bar);
+    try {
+      return main.getBoundingClientRect().right <= bar.getBoundingClientRect().right &&
+        bar.getBoundingClientRect().right < document.querySelector('#trash').getBoundingClientRect().left &&
+        [...bar.querySelectorAll('button')].every(n => n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1);
+    } finally { bar.replaceWith(live); }
+  });
+  assert.ok(fits, 'busy actions fit beside the trash button');
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.locator('#pool-clear').click();
   // Start with the reported settings: pose 1, expression only, adult heat allowed.
   await page.evaluate(async () => {
     const S = await import('./store.js'), E = await import('./engine.js');

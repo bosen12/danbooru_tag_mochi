@@ -33,14 +33,14 @@ import { createHand, HAND_ICON } from "./hand.js";
 import { handStore } from "./hand-store.js";
 import { handTools } from "./hand-tools.js";
 import { measure, evaluate, announce, openWall } from "./achievements.js";
-import { initMotion, settleMotion, resizeCardGrid, seat, refuse, flight, reducedMotion, swapIn, rowChange, heightChange, ghostOut, holdWidth, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
+import { initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, seat, refuse, flight, reducedMotion, swapIn, rowChange, heightChange, ghostOut, holdWidth, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
 import { mountRelated, refreshRelated, relatedTrail, trailTo, tagMapButton } from "./related.js";
 import { waitImage, unwaitImage, retrySrc } from "./img-wait.js";
 import { holdArt, resumeArt } from "./card-images.js";
 import { viewSrc } from "./gen.js";
 import { pingLoop } from "./ping.js";
 import { getSfx } from "./sfx.js";
-import { attachPeek } from "./card-peek.js";
+import { attachPeek, hidePeek } from "./card-peek.js";
 import { attachTilt } from "./card-tilt.js";
 import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, customOf, deleteCustom, saveCustom, shareCode, readShareCode, startFromPrompt, takeCustomStart, fillText, RATING_NAME } from "./custom-cards.js";
 import { openCustomEditor } from "./custom-editor.js";
@@ -331,6 +331,7 @@ async function boot() {
     lib,
     assets,
     onChange: ({ keepScroll = false } = {}) => {
+      expandBookTools();
       renderSuits({ groups: false });
       renderGroups();
       if (!keepScroll) backToTop();
@@ -403,7 +404,7 @@ async function boot() {
     })
     .catch(() => {});
   // 滑鼠停在牌上：跟墨池、疊印台同一張浮空放大卡，多一行用過幾次。
-  attachPeek($("book-grid"), ".card[data-tag]", peekInfo);
+  attachPeek($("book-grid"), ".card[data-tag]", peekInfo, 350);
   attachTilt($("book-grid"));
   sizeCards($("book-grid"));
   settleMotion();
@@ -622,6 +623,7 @@ function renderSuits({ groups = true } = {}) {
  *     以前畫面停在原本的深度，看到的是排很後面的牌，最相符的那張在畫面外。
  */
 function backToTop({ always = false } = {}) {
+  expandBookTools?.();
   const tools = $("book-tools");
   if (getComputedStyle(tools).position === "sticky") {
     const below = tools.getBoundingClientRect().height + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--mast-h")) || 0);
@@ -949,7 +951,53 @@ function renderUsedToggle() {
 
 const desktopBook = matchMedia("(min-width: 64rem)");
 
+// 收起時把少掉的高度留在工具列後面，避免改變虛擬牌格的文件座標。
+let expandBookTools;
+function wireBookFold() {
+  const tools = $("book-tools");
+  const toggle = $("book-filters");
+  const review = $("book-review");
+  let last = scrollY;
+  let frame = 0;
+  let restoreReview = false;
+  function fold(small) {
+    if (small === tools.hasAttribute("data-folded")) return;
+    // 鍵盤使用者仍在操作篩選時留下焦點。滑鼠點過花色後則能照常往下收起。
+    if (small && (shelf?.editing() || tools.querySelector(":is(.book-bar, #book-groups, #book-group-now, #book-review) :focus-visible"))) return;
+    const before = tools.getBoundingClientRect().height;
+    const reserve = small && $("book-grid").getBoundingClientRect().top < 0;
+    if (small) {
+      restoreReview = !review.hidden;
+      if (restoreReview) setReview(false);
+    } else if (restoreReview && sending.length && desktopBook.matches) setReview(true);
+    tools.toggleAttribute("data-folded", small);
+    toggle.setAttribute("aria-expanded", String(!small));
+    tools.style.marginBottom = reserve ? Math.max(0, before - tools.getBoundingClientRect().height) + "px" : "";
+  }
+  expandBookTools = () => fold(false);
+  toggle.onclick = () => {
+    fold(!tools.hasAttribute("data-folded"));
+    last = scrollY;
+  };
+  $("book-selection").addEventListener("click", () => { restoreReview = false; fold(false); });
+  addEventListener("resize", () => { fold(false); last = scrollY; });
+  addEventListener("scroll", () => {
+    if (!desktopBook.matches || frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!desktopBook.matches) return;
+      const delta = scrollY - last;
+      if (scrollY < 100) fold(false);
+      else if (delta <= -32) fold(false);
+      else if (delta >= 64 && $("book-grid").getBoundingClientRect().top < 0) fold(true);
+      else return;
+      last = scrollY;
+    });
+  }, { passive: true });
+}
+
 function wireBookDesk() {
+  wireBookFold();
   const input = $("book-q");
   const home = input.parentElement;
   const moveSearch = () => {
@@ -1016,8 +1064,7 @@ function wireSearch() {
     clearTimeout(timer);
     if (ui.query === q.value.trim()) return;
     ui.query = q.value.trim();
-    backToTop();
-    render();
+    render({ resetSearch: true });
   };
   q.addEventListener("input", (e) => {
     clearTimeout(timer);
@@ -1041,7 +1088,7 @@ function wireSearch() {
     if (e.key === "Escape" && q.value) {
       q.value = "";
       ui.query = "";
-      render();
+      render({ resetSearch: true });
     } else if (e.key === "ArrowDown" && desktopBook.matches) {
       e.preventDefault();
       apply();
@@ -2042,7 +2089,7 @@ function repaintLive() {
  */
 // 上一次畫牌格時的分級：調低時不做殘影。
 let gridRatingShown = null;
-function render({ animate = true, shuffle = false, deal = false } = {}) {
+function render({ animate = true, shuffle = false, deal = false, resetSearch = false } = {}) {
   const grid = $("book-grid");
   const motion = animate && !reducedMotion();
   // 改之前：畫面上（含上下各一點）的牌在哪。
@@ -2060,6 +2107,8 @@ function render({ animate = true, shuffle = false, deal = false } = {}) {
   const lowered = gridRatingShown != null && rankNow < gridRatingShown;
   gridRatingShown = rankNow;
   const ghost = !motion || lowered ? null : deal ? ghostOut(grid, ".book-cell:not(.is-skel)") : ghostOut(grid, ".book-cell:not(.is-skel)", { key: (n) => n.dataset.tag, onlyGone: true });
+  hidePeek();
+  settleGrid(grid);
   list = listNow();
   $("book-results").textContent = fmt(list.length);
   $("book-reset").disabled = !filtersOn() && !(shelf?.active() && !shelf.editing());
@@ -2068,13 +2117,15 @@ function render({ animate = true, shuffle = false, deal = false } = {}) {
   padTop ||= el("div", { class: "book-pad", "aria-hidden": "true" });
   padBottom ||= el("div", { class: "book-pad", "aria-hidden": "true" });
   tail = list.length ? null : emptyNote();
-  layoutWindow(true);
-  ghost?.done();
   // 有沒有任何使用紀錄：有的話沒用過的牌才褪色；一筆都沒有就在上面放一行引導。
   const any = Object.values(usage.counts).some((n) => n > 0);
   grid.dataset.any = any ? "true" : "false";
   // 戰績排序看的是日誌，不是使用次數：「還沒有使用紀錄」的引導不出現（沒資料時格子裡自己會說）。
   $("book-hint").hidden = any || isWar() || !!ui.query;
+  // 搜尋會改變提示列與工具列高度，分頁視窗要按最終位置從第一排開始。
+  if (resetSearch) backToTop();
+  layoutWindow(true);
+  ghost?.done();
   if (!motion) return;
   if (deal) return;
   let entering = 0;
@@ -2084,22 +2135,7 @@ function render({ animate = true, shuffle = false, deal = false } = {}) {
     if (r.top > innerHeight + 40) break;
     if (r.bottom < -40) continue;
     const was = before.get(cell.dataset.tag);
-    if (was) {
-      const dx = was.left - r.left;
-      const dy = was.top - r.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-      // 走得越遠走得越久一點，但不拖：420～600ms。
-      const dist = Math.hypot(dx, dy);
-      cell.animate(
-        [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
-        { duration: Math.min(DUR.long + dist * 0.15, 600), delay: shuffle ? Math.min(moving++, 16) * 12 : 0, easing: css(CURVE.travel), fill: "backwards" }
-      );
-    } else {
-      cell.animate(
-        [{ opacity: 0, transform: "translateY(14px) scale(0.96)" }, { opacity: 1, transform: "none" }],
-        { duration: DUR.medium, delay: Math.min(entering++, 18) * 18, easing: css(CURVE.out), fill: "backwards" }
-      );
-    }
+    filterCard(cell, was, r, was ? moving++ : entering++, shuffle);
   }
   // 名次章新蓋上去的那一下：跟池子裡蓋章同一個手感。
   for (const cell of grid.querySelectorAll(".book-cell")) {
@@ -2282,7 +2318,7 @@ function peekInfo(node) {
     seal: card.seal,
     sealTitle: card.groupZh,
     suitColor: `var(--suit-${card.suit})`,
-    art: assets.art(card.tag),
+    art: card.banned ? null : assets.art(card.tag),
     rating: card.rating,
     facts: facts.slice(0, 5),
   };
@@ -2500,7 +2536,9 @@ function ago(ms) {
 function openCard(card, srcNode, { into = null, trail = [] } = {}) {
   if (card.custom) return openCustomCard(card, srcNode);
   // 牌飛進詳情：先趁來源還在畫面上量好（同一個視窗換牌時，被點的小牌會跟著舊內容拿掉）。
-  const flight = detailFlight(srcNode);
+  // 關詳情時縮回來源：從卡冊格子點開的，格子重畫過就找同一張牌現在的那一格。
+  const fromGrid = !into && !!srcNode?.closest?.(".book-cell");
+  const flight = detailFlight(srcNode, { back: fromGrid ? () => (cells.get(card.tag)?.isConnected ? cells.get(card.tag).querySelector(".card") : null) : null });
   const show = into ? (title, body, opts) => swapSheet(into, title, body, opts.foot) : openSheet;
   const nameOf = (t) => (english ? String(t).replace(/_/g, " ") : lib.byTag.get(t)?.zh || t);
   const goTo = (next, nextTrail, node) => {

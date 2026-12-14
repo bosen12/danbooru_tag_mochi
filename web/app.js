@@ -78,7 +78,7 @@ import { mountQuickParse } from "./quick-parse.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive } from "./weights.js";
 import { favButton } from "./album-save.js";
 import { createDrag, inkRing } from "./drag.js";
-import { initMotion, settleMotion, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
+import { initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
 import { cloneCard } from "./card-images.js";
 import { createHand } from "./hand.js";
 import { handStore } from "./hand-store.js";
@@ -97,7 +97,7 @@ import { reviewFuseTransfer } from "./fuse-transfer.js";
 import { transferLabel } from "./transfer.js";
 import * as S from "./store.js";
 import { FIRST_RUN_SETTINGS } from "./first-run.js";
-import { recordUses } from "./usage.js";
+import { recordUses, loadUsage } from "./usage.js";
 import { getSfx } from "./sfx.js";
 import { mountDiscord, openRouteFromShot } from "./discord-link.js";
 import { english, t, takeLanguageState, dateLocale } from "./i18n.js";
@@ -450,7 +450,7 @@ async function boot() {
     }
   }));
   for (const root of [$("lib-grid"), $("pool-well"), $("wall"), hand?.fan]) {
-    attachPeek(root, ".card[data-tag]", peekInfo);
+    attachPeek(root, ".card[data-tag]", peekInfo, root === $("lib-grid") ? 350 : undefined);
     // 牌拿在手上：滑過跟著游標微微傾斜、插畫上一道反光（card-tilt.js）。
     attachTilt(root);
   }
@@ -487,6 +487,7 @@ function setSettings(patch) {
   settings = sanitizeSettings({ ...settings, ...patch }, data);
   saveSettings(prev);
   if (patch.counts) updateDrawSummary();
+  updateRuleGroups();
   // 空池的說明照「每段抽幾個是不是全 0」寫：數字換了要跟著換。
   if (!pool.size && ["feature", "clothing", "pose", "env"].some((k) => prev.counts?.[k] !== settings.counts?.[k])) renderPool();
   workVersion++;
@@ -933,7 +934,7 @@ function pickSuit(s, from) {
   afterPaint(() => ui.suit === s && renderLibrary());
 }
 
-// 下一次畫字盒時，第一批牌要不要依序發進來（換花色、換小分類才要）。
+// 下一次畫字盒時，第一批牌要不要依序發進來（換花色才要）。
 let dealLibrary = false;
 // 籤列捲走後，搜尋框下面那顆「航海王」清除鈕（cards.js 的 groupNow）。第一次畫字盒時接上。
 let libNow = null;
@@ -1023,16 +1024,14 @@ function renderLibrary() {
     searchTimer = 0;
   }
   const q = ui.query.toLowerCase();
-  // 換花色、搜尋、換時代／人物／分級：舊的那一片淡出（殘影），不是一格全不見（motion.js ghostOut）。
-  // 整排重發（換花色、搜尋）：舊的整片淡出。只換了一部分（換人物、時代、分級）：被拿掉的淡出，
-  // 留下來的從原本的位置滑到新位置（下面 FLIP），新冒出來的發牌進場。
+  // 換花色整排重發；搜尋或細分篩選保留同一張牌的位置，其餘淡出、浮入。
   // 分級往下調的那一次不做殘影：被分級擋掉的牌要立刻看不到，不能再淡出一下。
   const libRating = RATING_RANK[ratingOf(settings)] ?? 2;
   const lowered = libRatingShown != null && libRating < libRatingShown;
   libRatingShown = libRating;
   const ghost = lowered ? { done() {} } : dealLibrary ? ghostOut($("lib-grid"), ".card") : ghostOut($("lib-grid"), ".card", { key: (n) => n.dataset.tag, onlyGone: true });
   // 這次重畫前畫面上有哪些牌、在哪裡。
-  const hadTags = new Set([...$("lib-grid").querySelectorAll(".card[data-tag]")].map((n) => n.dataset.tag));
+  const hadResults = $("lib-grid").childElementCount > 0;
   const hadAt = new Map();
   if (!dealLibrary && !reducedMotion()) {
     for (const n of $("lib-grid").querySelectorAll(".card[data-tag]")) {
@@ -1041,6 +1040,8 @@ function renderLibrary() {
       if (hadAt.size >= 40) break;
     }
   }
+  hidePeek();
+  settleGrid($("lib-grid"));
   const inSuit = lib.cards.filter((c) => (ui.suit === "all" || c.suit === ui.suit) && visible(c) && genderOk(c) && favOk(c));
   // 小分類晶片：只在選了某一種花色時出現。出現、收起時下面的牌滑過去，不是一格跳（rowChange）。
   const chips = $("group-chips");
@@ -1104,6 +1105,7 @@ function renderLibrary() {
         : ui.suit === "chara" && ui.favOnly ? favEmpty()
         : el("p", { class: "lib-empty" }, "這一格沒有字。")
     );
+    dealLibrary = false;
     ghost.done();
     markEnterTarget();
     return;
@@ -1124,27 +1126,23 @@ function renderLibrary() {
     libReuse = null;
   }
   rowMove.done();
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && (dealLibrary || hadTags.size)) {
-    const fresh = [...grid.querySelectorAll(".card")].slice(0, 20).filter((c) => dealLibrary || !hadTags.has(c.dataset.tag));
-    fresh.forEach((c, i) => {
-      c.style.setProperty("--i", String(i));
-      c.classList.add("dealt");
-      setTimeout(() => c.classList.remove("dealt"), 900);
-    });
-    let moving = 0;
-    for (const c of grid.querySelectorAll(".card[data-tag]")) {
-      const was = hadAt.get(c.dataset.tag);
-      if (!was) continue;
-      const r = c.getBoundingClientRect();
-      const dx = was.left - r.left;
-      const dy = was.top - r.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-      c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
-        duration: Math.min(DUR.long + Math.hypot(dx, dy) * 0.15, 600),
-        delay: Math.min(moving++, 16) * 10,
-        easing: css(CURVE.travel),
-        fill: "backwards",
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && (dealLibrary || hadResults)) {
+    const cards = grid.querySelectorAll(".card[data-tag]");
+    if (dealLibrary) {
+      [...cards].slice(0, 20).forEach((c, i) => {
+        c.style.setProperty("--i", String(i));
+        c.classList.add("dealt");
       });
+    } else {
+      let entering = 0;
+      const bounds = $("lib-scroll").getBoundingClientRect();
+      for (const c of cards) {
+        const r = c.getBoundingClientRect();
+        if (r.top >= Math.min(innerHeight, bounds.bottom)) break;
+        if (r.bottom <= Math.max(0, bounds.top)) continue;
+        const was = hadAt.get(c.dataset.tag);
+        filterCard(c, was, r, was ? 0 : entering++);
+      }
     }
   }
   dealLibrary = false;
@@ -1347,7 +1345,6 @@ function pickGroup(g, from) {
   ui.group = g;
   saveUi();
   libBackToTop();
-  dealLibrary = true;
   renderLibrary();
   const selected = $("group-chips").querySelector('[aria-pressed="true"]:not([data-gender])');
   if (focused) selected?.focus({ preventScroll: true });
@@ -1366,7 +1363,6 @@ function pickFav(from) {
   ui.favOnly = !ui.favOnly;
   saveUi();
   libBackToTop();
-  dealLibrary = true;
   renderLibrary();
   if (focused) $("group-chips").querySelector("[data-fav-chip]")?.focus({ preventScroll: true });
 }
@@ -1390,7 +1386,6 @@ function pickGender(g, from) {
   ui.charGender = g;
   saveUi();
   libBackToTop();
-  dealLibrary = true;
   renderLibrary();
   const selected = $("group-chips").querySelector(`[data-gender="${g}"]`);
   if (focused) selected?.focus({ preventScroll: true });
@@ -1574,6 +1569,11 @@ function peekInfo(node) {
   const facts = cardFacts(card, lex, data).filter(([k]) => k !== "分級");
   if (pool.has(card.tag)) facts.unshift(["狀態", "在合成池裡：每張圖都會有"]);
   else if (bans.has(card.tag)) facts.unshift(["狀態", "在廢字簍裡：不會抽到"]);
+  const library = node.parentElement === $("lib-grid");
+  if (library) {
+    const count = loadUsage().counts[card.tag];
+    facts.unshift(["用過", count ? `${count} 次` : "還沒用過"]);
+  }
   return {
     zh: card.zh,
     tag: card.tag,
@@ -2615,6 +2615,32 @@ function updateDrawSummary() {
   }
 }
 
+// 摘要只讀正式設定，讓選單、開關與群組面板共用相同的狀態。
+function updateRuleGroups() {
+  const fill = settings.relatedFill;
+  const paint = (key, active, parts) => {
+    const group = $("rule-" + key);
+    if (!group) return;
+    const label = parts.filter(Boolean).map(part => t(part)).join(" · ");
+    const note = group.querySelector(".rule-status");
+    if (note.textContent !== label) note.textContent = label;
+    group.toggleAttribute("data-active", active);
+  };
+  paint("scene", settings.sceneMode !== "normal" || settings.drawJob || !ui.eraOnly,
+    [SCENE_MODE_LABELS[settings.sceneMode], settings.drawJob && "抽職業", ui.eraOnly && "字盒只看這個時代"]);
+  paint("character", settings.drawCharacter || settings.characterSeries,
+    [settings.drawCharacter ? "抽角色" : "不抽角色", settings.drawCharacter && settings.characterSameSeries && "只抽同系列", settings.characterSeries && "加入系列名"]);
+  paint("related", !!fill?.on, fill?.on ? [["", "●○○", "●●○", "●●●"][fill.dots], `最多 ${fill.max} 張`] : ["不補相關牌"]);
+}
+
+function ruleGroup(prev, key, title, ...controls) {
+  const id = "rule-" + key;
+  const open = prev?.querySelector("#" + id)?.open ?? false;
+  return el("details", { class: "rule-group", id, open },
+    el("summary", {}, el("strong", {}, title), el("span", { class: "rule-status" })),
+    el("div", { class: key === "related" ? "rule-row rule-related" : "rule-row" }, controls));
+}
+
 function renderRules() {
   const box = $("rules");
   // 第一次畫：改過骨架格或服裝種類的話直接展開，不然設定藏在收起來的摺疊裡，
@@ -2739,6 +2765,7 @@ function renderRules() {
   const favBtn = favCharsButton((btn) => manageFavChars(btn));
   const eraOnly = switchBox("字盒只看這個時代", ui.eraOnly, (v) => {
     ui.eraOnly = v;
+    updateRuleGroups();
     saveUi();
     renderLibrary();
   });
@@ -2839,13 +2866,16 @@ function renderRules() {
         {},
         el("div", { class: "rule-row" }, el("span", { class: "rule-label" }, "每段抽幾個"), counts),
         picker.node,
-        el("div", { class: "rule-row" }, rulePair("場景", sceneSel), job, eraOnly),
-        el("div", { class: "rule-row" }, rulePair("角色", el("span", { class: "rule-pair" }, chara, charaSub, series, favBtn))),
-        el("div", { class: "rule-row rule-related" }, rulePair("相關牌", el("span", { class: "rule-pair" }, rfOn, rfDots, rfMax)))
+        el("div", { class: "rule-groups" },
+          ruleGroup(prev, "scene", "場景與職業", rulePair("場景", sceneSel), job, eraOnly),
+          ruleGroup(prev, "character", "角色與系列", chara, charaSub, series, favBtn),
+          ruleGroup(prev, "related", "相關牌", rfOn, rfDots, rfMax)
+        )
       )
     )
   );
   updateDrawSummary();
+  updateRuleGroups();
   if (wasPressed.size && !reducedMotion()) {
     for (const n of box.querySelectorAll(".chip-toggle[aria-pressed]")) {
       const was = wasPressed.get(pressKey(n));
@@ -3406,10 +3436,25 @@ function watchGoBar() {
   // 「看得到」看的是抽並生圖那顆主按鈕整顆在畫面裡，不是整排露一角就算：
   // 抽牌那排很高（張數、開關、按鈕、種子），以前露出最上面 4px 浮動列就收起來，主按鈕卻還在畫面外。
   // 牌排會整排重畫（主按鈕換新的），所以觀察整排、每 10% 回報一次，回報時再量主按鈕。
+  // 規則往下展開時，浮動操作改泊在左欄下方；縮短字盒可捲區，牌仍能全部捲到。
+  const library = $("library");
+  const desktop = matchMedia("(min-width: 64rem)");
+  const mast = document.querySelector(".mast");
+  const root = document.documentElement;
+  let mastHeight = 56;
+  const fitDock = () => {
+    if (!desktop.matches) return;
+    const rect = library.getBoundingClientRect();
+    mastHeight = mast.offsetHeight;
+    root.style.setProperty("--dock-left", rect.left + "px");
+    root.style.setProperty("--dock-width", rect.width + "px");
+    root.style.setProperty("--library-top", mastHeight + 8 + "px");
+  };
   const measure = () => {
     const main = bar.querySelector(".btn-primary");
     const r = main && main.getBoundingClientRect();
-    goBarVisible = !!(r && r.width && r.top >= 56 && r.bottom <= innerHeight - 8);
+    goBarVisible = !!(r && r.width && r.top >= (desktop.matches ? mastHeight : 56) && r.bottom <= innerHeight - 8);
+    root.toggleAttribute("data-dock-go", !!(desktop.matches && r && r.bottom > innerHeight - 8));
   };
   const update = () => {
     measure();
@@ -3419,8 +3464,15 @@ function watchGoBar() {
   new IntersectionObserver(update, { threshold: Array.from({ length: 11 }, (_, i) => i / 10) }).observe(bar);
   // 開機時空白佔位和實際按鈕列可能都在畫面內，交集比例沒變。按鈕換好後再量一次。
   new MutationObserver(update).observe(bar, { childList: true });
-  if (typeof ResizeObserver === "function") new ResizeObserver(update).observe(bar.closest(".pool"));
-  addEventListener("resize", update, { passive: true });
+  const resize = () => { fitDock(); update(); };
+  fitDock();
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(update).observe(bar.closest(".pool"));
+    const observer = new ResizeObserver(resize);
+    observer.observe(mast);
+    observer.observe(library);
+  }
+  addEventListener("resize", resize, { passive: true });
   // 只靠 IntersectionObserver 不夠：捲回來時整排一露全（比例到 1）就不再回報，那一刻主按鈕常常還貼在畫面底下
   // 那 8px 裡（或頂欄底下），算成看不到 —— 之後主按鈕明明整顆回到畫面裡，浮動列卻一直留著（2026-11-19 專案主）。
   // 捲動時每個影格量一次主按鈕，看得到／看不到真的換了才重畫浮動列。
@@ -3456,7 +3508,7 @@ function liftTrash() {
   const bottom = t.bottom + trashLift;
   const top = bottom - t.height;
   const hit = r.width > 0 && r.right > t.left && r.left < t.right && r.bottom > top && r.top < bottom;
-  const lift = hit ? Math.ceil(bottom - r.top + 8) : 0;
+  const lift = hit && !document.documentElement.hasAttribute("data-dock-go") ? Math.ceil(bottom - r.top + 8) : 0;
   if (lift === trashLift) return;
   trashLift = lift;
   trash.style.marginBottom = lift ? `${lift}px` : "";
@@ -5696,7 +5748,8 @@ function showCard(tag, from, { shot = null, src = null, into = null, trail = [] 
   const swapShot = from === "shot" && shot && shot.drawn.some((d) => d.tag === tag) ? shot : null;
   const srcNode = src || (from === "pool" ? poolNode(tag) : from === "library" ? libCardNode(tag) : null);
   // 牌飛進詳情：先趁來源還在畫面上量好（同一個視窗換牌時，被點的小牌會跟著舊內容拿掉）。
-  const flight = detailFlight(srcNode);
+  // 關詳情時縮回來源：合成池、字盒的牌重畫過就照 tag 重新找同一張。
+  const flight = detailFlight(srcNode, { back: from === "pool" ? () => poolNode(tag) : from === "library" ? () => libCardNode(tag) : null });
   // 同一個視窗換：標題、內文、按鈕列換新的；不然開新視窗。
   const show = into ? (title, body, opts) => swapSheet(into, title, body, opts.foot) : openSheet;
   const nameOf = (t) => (english ? String(t).replace(/_/g, " ") : lib.byTag.get(t)?.zh || t);

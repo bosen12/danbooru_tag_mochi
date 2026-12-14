@@ -733,6 +733,29 @@ function trackFlip(node, animation) {
   animation.oncancel = release;
 }
 
+// 連續打字時先量上一格畫面，再撤銷尚未跑完的動畫，避免舊動畫干擾新落點。
+export function settleGrid(grid) {
+  for (const node of activeFlips.values()) if (grid.contains(node)) cancelFlip(node);
+}
+
+// 同一張牌短程滑動；跨越太多欄會蓋住閱讀中的牌，改在新位置浮入。
+export function filterCard(node, from, to, index, shuffle = false) {
+  const dx = from ? from.left - to.left : 0;
+  const dy = from ? from.top - to.top : 0;
+  const distance = Math.hypot(dx, dy);
+  if (from && distance < 1) return;
+  const move = from && (shuffle || distance <= 3 * to.width);
+  const first = move ? { translate: `${dx}px ${dy}px` } : { translate: "0 7px", opacity: 0 };
+  const last = move ? { translate: "0 0" } : { translate: "0 0", opacity: 1 };
+  trackFlip(node, node.animate([first, last], {
+    id: "card-filter",
+    duration: shuffle ? DUR.long : move ? DUR.medium : DUR.short,
+    delay: shuffle ? Math.min(index, 16) * 12 : move ? 0 : Math.min(index, 8) * 9,
+    fill: "backwards",
+    easing: css(shuffle ? CURVE.travel : CURVE.out),
+  }));
+}
+
 /** 換牌面大小：先記下眼前的位置（含上次尚未跑完的動畫），排好整張網格後只動畫可見的牌。
  * 一次跨過很多欄的牌就近浮入，避免大量交叉飛行。不要逐格改寬度，虛擬牌格需要穩定的列高。 */
 export function resizeCardGrid(container, selector, viewport, arrange) {
@@ -752,7 +775,7 @@ export function resizeCardGrid(container, selector, viewport, arrange) {
   for (const node of before?.keys() || []) {
     for (const a of node.getAnimations()) if (a.id === "web6-page-enter") a.cancel();
   }
-  for (const node of activeFlips.values()) if (container.contains(node)) cancelFlip(node);
+  settleGrid(container);
   arrange();
   if (reduce || !before.size) return;
   for (const [node, r] of visible()) {
@@ -1242,26 +1265,94 @@ function objectPos(img) {
  * 詳情是整張圖：長、寬各縮各的會把整張擠扁再彈開，人多的圖（6人以上女性、3個女性）看起來像在抖。
  * 這裡等比縮放，再用 clip-path 只露出格子裡看得到的那段；落地時裁切框打開成整張。
  * img 是格子裡那張插畫，照它的 object-position 決定裁哪邊。終點用 cropFlipEnd。
+ * shown：牌只露出一部分（被捲動的框切掉一截，shownRect 量的）：裁切框再往內縮到看得到的那塊。
  */
-export function cropFlipStart(from, to, img = null) {
+export function cropFlipStart(from, to, img = null, shown = null) {
   const s = Math.max(from.width / to.width, from.height / to.height);
   const ex = Math.max(0, to.width - from.width / s);
   const ey = Math.max(0, to.height - from.height / s);
   const [px, py] = objectPos(img);
   const l = ex * px;
   const t = ey * py;
+  const cut = (v) => Math.max(0, v) / s;
+  const [ct, cr, cb, cl] = shown ? [cut(shown.top - from.top), cut(from.right - shown.right), cut(from.bottom - shown.bottom), cut(shown.left - from.left)] : [0, 0, 0, 0];
   return {
     transform: `translate(${(from.left - to.left - l * s).toFixed(1)}px, ${(from.top - to.top - t * s).toFixed(1)}px) scale(${s.toFixed(4)})`,
-    clipPath: `inset(${t.toFixed(1)}px ${(ex - l).toFixed(1)}px ${(ey - t).toFixed(1)}px ${l.toFixed(1)}px round ${(6 / s).toFixed(1)}px)`,
+    clipPath: `inset(${(t + ct).toFixed(1)}px ${(ex - l + cr).toFixed(1)}px ${(ey - t + cb).toFixed(1)}px ${(l + cl).toFixed(1)}px round ${(6 / s).toFixed(1)}px)`,
   };
 }
+
+/**
+ * 詳情關掉（ui.js 的 close() 發 sheet-close）時演最後登記的那一段：sheetEl._detailBack。
+ * 換牌時 detailFlight 會蓋掉它；換過去的那張沒有飛（找不到來源），舊的那段量到的大圖已經不在視窗裡，自己不演。
+ * 按底部按鈕關的（放進合成池、丟廢字簍、加偏好……）不演：那些自己把牌飛去別的地方，或本來就只是收起來。
+ * 一個視窗只接一次。
+ */
+function armDetailBack(sheetEl) {
+  if (sheetEl._detailBackArmed) return;
+  sheetEl._detailBackArmed = true;
+  let acted = false;
+  // capture：比按鈕自己的 onclick 早。同一輪事件結束就清掉：之後才關的（帶入相關牌的小面板）照常縮回去。
+  sheetEl.addEventListener(
+    "click",
+    (e) => {
+      if (!e.target.closest?.(".sheet-foot")) return;
+      acted = true;
+      setTimeout(() => (acted = false));
+    },
+    true
+  );
+  sheetEl.addEventListener("sheet-close", () => sheetEl._detailBack?.(acted), { once: true });
+}
+
+/**
+ * 關詳情：大圖縮回打開它的那張牌（detailFlight 倒過來）。來源先用當初點的那張；它被拿掉、藏起來了，
+ * 再問 back()（重畫過的格子裡同一張牌）。來源不在畫面上、被捲動框切掉一大半，或大圖已經捲出視窗：不飛，照舊只淡掉。
+ * 真的牌不藏：它一直在遮罩底下看得到，藏了會閃一下。複製品落地前一小段淡掉，交回底下那張（份量、池中章在真牌上）。
+ */
+function detailBack(sheetEl, dst, src, back) {
+  if (reducedMotion() || !dst.isConnected || !sheetEl.contains(dst)) return;
+  const usable = (n) => n?.isConnected && !sheetEl.contains(n) && n.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false;
+  const node = usable(src) ? src : back?.();
+  if (!usable(node)) return;
+  const art = node.querySelector?.(".card-art") || node;
+  const from = art.getBoundingClientRect();
+  const shown = shownRect(art);
+  if (!from.width || !from.height || !shown || (shown.right - shown.left) * (shown.bottom - shown.top) < from.width * from.height * 0.5) return;
+  const to = dst.getBoundingClientRect();
+  const seen = shownRect(dst);
+  if (!to.width || !seen) return;
+  const f = cloneCard(art);
+  for (const n of f.querySelectorAll(".card-w, .card-flag")) n.remove();
+  Object.assign(f.style, { position: "fixed", left: to.left + "px", top: to.top + "px", width: to.width + "px", height: to.height + "px", margin: "0", zIndex: "200", pointerEvents: "none", overflow: "hidden", borderRadius: "6px", transformOrigin: "0 0", willChange: "transform" });
+  document.body.append(f);
+  dst.style.visibility = "hidden";
+  // 起點是大圖在視窗裡露出來的那塊（捲到一半只露出下半張，就從下半張開始收）。
+  const start = {
+    transform: "none",
+    clipPath: `inset(${(seen.top - to.top).toFixed(1)}px ${(to.right - seen.right).toFixed(1)}px ${(to.bottom - seen.bottom).toFixed(1)}px ${(seen.left - to.left).toFixed(1)}px round 6px)`,
+  };
+  const reach = Math.hypot(from.left + from.width / 2 - (to.left + to.width / 2), from.top + from.height / 2 - (to.top + to.height / 2)) + Math.abs(to.height - from.height);
+  // 收回去比打開快一成；travel 曲線：從靜止起步、大半段在減速，輕輕落回格子裡。
+  const ms = Math.round(travelTime(reach) * 0.9);
+  const fade = Math.min(DUR.micro, Math.round(ms / 4));
+  const anim = f.animate([start, cropFlipStart(from, to, node.querySelector?.(".card-art img") || null, shown)], { id: "detail-return", duration: ms, easing: css(CURVE.travel), fill: "forwards" });
+  f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, delay: ms - fade, easing: "linear", fill: "forwards" });
+  const done = () => dropAnimated(f);
+  anim.onfinish = done;
+  // 保險：分頁在背景時動畫不跑，回來不要留一張複製品蓋著。
+  setTimeout(done, ms + 400);
+}
+
 /**
  * 打開（或同一個視窗換成）某張牌的詳情：圖從點的那張牌飛進詳情的大圖。
  * 分兩步：detailFlight(來源牌) 趁牌還在畫面上量位置、做好複製品；回傳的函式在詳情畫好後叫，
  * 量落點、飛過去。同一個視窗換牌時，被點的小牌會跟著舊內容拿掉，所以一定要先量。
  * 落點量的是視窗動畫（進場、長高）播完的位置。字盒（app.js）、卡冊（book.js）共用。
+ * 關詳情時大圖縮回來源那張（detailBack）；還在飛進來就原路倒回去。
+ * back：來源被拿掉、藏起來時（格子重畫過）重新找同一張牌的函式；沒有就只認當初點的那張。
  */
-export function detailFlight(src) {
+export function detailFlight(src, { back = null } = {}) {
   if (!src || reducedMotion()) return null;
   const art = src.querySelector?.(".card-art") || src;
   const from = art.getBoundingClientRect();
@@ -1291,7 +1382,21 @@ export function detailFlight(src) {
       dst.style.visibility = "";
     };
     anim.onfinish = land;
-    setTimeout(land, 700);
+    const fallback = setTimeout(land, 700);
+    armDetailBack(sheetEl);
+    sheetEl._detailBack = (acted) => {
+      clearTimeout(fallback);
+      if (acted || reducedMotion() || !sheetEl.contains(dst)) return land();
+      // 還在飛進來就關：原路倒回去（倒帶的時間跟已經飛了多久一樣）。
+      if (f.isConnected && anim.playState === "running" && src.isConnected && shownRect(src)) {
+        anim.onfinish = () => dropAnimated(f);
+        anim.reverse();
+        setTimeout(() => dropAnimated(f), DUR.long + 300);
+        return;
+      }
+      if (f.isConnected) land();
+      detailBack(sheetEl, dst, src, back);
+    };
   };
 }
 

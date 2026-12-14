@@ -386,6 +386,19 @@ button.card:active {
   }
 }
 
+/* 沿用 card-tilt 的游標位置，整面牌牆只有手上的牌需要反光圖層。 */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(#book-grid, #lib-grid) .card[data-tilt="on"] .card-art::after {
+    background:
+      radial-gradient(circle at var(--gx) var(--gy), oklch(97% 0.075 78 / 0.58), oklch(88% 0.1 72 / 0.16) 34%, transparent 68%),
+      linear-gradient(115deg, transparent 24%, oklch(98% 0.04 82 / 0.2) var(--gx), transparent 78%);
+    box-shadow: inset 0 0 0 1px oklch(90% 0.08 78 / 0.3);
+  }
+  :is(#book-grid, #lib-grid) button.card[data-tilt="on"]:not([data-state="pinned"], [data-suit="custom"], [data-w="up"], .ai-cand) {
+    box-shadow: var(--shadow-lift), 0 8px 20px -8px oklch(70% 0.13 65 / 0.4);
+  }
+}
+
 /* 拖著走的那張（見 drag.js）：外層跟著手指平移，裡面那張牌負責浮起、傾斜、放大。 */
 
 .drag-ghost {

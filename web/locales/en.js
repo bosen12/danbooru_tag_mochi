@@ -630,6 +630,11 @@ Enter 放上第一張，↓ 走進字盒|Enter adds the first result; ↓ moves 
 混合|Mixed
 混合（不同時代一起出現）|Mixed · eras can combine
 每張隨機|Random each
+場景與職業|Scene and occupation
+角色與系列|Characters and series
+不抽角色|No character draw
+不補相關牌|Related fill off
+篩選與排序|Filters and sorting
 每段抽幾個|Cards per category
 每段補幾張|Cards per category
 引擎每段補幾張|Cards added per category
