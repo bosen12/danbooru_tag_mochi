@@ -487,7 +487,6 @@ function setSettings(patch) {
   settings = sanitizeSettings({ ...settings, ...patch }, data);
   saveSettings(prev);
   if (patch.counts) updateDrawSummary();
-  updateRuleGroups();
   // 空池的說明照「每段抽幾個是不是全 0」寫：數字換了要跟著換。
   if (!pool.size && ["feature", "clothing", "pose", "env"].some((k) => prev.counts?.[k] !== settings.counts?.[k])) renderPool();
   workVersion++;
@@ -2615,32 +2614,6 @@ function updateDrawSummary() {
   }
 }
 
-// 摘要只讀正式設定，讓選單、開關與群組面板共用相同的狀態。
-function updateRuleGroups() {
-  const fill = settings.relatedFill;
-  const paint = (key, active, parts) => {
-    const group = $("rule-" + key);
-    if (!group) return;
-    const label = parts.filter(Boolean).map(part => t(part)).join(" · ");
-    const note = group.querySelector(".rule-status");
-    if (note.textContent !== label) note.textContent = label;
-    group.toggleAttribute("data-active", active);
-  };
-  paint("scene", settings.sceneMode !== "normal" || settings.drawJob || !ui.eraOnly,
-    [SCENE_MODE_LABELS[settings.sceneMode], settings.drawJob && "抽職業", ui.eraOnly && "字盒只看這個時代"]);
-  paint("character", settings.drawCharacter || settings.characterSeries,
-    [settings.drawCharacter ? "抽角色" : "不抽角色", settings.drawCharacter && settings.characterSameSeries && "只抽同系列", settings.characterSeries && "加入系列名"]);
-  paint("related", !!fill?.on, fill?.on ? [["", "●○○", "●●○", "●●●"][fill.dots], `最多 ${fill.max} 張`] : ["不補相關牌"]);
-}
-
-function ruleGroup(prev, key, title, ...controls) {
-  const id = "rule-" + key;
-  const open = prev?.querySelector("#" + id)?.open ?? false;
-  return el("details", { class: "rule-group", id, open },
-    el("summary", {}, el("strong", {}, title), el("span", { class: "rule-status" })),
-    el("div", { class: key === "related" ? "rule-row rule-related" : "rule-row" }, controls));
-}
-
 function renderRules() {
   const box = $("rules");
   // 第一次畫：改過骨架格或服裝種類的話直接展開，不然設定藏在收起來的摺疊裡，
@@ -2765,7 +2738,6 @@ function renderRules() {
   const favBtn = favCharsButton((btn) => manageFavChars(btn));
   const eraOnly = switchBox("字盒只看這個時代", ui.eraOnly, (v) => {
     ui.eraOnly = v;
-    updateRuleGroups();
     saveUi();
     renderLibrary();
   });
@@ -2866,16 +2838,13 @@ function renderRules() {
         {},
         el("div", { class: "rule-row" }, el("span", { class: "rule-label" }, "每段抽幾個"), counts),
         picker.node,
-        el("div", { class: "rule-groups" },
-          ruleGroup(prev, "scene", "場景與職業", rulePair("場景", sceneSel), job, eraOnly),
-          ruleGroup(prev, "character", "角色與系列", chara, charaSub, series, favBtn),
-          ruleGroup(prev, "related", "相關牌", rfOn, rfDots, rfMax)
-        )
+        el("div", { class: "rule-row" }, rulePair("場景", sceneSel), job, eraOnly),
+        el("div", { class: "rule-row" }, rulePair("角色", el("span", { class: "rule-pair" }, chara, charaSub, series, favBtn))),
+        el("div", { class: "rule-row rule-related" }, rulePair("相關牌", el("span", { class: "rule-pair" }, rfOn, rfDots, rfMax)))
       )
     )
   );
   updateDrawSummary();
-  updateRuleGroups();
   if (wasPressed.size && !reducedMotion()) {
     for (const n of box.querySelectorAll(".chip-toggle[aria-pressed]")) {
       const was = wasPressed.get(pressKey(n));

@@ -83,12 +83,16 @@ try {
   // Keep the floating buttons clear of both the card list and advanced rules.
   await page.locator('.starter-choice').first().click();
   await advanced.locator(':scope > summary').click();
-  for (const id of ['scene', 'character', 'related']) await page.locator('#rule-' + id + ' > summary').evaluate(n => n.click());
-  await page.locator('#rule-related input').check();
-  assert.ok(await page.locator('#rule-related select').first().isEnabled());
-  await page.locator('#rule-related select').last().selectOption('5');
-  assert.match(await page.locator('#rule-related summary').innerText(), /5/);
-  await page.locator('#rule-related input').uncheck();
+  // 展開一次就能直接調整場景、角色與相關牌。
+  assert.ok(await advanced.locator('select[aria-label="場景合理度"]').isVisible());
+  assert.ok(await advanced.locator('.chara-sub .switch').first().isVisible());
+  const related = advanced.locator('.rule-related');
+  await related.locator('input').check();
+  assert.ok(await related.locator('select').first().isEnabled());
+  await related.locator('select').last().selectOption('5');
+  assert.equal(await related.locator('select').last().inputValue(), '5');
+  await related.locator('input').uncheck();
+  assert.ok(await related.locator('select').last().isDisabled());
   for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => scrollTo(0, 0));

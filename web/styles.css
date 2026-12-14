@@ -10380,43 +10380,6 @@ a.btn {
   }
 }
 
-/* 張數與選格留在第一層，其餘各自揭露。 */
-.rule-groups {
-  border-block: 1px solid var(--color-rule-2);
-  min-width: 0;
-}
-.rule-group + .rule-group { border-top: 1px solid var(--color-rule-2); }
-.rule-group > summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: .65rem .5rem;
-  cursor: pointer;
-  list-style: none;
-  font-size: var(--text-sm);
-}
-.rule-group > summary::-webkit-details-marker { display: none; }
-.rule-group > summary::before {
-  content: "";
-  width: .4rem;
-  height: .4rem;
-  border: solid var(--color-muted);
-  border-width: 0 1.5px 1.5px 0;
-  rotate: -45deg;
-  margin-inline: .25rem .45rem;
-  flex: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .rule-group > summary::before { transition: rotate var(--dur-short) var(--ease-out); }
-}
-.rule-group[open] > summary::before { rotate: 45deg; }
-.rule-group > summary:hover, .rule-group[open] { background: var(--color-paper-2); }
-.rule-status { margin-left: auto; text-align: right; font-size: var(--text-xs); color: var(--color-muted); }
-.rule-group[data-active] .rule-status { color: var(--color-ink); font-weight: 600; }
-.rule-group[data-active] > summary::before { border-color: var(--color-pool); }
-.rule-group > .rule-row { padding: .3rem .75rem .9rem; gap: .75rem 1rem; }
-.rule-group > summary strong { flex: none; }
-
 /* 桌面工作區的主按鈕還在下方時，字盒下緣為浮動按鈕與廢字簍留座。 */
 @media (min-width: 64rem) {
   #library {
