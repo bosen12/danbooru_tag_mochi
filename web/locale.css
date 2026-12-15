@@ -317,3 +317,16 @@ html[lang="en"][data-book-group="edit"] .book-cell[data-ingroup="true"]::after {
 @media (max-width: 22.5rem) {
   html[lang="en"] .page-switch a { padding-inline: 2px; font-size: 11px; letter-spacing: -0.01em; }
 }
+
+/* Keep the English workbench controls on one line on laptops. */
+@media (min-width: 75rem) and (max-width: 94rem) {
+  html[lang="en"] .mast :is(.mast-primary, .mast-controls, .mast-tools) { column-gap: 6px; }
+  html[lang="en"] .mast { column-gap: 8px; padding-inline: 10px; }
+  html[lang="en"] .mast .desk-trigger { padding-inline: 4px; font-size: .8125rem; }
+  html[lang="en"] .mast .page-switch a { padding-inline: 6px; }
+  html[lang="en"] .mast #ckpt-pick-btn .gen-pick-label,
+  html[lang="en"] .mast #lora-pick-btn:has(img,svg) .gen-pick-label {
+    position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;
+  }
+  html[lang="en"] .mast :is(#ckpt-pick-btn, #lora-pick-btn:has(img,svg)) { min-width: 36px; padding-inline: 6px; }
+}

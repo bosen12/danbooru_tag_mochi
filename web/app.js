@@ -1,3 +1,4 @@
+import { wireCardSearch, clearSearchButton, markMatch } from "./card-search-ui.js";
 /**
  * 墨池：排字匣的卡牌版。
  *
@@ -55,7 +56,7 @@ import { initWorkflow, currentWorkflowId, currentSampling, wfHandleKeys } from "
 import { HARD_BANNED } from "./card-art.js";
 import { buildLibrary, sizeCards, groupChips, genderChips, chipRun, seriesRun, groupNow, createAssets, cardNode, setCardFlag, setEnterTarget, eagerArt, cardFacts, cardMatches, searchCards, searchNote, warmSearchKeys, CARD_SUIT_INFO, CARD_SUITS, RATING_ZH } from "./cards.js";
 import { bindArt, artFallback } from "./card-images.js";
-import { el, openSheet, swapSheet, anyOverlay, toast, runToastAction, dropToastAction, ICONS, syncChoices, bootFailed, friendlyError, isNetError } from "./ui.js";
+import { el, openSheet, swapSheet, wirePopover, anyOverlay, toast, runToastAction, dropToastAction, ICONS, syncChoices, bootFailed, friendlyError, isNetError } from "./ui.js";
 import { mountKeysHelp } from "./keys-help.js";
 import { mountTour } from "./tour.js";
 import { mountScreensaver } from "./screensaver.js";
@@ -130,6 +131,7 @@ let lib = null;
 let assets = null;
 let settings = null;
 let pool = new Set();
+let orderedPins = false;
 // 從卡冊帶來的牌加進了剛才那一池（不是換掉）：歡迎詞照這個說。
 let handoffMerged = false;
 // 疊印台、作品冊帶來的牌換掉了原本那一池：原本的那一池（greetHandoff 的「復原」用）。
@@ -226,6 +228,7 @@ async function boot() {
   const handoff = S.takePool().filter((t) => lib.byTag.has(t) || isCustomTag(t));
   let mergedBans = null;
   const before = S.loadTab(S.TAB_POOL);
+  orderedPins = !!before?.orderedPins && (!handoff.length || S.handoffFrom === "book");
   const kept = before && Array.isArray(before.tags) ? before.tags.filter((t) => lib.byTag.has(t) || isCustomTag(t)) : [];
   if (handoff.length && S.handoffFrom === "book" && kept.length) {
     let pinned = new Set(kept);
@@ -245,7 +248,7 @@ async function boot() {
     weights = new Map([...Object.entries(before.weights || {}), ...brought].filter(([t, w]) => pool.has(t) && Number.isFinite(Number(w)) && Number(w) !== 1).map(([t, w]) => [t, Number(w)]));
   } else if (handoff.length) {
     // 疊印台、作品冊帶來的是一整組：換掉原本那一池，但記著，提示上給「復原」拿回來。
-    if (kept.length && kept.some((t) => !handoff.includes(t))) handoffReplaced = { tags: kept, weights: { ...(before?.weights || {}) } };
+    if (kept.length && kept.some((t) => !handoff.includes(t))) handoffReplaced = { orderedPins: !!before?.orderedPins, tags: kept, weights: { ...(before?.weights || {}) } };
     pool = new Set(handoff);
     weights = new Map(Object.entries(S.handoffWeights).filter(([t, w]) => pool.has(t) && w !== 1));
   } else {
@@ -286,9 +289,10 @@ async function boot() {
     if (settings !== prev) whenActive(() => saveSettings(prev));
     if (handoffRecipe.seed != null) useSeed(handoffRecipe.seed);
   }
-  addEventListener("pagehide", () => S.saveTab(S.TAB_POOL, { tags: [...pool], weights: Object.fromEntries(weights) }));
+  addEventListener("pagehide", () => S.saveTab(S.TAB_POOL, { orderedPins, tags: [...pool], weights: Object.fromEntries(weights) }));
   const languageState = takeLanguageState();
   if (languageState) {
+    orderedPins = !!languageState.orderedPins;
     pool = new Set((languageState.pool || []).filter((tag) => lib.byTag.has(tag)));
     weights = new Map(Object.entries(languageState.weights || {}).filter(([tag]) => pool.has(tag)));
   }
@@ -335,6 +339,7 @@ async function boot() {
       renderRules();
     },
   });
+  wireCardSearch($("lib-q"), $("lib-q").parentElement);
   renderLibraryChrome();
   renderLibrary();
   renderPool();
@@ -464,7 +469,7 @@ async function boot() {
   // 開好了：左右相鄰的房間在背後先開好，換過去不用再等開頁（prerender.js）。
   whenActive(prerenderNeighbors);
   addEventListener("mochi:before-language-change", (event) => {
-    event.detail.state = { pool: [...pool], weights: Object.fromEntries(weights) };
+    event.detail.state = { orderedPins, pool: [...pool], weights: Object.fromEntries(weights) };
     S.saveShots(shots);
   });
 }
@@ -981,7 +986,7 @@ function countLine(shown) {
   const box = $("lib-count");
   // 千分位跟卡冊、教學影片一樣（10,018 / 11,897）。
   const n = (x) => x.toLocaleString(dateLocale);
-  settleText(box, `${n(shown)} / ${n(total)} 張`);
+  settleText(box, ui.query ? `${t("符合張數")} ${n(shown)}` : `${n(shown)} / ${n(total)} 張`);
   const head = `字盒共 ${n(total)} 張，這裡顯示 ${n(shown)} 張`;
   const rest = shown < total - hid.rating - hid.gender - hid.era ? "其餘被花色、分類或搜尋篩掉" : "";
   // 英文版一句一句翻再接起來：整串交給字典時，句中的「、」被當成分隔切開，前後半句都翻不到。
@@ -1104,6 +1109,7 @@ function renderLibrary() {
         : ui.suit === "chara" && ui.favOnly ? favEmpty()
         : el("p", { class: "lib-empty" }, "這一格沒有字。")
     );
+    if (q) grid.firstElementChild?.append(clearSearchButton($("lib-q")));
     dealLibrary = false;
     ghost.done();
     markEnterTarget();
@@ -1297,6 +1303,7 @@ function libCardNow(card) {
   if (old && old._card === card) {
     libReuse.delete(card.tag);
     refreshLibCard(old, card);
+    markMatch(old, ui.query);
     return old;
   }
   return libCard(card);
@@ -1430,6 +1437,7 @@ function buildHand() {
 
 function libCard(card) {
   const node = cardNode(card, assets);
+  markMatch(node, ui.query);
   node._card = card;
   paintState(node, card.tag);
   if (hand?.has(card.tag)) node.dataset.inHand = "true";
@@ -1460,7 +1468,7 @@ function libCard(card) {
       ban(card.tag);
     }
   });
-  drag.attach(node, () => ({ tag: card.tag, from: pool.has(card.tag) ? "pool" : "library" }));
+  drag.attach(node, () => ({ tag: card.tag, library: true, from: pool.has(card.tag) ? "pool" : "library" }));
   return node;
 }
 
@@ -2045,8 +2053,8 @@ function announce(text) {
 // 只認幾秒內、而且之後池子和廢字簍都沒再動過的那一步：不然撿回來的是舊的狀態、會蓋掉後來做的事。
 let lastStep = null;
 // 權重也算：拿出一張之後又調了別張的份量，復原會把整份舊權重蓋回去，那時就不給復原了。
-const stepKey = () => [...pool].sort().join("|") + "#" + [...bans].sort().join("|") + "#" + [...weights].map(([t, w]) => `${t}=${w}`).sort().join("|");
-const stepBefore = () => ({ pool: new Set(pool), bans: new Set(bans), weights: new Map(weights) });
+const stepKey = () => [...pool].join("|") + "#" + [...bans].sort().join("|") + "#" + [...weights].map(([t, w]) => `${t}=${w}`).sort().join("|");
+const stepBefore = () => ({ orderedPins, pool: new Set(pool), bans: new Set(bans), weights: new Map(weights) });
 function rememberStep(text, before) {
   lastStep = { text, before, at: Date.now(), after: stepKey() };
 }
@@ -2054,6 +2062,7 @@ function undoLastStep() {
   const s = lastStep;
   lastStep = null;
   if (!s || Date.now() - s.at > 10000 || stepKey() !== s.after) return false;
+  orderedPins = !!s.before.orderedPins;
   pool = s.before.pool;
   bans = s.before.bans;
   weights = s.before.weights;
@@ -2158,7 +2167,7 @@ function unban(tag) {
 // 合成池的「復原」（清空、全部加入、套牌組／貼上）是回到那一步之前的整個池子，只對「剛剛那一步」有效。
 // 之後池子又動過，再按復原會把新放的牌一起蓋掉（以前會，而且不吭聲）：池子一變就把那則提示收掉。
 let poolUndo = null;
-const poolKey = () => [...pool].sort().join("|");
+const poolKey = () => JSON.stringify([orderedPins, ...pool]);
 function poolUndoToast(text, action) {
   toast(text, { action });
   poolUndo = { action, pool: poolKey() };
@@ -2225,7 +2234,8 @@ function setWeight(tag, w) {
   // 份量也是工作台的一部分：助手想到一半你調了份量，它的寫入要知道（stale），不能把你的蓋掉。
   workVersion++;
   paintWeight(poolNode(tag), w, { pop: true });
-  renderPinPreview();
+  // 調整數值時保留原按鈕，關閉份量選單後鍵盤焦點才回得來。
+  renderPinPreview(tag);
   sfx.stamp?.();
 }
 
@@ -2262,6 +2272,7 @@ function greetHandoff() {
         label: "復原",
         key: "Z",
         run: () => {
+          orderedPins = was.orderedPins;
           pool = new Set(was.tags);
           weights = new Map(Object.entries(was.weights).filter(([t, w]) => pool.has(t) && w !== 1));
           commitPins();
@@ -2403,14 +2414,75 @@ function fadeOutPoolEmpty(well) {
 const allCountsZero = () => ["feature", "clothing", "pose", "env"].every((k) => !(Number(settings?.counts?.[k]) > 0));
 
 // 僅列出當前分級可用的選牌。自製牌展開為成員與額外提示詞。
-function renderPinPreview() {
+let plainPins = false;
+const tagMode = $("pin-mode");
+const weightPanel = $("pin-weight");
+let weightAnchor;
+wirePopover(weightPanel, () => weightAnchor);
+
+function syncPinMode() {
+  const plain = plainPins || !("showPopover" in HTMLElement.prototype) || !matchMedia("(min-width: 64rem)").matches;
+  if (plain) weightPanel.hidePopover?.();
+  $("pin-text").classList.toggle("visually-clipped", !plain);
+  $("pin-text").tabIndex = plain ? 0 : -1;
+  $("pin-text").setAttribute("aria-hidden", String(!plain));
+  $("pin-tags").hidden = plain;
+  tagMode.textContent = t(plain ? "標籤模式" : "文字模式");
+}
+tagMode.onclick = () => { plainPins = !plainPins; syncPinMode(); };
+matchMedia("(min-width: 64rem)").addEventListener("change", syncPinMode);
+syncPinMode();
+
+function highlightTag(tag, on) {
+  for (const button of $("pin-tags").children)
+    if (button.dataset.owner === tag) button.classList.toggle("is-linked", on);
+  poolNode(tag)?.classList.toggle("is-linked", on);
+}
+for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) {
+  for (const host of [$("pool-well"), $("pin-tags")]) host.addEventListener(type, e => {
+    const node = e.target.closest(".card[data-tag], [data-owner]");
+    if (!node || node.contains(e.relatedTarget)) return;
+    highlightTag(node.dataset.owner || node.dataset.tag, type === "pointerover" || type === "focusin");
+  });
+}
+function updatePinTag(btn, tag) {
+  btn.textContent = weightPositive(tag, { [tag]: weights.get(tag) });
+  btn.setAttribute("aria-label", btn.textContent + " · " + t("調整份量"));
+}
+
+function renderPinTags(tags, extra) {
+  const box = $("pin-tags");
+  const owner = customOwners();
+  const active = document.activeElement?.dataset.pin;
+  const oldScroll = box.scrollTop;
+  box.replaceChildren(...tags.map(tag => {
+    const btn = el("button", { type: "button", class: "pin-tag", title: "調整份量", popovertarget: "pin-weight",
+      dataset: { pin: tag, owner: owner.get(tag) || tag }, onclick: () => {
+        weightAnchor = btn;
+        const row = weightRow(weights.get(tag) || 1, w => setWeight(tag, w), el);
+        (row.querySelector('[aria-checked="true"]') || row.querySelector("button")).autofocus = true;
+        weightPanel.replaceChildren(el("strong", { "data-no-i18n": true }, tag), row);
+      }
+    });
+    updatePinTag(btn, tag);
+    return btn;
+  }), extra);
+  box.scrollTop = oldScroll;
+  if (active) [...box.children].find(n => n.dataset.pin === active)?.focus({ preventScroll: true });
+}
+
+function renderPinPreview(changedWeight) {
   const rating = ratingOf(settings);
   const tags = [...pool].filter(tag => {
     const card = lib.byTag.get(tag);
     return card && !isCustomTag(tag) && !ratingBlocked(card.item, rating);
   });
-  const text = [weightPositive(tags.join(", "), Object.fromEntries(weights)), poolExtras(rating)].filter(Boolean).join(", ");
+  const extra = poolExtras(rating);
+  const text = [weightPositive(tags.join(", "), Object.fromEntries(weights)), extra].filter(Boolean).join(", ");
   $("pin-preview").hidden = !text;
+  const existing = changedWeight && [...$("pin-tags").children].find(btn => btn.dataset.pin === changedWeight);
+  if (existing) updatePinTag(existing, changedWeight);
+  else renderPinTags(tags, extra);
   if ($("pin-text").textContent !== text) {
     $("pin-text").textContent = text;
     $("pin-text").scrollTop = 0;
@@ -2430,6 +2502,8 @@ $("pin-copy").addEventListener("click", async (event) => {
   if (text !== $("pin-text").textContent) return;
   if (copied) confirmButton(btn);
   else {
+    plainPins = true;
+    syncPinMode();
     window.getSelection()?.selectAllChildren($("pin-text"));
     toast("請手動複製已選取的文字");
   }
@@ -2437,6 +2511,7 @@ $("pin-copy").addEventListener("click", async (event) => {
 
 function renderPool(fresh) {
   updatePickerFoot();
+  weightPanel.hidePopover?.();
   renderPinPreview();
   const well = $("pool-well");
   // 自製牌：牌本身畫成一格，它帶進來的牌收在裡面（引擎那頭照樣是一張張的牌，關係也照全部的牌算）。
@@ -2444,6 +2519,9 @@ function renderPool(fresh) {
   const allTags = [...pool].filter((t) => lib.byTag.has(t) && !isCustomTag(t));
   const tags = [...pool].filter((t) => lib.byTag.has(t) && !owner.has(t));
   // 「N 張會一定進圖」出現、收起時同一行的按鈕被推開：從原位滑過去，不是整排一格跳（2026-11-21 逐格量到 81px）。
+  well.dataset.density = tags.length <= 4 ? "airy" : tags.length >= 8 ? "dense" : "normal";
+  if (!tags.length) orderedPins = false;
+  well.title = tags.length > 1 ? t("拖曳改變已選詞順序") : "";
   const countRow = $("pool-count").parentElement;
   const rowWas = reducedMotion() ? [] : [...countRow.children].map((n) => [n, n.getBoundingClientRect()]);
   // 這一級分級用不到的牌不算「一定進圖」（抽的時候會被拿掉）：另外說有幾張這一級不會用，跟牌上的「分級擋掉」對得上。
@@ -3978,6 +4056,7 @@ function drawBatch(gen, { auto = false, n = null } = {}) {
       // 自製牌的詞庫外字另外記一份：成品「換掉這張重抽」照這張當時的接回去（不是現在合成池的）。
       extra: extras,
       // 按下去那一刻合成池的份量：這一輪的每一張都用這一份。
+      pinOrder: orderedPins ? [...pool] : null,
       weights: Object.fromEntries(weights),
     },
   };
@@ -4276,7 +4355,16 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
   }
   const missing = [...poolAtDraw].filter((t) => !inPos.has(t));
   const trigger = snapshot?.trigger ?? currentTriggerText();
-  const positive = insertTriggerAfterCast(weightPositive(drawn.positive, snapshot?.weights), trigger);
+  // Only explicitly reordered pins move. Never add filtered tags back or move random slots.
+  let prompt = drawn.positive;
+  if (snapshot?.pinOrder) {
+    const ordered = [...new Set(snapshot.pinOrder)].filter(tag => inPos.has(tag));
+    const movable = new Set(ordered);
+    let i = 0;
+    prompt = prompt.split(",").map(s => movable.delete(s.trim()) ? ordered[i++] : s.trim()).join(", ");
+    mine.sort((a, b) => ordered.indexOf(a) - ordered.indexOf(b));
+  }
+  const positive = insertTriggerAfterCast(weightPositive(prompt, snapshot?.weights), trigger);
   return {
     id: "s" + shotSeq++,
     seed,
@@ -5213,6 +5301,7 @@ function rerollCard(shot, tag, btn, closeCard) {
     trigger: joinTriggerParts([...(shot.loras || []).map((l) => (l && l.strength > 0 ? l.trigger || "" : "")), shot.extra || ""]),
     extra: shot.extra || "",
     weights: shot.weights || {},
+    pinOrder: shot.mine,
   };
   const next = drawn.positive && String(drawn.positive).trim() ? makeShot(drawn, shot.seed, new Set(shot.mine), snapshot, rerollSettings) : null;
   // 只比牌（品質詞、分級詞不算）：換了哪幾張是給人看的。
@@ -5964,6 +6053,12 @@ function buildTrashPanel() {
 
 const libCardNode = (tag) => [...$("lib-grid").querySelectorAll(".card")].find((n) => n.dataset.tag === tag) || null;
 
+function reorderTarget(x, y) {
+  return [...$("pool-well").querySelectorAll(".pool-slot .card")].find(n => {
+    const r = n.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  });
+}
 const drag = createDrag({
   zones: () => [
     // 偏好角色：角色牌拖起來時，畫面右緣的愛心滑出來當落點（fav-chars.js）。浮在最上面，先認。
@@ -5975,13 +6070,19 @@ const drag = createDrag({
     { id: "hand", el: hand?.el, accepts: (p) => !!hand && p.from !== "trash" },
     // 面板開著：拖進面板也是丟進廢字簍（落在面板裡那一格）。
     { id: "trash-panel", el: trashPanel?.el, accepts: (p) => !!trashPanel?.isOpen && p.from !== "trash" },
+    { id: "reorder", el: $("pool-well"), accepts: p => p.from === "pool" && !p.library && matchMedia("(min-width: 64rem)").matches },
     { id: "pool", el: $("pool-well"), accepts: (p) => p.from !== "pool" },
     // 丟進廢字簍：影子縮小、轉著被吸進去（drag.js 的 sink）。
     { id: "trash", el: $("trash"), accepts: (p) => p.from !== "trash", sink: true },
     { id: "library", el: $("library"), accepts: (p) => p.from === "pool" || p.from === "hand" || p.from === "trash" },
   ],
   // 拖著經過托盤：要插進去的那一格先空出來。
-  onMove: (zone, p, x) => hand?.hover(zone === "hand" ? x : null, p.tag),
+  onMove: (zone, p, x, y) => {
+    hand?.hover(zone === "hand" ? x : null, p.tag);
+    if (p.from !== "pool") return;
+    $("pool-well").querySelector(".order-target")?.classList.remove("order-target");
+    if (zone === "reorder") reorderTarget(x, y)?.classList.add("order-target");
+  },
   // 回傳落點：影子飛到那張牌的位置落下（drag.js）。
   // 托盤上的牌長按：開牌的選單（放進群組、看詳情…）；其他的照舊開詳情。
   onHold: (p, node) => {
@@ -5989,6 +6090,24 @@ const drag = createDrag({
     showCard(p.tag, p.from === "pool" || p.from === "library" ? p.from : null);
   },
   onDrop: (p, zone, at) => {
+    if (zone === "reorder") {
+      const to = reorderTarget(at.x, at.y)?.dataset.tag;
+      if (!to || to === p.tag || !pool.has(p.tag)) return false;
+      const owners = customOwners();
+      const keys = [...pool].filter(tag => !owners.has(tag));
+      const index = keys.indexOf(to);
+      if (index < 0 || !keys.includes(p.tag)) return false;
+      keys.splice(keys.indexOf(p.tag), 1);
+      keys.splice(index, 0, p.tag);
+      const before = stepBefore();
+      const positions = new Map(keys.map((key, i) => [key, i]));
+      const rank = tag => positions.get(owners.get(tag) || tag);
+      pool = new Set([...pool].sort((a, b) => rank(a) - rank(b)));
+      orderedPins = true;
+      commitPins();
+      rememberStep("已復原卡牌順序", before);
+      return poolNode(p.tag);
+    }
     if (zone === "favchars") return dropToFav(p.tag, zh(p.tag));
     if (zone.startsWith("favgroup:")) return hand.dropToGroup(zone.slice(9), p.tag);
     if (zone === "hand") {
@@ -6168,7 +6287,7 @@ const applyDeck = (deck) => applyCards(deck.tags, { replace: true, label: `牌�
  * 新來的牌從上面輕輕落定。五秒內可以復原成原本的合成池。
  */
 function applyCards(tags, { replace = true, label = "", weights: w = {} } = {}) {
-  const before = { pool: [...pool], bans: [...bans], weights: new Map(weights) };
+  const before = { orderedPins, pool: [...pool], bans: [...bans], weights: new Map(weights) };
   let pinned = replace ? new Set() : new Set(pool);
   let banned = new Set(bans);
   const customs = [];
@@ -6190,6 +6309,7 @@ function applyCards(tags, { replace = true, label = "", weights: w = {} } = {}) 
     pinned = r.pinned;
     banned = r.userBanned;
   }
+  if (replace) orderedPins = false;
   pool = pinned;
   bans = banned;
   if (replace) weights = new Map();
@@ -6213,6 +6333,7 @@ function applyCards(tags, { replace = true, label = "", weights: w = {} } = {}) 
   poolUndoToast(`${label}：${replace ? "換成" : "加進"} ${fresh.size} 張，合成池共 ${pool.size} 張`, {
     label: "復原",
     run: () => {
+      orderedPins = before.orderedPins;
       pool = new Set(before.pool.filter((t) => lib.byTag.has(t)));
       bans = new Set(before.bans);
       weights = before.weights;
@@ -6224,6 +6345,7 @@ function applyCards(tags, { replace = true, label = "", weights: w = {} } = {}) 
 $("pool-clear").addEventListener("click", () => {
   const before = [...pool];
   const beforeWeights = new Map(weights);
+  const beforeOrder = orderedPins;
   if (!before.length) return;
   // 一張接一張收回字盒（從最後放的那張開始），五秒內可以反悔。
   const leaving = before.map(poolNode).filter(Boolean).map((n) => ({ node: n, rect: n.getBoundingClientRect() })).reverse();
@@ -6256,6 +6378,7 @@ $("pool-clear").addEventListener("click", () => {
         return { t, rect: r && r.width && r.bottom > 0 && r.top < innerHeight ? r : null, node: null, rotate: 0 };
       });
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches) for (const l of launch) claimPoolInbound(l.t);
+      orderedPins = beforeOrder;
       pool = new Set(restore);
       weights = new Map([...beforeWeights].filter(([t]) => pool.has(t)));
       commitPins();

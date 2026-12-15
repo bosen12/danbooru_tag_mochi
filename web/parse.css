@@ -835,3 +835,7 @@
     background-position: 0 50%;
   }
 }
+
+@media (min-width: 64rem) {
+  .parse-empty { min-height: 224px; }
+}

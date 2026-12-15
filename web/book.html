@@ -267,6 +267,7 @@
             <span class="book-results" role="status"><span>符合張數</span> <b id="book-results"></b></span>
             <button class="btn btn-small btn-ghost" type="button" id="book-reset" disabled>清除篩選</button>
             <button type="button" class="btn btn-small btn-ghost" id="book-filters" aria-expanded="true" aria-controls="book-filter-bar book-groups book-group-now" title="篩選與排序">篩選</button>
+            <span id="book-active" data-no-i18n></span>
             <div id="book-scale" role="group" aria-label="牌面大小">
               <button type="button" data-size="small">緊湊</button>
               <button type="button" data-size="medium">標準</button>
@@ -283,6 +284,7 @@
           <div class="book-bar" id="book-filter-bar">
             <div class="suit-tabs book-suits" id="book-suits" role="group" aria-label="花色"></div>
             <div class="book-order">
+              <select id="book-order" aria-label="排序"></select>
               <div class="segmented" id="book-sort" role="radiogroup" aria-label="排序"></div>
               <button class="chip-toggle pressable book-used" id="book-used" type="button" aria-pressed="false">只看用過的</button>
               <button class="chip-toggle pressable book-used" id="book-banned" type="button" aria-pressed="false" title="把禁用角色也列出來（不能帶去墨池）">含禁用</button>

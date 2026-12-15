@@ -9,7 +9,7 @@
  *   - 鍵盤：→／Enter 下一步、← 上一步、Esc 結束（彈窗開著時 Esc 讓給彈窗）。
  * 導覽層的 id 是 "tour"：web/scroll-lock.js 的 NEVER_INERT 有它，彈窗開著時小視窗照樣按得到。
  */
-import { el, anyOverlay } from "./ui.js";
+import { el, anyOverlay, wirePopover } from "./ui.js";
 import { STEPS, ROOM_ZH } from "./tour-steps.js";
 import { DUR, CURVE, css, reducedMotion } from "./motion.js";
 import { communityButton } from "./community.js";
@@ -287,7 +287,37 @@ export function mountTour(room) {
     const intro = document.querySelector('.mast-extra[href="intro.html"]');
     const arch = document.querySelector('.mast-extra[href="arch.html"]');
     (intro && intro.parentElement === learn.parentElement ? intro : learn).before(links);
-    links.append(...[intro, learn, b, arch].filter((n) => n && n.parentElement === links.parentElement), communityButton());
+    const items = [intro, learn, b, arch].filter(n => n && n.parentElement === links.parentElement);
+    const community = communityButton();
+    if (!("showPopover" in HTMLElement.prototype)) links.append(...items, community);
+    else {
+      // Keep the original controls and listeners when crossing the desktop breakpoint.
+      const menu = (id, label, children) => {
+        const trigger = el("button", { type: "button", class: "desk-trigger", popovertarget: id }, label);
+        const panel = el("div", { id, class: "desk-menu", popover: "auto" });
+        wirePopover(panel, () => trigger);
+        panel.addEventListener("click", e => {
+          if (e.target.closest("a,button")) panel.hidePopover();
+        }, true);
+        links.append(trigger, panel);
+        return { panel, children };
+      };
+      const menus = [menu("learn-menu", "學習", items)];
+      const social = room === "mochi" || room === "fuse" ? menu("social-menu", "社群", [community]) : null;
+      if (social) menus.push(social);
+      const desktop = matchMedia("(min-width: 64rem)");
+      function layout() {
+        for (const {panel, children} of menus) {
+          panel.hidePopover();
+          (desktop.matches ? panel : links).append(...children);
+        }
+        if (!social) return links.append(community);
+        const dc = document.getElementById("dc-btn");
+        if (dc) (desktop.matches ? social.panel : document.getElementById("mast-tools")).append(dc);
+      }
+      desktop.addEventListener("change", layout);
+      layout();
+    }
   }
   if (navigator.webdriver) return;
   // 第一次來：等頁面安定一下再冒出來，不跟開場動畫搶。角落的小卡，不搶焦點、不擋操作。

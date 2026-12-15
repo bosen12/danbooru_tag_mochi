@@ -560,37 +560,9 @@ body #wf-pick-btn.has {
   }
 }
 
-/* 頂欄擠滿的寬度（多這兩個字疊印台就換成兩排）：只留那顆小開關，「不限」給滑鼠提示和螢幕閱讀器。
- * 工具鈕收窄之後 1401～1680 放得下，字放回來：只有一顆小開關看不出是什麼。1681～1700 底模還顯示全名，又擠了。 */
-@media (max-width: 1400px), (min-width: 1681px) and (max-width: 1700px) {
-  .rating-free {
-    padding-inline: 6px;
-  }
-  .rating-free-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
-/* 手機：頂欄的分級在自己那一排，右邊還空著；字留著（手機沒有滑鼠提示，只有一顆小開關看不出是什麼）。 */
-@media (max-width: 40rem) {
-  html:not([lang="en"]) .rating-free {
-    padding-inline: 6px var(--space-xs);
-  }
-  html:not([lang="en"]) .rating-free-label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: visible;
-    clip-path: none;
-  }
-}
 /* 中文也照英文版的做法收底模：1680 以下只留疊層圖示（全名在滑鼠提示）。以前 1300～1500 留 4.5em，
  * 只看得到檔名頭五六個字（「wailllu…」），認不出是哪個，卻讓疊印台在 1366、1440、1536 擠成兩排。 */
-@media (max-width: 1680px) {
+@media (max-width: 1439px) {
   html:not([lang="en"]) .mast-tools #ckpt-pick-btn .gen-pick-label {
     position: absolute;
     width: 1px;
@@ -10426,4 +10398,140 @@ a.btn {
     text-align: center;
     color: var(--color-ink-2);
   }
+}
+
+/* Desktop navigation, search and selected prompt controls. */
+.desk-trigger, .search-recent, #book-active, #book-order, #pin-mode, #pin-tags { display: none; }
+.desk-menu, #pin-weight {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: .45rem;
+  width: min(15rem, 95vw);
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  box-sizing: border-box;
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 10px 32px #0003;
+}
+.desk-menu:popover-open { display: grid; gap: .15rem; }
+.desk-menu :is(button, a, strong), .mast-links .desk-menu :is(button, a) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .5rem;
+  margin: 0;
+  padding: .5rem .7rem;
+  width: 100%;
+  height: auto;
+  color: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: inherit;
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-xs);
+}
+.desk-menu :is(a,button):is(:hover,:focus-visible), .desk-trigger:hover, .search-recent:hover {
+  background: var(--color-paper-4);
+  color: var(--color-ink);
+}
+#social-menu #dc-btn::after { content: attr(aria-label); }
+#social-menu #dc-btn svg { width: 18px; flex: none; }
+#social-menu #dc-btn { position: relative; }
+#pin-weight { width: min(24rem, 94vw); padding: .9rem; }
+#pin-weight .weight-row { margin: .55rem 0 0; }
+#pin-weight .weight-seg button { min-height: 36px; }
+#pin-tags:not([hidden]) { display: flex; gap: .35rem; flex: 1; flex-wrap: wrap; min-width: 0; max-height: 6rem; overflow: auto; padding: 3px; }
+.pin-tag {
+  background: var(--color-paper-2);
+  color: var(--color-ink);
+  border: 1px solid var(--color-rule);
+  padding: .23rem .48rem;
+  font: .83rem/1.4 var(--font-mono);
+  border-radius: var(--radius-xs);
+  overflow-wrap: anywhere;
+}
+#pin-text.visually-clipped {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.pin-tag.is-linked, #pool-well .card:is(.is-linked, .order-target) {
+  outline: 2px solid var(--color-pool);
+  outline-offset: 1px;
+}
+#pool-well .card.order-target { outline-color: var(--color-accent-text); }
+.lib-empty .btn { display: block; margin: .75rem auto; }
+.paste-hint { color: var(--color-ink-2); font-size: var(--text-sm); margin-top: .5rem; }
+.paste-hint kbd { padding: .15rem .4rem; border: 1px solid var(--color-rule); border-radius: var(--radius-xs); }
+@media (min-width: 64rem) {
+  .desk-trigger, .search-recent:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: var(--color-ink-2);
+    border-radius: var(--radius-sm);
+    padding: .25rem .4rem;
+    min-height: 32px;
+    font-size: var(--text-sm);
+    background: none;
+    border: 0;
+  }
+  .desk-trigger::after { content: "⌄"; font-size: .85em; margin-left: .24em; }
+  .mast-links { gap: 5px; }
+  .rating-free[aria-checked="true"] { background: var(--color-pool-soft); outline: 1px solid var(--color-pool); }
+  #wf-pick-btn { margin-right: .35rem; }
+  #pool-well[data-density="airy"]:has(.pool-slot) {
+    --pool-card-w: clamp(90px, 8vw, 112px);
+    gap: clamp(12px, 1.3vw, 24px);
+  }
+  #pool-well[data-density="dense"] { --pool-card-w: clamp(70px, 6.6vw, 94px); gap: 10px; }
+  #pin-mode { display: inline-flex; }
+  .search-recent:not([hidden]) { min-width: 32px; font: 1.3rem/1 var(--font-mono); }
+  #book-search-slot:has(.search-recent:not([hidden])) kbd { right: 3rem; }
+  .lib-search input, #book-search-slot #book-q {
+    flex: 1; height: 40px; min-width: 0; border-radius: var(--radius-sm);
+    background: var(--color-paper-2); border: 1px solid var(--color-rule);
+    color: var(--color-ink); font-size: 1rem;
+  }
+  :is(#lib-grid,#book-grid) .search-hit {
+    background: color-mix(in oklch, var(--color-pool) 22%, transparent);
+    border-radius: 3px;
+  }
+  #book-tools[data-folded] #book-active {
+    display: block; min-width: 0; max-width: 20vw; overflow: hidden;
+    white-space: nowrap; text-overflow: ellipsis; font-size: var(--text-xs); color: var(--color-ink-2);
+  }
+  .btn.btn-small { border-radius: var(--radius-sm); min-height: 32px; }
+  .btn.btn-ghost:not([aria-pressed="true"]) { --btn-ink: var(--color-ink-2); --btn-bg: transparent; }
+  .btn[aria-pressed="true"]:not(.btn-primary) { --btn-edge: var(--color-pool); --btn-bg: var(--color-pool-soft); }
+  :is(#pool-clear,.btn-danger):not(:disabled) { --btn-ink: var(--color-accent-text); }
+  :is(#pool-clear,.btn-danger):hover:not(:disabled) { --btn-edge: var(--color-accent-text); }
+  :root:not([data-theme="light"]) {
+    --color-muted: oklch(73% .014 240);
+    --color-rule: oklch(43% .016 250);
+    --color-rule-2: oklch(33% .014 250);
+  }
+  :root:not([data-theme="light"]) :is(.btn, .go-bar input):disabled { opacity: .65; }
+}
+@media (min-width: 64rem) and (max-width: 84rem) {
+  #book-filter-bar #book-sort { display: none; }
+  #book-filter-bar #book-order {
+    display: block;
+    background: var(--color-paper-2);
+    border: 1px solid var(--color-rule);
+    border-radius: var(--radius-sm);
+    color: var(--color-ink); min-height: 32px; padding: .2rem .55rem; font-size: var(--text-sm); }
+}
+
+@supports not selector(:popover-open) {
+  #pin-mode, #pin-weight { display: none; }
 }

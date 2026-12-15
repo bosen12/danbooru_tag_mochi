@@ -1,3 +1,4 @@
+import { wireCardSearch, clearSearchButton, markMatch } from "./card-search-ui.js";
 // 詞庫換過名的字：存著的舊名先換成新名（一定要第一個 import，見 tag-renames.js）。
 import "./tag-renames.js";
 import { guardPrerender, prerenderNeighbors, whenActive } from "./prerender.js";
@@ -890,6 +891,13 @@ function pickGroup(g, from) {
 
 function renderSort() {
   const box = $("book-sort");
+  const select = $("book-order");
+  const orders = Object.keys(ORDER_ZH);
+  if (!select.options.length) {
+    select.append(...orders.map(value => el("option", { value }, ORDER_ZH[value])));
+    select.onchange = () => box.children[orders.indexOf(select.value)]?.click();
+  }
+  select.value = ui.order;
   syncChoices(box, "aria-checked",
     ...Object.keys(ORDER_ZH).map((o) =>
       el(
@@ -1058,6 +1066,7 @@ function paintReview() {
 
 function wireSearch() {
   const q = $("book-q");
+  wireCardSearch(q, $("book-search-slot"));
   q.value = ui.query;
   let timer = 0;
   const apply = () => {
@@ -1347,10 +1356,12 @@ function cellOf(card) {
     // 最近用到的排到後面（Map 照放進去的順序）：快取滿了先放掉最久沒看到的。
     cells.delete(card.tag);
     cells.set(card.tag, cell);
+    markMatch(cell, ui.query);
     return cell;
   }
   // 禁用角色不接卡面：舊圖就算還在磁碟上，也不在卡冊裡顯示。
   const node = cardNode(card, card.banned ? { art: () => null, sources: () => null, mini: () => null } : assets);
+  markMatch(node, ui.query);
   // 圖先收著（還沒開始抓：格子沒接上、又是 lazy），輪到它才放出去抓（pumpArt）。
   for (const img of node.querySelectorAll(".card-art > img")) holdArt(img);
   // 點牌打開詳情：整格網格一個監聽（wireGrid），不再每張牌各掛一個。
@@ -2075,6 +2086,35 @@ function watchScroll() {
 }
 
 /** 畫面上的格子重上一次（日期到了、次數變了）。 */
+// Keep the collapsed summary and empty-result actions in sync with the actual filters.
+function renderFilterSummary(empty) {
+  const character = (ui.suit === "chara" && !shelf?.active()) || charaEditing();
+  const group = ui.group && (ui.group.startsWith("fam:") ? ui.group.slice(4)
+    : groupsBox().querySelector('.group-chip[data-g][aria-pressed="true"]')?.textContent);
+  const filters = [
+    [ui.suit !== "all" && !shelf?.active() && CARD_SUIT_INFO[ui.suit]?.zh, () => pickSuit("all")],
+    [group, () => pickGroup("")],
+    [ui.usedOnly && "只看用過的", () => $("book-used").click()],
+    [ui.showBanned && "含禁用", () => $("book-banned").click()],
+    [character && ui.favOnly && "偏好角色", () => pickFav()],
+    [character && ui.charGender && (ui.charGender === "male" ? "男" : "女"), () => pickGender("")],
+  ].filter(([label]) => label);
+  const summary = $("book-active");
+  summary.textContent = [...filters.map(([label]) => t(label)), t(ORDER_ZH[ui.order])].join(" · ");
+  summary.title = summary.textContent;
+  if (!empty || (!ui.query && !filters.length)) return;
+  const actions = el("div", { class: "book-empty-acts" });
+  if (ui.query) actions.append(clearSearchButton($("book-q")));
+  for (const [label, remove] of filters) {
+    actions.append(el("button", { type: "button", class: "btn btn-small", onclick: remove },
+      el("span", {}, label), " ×"));
+  }
+  if (filters.length > 1 || (ui.query && filters.length)) {
+    actions.append(el("button", { type: "button", class: "btn btn-small", onclick: () => $("book-reset").click() }, "清除篩選"));
+  }
+  empty.append(actions);
+}
+
 function repaintLive() {
   live.forEach((n, k) => {
     if (!n._skel && n._card) paintCell(n, n._card, rankAt(n._card, winStart + k));
@@ -2117,6 +2157,7 @@ function render({ animate = true, shuffle = false, deal = false, resetSearch = f
   padTop ||= el("div", { class: "book-pad", "aria-hidden": "true" });
   padBottom ||= el("div", { class: "book-pad", "aria-hidden": "true" });
   tail = list.length ? null : emptyNote();
+  renderFilterSummary(tail);
   // 有沒有任何使用紀錄：有的話沒用過的牌才褪色；一筆都沒有就在上面放一行引導。
   const any = Object.values(usage.counts).some((n) => n > 0);
   grid.dataset.any = any ? "true" : "false";
@@ -2209,7 +2250,7 @@ function emptyNote() {
       "div",
       { class: "book-empty" },
       el("b", {}, `「${first.zh || first.tag}」在「${CARD_SUIT_INFO[first.suit]?.zh || first.suit}」裡`),
-      el("span", {}, "換個花色、清掉搜尋，或關掉「只看用過的」。"),
+      el("span", {}, "在目前篩選條件下找不到這張牌"),
       el("div", { class: "book-empty-acts" }, el("button", { class: "btn btn-small", type: "button", onclick: showAllKeepQuery }, "看全部"))
     );
   }
@@ -2257,7 +2298,7 @@ function emptyNote() {
         ? usage.unreachable
           ? "伺服器沒開，或連不到主機。紀錄都還在伺服器上，連上之後就會出來。"
           : "去墨池抽幾張、或在疊印台付印一張，用到的牌就會記在這裡。"
-        : "換個花色、清掉搜尋，或關掉「只看用過的」。"
+        : q ? "試試其他關鍵字" : "在目前篩選條件下找不到這張牌"
     ),
     ui.usedOnly && !any ? el("a", { class: "btn btn-small", href: "./" }, "去墨池") : null
   );

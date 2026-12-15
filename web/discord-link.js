@@ -35,7 +35,9 @@ export function mountDiscord(zh, source, { lib } = {}) {
     btn.addEventListener("click", openDiscordSettings);
     // 放在聲音鈕前面：跟 LoRA、工作流那排「設定類」的鈕擺在一起，連線燈留在最右邊。
     const sound = document.getElementById("sound-btn");
-    tools.insertBefore(btn, sound && sound.parentElement === tools ? sound : tools.firstChild);
+    const social = document.getElementById("social-menu");
+    if (social && matchMedia("(min-width: 64rem)").matches) social.append(btn);
+    else tools.insertBefore(btn, sound && sound.parentElement === tools ? sound : tools.firstChild);
     onDcStatus((on) => {
       btn.querySelector(".dc-dot").dataset.on = on ? "1" : "0";
       const label = `Discord 設定（自動傳送${on ? "開著" : "關著"}）`;

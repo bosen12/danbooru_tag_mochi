@@ -41,6 +41,11 @@ const server = createServer(async (req, res) => {
       '/api/genlog': { ok: true, items: history, total: history.length },
       '/api/genlog/bytag': { ok: true, items: [history[0]], total: 1 },
       '/api/recipes': { ok: true, items: works }, '/api/decks': { ok: true, decks: [{ id: 'custom', name: '紅髮・我的牌組', tags: ['red hair', 'kimono'], weights: { 'red hair': 1.2 } }] },
+      '/api/negative-prompts': {
+        ok: true, rules: { families: {}, ckpts: {}, workflows: {} }, guard: [],
+        families: Object.fromEntries(['illustrious', 'krea2', 'zimage'].map(label =>
+          [label, { label, base: ['blurry'], rating: { general: [], sensitive: [] } }])),
+      },
       '/api/usage': { counts: {}, mine: {}, last: {} },
       '/api/discord/config': { ok: true, configured: false, enabled: false, mode: 'webhook' },
       // 卡冊的「提示詞」視窗（卡面自訂提示詞）：讀得到預設、標一張自訂的，不真的烘。
@@ -161,8 +166,9 @@ try {
     await context.route('**/api/checkpoints', r => r.fulfill({ json: { items: models, current: models[0].ckpt_name } }));
     await context.route('**/api/loras', r => r.fulfill({ json: { items: loras, categories: ['Fixture'] } }));
     await context.route('**/api/sampling', r => r.fulfill({ json: { families, samplers: ['euler', 'euler_ancestral', 'res_multistep'], schedulers: ['normal', 'simple'] } }));
-    await context.addInitScript(() => localStorage.setItem('mochi.tour.seen.v1', 'true'));
-    const page = await context.newPage();
+    await context.addInitScript(() => location.protocol === 'http:' && localStorage.setItem('mochi.tour.seen.v1', 'true'));
+    const page = await context.newPage(), errors = [];
+    page.on('pageerror', e => errors.push(e.message));
     try {
       await page.goto(origin);
       await page.waitForFunction(() => !('booting' in document.documentElement.dataset));
@@ -197,6 +203,7 @@ try {
         assert.ok(!/[\u3400-\u9fff]/.test(await page.locator(selector).getAttribute('aria-label')), '工具列無障礙標籤已翻譯');
       }
       await page.screenshot({ path: resolve(out, `${width}-lora-tools.png`) });
+      assert.deepEqual(errors, [], 'Checkpoint and LoRA panels must open without exceptions');
     } finally {
       await context.close();
     }
@@ -204,7 +211,7 @@ try {
   for (const width of [320, 390, 1440]) {
     const context = await browser.newContext({ colorScheme: "dark",  locale: 'en-US', viewport: { width, height: 960 }, reducedMotion: 'reduce' });
     await context.route('https://**/*', (r) => r.abort());
-    await context.addInitScript(() => localStorage.setItem('mochi.settings.v1', JSON.stringify({ rating: 'general', n: 1 })));
+    await context.addInitScript(() => location.protocol === 'http:' && localStorage.setItem('mochi.settings.v1', JSON.stringify({ rating: 'general', n: 1 })));
     for (const route of ['/', '/fuse.html', '/book.html', '/album.html', '/parse.html']) {
       const page = await context.newPage(), errors = [];
       page.on('pageerror', (e) => errors.push(e.message));
@@ -254,6 +261,7 @@ try {
         await scan(page, name + '-parsed');
         await page.screenshot({ path: resolve(out, name + '-parsed.png') });
       }
+      const socialMenu = page.locator('[popovertarget=social-menu]');
       for (const selector of route === '/' ? ['#pool-decks', '#pool-paste', '#wf-pick-btn', '#lora-pick-btn', '#ckpt-pick-btn', '#dc-btn', '.pose-btn'] : route === '/fuse.html' ? ['#rules-btn', '#decks-btn'] : route === '/book.html' ? ['#book-ach', '#book-grid .card:first-child'] : route === '/parse.html' ? ['#parse-gear', '#parse-trust [data-v="sure"]'] : ['.album-tile', '#album-tabs button:nth-child(2)', '#album-log .log-row', '#album-tabs button:nth-child(3)']) {
         const n = page.locator(selector).first();
         if (await n.count()) {
@@ -261,6 +269,7 @@ try {
           if (selector === '.pose-btn' && await page.locator('.rule-sum').isVisible() && await page.locator('.rule-sum').getAttribute('aria-expanded') !== 'true') {
             await page.locator('.rule-sum').click(); await page.waitForTimeout(150); await scan(page, name + '-rules-open');
           }
+          if (selector === '#dc-btn' && await socialMenu.isVisible()) await socialMenu.click();
           await n.click(); await page.waitForTimeout(250); await scan(page, name + selector);
           if (selector === '#book-grid .card:first-child') {
             // 詳情腳下的「提示詞」：打開卡面提示詞視窗，按修改看編輯狀態。
@@ -280,9 +289,12 @@ try {
         }
       }
       // 頂欄「社群」：加入 Discord 的小視窗（2026-10-27）。
+      if (await socialMenu.isVisible()) await socialMenu.click();
       await page.locator('#community-btn').click();
       await page.locator('.community-sheet').waitFor(); await page.waitForTimeout(200); await scan(page, name + '-community');
       await page.keyboard.press('Escape'); await page.waitForTimeout(180);
+      const learnMenu = page.locator('[popovertarget=learn-menu]');
+      if (await learnMenu.isVisible()) await learnMenu.click();
       await page.locator('#tour-btn').click();
       await page.waitForTimeout(200); await scan(page, name + '-tour');
       await page.keyboard.press('Escape');

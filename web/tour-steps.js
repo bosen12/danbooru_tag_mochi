@@ -23,7 +23,7 @@ const pickedTrial = () => $('#trials [aria-checked="true"]')?.textContent || "";
 
 // 每個房間結尾前一步：頂欄的「社群」（community.js），加入 Discord 伺服器。
 const COMMUNITY = {
-  target: () => $("#community-btn"),
+  target: () => $("#social-menu #community-btn") ? $("[popovertarget=social-menu]") : $("#community-btn"),
   title: "加入社群",
   text: "頂欄的「社群」：加入墨池的 Discord 伺服器，分享作品、問用法、回報問題、許願新牌都在那裡；原始碼在 GitHub。",
 };

@@ -84,6 +84,8 @@ try {
   const slot = page.locator('#dc-routes');
 
   await step('面板最上面有分頻道區塊', async () => {
+    const socialMenu = page.locator('[popovertarget=social-menu]');
+    if (await socialMenu.isVisible()) await socialMenu.click();
     await page.locator('#dc-btn').click();
     await slot.getByText('分頻道', { exact: true }).waitFor();
     await slot.getByText('還沒有頻道。').waitFor();

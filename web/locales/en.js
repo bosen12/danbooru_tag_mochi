@@ -420,6 +420,20 @@ Python 3 · 標準函式庫，不用裝任何套件|Python 3 · Standard library
 墨池頁面|Workbench navigation
 介紹影片|Intro film
 教學|Tutorial
+學習|Learn
+貼上圖片|Paste image
+最近搜尋|Recent searches
+清除紀錄|Clear history
+清除搜尋|Clear search
+找牌：紅髮、red hair…|Find cards: red hair, kimono…
+已復原卡牌順序|Restored the previous card order
+文字模式|Text view
+標籤模式|Tag view
+調整份量|Adjust weight
+拖曳改變已選詞順序|Drag to reorder selected tags
+試試其他關鍵字|Try another search term
+在目前篩選條件下找不到這張牌|This card is hidden by your filters
+Enter 開啟首張，↓ 移到牌面|Enter opens first · ↓ moves to cards
 導覽|Tour
 字盒|Card library
 合成池|Pinned cards

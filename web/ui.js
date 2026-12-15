@@ -322,6 +322,38 @@ function swipeToClose(sheet, close) {
   sheet.addEventListener("pointercancel", (e) => end(e, true));
 }
 
+// 桌面選單開著時，Esc 只關這一層。保留瀏覽器內建的焦點還原與 Tab 導覽。
+export function wirePopover(panel, anchor) {
+  if (!panel.showPopover) return;
+  const close = () => panel.hidePopover();
+  const keys = e => {
+    if (e.key === "Escape" && !e.isComposing) {
+      e.stopPropagation();
+      e.preventDefault();
+      close();
+    }
+  };
+  panel.addEventListener("beforetoggle", e => {
+    if (e.newState === "open") {
+      addEventListener("keydown", keys, true);
+      addEventListener("resize", close);
+      const r = anchor().getBoundingClientRect();
+      panel.style.top = r.bottom + 5 + "px";
+      panel.style.left = Math.max(8, r.left) + "px";
+    } else {
+      removeEventListener("keydown", keys, true);
+      removeEventListener("resize", close);
+    }
+  });
+  panel.addEventListener("toggle", e => {
+    if (e.newState !== "open") return;
+    const r = anchor().getBoundingClientRect();
+    panel.style.left = Math.max(8, Math.min(r.left, innerWidth - panel.offsetWidth - 8)) + "px";
+    const y = r.bottom + 5 + panel.offsetHeight > innerHeight - 8 ? r.top - panel.offsetHeight - 5 : r.bottom + 5;
+    panel.style.top = Math.max(8, y) + "px";
+  });
+}
+
 export function anyOverlay() {
   return openOverlays.length > 0;
 }
