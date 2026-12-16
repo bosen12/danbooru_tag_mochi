@@ -5,6 +5,7 @@
  * 每一段照這個順序判斷：
  *   - 寫法不同但其實有：底線換空格、大小寫、權重括號 (tag:1.2)、((tag))、[tag]、跳脫的 \( \)、
  *     單複數、直接寫中文名（藍眼睛、黑色頭髮也對得到）—— 對到哪張就寫「原文 → 中文」。
+ *   - 英文的另一種說法（silver hair、peace sign、wink）：換成詞庫的那張（english-names.js 的 ENGLISH_ALIASES）。
  *   - 禁用的字（未成年相關，card-art.js 的 HARD_BANNED）：不收，跟抽牌的防護一致。
  *   - 詞庫有、但不是牌的字：引擎自己處理。
  *   - 畫質、評分詞（masterpiece、score_9…）：引擎會自己加，略過。
@@ -16,6 +17,7 @@ import { copyText } from "./copy-text.js";
 import { HARD_BANNED } from "./card-art.js";
 import { enter, refuse, reducedMotion, DUR } from "./motion.js";
 import { snapWeight } from "./weights.js";
+import { ENGLISH_ALIASES } from "./english-names.js";
 
 /**
  * 這一段原本的份量：(tag:1.2) 照寫的；((tag)) 每層 ×1.1、[tag] 每層 ×0.9（SD 的寫法）。
@@ -99,6 +101,8 @@ export function parsePrompt(text, { lexTags, isCard, zh, banned = [] }) {
       const short = z.replace(/眼睛$/, "眼").replace(/頭髮$/, "髮").replace(/色(?=[髮眼])/, "");
       tag = byZh.get(z) || byZh.get(short) || null;
     }
+    // 英文的另一種說法；說法本身是禁用字的照樣擋。
+    if (!tag && !tries.some((v) => hard.has(v))) tag = byLower.get(tries.map((v) => ENGLISH_ALIASES.get(v)).find(Boolean)) || null;
     const key = (tag || tries[1] || raw).toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);

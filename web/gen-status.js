@@ -7,7 +7,8 @@
  *     伺服器把沒人接的那張畫完（server.py 的 GEN_KEPT_SEC），回去時 gen.js 的 resume() 接回成品；
  *   - 還排著、沒送出去的那幾張存在那一頁的存檔裡（store.js 的 waiting），回去接著印。
  * 自己這一頁送的不顯示：成品牆、晾紙那條已經有了。
- * 手機頂欄那排已經滿了：不放徽章，改在上排換頁鈕（墨池、疊印台）的角落掛一個小圈（styles.css）。
+ * 徽章只有一圈進度加一個數字；哪一頁送的看換頁鈕（墨池、疊印台）右上角的小圈（styles.css）。
+ * 手機頂欄那排已經滿了：不放徽章，只有換頁鈕上的小圈。
  */
 import { el, toast } from "./ui.js";
 import { WAIT_KEEP_MS } from "./store.js";
@@ -80,7 +81,7 @@ export function genSummary(jobs, room, seen, waiting) {
     text = active.length > 1 ? `${what} ${active.length} 張` : running ? `${what} ${pct}%` : `${what}・排隊`;
   } else if (done.length) {
     state = "done";
-    text = `印好 ${done.length} 張`;
+    text = `印好了 ${done.length} 張`;
   } else if (failed.length) {
     state = "failed";
     text = `${failed.length} 張沒印成`;
@@ -91,12 +92,16 @@ export function genSummary(jobs, room, seen, waiting) {
   // 說明（滑鼠停留、讀屏）：講清楚現在怎樣、點了去哪。
   const parts = [];
   if (active.length) parts.push(active.length > 1 ? `正在印 ${active.length} 張` : running ? `正在印，畫到 ${pct}%` : "排隊等 ComfyUI");
-  if (done.length) parts.push(`印好 ${done.length} 張`);
+  if (done.length) parts.push(`印好了 ${done.length} 張`);
   if (failed.length) parts.push(`${failed.length} 張沒印成`);
   if (waitN) parts.push(`還有 ${waitN} 張排著，回去才接著印`);
   const label = ROOM_HREF[target] === ROOM_HREF.mcp ? `${where || "生圖"}：${parts.join("，")}。點一下看作品冊的日誌` : `${where || "生圖"}：${parts.join("，")}。點一下回${ROOM_ZH[target]}`;
+  // 頂欄徽章上只放進度或張數（整句在 title／aria-label）：整句放上去要 125px 上下，1280～1440 寬的頂欄擠不下，
+  // 別的房間一印好就多長出一排，整頁往下掉 44px（2026-12-16 量）。
+  const short = active.length > 1 ? String(active.length) : running ? `${pct}%` : String(active.length || done.length || failed.length || waitN);
   return {
     state,
+    short,
     text: where ? `${where} ${text}` : text,
     bare: text,
     label,
@@ -187,7 +192,7 @@ export function mountGenStatus(room) {
     badge.setAttribute("aria-label", sum.label);
     badge.dataset.queued = sum.queued ? "true" : "false";
     badge.style.setProperty("--p", String(sum.progress));
-    if (text.textContent !== sum.text) text.textContent = sum.text;
+    if (text.textContent !== sum.short) text.textContent = sum.short;
     if (grew) {
       badge.classList.remove("gen-badge-pop");
       void badge.offsetWidth;

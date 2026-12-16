@@ -9,7 +9,11 @@
  * 角色（2026-12-03）：規則的角色那排一顆同樣的膠囊。清單第一個是「偏好角色」（愛心名單，保留 id fav-chars，
  *   在偏好角色彈窗管，不在卡冊編）；抽法一樣兩種，整組一起挑哪一組由引擎照種子決定（fav-chars.js withFavChars）。
  *
- * 用法：mountGroupPicks({ settings, setSettings, cardOf, poolTags, blocked, heatSubs }) → { pill(section) }
+ * 每段抽 0 張時群組用不到：膠囊變淡、說明寫清楚；這時勾上群組，順便把這一段調成每張抽 1 個（2026-12-16：以前膠囊照樣亮著，
+ *   抽了四次一張群組的牌都沒有，看不出為什麼）。
+ *
+ * 用法：mountGroupPicks({ settings, setSettings, setCount, cardOf, poolTags, blocked, heatSubs }) → { pill(section) }
+ *   setCount(section, n)：調這一段每張抽幾個（規則上的數字跟著換）
  *   settings()：目前的墨池設定；setSettings(patch)：存設定（不重畫規則區）
  *   cardOf(tag)：字盒那張牌（zh、item）；poolTags()：合成池現在的牌
  *   blocked(tag)：這張牌在目前的設定下一定抽不到的原因（分級、性別…），沒有就 null
@@ -32,7 +36,7 @@ const inSection = (item, section) => !!item && (section === CHARACTER_SECTION ? 
 const STACK_ICON =
   '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4.75" y="1.75" width="6.5" height="9.5" rx="1.3" transform="rotate(-20 8 14)"/><rect x="4.75" y="1.75" width="6.5" height="9.5" rx="1.3" transform="rotate(20 8 14)"/><rect x="4.75" y="1.25" width="6.5" height="9.5" rx="1.3"/></svg>';
 
-export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, blocked, heatSubs }) {
+export function mountGroupPicks({ settings, setSettings, setCount = null, cardOf, poolTags, blocked, heatSubs }) {
   const pills = new Map();
 
   // 角色的「偏好角色」：愛心名單當成一組（不存在伺服器的群組裡，名單一變就是最新的）。
@@ -66,12 +70,21 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     return out.length && cardOf(tags.find((t) => cardOf(t)))?.item?.group === "character" ? out.sort((a, b) => b[1] - a[1]).slice(0, 6) : out;
   };
 
+  /** 這一段每張抽 0 個：勾了群組也用不到（角色看的是「抽角色」，另外處理）。 */
+  const resting = (section) => section !== CHARACTER_SECTION && !(Number(settings().counts?.[section]) > 0);
+  const wake = (section) => {
+    setCount(section, 1);
+    toast(`「${SECTION_ZH[section]}」也調成每張抽 1 個`);
+  };
+
   const setPick = (section, ids, mode) => {
+    const before = pickOf(settings(), section).ids;
     const next = { ...(settings().groups || {}) };
     if (ids.length) next[section] = { ids, mode };
     else delete next[section];
     if (section !== CHARACTER_SECTION) {
       setSettings({ groups: next });
+      if (setCount && resting(section) && ids.some((id) => !before.includes(id))) wake(section);
       return paint(section);
     }
     // 角色：舊的「只抽偏好角色」由勾選取代，一律關掉；勾了群組而「抽角色」還關著，跟以前一樣一起打開。
@@ -96,8 +109,11 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
     // 勾的組全是空的：小章寫「空」，完整的話在 title。
     p.more.textContent = empty ? "空" : more;
     p.more.hidden = !more && !empty;
+    const idle = on && !empty && resting(section);
+    p.btn.dataset.idle = String(idle);
     const label = empty
       ? `${SECTION_ZH[section]}群組：空的，本輪不使用`
+      : idle ? `${SECTION_ZH[section]}設 0：這一段不抽，群組也不會用到。`
       : on ? `${SECTION_ZH[section]}群組：${(groups || []).map((g) => (g.fav ? t(g.name) : g.name)).join("、") || text}` : `${SECTION_ZH[section]}群組：沒有勾`;
     // 姿勢：尺度格的小分類或張數調過，膠囊右上角一個小點（關掉面板也看得出來）。
     const tuned = section === "pose" && !!heatSubs && heatSubsTuned(settings());
@@ -200,7 +216,10 @@ export function mountGroupPicks({ settings, setSettings, cardOf, poolTags, block
               : slots >= want
                 ? `共 ${slots} 格；${zh}每張抽 ${want} 個，名額先給群組的格子，可能輪不到群組外的。`
                 : `共 ${slots} 格；${zh}每張抽 ${want} 個：群組的 ${slots} 格從群組抽，其他 ${want - slots} 個照常抽。`
-        )
+        ),
+        ...(want <= 0 && setCount
+          ? [el("button", { class: "btn btn-small gp-wake", type: "button", onclick: () => (setCount(section, 1), paint(section), paintSum(), subsBox?.sync()) }, "改成每張抽 1 個")]
+          : [])
       );
       swapIn(sum, `${range}|${want}|${tags.length}|${mode}`);
     };

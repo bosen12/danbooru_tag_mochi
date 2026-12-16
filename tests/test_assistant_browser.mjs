@@ -189,7 +189,7 @@ try {
 
   // 2. 打開實驗功能
   ok("設定：有「實驗功能」一區", (await page.locator(".lab-section").count()) === 1);
-  await page.locator(".lab-section input").click();
+  await page.locator(".lab-section input").first().click();
   await page.keyboard.press("Escape");
   await page.locator("#ai-chat-btn").waitFor();
   ok("打開：頂欄多一顆印章", (await page.locator("#ai-chat-btn").count()) === 1);
@@ -332,7 +332,7 @@ try {
 
   // 6. 再關掉
   await page.locator("#settings-btn").click();
-  await page.locator(".lab-section input").click();
+  await page.locator(".lab-section input").first().click();
   await page.keyboard.press("Escape");
   await page.waitForTimeout(600);
   ok("關掉：印章、問助理拿掉", (await page.locator("#ai-chat-btn").count()) === 0 && (await page.locator(".ai-ask").count()) === 0);

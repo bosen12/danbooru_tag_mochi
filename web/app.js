@@ -70,7 +70,7 @@ import { loadGroups, freshGroups, cachedGroups, withGroupPools, onGroupsChange, 
 import { mountAssistant } from "./assistant.js";
 import { mountEngineLab } from "./engine-lab.js";
 import { engineWarm, onEngineWarm } from "./engine-warm.js";
-import { mountVram, unmountVram } from "./vram-meter.js";
+import { mountVram, reserveVram, unmountVram } from "./vram-meter.js";
 import { mountGroupPicks } from "./group-picks.js";
 import { syncGroupPicks, picksKey } from "./group-picks-sync.js";
 import { handTools } from "./hand-tools.js";
@@ -320,6 +320,7 @@ async function boot() {
   initLoraPicker({ gallery: true, motion: { DUR, CURVE, css } });
   initWorkflow({ sampling: true, faceFix: true, gallery: true, motion: { DUR, CURVE, css } });
   discord = mountDiscord(zh, "墨池", { lib: () => lib });
+  reserveVram();
   pingLoop((st) => {
     linkNow = st;
     renderOffline();
@@ -1428,6 +1429,7 @@ function buildHand() {
     suitOf: (t) => lib.byTag.get(t)?.suit,
     nameOf: zh,
     onDetails: (t) => showCard(t, null),
+    onSpace: () => trayMoved?.(),
     // 牌組、貼上（hand-tools.js；跟卡冊同一套）。
     tools: handTools({ hand: () => hand, data: () => data, isCard: (t) => lib.byTag.has(t) && !bans.has(t), zh }),
   });
@@ -2690,28 +2692,54 @@ function updateDrawSummary() {
     item.querySelector("b").textContent = count;
     item.classList.toggle("active", count > 0);
   }
+  summary.dataset.none = summary.querySelector(".active") ? "false" : "true";
+  summary.querySelector(".draw-total").textContent = drawSections.reduce((sum, [key]) => sum + settings.counts[key], 0);
+  fitDrawSummary();
 }
+
+/** 「更多規則」旁邊列得下就寫「長相 2 服裝 3」；會害這排多換一行的話，只寫總張數（下面的成品不會被往下推）。 */
+function fitDrawSummary() {
+  const summary = $("draw-summary");
+  const row = $("more-rules-btn")?.parentElement;
+  if (!summary || !row) return;
+  summary.dataset.brief = "true";
+  const low = row.offsetHeight;
+  summary.dataset.brief = "false";
+  if (row.offsetHeight > low) summary.dataset.brief = "true";
+}
+let rulesWide = 0;
+const rulesFit = new ResizeObserver(([e]) => {
+  const w = Math.round(e.contentRect.width);
+  if (w === rulesWide) return;
+  rulesWide = w;
+  fitDrawSummary();
+});
 
 function renderRules() {
   const box = $("rules");
   // 第一次畫：改過骨架格或服裝種類的話直接展開，不然設定藏在收起來的摺疊裡，
   // 看起來像不見了（專案主在手機上就找不到）。之後照使用者自己開關的狀態。
-  const prev = box.querySelector(".more-rules");
+  const prev = $("more-rules-btn");
   const customised =
     (settings.offGroups || []).length > 0 ||
     Object.keys(SKELETON).some((k) => Number(settings.counts?.[k]) > 0 && Number(settings.counts[k]) < skeletonCap(k));
-  const moreOpen = prev ? prev.open : customised && !allCountsZero();
+  const moreOpen = prev ? prev.getAttribute("aria-expanded") === "true" : customised && !allCountsZero();
+  let more = null;
   const eraSel = el(
     "select",
-    { class: "select", "aria-label": "時代" },
+    { class: "select era-pick", "aria-label": "時代" },
     // 隨機：每張挑一個時代，整張照那個時代（以前叫「混合」）。混合：不同時代的東西可以一起出現（漢服配摩天樓）。
     el("option", { value: "random" }, "隨機（每張一個時代）"),
     el("option", { value: "mix" }, "混合（不同時代一起出現）"),
     ERAS.map((e) => el("option", { value: e }, ERA_LABELS[e]))
   );
   eraSel.value = settings.eraMix ? "mix" : settings.eras.length === 1 ? settings.eras[0] : "random";
+  // 這格窄的時候「隨機（每張一個時代）」會截掉後半：滑鼠停上去看得到整句
+  const eraTip = () => (eraSel.title = eraSel.selectedOptions[0]?.textContent || "");
+  eraTip();
   eraSel.onchange = () => {
     const v = eraSel.value;
+    eraTip();
     setSettings(v === "mix" ? { eras: [...ERAS], eraMix: true } : v === "random" ? { eras: [...ERAS], eraMix: false } : { eras: [v], eraMix: false });
     seat(eraSel);
     renderLibrary();
@@ -2752,10 +2780,12 @@ function renderRules() {
       el(
         "span",
         { class: "count-cell" },
-        stepper(label, settings.counts[k], 0, 10, (v) => {
+        (countSteppers[k] = stepper(label, settings.counts[k], 0, 10, (v) => {
           setSettings(stepPickerSkeleton(settings, k, v));
           picker.update(k);
-        }),
+          // 從 0 調上來、調回 0：群組膠囊跟著亮、變淡。
+          groupPicks().paint(k);
+        })),
         // 卡片群組：這一段要從哪幾組抽（group-picks.js）。
         groupPicks().pill(k)
       )
@@ -2899,30 +2929,42 @@ function renderRules() {
   // 以前一格就變成按著的樣子）。2026-11-21。
   const pressKey = (n) => n.getAttribute("aria-label") || n.textContent;
   const wasPressed = new Map([...box.querySelectorAll(".chip-toggle[aria-pressed]")].map((n) => [pressKey(n), n.getAttribute("aria-pressed")]));
+  // 「更多規則」排在同一排的最右邊，按了在底下展開（2026-12-16：以前自己佔一整條，成品被往下推）。
+  // 沒調過每段張數就只寫字，調過的才列出來（「服裝 2」）；手機照舊自己一條、四段都寫（styles.css）。
+  const moreBtn = el(
+    "button",
+    { class: "more-rules-btn pressable", id: "more-rules-btn", type: "button", "aria-expanded": moreOpen ? "true" : "false", "aria-controls": "more-rules", title: "更多規則：每段張數、姿勢選格與尺度、場景等" },
+    el("strong", {}, "更多規則"),
+    " ",
+    el("span", { id: "draw-summary" }, drawSections.map(([key, label]) =>
+      el("span", { dataset: { section: key } }, label, " ", el("b"))
+    ), el("b", { class: "draw-total", "aria-hidden": "true", title: "每段張數加起來" })),
+    el("i", { class: "more-rules-mark", "aria-hidden": "true" })
+  );
+  moreBtn.onclick = () => {
+    const open = moreBtn.getAttribute("aria-expanded") !== "true";
+    moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    more.dataset.open = open ? "true" : "false";
+  };
   box.replaceChildren(
     // 標籤跟它的控制項包成一組：窄畫面換行時整組一起走，不會出現「時代」掛在上一行尾、選單在下一行。
-    el("div", { class: "rule-row" }, sum, quiet),
-    el(
-      "details",
-      { class: "more-rules", open: moreOpen },
-      el("summary", { class: "pressable", title: "更多規則：每段張數、姿勢選格與尺度、場景等" },
-        el("strong", {}, "更多規則"),
-        el("span", { id: "draw-summary" }, drawSections.map(([key, label]) =>
-          el("span", { dataset: { section: key } }, label, el("b"))
-        ))
-      ),
-      el(
+    el("div", { class: "rule-row rule-main" }, sum, quiet, moreBtn),
+    (more = el(
+      "div",
+      { class: "more-rules", id: "more-rules", role: "group", "aria-labelledby": "more-rules-btn", dataset: { open: moreOpen ? "true" : "false" } },
+      el("div", { class: "more-rules-clip" }, el(
         "div",
-        {},
+        { class: "more-rules-in" },
         el("div", { class: "rule-row" }, el("span", { class: "rule-label" }, "每段抽幾個"), counts),
         picker.node,
         el("div", { class: "rule-row" }, rulePair("場景", sceneSel), job, eraOnly),
         el("div", { class: "rule-row" }, rulePair("角色", el("span", { class: "rule-pair" }, chara, charaSub, series, favBtn))),
         el("div", { class: "rule-row rule-related" }, rulePair("相關牌", el("span", { class: "rule-pair" }, rfOn, rfDots, rfMax)))
-      )
-    )
+      ))
+    ))
   );
   updateDrawSummary();
+  rulesFit.observe(box);
   if (wasPressed.size && !reducedMotion()) {
     for (const n of box.querySelectorAll(".chip-toggle[aria-pressed]")) {
       const was = wasPressed.get(pressKey(n));
@@ -2973,6 +3015,7 @@ function groupPicks() {
       // 勾角色群組時一起打開「抽角色」：規則上的開關和底下變淡的條件跟著換（不重畫整個規則區，面板還開著）
       if (patch.drawCharacter) syncDrawCharacter?.();
     },
+    setCount: (section, n) => countSteppers[section]?.set(n),
     cardOf: (t) => lib.byTag.get(t),
     poolTags: () => [...pool].filter((t) => !isCustomTag(t)),
     // 這張牌在目前的設定下一定抽不到（抽牌途中才決定的，例如場景、互斥，不算）。
@@ -3017,8 +3060,18 @@ function stepper(label, value, min, max, onChange) {
     onChange(v);
   };
   sync();
-  return el("span", { class: "stepper" }, el("span", { class: "stepper-label" }, label), minus, out, plus);
+  const box = el("span", { class: "stepper" }, el("span", { class: "stepper-label" }, label), minus, out, plus);
+  // 別的地方替你調（勾群組時把 0 調成 1）：數字跟著換，跟自己按的一樣走 onChange。
+  box.set = (n) => {
+    v = Math.max(min, Math.min(max, n));
+    sync();
+    onChange(v);
+    seat(box);
+  };
+  return box;
 }
+// 規則上「每段抽幾個」的四顆（renderRules 每次重畫都換新的）。
+const countSteppers = {};
 
 /** 偏好角色的名單彈窗（fav-chars.js）。關掉時規則重畫：名單空了「只抽偏好角色」要跟著關。 */
 function manageFavChars(from, tab) {
@@ -3278,8 +3331,8 @@ function renderOffline() {
   // 實驗功能「內建生圖引擎」正在預熱（engine-warm.js）：講預熱到哪、百分比（進度條在左下的準備面板，這裡不重複一條）。開好那一下寫「開好了」，
   // 下一次 ping 換成 ok 這行就收掉。關著時 engineWarm() 一直是 null，這段不會走到。
   const warm = engineWarm();
-  // 連上了（ComfyUI 或內建引擎）：同一個位置換成顯存用量表＋卸載顯存（vram-meter.js）；斷了就收掉、改寫原因
-  if (linkNow === "ok" && !warm) mountVram(bar, { busy: busyNow });
+  // 連上了（ComfyUI 或內建引擎）：頂欄燈號旁放顯存小鈕（vram-meter.js）；斷了就收掉、這裡寫原因
+  if (linkNow === "ok" && !warm) mountVram({ busy: busyNow });
   else unmountVram();
   if (warm && (linkNow === "comfy" || warm.stage === "ready")) return renderWarm(bar, warm);
   const text = linkNow === "comfy" ? "ComfyUI 沒開：可以先只抽牌、挑牌，開了再生圖。" : linkNow === "net" ? "連不到主機（網路斷了？）：接上了再生圖。" : "";
@@ -3439,6 +3492,10 @@ function syncGoCount(was) {
 
 /* 捲到成品牆看圖時，合成池那排按鈕早就捲出畫面了。這條浮在底部，跟上面那排是同一組動作。 */
 let goBarVisible = true;
+// 偏好卡牌的托盤打開、收起、變高時重看主按鈕有沒有被蓋住。
+let trayMoved = null;
+/** 畫面看得到的底邊：打開的托盤蓋住的那一段不算。 */
+const viewFloor = () => innerHeight - (hand?.cover || 0);
 
 function renderGoFloat() {
   const float = $("go-float");
@@ -3447,7 +3504,8 @@ function renderGoFloat() {
   const busy = busyNow();
   // 手機：抽並生圖不在畫面上就浮出來，合成池空的也一樣（空的照樣能抽，浮動列寫「全靠抽」）。
   // Safari 的網址列、工具列吃掉一段高度，一打開主按鈕常常就在畫面外。
-  const show = !goBarVisible && (shots.length > 0 || pool.size > 0 || pickerMQ.matches);
+  // 偏好卡牌的托盤蓋住主按鈕時也一樣（托盤有牌時預設就是開的，池子空的也會被蓋住）。
+  const show = !goBarVisible && (shots.length > 0 || pool.size > 0 || pickerMQ.matches || hand?.cover > 0);
   float.dataset.show = show ? "true" : "false";
   float.inert = !show;
   // 成品那列的「印製中…／停」跟著藏（styles.css 的 html[data-go-float]，不用 body:has）。
@@ -3483,25 +3541,22 @@ function watchGoBar() {
   // 「看得到」看的是抽並生圖那顆主按鈕整顆在畫面裡，不是整排露一角就算：
   // 抽牌那排很高（張數、開關、按鈕、種子），以前露出最上面 4px 浮動列就收起來，主按鈕卻還在畫面外。
   // 牌排會整排重畫（主按鈕換新的），所以觀察整排、每 10% 回報一次，回報時再量主按鈕。
-  // 規則往下展開時，浮動操作改泊在左欄下方；縮短字盒可捲區，牌仍能全部捲到。
-  const library = $("library");
+  // 浮動列、偏好卡牌、廢字簍的位置照最早的樣子：前兩個置中疊在一起，廢字簍在右下角。12-14 起主按鈕在畫面下方時
+  // 把浮動列和廢字簍搬到字盒底下，專案主不要（2026-12-17）：別再搬。這裡只量頂欄多高（英文版兩排），字盒黏在它底下。
   const desktop = matchMedia("(min-width: 64rem)");
   const mast = document.querySelector(".mast");
-  const root = document.documentElement;
   let mastHeight = 56;
-  const fitDock = () => {
+  const fitTop = () => {
     if (!desktop.matches) return;
-    const rect = library.getBoundingClientRect();
     mastHeight = mast.offsetHeight;
-    root.style.setProperty("--dock-left", rect.left + "px");
-    root.style.setProperty("--dock-width", rect.width + "px");
-    root.style.setProperty("--library-top", mastHeight + 8 + "px");
+    document.documentElement.style.setProperty("--library-top", mastHeight + 8 + "px");
   };
   const measure = () => {
     const main = bar.querySelector(".btn-primary");
     const r = main && main.getBoundingClientRect();
-    goBarVisible = !!(r && r.width && r.top >= (desktop.matches ? mastHeight : 56) && r.bottom <= innerHeight - 8);
-    root.toggleAttribute("data-dock-go", !!(desktop.matches && r && r.bottom > innerHeight - 8));
+    // 打開的托盤蓋住的那一段不算看得到：以前只看視窗底邊，主按鈕整顆被托盤蓋住時浮動列也不出來。
+    const floor = viewFloor() - 8;
+    goBarVisible = !!(r && r.width && r.top >= (desktop.matches ? mastHeight : 56) && r.bottom <= floor);
   };
   const update = () => {
     measure();
@@ -3511,13 +3566,12 @@ function watchGoBar() {
   new IntersectionObserver(update, { threshold: Array.from({ length: 11 }, (_, i) => i / 10) }).observe(bar);
   // 開機時空白佔位和實際按鈕列可能都在畫面內，交集比例沒變。按鈕換好後再量一次。
   new MutationObserver(update).observe(bar, { childList: true });
-  const resize = () => { fitDock(); update(); };
-  fitDock();
+  const resize = () => { fitTop(); update(); };
+  trayMoved = update;
+  fitTop();
   if (typeof ResizeObserver === "function") {
     new ResizeObserver(update).observe(bar.closest(".pool"));
-    const observer = new ResizeObserver(resize);
-    observer.observe(mast);
-    observer.observe(library);
+    new ResizeObserver(resize).observe(mast);
   }
   addEventListener("resize", resize, { passive: true });
   // 只靠 IntersectionObserver 不夠：捲回來時整排一露全（比例到 1）就不再回報，那一刻主按鈕常常還貼在畫面底下
@@ -3555,7 +3609,7 @@ function liftTrash() {
   const bottom = t.bottom + trashLift;
   const top = bottom - t.height;
   const hit = r.width > 0 && r.right > t.left && r.left < t.right && r.bottom > top && r.top < bottom;
-  const lift = hit && !document.documentElement.hasAttribute("data-dock-go") ? Math.ceil(bottom - r.top + 8) : 0;
+  const lift = hit ? Math.ceil(bottom - r.top + 8) : 0;
   if (lift === trashLift) return;
   trashLift = lift;
   trash.style.marginBottom = lift ? `${lift}px` : "";
@@ -5184,7 +5238,8 @@ function shotNodeOf(shot) {
 }
 function shotInView(node) {
   const r = node.getBoundingClientRect();
-  return r.bottom > 96 && r.top < innerHeight - 96;
+  // 被打開的偏好卡牌托盤蓋住的不算：以前新圖整張在托盤後面，也不說「印好了」。
+  return r.bottom > 96 && r.top < viewFloor() - 96;
 }
 
 function noteDone(shot) {
@@ -5241,7 +5296,10 @@ function goToDone() {
   hideDonePill();
   const node = shot && shotNodeOf(shot);
   if (!node) return;
-  node.scrollIntoView({ block: "center", behavior: reducedMotion() ? "instant" : "smooth" });
+  // 放在頂欄和托盤中間那一段的正中央（scrollIntoView 的 center 看的是整個視窗，托盤開著時下半張會被蓋住）。
+  const r = node.getBoundingClientRect();
+  const head = (document.querySelector(".mast")?.offsetHeight || 0) + 8;
+  scrollTo({ top: scrollY + r.top - head - Math.max(0, (viewFloor() - head - r.height) / 2), behavior: reducedMotion() ? "instant" : "smooth" });
   // 捲到了才亮：一圈池水色的光從那張的邊上暈開再收掉。
   node.classList.remove("is-called");
   void node.offsetWidth;

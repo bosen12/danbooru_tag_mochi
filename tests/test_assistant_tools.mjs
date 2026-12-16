@@ -18,6 +18,7 @@ registerHooks({
 const { poseHeatCellsLit, stepPickerSkeleton } = await import(new URL("skeleton-picker.js", frontUrl));
 const { TEXT, TOOL_DEFS, toolSchemas, createToolRunner, fill } = await import(new URL(front + "assistant-tools.js", import.meta.url));
 const { buildSystemPrompt } = await import(new URL(front + "assistant-prompt.js", import.meta.url));
+const { ENGLISH_ALIASES } = await import(new URL(front + "english-names.js", import.meta.url));
 
 test("引用作品走互斥確認和復原，原作份量照帶，沒選的段不進池", async () => {
   const ctx = world({
@@ -1344,7 +1345,7 @@ function bridgeFixture({ groups = [], saveGroup, loadGroups, cards = {}, pool = 
   const byTag = new Map(Object.entries(cards).map(([tag, c]) => [tag, { tag, ...c }]));
   const picks = (settings, section) => settings.groups?.[section] || { ids: [], mode: "whole" };
   return new Function("deps", `
-    const { byTag, skeletonLit, poseHeatCellsLit, stepPickerSkeleton, sanitizeOffGroups, picks: pickOf, saveGroup, loadGroups, cachedGroups, HARD_BANNED, snapWeight } = deps;
+    const { byTag, skeletonLit, poseHeatCellsLit, stepPickerSkeleton, sanitizeOffGroups, picks: pickOf, saveGroup, loadGroups, cachedGroups, HARD_BANNED, snapWeight, ENGLISH_ALIASES } = deps;
     const lib = { byTag, cards: [...byTag.values()] }, english = false;
     const data = { characterBan: deps.banned, tags: lib.cards }, lex = { byTag };
     const pool = new Set(deps.pool), bans = new Set(), weights = new Map();
@@ -1360,7 +1361,7 @@ function bridgeFixture({ groups = [], saveGroup, loadGroups, cards = {}, pool = 
     ${parser}
     ${bridge}
     return { ctx: assistantCtx(), change: setSettings, current: () => settings };
-  `)({ byTag, skeletonLit, poseHeatCellsLit, stepPickerSkeleton, sanitizeOffGroups, picks, saveGroup, loadGroups, cachedGroups: () => groups, pool, banned, HARD_BANNED, snapWeight: clampTagWeight });
+  `)({ byTag, skeletonLit, poseHeatCellsLit, stepPickerSkeleton, sanitizeOffGroups, picks, saveGroup, loadGroups, cachedGroups: () => groups, pool, banned, HARD_BANNED, snapWeight: clampTagWeight, ENGLISH_ALIASES });
 }
 
 for (const [name, args, method] of [

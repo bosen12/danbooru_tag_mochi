@@ -1,74 +1,160 @@
 /**
- * 顯存用量表（墨池抽牌那排上面、疊印台付印列裡；連不到 ComfyUI 時那裡改寫「ComfyUI 沒開…」，連上了換成這張表）。
+ * 顯存（墨池、疊印台共用）：頂欄 Comfy 燈旁一顆小鈕「7.5 GB」加一條細墨線，點開小窗看整張卡用了多少、還剩多少、
+ * GPU 使用率、溫度，和「卸載顯存」。連不到 ComfyUI 時整顆不在，燈號照舊寫「Comfy ✕」。
+ * （2026-12-16 以前是抽牌那排上面、疊印台付印列裡自己佔一整列，成品被往下推；專案主看過示意圖改成這樣。）
  *
  * 每 2 秒問一次 /api/vram（伺服器去問現在送圖的那一邊：ComfyUI 或內建引擎的 /system_stats）。
- * 一條墨線是整張顯示卡用掉的（含其他程式；ComfyUI 自己佔多少量不準，見 server.vram_status），右邊寫「用掉／總共」，
- * 快滿了轉黃、轉紅。後面接 GPU 使用率和溫度（只有 NVIDIA、ComfyUI 在這台電腦時才有；溫度高了轉黃、轉紅）。
- * 旁邊「卸載顯存」：兩邊都是 POST /free（卸下模型、清快取），正在畫的那張畫完才卸；卸完墨線退回去。
- * 分頁在背景時不問；表從畫面拿掉（ComfyUI 斷了）就停。
+ * 墨線是整張顯示卡用掉的（含其他程式；ComfyUI 自己佔多少量不準，見 server.vram_status），快滿了轉黃、轉紅。
+ * GPU 使用率和溫度只有 NVIDIA、ComfyUI 在這台電腦時才有；溫度高了轉黃、轉紅。
+ * 「卸載顯存」：兩邊都是 POST /free（卸下模型、清快取），正在畫的那張畫完才卸；卸完墨線退回去。
+ * 分頁在背景時不問；小鈕從畫面拿掉（ComfyUI 斷了）就停。
  */
 import { el, toast } from "./ui.js";
 import { t } from "./i18n.js";
-import { DUR, CURVE, css } from "./motion.js";
+import { DUR, CURVE, css, reducedMotion } from "./motion.js";
 
 const EVERY = 2000;
 const FAST = 400;
 const GB = 1024 ** 3;
 const gb = (n) => `${(n / GB).toFixed(1)} GB`;
 
-let node = null;
+// 上次的讀數：開頁就先照它放好小鈕（淡一階），連上、問到了才換成真的。不然開頁、換房間時頂欄的工具都會被它往左推一下。
+const LAST = "mochi.vram.v1";
+
+let chip = null;
+let pop = null;
 let timer = 0;
 let freeing = null; // 卸載中：{ before, until }
+let last = null; // 最近一次讀數
 let opts = {};
 
-/** 掛在 before 前面（墨池的 #go-bar）。已經掛著就只回傳它。busy()：正在畫圖（卸載會等這張畫完）。 */
-export function mountVram(before, opts = {}) {
-  const n = vramMeter(opts);
-  if (n.nextElementSibling !== before) before.before(n);
-  return n;
-}
-
-/**
- * 表本身（同一個節點，第一次叫才做、開始輪詢）。疊印台的付印列換試印時整排重畫：每次重畫把這個節點放回去，
- * 數字和墨線的補間就不會每換一張試印都從 0 重來。表從畫面拿掉超過一輪（2 秒）沒放回去，就停止輪詢。
- */
-export function vramMeter({ busy } = {}) {
+/** 頂欄的小鈕，放在 Comfy 燈左邊。已經在就只換 busy。busy()：正在畫圖（卸載會等這張畫完）。 */
+export function mountVram({ busy } = {}) {
   opts = { busy };
-  if (node) return node;
-  const bar = el("span", { class: "vram-bar", "aria-hidden": "true" }, el("i", { class: "vram-used" }));
-  const btn = el("button", { class: "btn btn-small btn-ghost vram-free", type: "button", onclick: unload }, "卸載顯存");
-  node = el(
-    "div",
-    { id: "go-vram", class: "vram-meter", role: "group", "aria-label": "顯存" },
-    // 字和數字中間的空白：flex 裡看不出來，讀屏才不會念成「VRAM1.2 / 15.9 GBFree VRAM」。
-    el("span", { class: "vram-label" }, "顯存"),
-    " ",
-    bar,
-    el("span", { class: "vram-num", dataset: { noI18n: "" }, "aria-live": "off" }, "—"),
-    " ",
-    // 使用率、溫度：伺服器問不到（AMD、ComfyUI 在別台）就整格不出現
-    el(
-      "span",
-      { class: "vram-load", hidden: true, dataset: { noI18n: "" }, "aria-live": "off" },
-      // 「GPU」窄的時候（手機）收掉，只留百分比（styles.css 的 @container vram）
-      el("span", { class: "vram-util" }, el("span", { class: "vram-k" }, "GPU "), el("span", { class: "vram-v" })),
-      " ",
-      el("span", { class: "vram-temp" })
-    ),
-    " ",
-    btn
-  );
-  node.hidden = true; // 第一次讀到數字才出現
-  schedule(0);
-  return node;
+  const ping = document.getElementById("ping");
+  if (!ping) return;
+  if (!chip) build();
+  if (chip.nextElementSibling !== ping) ping.before(chip);
+  if (!timer) schedule(0);
 }
 
-/** 拿掉（ComfyUI 斷了、改寫別的提示）。 */
+/** 開頁時先佔好位子（還不知道連不連得上）：上次有讀數才放，數字先寫上次的。之後由 mountVram／unmountVram 決定。 */
+export function reserveVram() {
+  let was = null;
+  try {
+    was = JSON.parse(localStorage.getItem(LAST) || "null");
+  } catch {
+    /* 無痕模式：不先佔 */
+  }
+  const ping = document.getElementById("ping");
+  if (!ping || chip || !(was?.total > 0) || !(was.used >= 0)) return;
+  build();
+  chip.dataset.stale = "1";
+  chip.hidden = false;
+  paintUse(was);
+  ping.before(chip);
+}
+
+/** 拿掉（ComfyUI 斷了）。 */
 export function unmountVram() {
   clearTimeout(timer);
   timer = 0;
-  node?.remove();
-  node = null;
+  closePop(false);
+  chip?.remove();
+  pop?.remove();
+  chip = pop = last = null;
+  freeing = null;
+}
+
+const bar = () => el("span", { class: "vram-bar", "aria-hidden": "true" }, el("i", { class: "vram-used" }));
+
+function build() {
+  chip = el(
+    "button",
+    { id: "vram-chip", class: "vram-chip", type: "button", "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => (popOpen() ? closePop() : openPop()) },
+    el("span", { class: "vram-chip-num", dataset: { noI18n: "" } }, "—"),
+    bar()
+  );
+  chip.hidden = true; // 第一次讀到數字才出現
+  const fact = (key, label) => el("div", { class: `vram-fact vram-${key}` }, el("dt", {}, label), el("dd", { dataset: { noI18n: "" } }));
+  pop = el(
+    "div",
+    { id: "vram-pop", class: "comfy-pop vram-pop", role: "dialog", "aria-labelledby": "vram-pop-title", tabindex: "-1" },
+    el("h2", { class: "comfy-pop-title", id: "vram-pop-title" }, "顯存"),
+    el("p", { class: "vram-name", dataset: { noI18n: "" } }),
+    el("p", { class: "vram-num", dataset: { noI18n: "" } }),
+    bar(),
+    // 使用率、溫度：伺服器問不到（AMD、ComfyUI 在別台）就整格不出現
+    el("dl", { class: "vram-facts" }, fact("free", "可用"), fact("util", "使用率"), fact("temp", "溫度")),
+    el("p", { class: "comfy-pop-hint" }, "用掉的包含其他程式。卸載後，下一張圖要重新載入模型。"),
+    el("div", { class: "comfy-pop-acts" }, el("button", { class: "ghost vram-unload", type: "button", onclick: unload }, "卸載顯存"))
+  );
+  pop.hidden = true;
+}
+
+/* ---------- 小窗：跟點 Comfy 燈號跳出來的那個（workflow.js 的 comfy-pop）同一個樣子、同一種收法 ---------- */
+
+const popOpen = () => !!pop && pop.isConnected && !pop.hidden && !pop.classList.contains("is-closing");
+
+function place() {
+  const r = chip.getBoundingClientRect();
+  if (r.bottom < 0) return closePop(false);
+  const w = pop.offsetWidth;
+  const left = Math.max(12, Math.min(r.right + 24 - w, document.documentElement.clientWidth - w - 12));
+  pop.style.top = `${Math.round(r.bottom + 10)}px`;
+  pop.style.left = `${Math.round(left)}px`;
+}
+
+function openPop() {
+  // 燈號的小窗用鍵盤打開著時，先收掉：兩個會疊在同一個位置
+  const ping = document.getElementById("ping");
+  if (ping?.getAttribute("aria-expanded") === "true") ping.click();
+  if (!pop.isConnected) document.body.append(pop);
+  pop.classList.remove("is-closing");
+  pop.hidden = false;
+  chip.setAttribute("aria-expanded", "true");
+  place();
+  // 焦點放在小窗本身，不放在「卸載顯存」上：連按兩下 Enter 不該把模型卸掉
+  pop.focus({ preventScroll: true });
+  addEventListener("pointerdown", onOutside, true);
+  addEventListener("focusin", onOutside, true);
+  addEventListener("keydown", onKey, true);
+  addEventListener("resize", place);
+  addEventListener("scroll", place, { passive: true });
+}
+
+function closePop(back = true) {
+  if (!popOpen()) return;
+  const box = pop;
+  if (back && box.contains(document.activeElement)) chip.focus({ preventScroll: true });
+  box.classList.add("is-closing");
+  chip.setAttribute("aria-expanded", "false");
+  removeEventListener("pointerdown", onOutside, true);
+  removeEventListener("focusin", onOutside, true);
+  removeEventListener("keydown", onKey, true);
+  removeEventListener("resize", place);
+  removeEventListener("scroll", place);
+  setTimeout(
+    () => {
+      if (!box.classList.contains("is-closing")) return;
+      box.classList.remove("is-closing");
+      box.hidden = true;
+    },
+    reducedMotion() ? 0 : 160
+  );
+}
+
+function onOutside(e) {
+  if (!e.target.closest?.("#vram-pop, #vram-chip")) closePop(false);
+}
+
+function onKey(e) {
+  if (e.key === "Escape") {
+    // 只收小窗：同一下 Esc 不要連生圖一起停掉
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    closePop();
+  }
 }
 
 function schedule(ms) {
@@ -78,10 +164,10 @@ function schedule(ms) {
 
 async function poll() {
   timer = 0;
-  if (!node?.isConnected) return unmountVram();
+  if (!chip?.isConnected) return unmountVram();
   if (document.hidden) {
     // 背景分頁不問：回到前面時馬上補一次
-    document.addEventListener("visibilitychange", () => node && schedule(0), { once: true });
+    document.addEventListener("visibilitychange", () => chip && schedule(0), { once: true });
     return;
   }
   let j = null;
@@ -91,57 +177,81 @@ async function poll() {
   } catch {
     /* 一下子問不到：下一輪 */
   }
-  // 問的這段時間被拿掉了（斷線改寫原因）：整個收掉；不然 node 還在、卻再也沒人排下一輪，放回去也不會動
-  if (!node?.isConnected) return unmountVram();
+  // 問的這段時間被拿掉了（斷線）：整個收掉；不然小鈕還在、卻再也沒人排下一輪
+  if (!chip?.isConnected) return unmountVram();
   if (j?.ok && j.gpu && j.total > 0) paint(j);
-  else if (j?.ok && !j.gpu) node.hidden = true; // 沒有顯示卡（CPU 跑）：不顯示
+  else if (j?.ok && !j.gpu) {
+    // 沒有顯示卡（CPU 跑）：不顯示
+    closePop(false);
+    chip.hidden = true;
+    remember(null);
+  }
   settleFree(j);
   schedule(freeing ? FAST : EVERY);
 }
 
-function paint(j) {
-  if (node.hidden) {
-    node.hidden = false;
-    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      node.animate([{ opacity: 0, transform: "translateY(-3px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
-    }
+const put = (n, text) => n.textContent !== text && (n.textContent = text);
+
+function remember(j) {
+  try {
+    if (j) localStorage.setItem(LAST, JSON.stringify({ used: j.used, total: j.total }));
+    else localStorage.removeItem(LAST);
+  } catch {
+    /* 無痕模式：下次開頁不先佔位子 */
   }
-  node.style.setProperty("--vram-used", String(j.used / j.total));
-  node.dataset.level = j.used / j.total >= 0.92 ? "full" : j.used / j.total >= 0.75 ? "high" : "";
-  const num = node.querySelector(".vram-num");
-  // 「1.2 / 15.9 GB」：單位寫一次就好（等寬字很佔位，手機上墨線才留得下長度）
-  const text = `${(j.used / GB).toFixed(1)} / ${gb(j.total)}`;
-  if (num.textContent !== text) num.textContent = text;
-  const load = node.querySelector(".vram-load");
+}
+
+/** 墨線、深淺、小鈕上的數字。 */
+function paintUse(j) {
+  const part = j.used / j.total;
+  for (const n of [chip, pop]) {
+    n.style.setProperty("--vram-used", String(part));
+    n.dataset.level = part >= 0.92 ? "full" : part >= 0.75 ? "high" : "";
+  }
+  const num = chip.querySelector(".vram-chip-num");
+  const text = gb(j.used);
+  if (num.textContent === text) return false;
+  num.textContent = text;
+  return true;
+}
+
+function paint(j) {
+  delete chip.dataset.stale;
+  if (chip.hidden) {
+    chip.hidden = false;
+    if (!reducedMotion()) chip.animate([{ opacity: 0, transform: "translateY(-3px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
+  }
+  if (paintUse(j)) remember(j);
   const hasUtil = Number.isFinite(j.util);
   const hasTemp = Number.isFinite(j.temp);
-  load.hidden = !hasUtil && !hasTemp;
-  const util = load.querySelector(".vram-util");
-  const temp = load.querySelector(".vram-temp");
-  const utilText = hasUtil ? `${j.util}%` : "";
-  const tempText = hasTemp ? `${j.temp}°C` : "";
-  const utilV = util.querySelector(".vram-v");
-  if (utilV.textContent !== utilText) utilV.textContent = utilText;
-  if (temp.textContent !== tempText) temp.textContent = tempText;
-  util.hidden = !hasUtil;
-  temp.hidden = !hasTemp;
+  put(pop.querySelector(".vram-name"), j.name || "");
+  put(pop.querySelector(".vram-num"), `${(j.used / GB).toFixed(1)} / ${gb(j.total)}`);
+  const row = (key, text) => {
+    const n = pop.querySelector(`.vram-${key}`);
+    n.hidden = !text;
+    put(n.querySelector("dd"), text);
+    return n;
+  };
+  row("free", gb(j.total - j.used));
+  row("util", hasUtil ? `${j.util}%` : "");
   // 80°C 起轉黃、87°C 起轉紅（多數 NVIDIA 卡 83～90°C 開始降頻）
-  temp.dataset.level = !hasTemp ? "" : j.temp >= 87 ? "hot" : j.temp >= 80 ? "warm" : "";
+  row("temp", hasTemp ? `${j.temp}°C` : "").dataset.level = !hasTemp ? "" : j.temp >= 87 ? "hot" : j.temp >= 80 ? "warm" : "";
   let tip = `${j.engine ? "內建引擎" : "ComfyUI"}所在的顯示卡：用掉 ${gb(j.used)}（含其他程式）・可用 ${gb(j.total - j.used)}`;
   if (hasUtil && hasTemp) tip += `・使用率 ${j.util}%・溫度 ${j.temp}°C`;
-  if (node.title !== t(tip)) node.title = tip;
-  const label = node.querySelector(".vram-label");
-  if (j.name && label.title !== j.name) label.title = j.name;
-  node._last = j;
+  if (chip.title !== t(tip)) chip.title = tip;
+  const label = `顯存 ${gb(j.used)}`;
+  if (chip.getAttribute("aria-label") !== t(label)) chip.setAttribute("aria-label", label);
+  last = j;
 }
 
 async function unload() {
-  if (!node || freeing) return;
-  const btn = node.querySelector(".vram-free");
-  const before = node._last?.used ?? 0;
-  btn.disabled = true;
+  if (!chip || chip.dataset.freeing) return;
+  const btn = pop.querySelector(".vram-unload");
+  const before = last?.used ?? 0;
+  // 不用 disabled：按鈕一停用，鍵盤焦點就掉到頁面上
+  btn.setAttribute("aria-disabled", "true");
   btn.textContent = "卸載中…";
-  node.dataset.freeing = "1";
+  chip.dataset.freeing = pop.dataset.freeing = "1";
   try {
     const r = await fetch("/api/vram/free", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
     const j = await r.json().catch(() => ({}));
@@ -173,9 +283,10 @@ function settleFree(j) {
 
 function doneFree() {
   freeing = null;
-  if (!node) return;
-  delete node.dataset.freeing;
-  const btn = node.querySelector(".vram-free");
-  btn.disabled = false;
+  if (!chip) return;
+  delete chip.dataset.freeing;
+  delete pop.dataset.freeing;
+  const btn = pop.querySelector(".vram-unload");
+  btn.removeAttribute("aria-disabled");
   btn.textContent = "卸載顯存";
 }

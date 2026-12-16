@@ -187,7 +187,8 @@ function nodeFor(target) {
   if (!target) return null;
   const { area, key } = target;
   const q = (s) => document.querySelector(s);
-  const visibleNode = (n) => (n && n.getClientRects().length ? n : null);
+  // 「更多規則」收著時，裡面的東西還有版面、但看不到：指到那顆鈕
+  const visibleNode = (n) => (n && n.getClientRects().length && !n.closest('.more-rules[data-open="false"]') ? n : null);
   if (area === "lib") return visibleNode(q("#library")) || visibleNode(q("#lib-grid"));
   if (area === "pool") return visibleNode(q("#pool-well"));
   // 成品：照這一步自己的那張（target.key 是 shot id）找。以前一律找牆上第一張，舊一輪的「看變更」會指到最新那輪。
@@ -200,13 +201,13 @@ function nodeFor(target) {
   }
   if (area === "groups") {
     const pill = key ? q(`.skel-row[data-section="${key}"] .gp-pill`) : q(".gp-pill");
-    return visibleNode(pill) || visibleNode(q(".more-rules")) || visibleNode(q("#rules"));
+    return visibleNode(pill) || visibleNode(q("#more-rules-btn")) || visibleNode(q("#rules"));
   }
   if (area === "rules") {
     if (key === "n") return visibleNode(q("#go-bar .stepper")) || visibleNode(q("#go-bar"));
     if (key && SECTION_ZH[key]) {
       const row = q(`.skel-row[data-section="${key}"]`);
-      return visibleNode(row?.querySelector(".stepper")) || visibleNode(row) || visibleNode(q(".more-rules"));
+      return visibleNode(row?.querySelector(".stepper")) || visibleNode(row) || visibleNode(q("#more-rules-btn"));
     }
     return visibleNode(q("#rules"));
   }

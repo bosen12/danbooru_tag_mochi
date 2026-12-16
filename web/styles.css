@@ -576,6 +576,26 @@ body #wf-pick-btn.has {
     padding-inline: var(--space-xs);
   }
 }
+/* 別的房間在印、頂欄多一顆進度徽章時，1440～1519 差約 60px（2026-12-16 加了顯存小鈕）：這時底模也只留圖示，
+ * 印完徽章收掉、名字就回來。1439 以下差 10～30px：工具之間的空隙 8 → 6px，燈號的位置收一點。 */
+@media (min-width: 1440px) and (max-width: 1519px) {
+  html:not([lang="en"]) .mast-tools:has(> .gen-badge:not([hidden])) #ckpt-pick-btn .gen-pick-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  html:not([lang="en"]) .mast-tools:has(> .gen-badge:not([hidden])) #ckpt-pick-btn {
+    min-width: 36px;
+    padding-inline: var(--space-xs);
+  }
+}
+@media (min-width: 1120px) and (max-width: 1439px) {
+  html:not([lang="en"]) .mast :is(.mast-primary, .mast-controls, .mast-tools) { column-gap: 6px; }
+  html:not([lang="en"]) .mast .vram-chip:not([hidden]) + .ping:not([data-ok="0"]) { min-width: 16px; }
+}
 /* 筆電（1280）：頂欄多了「原理」「社群」之後，墨池差 34px、疊印台差 68px 放不下，開頁後工具一插進來就擠成
  * 兩排（整頁往下掉 44px，換房間時頂欄一下兩排一下一排）。「選 LoRA」跟底模一樣只留圖示（選了什麼在滑鼠提示，
  * 選了的時候外框是強調色），省下約 80px，回到一排。 */
@@ -2021,8 +2041,7 @@ body #wf-pick-btn.has {
 }
 
 /* 規則在 grid 裡：不給 min-width 的話，最寬那一列（四顆步進器）會把整塊撐出手機畫面。 */
-.more-rules,
-.more-rules > div {
+.more-rules {
   min-width: 0;
 }
 
@@ -2266,7 +2285,7 @@ body #wf-pick-btn.has {
   cursor: not-allowed;
 }
 
-:is(.more-rules, .skel-more) > summary {
+.skel-more > summary {
   cursor: pointer;
   font-size: var(--text-xs);
   color: var(--color-muted);
@@ -2275,23 +2294,23 @@ body #wf-pick-btn.has {
   transition: color var(--dur-micro) var(--ease-out), transform var(--dur-short) var(--ease-settle), box-shadow var(--dur-short) var(--ease-out);
 }
 
-:is(.more-rules, .skel-more) > summary::-webkit-details-marker {
+.skel-more > summary::-webkit-details-marker {
   display: none;
 }
 
 /* 箭頭：一個 ▸ 轉 90° 變 ▾，不換字。 */
-:is(.more-rules, .skel-more) > summary::before {
+.skel-more > summary::before {
   content: "▸";
   display: inline-block;
   width: 1em;
   transition: rotate var(--dur-short) var(--ease-out);
 }
 
-:is(.more-rules, .skel-more)[open] > summary::before {
+.skel-more[open] > summary::before {
   rotate: 90deg;
 }
 
-:is(.more-rules, .skel-more) > summary:hover {
+.skel-more > summary:hover {
   color: var(--color-ink);
 }
 
@@ -2299,11 +2318,11 @@ body #wf-pick-btn.has {
  * 收起時一按就開始縮、內容先淡掉，不再一格就消失。content-visibility 用 allow-discrete
  * 撐到收完才藏。不支援 ::details-content 的瀏覽器照舊瞬間開合。
  * overflow-clip-margin：開到一半時裁切邊，但別把步進器、選單的焦點框切掉。 */
-:is(.more-rules, .skel-more) {
+.skel-more {
   interpolate-size: allow-keywords;
 }
 
-:is(.more-rules, .skel-more)::details-content {
+.skel-more::details-content {
   height: 0;
   overflow: clip;
   overflow-clip-margin: 4px;
@@ -2312,21 +2331,14 @@ body #wf-pick-btn.has {
     content-visibility var(--dur-short) allow-discrete;
 }
 
-:is(.more-rules, .skel-more)[open]::details-content {
+.skel-more[open]::details-content {
   height: auto;
   transition:
     height var(--dur-medium) var(--ease-out),
     content-visibility var(--dur-medium) allow-discrete;
 }
 
-.more-rules > div {
-  display: grid;
-  gap: var(--space-sm);
-  /* padding 不用 margin：margin 會穿過高度 0 的外框露在外面，收完那一格才一次跳掉 12px。 */
-  padding-top: var(--space-sm);
-}
-
-:is(.more-rules, .skel-more) > div {
+.skel-more > div {
   opacity: 0;
   translate: 0 calc(var(--space-sm) * -1);
   transition:
@@ -2334,7 +2346,7 @@ body #wf-pick-btn.has {
     translate var(--dur-short) var(--ease-out);
 }
 
-:is(.more-rules, .skel-more)[open] > div {
+.skel-more[open] > div {
   opacity: 1;
   translate: 0;
   transition:
@@ -2343,11 +2355,63 @@ body #wf-pick-btn.has {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.more-rules, .skel-more) > summary::before,
-  :is(.more-rules, .skel-more)::details-content,
-  :is(.more-rules, .skel-more)[open]::details-content,
-  :is(.more-rules, .skel-more) > div,
-  :is(.more-rules, .skel-more)[open] > div {
+  .skel-more > summary::before,
+  .skel-more::details-content,
+  .skel-more[open]::details-content,
+  .skel-more > div,
+  .skel-more[open] > div {
+    transition: none;
+  }
+}
+
+/* 更多規則：鈕排在規則那排的最右邊（app.js 的 #more-rules-btn），內容在底下展開。高度從 0 滑到放得下，裡面那層同時淡入、
+ * 往下落一點；收起時一按就開始縮、內容先淡掉。收著時 visibility 藏住：Tab 走不進去、讀屏也不念。
+ * overflow-clip-margin：開到一半時裁切邊，但別把步進器、選單的焦點框切掉。 */
+.more-rules {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--dur-short) var(--ease-out),
+    visibility 0s var(--dur-short);
+}
+.more-rules[data-open="true"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--dur-medium) var(--ease-out),
+    visibility 0s;
+}
+.more-rules-clip {
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 4px;
+}
+.more-rules-in {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+  /* 跟上面那排的距離算在裡面：收起來時一起縮掉 */
+  padding-top: var(--space-sm);
+  opacity: 0;
+  translate: 0 calc(var(--space-sm) * -1);
+  transition:
+    opacity var(--dur-micro) var(--ease-out),
+    translate var(--dur-short) var(--ease-out);
+}
+.more-rules[data-open="true"] .more-rules-in {
+  opacity: 1;
+  translate: 0;
+  transition:
+    opacity var(--dur-medium) var(--ease-out) calc(var(--dur-micro) * 0.5),
+    translate var(--dur-medium) var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .more-rules,
+  .more-rules[data-open="true"],
+  .more-rules-in,
+  .more-rules[data-open="true"] .more-rules-in {
     transition: none;
   }
 }
@@ -2619,47 +2683,83 @@ body #wf-pick-btn.has {
 .rating-overreach + .go-bar {
   border-top: 0;
 }
-/* 顯存用量表（vram-meter.js）：抽牌那排上面，連不到時那裡是「ComfyUI 沒開…」。
- * 一條墨線是整張顯示卡用掉的，快滿了轉黃、轉紅；數字用等寬不跳動。
+/* 顯存（vram-meter.js）：頂欄 Comfy 燈左邊一顆小鈕，用量數字底下一條細墨線；點開是小窗（外框跟 models.css 的 .comfy-pop 同一個）。
+ * 墨線是整張顯示卡用掉的，快滿了轉黃、轉紅；數字用等寬不跳動。
  * 每 2 秒一個新數字，用 @property 補間滑過去；卸載時墨線退回去，卸載中線上跑一道光。 */
 @property --vram-used {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
 }
-.vram-meter {
-  container: vram / inline-size;
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-xs) var(--space-md) 0;
-  border-top: 1px solid var(--color-rule-2);
-  font-size: var(--text-xs);
-  color: var(--color-ink-2);
+.vram-chip,
+.vram-pop {
   transition: --vram-used var(--dur-xl) var(--ease-out);
-  /* 淡入在 vram-meter.js 第一次讀到數字時演（疊印台整列重畫會把表拿出來再放回去：CSS 動畫會每次重播） */
 }
-.vram-meter[hidden] {
+.vram-chip {
+  position: relative;
+  display: inline-grid;
+  align-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink-2);
+  font: 600 var(--text-2xs)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    --vram-used var(--dur-xl) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    opacity var(--dur-medium) var(--ease-out);
+}
+.vram-chip[hidden],
+.vram-pop [hidden] {
   display: none;
 }
-.vram-meter + .go-bar {
-  border-top: 0;
+/* 開頁先照上次的數字佔位子，問到了才是真的 */
+.vram-chip[data-stale] {
+  opacity: 0.55;
 }
-.vram-label {
-  flex: none;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  cursor: help;
+/* 9.9 → 10.0 多一個字：留足位置，頂欄別的按鈕不跟著動 */
+.vram-chip-num {
+  min-width: 7ch;
+  white-space: nowrap;
+}
+.vram-chip[aria-expanded="true"] {
+  color: var(--color-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .vram-chip:hover {
+    color: var(--color-ink);
+  }
+  .vram-chip:hover .vram-bar {
+    background: color-mix(in oklch, var(--color-ink) 26%, transparent);
+  }
+}
+/* 旁邊有用量就看得出是 Comfy 的：名字收起來、只留綠點（內建引擎還是寫「內建」）。燈號還是點得到，留一塊 24px 寬的位置。 */
+.vram-chip:not([hidden]) + .ping:not([data-ok="0"]) {
+  justify-content: center;
+  min-width: 24px;
+  min-height: 32px;
+}
+.vram-chip:not([hidden]) + .ping:not([data-ok="0"], [data-engine], [data-warm]) .ping-name {
+  display: none;
 }
 .vram-bar {
   position: relative;
-  flex: 1 1 8rem;
-  min-width: 5rem;
-  max-width: 22rem;
-  height: 6px;
+  display: block;
+  height: 4px;
   border-radius: 6px;
   overflow: hidden;
-  background: color-mix(in oklch, var(--color-ink) 8%, transparent);
+  background: color-mix(in oklch, var(--color-ink) 16%, transparent);
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+.vram-pop .vram-bar {
+  height: 6px;
+  margin-top: var(--space-xs);
 }
 .vram-bar > i {
   position: absolute;
@@ -2671,13 +2771,13 @@ body #wf-pick-btn.has {
   transform: scaleX(var(--vram-used));
   background: linear-gradient(90deg, color-mix(in oklch, var(--color-pool) 60%, transparent), var(--color-pool));
 }
-.vram-meter[data-level="high"] .vram-used {
+:is(.vram-chip, .vram-pop)[data-level="high"] .vram-used {
   background: linear-gradient(90deg, color-mix(in oklch, var(--color-warn) 55%, transparent), var(--color-warn));
 }
-.vram-meter[data-level="full"] .vram-used {
+:is(.vram-chip, .vram-pop)[data-level="full"] .vram-used {
   background: linear-gradient(90deg, color-mix(in oklch, var(--color-accent) 55%, transparent), var(--color-accent));
 }
-.vram-meter[data-freeing] .vram-bar::after {
+:is(.vram-chip, .vram-pop)[data-freeing] .vram-bar::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -2691,80 +2791,67 @@ body #wf-pick-btn.has {
   from { background-position: -40% 0; }
   to { background-position: 140% 0; }
 }
+.vram-pop.comfy-pop {
+  width: min(18rem, calc(100vw - 24px));
+  outline: none;
+}
+.vram-name {
+  margin: 2px 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+}
+.vram-name:empty {
+  display: none;
+}
 .vram-num {
-  flex: none;
-  font-family: var(--font-mono);
+  margin: var(--space-sm) 0 0;
+  font: 600 var(--text-lg)/1.2 var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-ink);
 }
-/* GPU 使用率・溫度：跟數字同一種等寬字，淡一階；溫度高了轉黃、轉紅 */
-.vram-load {
-  flex: none;
-  display: inline-flex;
+.vram-facts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
   gap: var(--space-sm);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: var(--color-ink-2);
+  margin: var(--space-sm) 0 0;
 }
-.vram-load[hidden],
-.vram-load > [hidden] {
-  display: none;
-}
-/* 1%～100%、9°C～99°C 寬度不一樣：留足位置、靠右，數字變了墨線和按鈕不跟著左右跳 */
-.vram-util {
-  min-width: 8ch;
-  text-align: right;
-}
-.vram-k {
+.vram-fact dt {
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
-.vram-load > .vram-temp {
-  min-width: 4ch;
-  text-align: right;
+.vram-fact dd {
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
   transition: color var(--dur-medium) var(--ease-out);
 }
-.vram-temp[data-level="warm"] {
+/* 溫度高了轉黃、轉紅 */
+.vram-temp[data-level="warm"] dd {
   color: var(--color-warn);
 }
-.vram-temp[data-level="hot"] {
+.vram-temp[data-level="hot"] dd {
   color: var(--color-accent-text);
   font-weight: 600;
 }
-.vram-free {
-  flex: none;
-  min-height: 26px;
-  padding-block: 0;
+.vram-unload[aria-disabled] {
+  opacity: 0.6;
+  cursor: progress;
 }
-/* 窄的時候（手機、疊印台窄欄）：整行還是一排。收掉「GPU」、間距小一階、墨線短一點（滑過去或讀屏有完整說明） */
-@container vram (max-width: 27.5rem) {
-  /* 容器查詢改不到自己的 gap：每格往回收 4px，等於 gap 從 12px 變 8px */
-  .vram-meter > :not(:last-child) {
-    margin-inline-end: calc(var(--space-xs) - var(--space-sm));
+@media (pointer: coarse) {
+  .vram-chip::after {
+    content: "";
+    position: absolute;
+    inset: -6px -4px;
   }
-  .vram-load {
-    gap: 0.25rem;
-  }
-  .vram-bar {
-    min-width: 2.5rem;
-  }
-  .vram-free {
-    padding-inline: var(--space-xs);
-  }
-  .vram-k {
-    display: none;
-  }
-  .vram-util {
-    min-width: 4ch;
-  }
-}
-/* 再窄（疊印台 1100px 寬時右欄約 309px）：收掉「顯存」兩個字，看「GB」就知道是什麼（讀屏還是念「顯存」） */
-@container vram (max-width: 20.5rem) {
-  .vram-label {
-    display: none;
+  .vram-unload {
+    min-height: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .vram-meter[data-freeing] .vram-bar::after {
+  :is(.vram-chip, .vram-pop)[data-freeing] .vram-bar::after {
     animation: none;
   }
 }
@@ -3454,6 +3541,13 @@ html[data-go-float] .wall-busy {
 .go-float .btn-primary {
   padding-inline: var(--space-lg);
 }
+/* 12-15 起電腦版小按鈕一律小圓角、幽靈鈕字變淡：浮動列照最早的樣子，圓的、字一樣深。 */
+.go-float .btn.btn-small {
+  border-radius: 999px;
+}
+.go-float .btn.btn-ghost.btn-small {
+  --btn-ink: var(--color-ink);
+}
 
 .go-float-state {
   display: none;
@@ -3729,7 +3823,9 @@ html[data-go-float] .wall-busy {
   }
 }
 /* 疊在暗底上：淺色字、深一點的半透明底（不用毛玻璃，見下面「毛玻璃」那段）。 */
-.shot-actions .btn-ghost {
+/* 選擇器寫到 .btn.btn-ghost.btn-small，是要比電腦版那條「.btn.btn-ghost：透明底、跟主題走的字色」強：
+ * 12-15 加了那條之後，淺色主題圖上的按鈕變成深色字壓在深色的圖上，一個字都看不到（2026-12-17 專案主）。 */
+.shot-actions .btn.btn-ghost.btn-small {
   --btn-bg: rgba(12, 14, 18, 0.62);
   --btn-ink: #f1ead9;
   --btn-edge: rgba(241, 234, 217, 0.28);
@@ -5881,7 +5977,8 @@ html[data-scrolling] .done-pill {
 .done-pill {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--space-lg) + env(safe-area-inset-bottom));
+  /* 偏好卡牌的托盤（--fav-h）在底下：膠囊浮在它上面，不蓋住牌。 */
+  bottom: calc(max(var(--fav-h, 0px), var(--space-lg)) + env(safe-area-inset-bottom));
   z-index: 96;
   display: inline-flex;
   align-items: center;
@@ -5902,6 +5999,13 @@ html[data-scrolling] .done-pill {
   transition:
     opacity var(--dur-short) var(--ease-exit),
     translate var(--dur-short) var(--ease-exit);
+}
+/* 電腦上托盤開著：放進托盤的標題列裡（那一排中間是說明字）。再往上就壓到抽牌列的開關。 */
+@media (min-width: 64rem) {
+  body[data-fav-hand-open="true"] .done-pill {
+    left: var(--tray-c, 50%);
+    bottom: calc(var(--fav-h, 0px) - 12px - 58px);
+  }
 }
 .done-pill[data-show="true"] {
   opacity: 1;
@@ -6314,7 +6418,7 @@ body .lora-modal .lm-none {
 /* 墨池 ↔ 疊印台：只在兩份文件都同意且使用者允許動態時啟用。 */
 .tray-bridge {
   position: fixed;
-  left: 50%;
+  left: var(--tray-x, 50%);
   bottom: var(--tray-b, 10px);
   z-index: 26;
   translate: -50% 0;
@@ -6805,7 +6909,7 @@ html[data-vt="back"] .vt-sweep {
  * 只放大感應區，不改外觀。手機實測（390 寬）小於 24px 的：「更多規則」19px 高、
  * 開關的標籤 20px、頂端「介紹影片／教學」19px、「seed …」17px、「換一組」19px。 */
 @media (pointer: coarse), (max-width: 40rem) {
-  .more-rules summary {
+  .skel-more summary {
     display: flex;
     align-items: center;
     min-height: 32px;
@@ -8406,11 +8510,11 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
 }
 
 /* ---------- 頂欄的生圖進度（gen-status.js） ----------
- * 墨池、疊印台送去印的，別頁的頂欄也看得到：一圈進度＋「墨池 印製中 42%」，點了回去。
- * 手機頂欄那排已經滿了：徽章收起來，改在換頁鈕的角落掛小圈（下面 .page-switch-gen）。 */
+ * 墨池、疊印台送去印的，別頁的頂欄也看得到：一圈進度＋「42%」「5」，點了回去；整句在 title。
+ * 哪一頁送的：換頁鈕右上角的小圈（下面 .page-switch-gen）。手機頂欄那排已經滿了，徽章收起來，只留小圈。 */
 .mast-tools .gen-badge {
-  gap: 6px;
-  padding-inline: 10px 12px;
+  gap: 5px;
+  padding-inline: 8px;
   font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
   text-decoration: none;
@@ -8464,42 +8568,43 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
     scale: 1.08;
   }
 }
-/* 換頁鈕角落的小圈（手機）：在印是一塊會長的扇形，印好綠點，沒印成紅點，還排著空心圈。 */
+/* 換頁鈕右上角的小圈：在印是一塊會長的扇形，印好綠點，沒印成紅點，還排著空心圈。
+ * 放在那一格裡面：以前掛在格子外的角上（-4px），正好落在兩個分頁中間，看不出是誰的。 */
 .page-switch-gen {
   display: none;
+}
+.page-switch a[data-gen] .page-switch-gen {
+  --ring: var(--color-accent);
+  position: absolute;
+  z-index: 2;
+  top: 2px;
+  right: 2px;
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring) calc(var(--gp, 0) * 1turn), color-mix(in oklab, var(--ring) 30%, var(--color-paper-2)) 0);
+  box-shadow: 0 0 0 2px var(--color-paper-2);
+  pointer-events: none;
+}
+.page-switch a[data-gen="done"] .page-switch-gen {
+  background: var(--color-good);
+}
+.page-switch a[data-gen="failed"] .page-switch-gen {
+  background: var(--color-accent);
+}
+.page-switch a[data-gen="waiting"] .page-switch-gen {
+  background: var(--color-paper-2);
+  box-shadow:
+    0 0 0 2px var(--color-paper-2),
+    inset 0 0 0 2px var(--color-muted);
 }
 @media (max-width: 40rem) {
   .mast-tools .gen-badge {
     display: none;
   }
-  .page-switch a[data-gen] .page-switch-gen {
-    --ring: var(--color-accent);
-    position: absolute;
-    z-index: 2;
-    top: -4px;
-    right: -4px;
-    display: block;
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    background: conic-gradient(var(--ring) calc(var(--gp, 0) * 1turn), color-mix(in oklab, var(--ring) 30%, var(--color-paper-2)) 0);
-    box-shadow: 0 0 0 2px var(--color-paper-2);
-    pointer-events: none;
-  }
-  .page-switch a[data-gen="done"] .page-switch-gen {
-    background: var(--color-good);
-  }
-  .page-switch a[data-gen="failed"] .page-switch-gen {
-    background: var(--color-accent);
-  }
-  .page-switch a[data-gen="waiting"] .page-switch-gen {
-    background: var(--color-paper-2);
-    box-shadow:
-      0 0 0 2px var(--color-paper-2),
-      inset 0 0 0 2px var(--color-muted);
-  }
 }
-@media (max-width: 40rem) and (prefers-reduced-motion: no-preference) {
+@media (prefers-reduced-motion: no-preference) {
   .page-switch a[data-gen-queued="true"] .page-switch-gen {
     animation: gen-badge-breathe var(--dur-breath) var(--ease-in-out) infinite alternate;
   }
@@ -10221,32 +10326,95 @@ a.btn {
   .starter-art img { width: 2.2rem; }
   .starter-copy strong { font-size: var(--text-sm); }
 }
-#rules .more-rules > summary {
-  width: 100%;
-  display: flex;
+/* 「更多規則」鈕：電腦上是規則那排最右邊的一顆小鈕，調過張數的那幾段寫在旁邊；手機上自己一條、四段都寫。 */
+#rules { gap: 0; }
+.more-rules-btn {
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  min-height: 44px;
-  padding: .5rem .65rem;
-  font-size: var(--text-sm);
+  gap: .5rem;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 .7rem;
+  font: inherit;
+  font-size: var(--text-xs);
   color: var(--color-ink);
+  white-space: nowrap;
+  cursor: pointer;
   background: var(--color-paper-2);
-  border-radius: .4rem;
-  border: 1px solid var(--color-rule-2);
-  gap: .25rem;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-sm);
+  transition:
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
-#rules .more-rules > summary:hover { border-color: var(--color-pool); }
+.more-rules-mark {
+  flex: none;
+  width: .4em;
+  height: .4em;
+  margin-inline: .1em .15em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  translate: 0 -.12em;
+  rotate: 45deg;
+  opacity: .7;
+  transition: rotate var(--dur-short) var(--ease-out), translate var(--dur-short) var(--ease-out);
+}
+.more-rules-btn[aria-expanded="true"] { border-color: var(--color-pool); background: var(--color-pool-soft); }
+.more-rules-btn[aria-expanded="true"] .more-rules-mark { translate: 0 .12em; rotate: 225deg; }
+@media (hover: hover) and (pointer: fine) {
+  .more-rules-btn:hover { border-color: var(--color-pool); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .more-rules-mark { transition: none; }
+}
 #draw-summary, #draw-summary span {
   display: flex;
   align-items: center;
   gap: .35rem;
 }
 #draw-summary {
-  margin-left: auto;
-  flex-wrap: wrap;
-  gap: .15rem .95rem;
+  gap: .15rem .6rem;
   color: var(--color-ink-2);
   font-size: var(--text-xs);
+}
+#draw-summary .draw-total { display: none; }
+@media (min-width: 40.0625rem) {
+  #draw-summary[data-none="true"],
+  #draw-summary span:not(.active) { display: none; }
+  /* 列不下：只寫總張數，各段留給讀屏（app.js 的 fitDrawSummary） */
+  #draw-summary[data-brief="true"] .active { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #draw-summary[data-brief="true"] .draw-total {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.15rem;
+    height: 1.15rem;
+    padding-inline: .3rem;
+    border-radius: 999px;
+    background: color-mix(in oklch, var(--color-accent) 22%, transparent);
+    color: var(--color-accent-text);
+    font-size: var(--text-2xs);
+  }
+}
+/* 筆電到一般桌機（中文）：時代那格照最長的選項撐開有 206px，收窄一點，「更多規則」才跟它們同一排。 */
+.era-pick { text-overflow: ellipsis; }
+@media (min-width: 1416px) and (max-width: 1759px) {
+  html:not([lang="en"]) .rule-main { column-gap: 10px; }
+  html:not([lang="en"]) .era-pick { width: 108px; }
+}
+@media (min-width: 1536px) and (max-width: 1759px) {
+  html:not([lang="en"]) .era-pick { width: 140px; }
+}
+@media (max-width: 40rem) {
+  .more-rules-btn {
+    width: 100%;
+    min-height: 44px;
+    margin-left: 0;
+    padding: .5rem .65rem;
+    font-size: var(--text-sm);
+    border-color: var(--color-rule-2);
+    border-radius: .4rem;
+  }
+  #draw-summary { flex-wrap: wrap; margin-left: auto; }
 }
 #draw-summary b { font-family: var(--font-mono); }
 #draw-summary .active { color: var(--color-accent-text); font-weight: 700; }
@@ -10306,7 +10474,7 @@ a.btn {
   #wall-empty { padding-right: 0; }
 }
 
-#lib-compact, .lib-keys { display: none; }
+#lib-compact { display: none; }
 @media (min-width: 64rem) {
   #library .panel-head { align-items: center; }
   #library .panel-head p { margin-inline-end: auto; }
@@ -10324,79 +10492,12 @@ a.btn {
   #library:has(#lib-compact[aria-pressed="true"]) #lib-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  #library .lib-keys {
-    display: flex;
-    align-items: center;
-    gap: .35rem;
-    padding: .6rem var(--space-md) 0;
-    font-size: var(--text-xs);
-    color: var(--color-ink-2);
-  }
-  .lib-keys kbd {
-    font-family: var(--font-mono);
-    border: 1px solid var(--color-rule);
-    border-bottom-width: 2px;
-    padding: 0 .3rem;
-    border-radius: .25rem;
-    background: var(--color-paper-2);
-  }
-  .lib-keys span { margin-inline-end: .35rem; }
 }
-/* 在小筆電上讓浮動按鈕留在工作區，避開左側字盒和右側廢字簍。 */
-@media (min-width: 64rem) and (max-width: 88rem) {
-  #go-float {
-    left: calc(50% + 11rem);
-    width: max-content;
-    max-width: calc(100% - 36rem);
-    background: var(--color-paper-2);
-  }
-}
-
-/* 桌面工作區的主按鈕還在下方時，字盒下緣為浮動按鈕與廢字簍留座。 */
+/* 字盒黏在頂欄底下：頂欄多高由 app.js 量（英文版窄一點會排成兩排）。 */
 @media (min-width: 64rem) {
   #library {
     top: var(--library-top, 64px);
-    max-height: calc(100dvh - var(--library-top, 64px) - var(--space-md) - var(--dock-space, 0px));
-  }
-  html[data-dock-go] #library { --dock-space: 92px; }
-  html[data-dock-go] #library:has(~ #work #go-bar[data-busy="true"]) { --dock-space: 118px; }
-  html[data-dock-go] #trash {
-    translate: none;
-    left: calc(var(--dock-left) + var(--dock-width) - 88px);
-    right: auto;
-  }
-  html[data-dock-go] #go-float {
-    left: calc(var(--dock-left) + (var(--dock-width) - 96px) / 2);
-    max-width: calc(var(--dock-width) - 108px);
-    width: max-content;
-    bottom: calc(var(--space-md) + 10px);
-    background: var(--color-paper-2);
-  }
-  html[data-dock-go] #go-float .btn { flex: none; padding-inline: .75rem; }
-  html[data-dock-go] #go-float[data-busy] { gap: .25rem; padding-inline: .3rem; }
-  html[data-dock-go] #go-float[data-busy] .btn { padding-inline: .45rem; font-size: .8125rem; }
-  html[data-dock-go] #go-float .btn-primary { flex: 0 1 auto; min-width: 0; white-space: normal; line-height: 1.15; }
-  html[data-dock-go] .fav-hand[data-open="true"] { translate: -50% -100px; }
-  /* 面板開在簍子右側，讓字盒保留整欄供挑牌。 */
-  html[data-dock-go] #trash-panel {
-    left: calc(var(--dock-left) + var(--dock-width) + .5rem);
-    right: auto;
-    bottom: var(--space-md);
-    translate: none;
-    max-height: min(36rem, calc(100dvh - var(--library-top) - 2rem));
-    transform-origin: left bottom;
-  }
-  html[data-dock-go] #trash-panel::after {
-    left: -7px;
-    right: auto;
-    bottom: 30px;
-    rotate: 135deg;
-  }
-  html[data-dock-go] #go-float[data-busy] .go-float-state {
-    position: absolute;
-    inset: auto 0 calc(100% + 6px);
-    text-align: center;
-    color: var(--color-ink-2);
+    max-height: calc(100dvh - var(--library-top, 64px) - var(--space-md));
   }
 }
 

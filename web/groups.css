@@ -77,6 +77,19 @@
   fill: color-mix(in oklch, var(--gp-suit) 35%, var(--color-paper-2));
   stroke: var(--gp-suit);
 }
+/* 勾了群組、可是這一段每張抽 0 個：群組用不到。不亮，只留一圈淡淡的花色（還是點得開）。 */
+.gp-pill[data-on="true"][data-idle="true"] {
+  border-style: dashed;
+  border-color: color-mix(in oklch, var(--gp-suit) 45%, transparent);
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 400;
+  box-shadow: none;
+}
+.gp-pill[data-on="true"][data-idle="true"] .gp-pill-icon svg {
+  fill: var(--color-paper-2);
+  stroke: currentColor;
+}
 @media (hover: hover) and (pointer: fine) {
   .gp-pill:hover {
     color: var(--color-ink);
@@ -885,6 +898,9 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
   color: var(--color-muted);
   font-size: var(--text-xs);
   margin-right: 2px;
+}
+.gp-wake {
+  justify-self: start;
 }
 .gp-sum-note {
   margin: 0;

@@ -102,6 +102,8 @@ export function pingLoop(onChange) {
     const wasOk = prev === "ok";
     p.dataset.ok = ok ? "1" : "0";
     p.dataset.link = st;
+    // 旁邊有顯存小鈕時（vram-meter.js）「Comfy」兩個字收起來、只留綠點；用內建引擎時名字照寫（styles.css）
+    p.toggleAttribute("data-engine", viaEngine || starting);
     // 連不到的是墨池的伺服器（不是 ComfyUI）：燈號的名字跟著寫「主機」。以前照樣寫「Comfy ✕」，
     // 電腦版只看得到這兩個字，會以為是 ComfyUI 沒開、跑去重開 ComfyUI。
     p.querySelector(".ping-name").textContent = st === "net" ? "主機" : viaEngine || starting ? "內建" : "Comfy";

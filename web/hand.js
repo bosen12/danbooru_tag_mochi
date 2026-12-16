@@ -56,7 +56,12 @@ const TRAY_SCALE = 1.15;
 // 視窗寬度：只在 resize 時讀一次。以前每次重擺托盤都讀 innerWidth —— 版面剛被改過時，
 // 瀏覽器要先把整頁排版一次才答得出來（手機上疊印台放一張牌，光這一下 30ms）。
 let vw = innerWidth;
-addEventListener("resize", () => (vw = innerWidth), { passive: true });
+let vh = innerHeight;
+addEventListener("resize", () => ((vw = innerWidth), (vh = innerHeight)), { passive: true });
+// 電腦上視窗不高（筆電）：托盤的牌最高佔視窗的 22%（12-16 訂 18%，專案主說牌太小，12-17 放大）。照字盒那張的大小擺，
+// 1366×768 托盤有 288px 高，蓋掉規則、抽牌鈕和新印好的圖。再小也留 84px 寬，牌名才看得清。
+const TRAY_TALL = 1000;
+const TRAY_PART = 0.22;
 
 export function createHand({
   key,
@@ -82,6 +87,9 @@ export function createHand({
   nameOf = (t) => t,
   onDetails = null,
   holdMenu = false,
+  // 房間給托盤多寬的地方（px；null：照視窗）：疊印台讓開付印那一欄。位置寫在 <html> 的 --tray-c／--tray-room。
+  room: roomOf = () => null,
+  onSpace = () => {},
 }) {
   // 照花色分段（開關，預設開；每台裝置各記各的，三個房間共用）：同花色的牌排在一起（花色的順序照字盒），
   // 同花色裡照你排的順序（穩定排序）。tags 一直是你自己排的順序（關掉時看到的就是它），分段只是擺出來時再排一次：
@@ -129,9 +137,10 @@ export function createHand({
         const r = el.getBoundingClientRect();
         if (r.width < 100 || r.height < 60) return;
         // b：離視窗底多高（手機的托盤讓開底下的操作列，比電腦高）。
-        const box = { w: Math.round(r.width), h: Math.round(r.height), b: Math.round(innerHeight - r.bottom), vw: innerWidth };
+        // c：中線在哪（疊印台讓開付印那一欄，不在視窗正中間）。
+        const box = { w: Math.round(r.width), h: Math.round(r.height), b: Math.round(innerHeight - r.bottom), c: Math.round(r.left + r.width / 2), vw: innerWidth };
         const was = read(key + ".box", null);
-        if (!was || was.w !== box.w || was.h !== box.h || was.b !== box.b || was.vw !== box.vw) write(key + ".box", box);
+        if (!was || was.w !== box.w || was.h !== box.h || was.b !== box.b || was.c !== box.c || was.vw !== box.vw) write(key + ".box", box);
       }, 500);
     }).observe(el);
   }
@@ -193,6 +202,9 @@ export function createHand({
   empty.className = "fav-emptytext";
   body.append(fan);
   el.append(head, body);
+  // 開頁第一次擺好之前不帶過渡：不然每次開頁、換房間，托盤都先縮成 360px 再拉開（佔位框已經是對的寬度了）。
+  el.style.transition = "none";
+  requestAnimationFrame(() => requestAnimationFrame(() => (el.style.transition = "")));
   // 捲動的托盤：滾輪往下＝往右（滑鼠沒有橫向滾輪）。觸控板本來就能橫著滑，不攔。
   body.addEventListener(
     "wheel",
@@ -232,15 +244,22 @@ export function createHand({
   el.addEventListener("transitionend", (e) => {
     if (e.target === el && e.propertyName === "translate") syncSpace();
   });
+  let shownH = 0; // 打開的托盤多高（收成標籤、藏起來是 0）：房間問「主按鈕、新圖是不是被托盤蓋住」用（cover）。
+  function tellSpace(h) {
+    if (h === shownH) return;
+    shownH = h;
+    onSpace();
+  }
   function syncSpace() {
     const cur = document.documentElement.style.getPropertyValue("--fav-h");
     // 托盤收著：高度就是 0，樣式表的後備值已經是 0。這時去量、再寫上 0px，
     // 會把整頁弄髒，同一格裡接著量滑塊又排一次。
     if (el.dataset.hidden === "true") {
       if (cur && cur !== "0px") document.documentElement.style.setProperty("--fav-h", "0px");
-      return;
+      return tellSpace(0);
     }
     const r = el.getBoundingClientRect();
+    tellSpace(open ? Math.round(r.height) : 0);
     // 剛量過、排版是新的：順手對一下記著的捲動位置（托盤收起來再打開，捲動會歸零但不發捲動事件）。
     if (fanW) scrolled = body.scrollLeft;
     const h = !r.height ? 0 : Math.ceil(innerHeight - r.top) + 12;
@@ -644,7 +663,7 @@ export function createHand({
     const w = size.shown || size.w;
     // 跟 CSS 一樣：手機兩邊各 8、寬螢幕兩邊各留 100 給角落的廢字簍。
     const edge = vw < 640 ? 16 : vw >= 1100 ? 200 : 20;
-    return Math.min(vw - edge, Math.max(Math.max(m, 1) * (w + GAP) - GAP + 40, 360, headW));
+    return Math.min((vw >= 1024 && roomOf()) || vw - edge, Math.max(Math.max(m, 1) * (w + GAP) - GAP + 40, 360, headW));
   }
   function roomFor(m) {
     const pad = vw < 640 ? 16 : 20;
@@ -882,7 +901,8 @@ export function createHand({
     const m = measure();
     // 手機上字盒的牌很大（一排三張），托盤照原樣會吃掉半個螢幕：整張等比例縮到 76px，長相不變。
     // 桌機上比字盒的牌大 15%：托盤浮在畫面最下面、離眼睛最遠，跟字盒一樣大看起來反而偏小。
-    const k = vw < 640 ? Math.min(1, 76 / m.w) : TRAY_SCALE;
+    const most = vw >= 1024 && vh < TRAY_TALL ? Math.max(84, (vh * TRAY_PART) / 1.4625) : Infinity;
+    const k = vw < 640 ? Math.min(1, 76 / m.w) : Math.min(TRAY_SCALE, most / m.w);
     const w = Math.round(m.w * k * 10) / 10;
     const fs = Math.round(m.fs * k * 100) / 100;
     size.shown = w;
@@ -1409,6 +1429,12 @@ export function createHand({
     toggleOpen: () => setOpen(!open),
     fromButton,
     update: () => layout(true),
+    /** 房間給的寬度變了（room）：重排，不演。 */
+    fit: () => layout(false),
+    /** 打開的托盤蓋住視窗底下多高（收著是 0）。 */
+    get cover() {
+      return open && shownH ? shownH + 10 : 0;
+    },
     arriveAt,
     reveal,
     receive,

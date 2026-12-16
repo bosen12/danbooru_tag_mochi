@@ -65,7 +65,6 @@ try {
   assert.equal(await page.locator('.starter-copy small').count(), 3);
   await page.locator('.pool-browse').click();
   assert.ok(await page.locator('#lib-q').evaluate(n => n === document.activeElement));
-  assert.ok(await page.locator('.lib-keys').isVisible());
   const columns = () => page.locator('#lib-grid').evaluate(n => getComputedStyle(n).gridTemplateColumns.split(' ').length);
   assert.equal(await columns(), 3);
   await page.locator('#lib-compact').click();
@@ -76,13 +75,14 @@ try {
   await page.locator('#lib-compact').click();
   assert.equal(await columns(), 3);
   const advanced = page.locator('.more-rules');
-  if (!(await advanced.evaluate(n => n.open))) await advanced.locator(':scope > summary').click();
+  const moreRules = page.locator('#more-rules-btn');
+  if (await moreRules.getAttribute('aria-expanded') === 'false') await moreRules.click();
   await page.locator('.count-cell').first().locator('button').nth(1).click();
-  await advanced.locator(':scope > summary').click();
+  await moreRules.click();
   assert.equal(await page.locator('#draw-summary b').first().innerText(), '1');
   // Keep the floating buttons clear of both the card list and advanced rules.
   await page.locator('.starter-choice').first().click();
-  await advanced.locator(':scope > summary').click();
+  await moreRules.click();
   // 展開一次就能直接調整場景、角色與相關牌。
   assert.ok(await advanced.locator('select[aria-label="場景合理度"]').isVisible());
   assert.ok(await advanced.locator('.chara-sub .switch').first().isVisible());
@@ -93,15 +93,15 @@ try {
   assert.equal(await related.locator('select').last().inputValue(), '5');
   await related.locator('input').uncheck();
   assert.ok(await related.locator('select').last().isDisabled());
-  for (const [width, height] of [[1024, 768], [1280, 720], [1366, 768]]) {
+  // 2026-12-17 專案主：浮動列、偏好卡牌、廢字簍照最早的位置。前兩個置中、上下對齊，廢字簍在右下角，不搬到字盒底下。
+  for (const [width, height] of [[1280, 720], [1366, 768]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => scrollTo(0, 0));
-    await page.waitForFunction(() => document.querySelector('#go-float[data-show="true"]') && document.documentElement.hasAttribute('data-dock-go'));
+    await page.waitForFunction(() => document.querySelector('#go-float[data-show="true"]'));
     await page.waitForFunction(() => {
-      const rect = sel => document.querySelector(sel).getBoundingClientRect();
-      const lib = rect('#lib-scroll'), go = rect('#go-float'), trash = rect('#trash');
-      return go.bottom <= innerHeight && lib.bottom <= Math.min(go.top, trash.top) &&
-        go.right < trash.left && trash.right <= rect('#rules').left;
+      const rect = sel => document.querySelector(sel).getBoundingClientRect(), mid = r => r.left + r.width / 2;
+      const go = rect('#go-float'), trash = rect('#trash');
+      return Math.abs(mid(go) - document.documentElement.clientWidth / 2) < 8 && go.bottom <= innerHeight && go.right < trash.left && trash.right <= innerWidth && innerWidth - trash.right < 40 && innerHeight - trash.bottom < 40;
     }, null, { timeout: 3000 });
   }
   // Measure long English labels while busy without starting a generation job.
@@ -135,7 +135,7 @@ try {
   });
   await page.reload();
   await page.waitForFunction(() => document.querySelector('.skel-row[data-section="pose"]')?.dataset.open === 'true');
-  if (!(await page.locator('.more-rules').evaluate(n => n.open))) await page.locator('.more-rules > summary').click();
+  if (await page.locator('#more-rules-btn').getAttribute('aria-expanded') === 'false') await page.locator('#more-rules-btn').click();
   // 尺度格（2026-11-30）起姿勢列不再有「更多種類」：四個尺度格直接排在「尺度」那一排。其他段才有。
   if (await page.locator('.skel-row[data-section="pose"] .skel-more summary').count()) await page.locator('.skel-row[data-section="pose"] .skel-more summary').click();
   assert.equal(await page.locator('.skel-row[data-section="pose"] [data-key="pose:sex"]').isVisible(), true);
@@ -345,7 +345,7 @@ try {
         assert.equal(await stories.count(), 3, 'Fuse still draws three shared starter stories');
         if (lang === 'en') assert.equal(/[\u3400-\u9fff]/.test((await stories.allTextContents()).join('')), false);
       }
-      if (route === '/' && !(await page.locator('.more-rules').evaluate(n => n.open))) await page.locator('.more-rules > summary').click();
+      if (route === '/' && await page.locator('#more-rules-btn').getAttribute('aria-expanded') === 'false') await page.locator('#more-rules-btn').click();
       if (route === '/') {
         const characterSwitch = page.locator('#rules .switch').filter({ hasText: lang === 'en' ? 'Draw characters' : '抽角色' });
         await page.waitForFunction(lang => document.querySelector('#rules .switch[title]') && [...document.querySelectorAll('#rules .switch')].some(n => n.title.includes(lang === 'en' ? 'selected gender' : '「人物」選中的性別')), lang);

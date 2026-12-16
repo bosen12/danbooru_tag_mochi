@@ -331,6 +331,8 @@ function rememberMast() {
 /** 開機的 DOM 都放好了：下一格排完版、畫上去之後再量滑塊。 */
 export function settleMotion() {
   delete document.documentElement.dataset.booting;
+  // 各頁 <head> 的開頁守門：開好了，自動重試的次數歸零。
+  globalThis.__bootDone?.();
   setTimeout(rememberMast, 1500);
   // 換版的轉場停著在等這一版（<head> 的 pagereveal 掛了 data-vt-hold）：內容剛放上去，
   // 畫面上看得到的圖也解碼好、下一格畫出來才放行。以前牌面在轉場演完後才一張張從灰變成圖（卡冊最明顯）。

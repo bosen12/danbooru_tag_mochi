@@ -10,7 +10,7 @@
  */
 import { labSection } from "./lab.js";
 import { dataImportSection } from "./data-import.js";
-import { el, openSheet } from "./ui.js";
+import { el, openSheet, anyOverlay } from "./ui.js";
 import { english, t } from "./i18n.js";
 import { reducedMotion, DUR, CURVE, css } from "./motion.js";
 import { buildLibrary, createAssets, CARD_SUITS, CARD_SUIT_INFO } from "./cards.js";
@@ -445,6 +445,18 @@ function openSettings() {
   );
 }
 
+/**
+ * 事情做到一半：開著視窗（貼提示詞、改自製牌、看詳情），或游標停在寫了字的輸入框（助手、群組名字）。
+ * 停下來想 30 秒是常有的事，這時候蓋上來像是把字弄丟了（2026-12-16）。搜尋框不算：找完牌走開，照常出來。
+ */
+function midTask() {
+  if (anyOverlay()) return true;
+  const n = document.activeElement;
+  if (!n) return false;
+  if (n.isContentEditable) return !!n.textContent.trim();
+  return n.matches("textarea, input:not([type]), input[type='text'], input[type='number'], input[type='url'], input[type='password']") && !!n.value.trim();
+}
+
 /** 每一頁開好之後叫一次：頂欄掛「設定」齒輪（聲音收進去）、開始看有沒有閒置。 */
 export function mountScreensaver() {
   const sound = document.getElementById("sound-btn");
@@ -501,6 +513,8 @@ export function mountScreensaver() {
     if (!idle || performance.now() - lastInput < idle * 1000) return;
     // 影片在播（介紹影片、教學嵌在頁面裡）時不出來。
     if ([...document.querySelectorAll("video")].some((v) => !v.paused)) return;
+    // 做到一半：從關掉視窗、離開輸入框的那一刻重新算閒置。
+    if (midTask()) return void (lastInput = performance.now());
     startScreensaver();
   }, 1000);
 }

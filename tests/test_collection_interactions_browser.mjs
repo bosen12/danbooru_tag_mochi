@@ -90,7 +90,133 @@ async function deckPanel(page, seed = false) {
   await page.evaluate(async (seed) => { window.deckModule = await import('./decks.js'); if (seed) await deckModule.loadDecks(); }, seed);
   await page.evaluate(() => deckModule.openDecks({ where: '卡盒', current: () => ['red hair'], has: () => true, zh: t => t, apply: () => {} }));
 }
+// 逐格記下 fn 回傳的數字：看一下子跳多遠。
+const frames = (page, act, fn, ms = 600) => page.evaluate(([act, fn, ms]) => new Promise(done => {
+  const read = (0, eval)(fn), out = [read()];
+  (0, eval)(act)();
+  const t0 = performance.now();
+  const tick = () => { out.push(read()); if (performance.now() - t0 < ms) requestAnimationFrame(tick); else done(out); };
+  requestAnimationFrame(tick);
+}), [act, fn, ms]);
+const biggestStep = list => Math.max(...list.slice(1).map((v, i) => Math.abs(v - list[i])));
 try {
+  // 2026-12-16：少載到一支模組，整頁只剩頂欄、按鈕沒反應，沒有說明也沒有重試（各頁 <head> 的開頁守門）。
+  await test('every room carries the same boot guard', async () => {
+    const guards = await Promise.all(['index', 'fuse', 'book', 'album', 'parse'].map(async name => {
+      const html = (await readFile(resolve(root, frontend, name + '.html'), 'utf8')).replaceAll('\r\n', '\n');
+      const at = html.indexOf('<!-- 開頁守門');
+      assert.ok(at > 0 && at < html.indexOf('src='), name + ' puts the guard before the first file');
+      return html.slice(at, html.indexOf('</script>', at));
+    }));
+    assert.equal(new Set(guards).size, 1);
+  });
+  for (const [file, what] of [['engine.js', 'module'], ['lexicon.json', 'card library']]) await test(`a ${what} lost once reloads by itself`, async page => {
+    let lost = 0;
+    await page.route('**/' + file + '*', route => lost++ ? route.continue() : route.abort());
+    await page.goto(origin + '/book.html');
+    await page.locator('.book-cell:not(.is-skel)').first().waitFor({ timeout: 15000 });
+    assert.equal(await page.locator('#boot-failed').count(), 0);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('mochi.bootretry.v1')), null, 'the retry count starts over');
+  });
+  await test('a module that never loads explains itself instead of reloading forever', async page => {
+    let loads = 0;
+    page.on('framenavigated', f => { if (f === page.mainFrame()) loads++; });
+    await page.route('**/engine.js*', route => route.abort());
+    await page.goto(origin + '/book.html');
+    await page.locator('#boot-failed button').waitFor({ timeout: 15000 });
+    await page.waitForTimeout(800);
+    assert.equal(loads, 3, 'two automatic retries, then stop');
+    assert.match(await page.locator('#boot-failed').textContent(), /沒載完整.*重試/);
+    await page.unroute('**/engine.js*');
+    await page.locator('#boot-failed button').click();
+    await page.locator('.book-cell:not(.is-skel)').first().waitFor({ timeout: 15000 });
+  });
+  // 2026-12-16 專案主：卡冊點「篩選」會跳、沒有過渡（一格跳 58px，有小分類時 162px）。
+  await test('the filter button slides the grid instead of jumping', async page => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await book(page);
+    await page.waitForTimeout(600);
+    const top = `() => document.querySelector('#book-grid').getBoundingClientRect().top`;
+    const press = `() => document.querySelector('#book-filters').click()`;
+    const pick = name => `() => [...document.querySelectorAll('#book-suits button')].find(b => b.textContent.includes('${name}')).click()`;
+    // 換到有小分類的花色：小分類長出來，牌格只往下，不先往上彈。
+    const grown = await frames(page, pick('服裝'), top, 900);
+    assert.ok(Math.min(...grown) >= grown[0] - 1, 'the grid never bounces up: ' + grown.map(Math.round).join(' '));
+    for (const step of ['fold', 'unfold']) {
+      const list = await frames(page, press, top);
+      const total = Math.abs(list.at(-1) - list[0]);
+      assert.ok(total > 60, step + ' changes the height');
+      assert.ok(new Set(list.map(Math.round)).size > 5 && biggestStep(list) < total * 0.75, step + ' moves over several frames: ' + list.map(Math.round).join(' '));
+    }
+    // 捲到中間：工具列自己收放，牌不動。
+    await page.evaluate(() => scrollTo(0, 900));
+    await page.waitForTimeout(500);
+    for (const step of ['first', 'second']) assert.ok(biggestStep(await frames(page, press, top)) < 1, step + ' press keeps the cards still while scrolled');
+  }, 'no-preference');
+  for (const [kind, size, limit] of [['desktop', { width: 1440, height: 900 }, 300], ['phone', { width: 390, height: 844 }, 260]]) await test(`searching the book brings the first match up on ${kind}`, async page => {
+    await page.setViewportSize(size);
+    await book(page);
+    await page.waitForTimeout(500);
+    await page.locator('#book-q').fill('帽子');
+    await page.waitForTimeout(900);
+    const first = page.locator('.book-cell:not(.is-skel)').first();
+    assert.ok((await first.boundingBox()).y < limit, 'first match sits near the top');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'book-q', 'typing keeps focus');
+    // 只剩幾張、一張都沒有：搜尋框不會掉回原位。
+    const y = (await page.locator('#book-q').boundingBox()).y;
+    await page.locator('#book-q').fill('zzzzz');
+    await page.waitForTimeout(500);
+    assert.ok(Math.abs((await page.locator('#book-q').boundingBox()).y - y) < 2);
+    await page.locator('#book-q').fill('');
+    await page.waitForTimeout(500);
+    assert.ok(Math.abs((await page.locator('#book-q').boundingBox()).y - y) < 2);
+  });
+  // 2026-12-16：打開的偏好卡牌托盤蓋住抽並生圖、付印鈕（1366 寬只露出四成、兩成）。
+  await test('an open favorites tray never hides the print buttons', async page => {
+    const tags = ['1girl', 'red hair', 'long hair', 'smile', 'kimono', 'glasses', 'hat', 'dress', 'beach', 'night', 'standing', 'ponytail'];
+    await page.route('**/api/fav-hand', route => route.fulfill({ json: { ok: true, tags, rev: 1 } }));
+    await page.addInitScript(tags => { for (const k of ['mochi.hand.v1', 'mochi.fuse.hand.v1']) { localStorage.setItem(k, JSON.stringify(tags)); localStorage.setItem(k + '.open', 'true'); } }, tags);
+    const shown = selectors => page.evaluate(selectors => Math.max(0, ...selectors.map(s => {
+      const n = document.querySelector(s), r = n?.getBoundingClientRect();
+      if (!r?.width) return 0;
+      let seen = 0;
+      for (let i = 0.05; i < 1; i += 0.1) for (let j = 0.1; j < 1; j += 0.2) if (n.contains(document.elementFromPoint(r.left + r.width * i, r.top + r.height * j))) seen++;
+      return seen / 50;
+    })), selectors);
+    for (const [width, height] of [[1280, 720], [1366, 768], [1440, 900], [1920, 950]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(origin + '/index.html');
+      await page.locator('.fav-hand[data-open="true"] .fav-card').first().waitFor();
+      await page.waitForTimeout(900);
+      assert.ok(await shown(['#go-bar .btn-primary', '#go-float .btn-primary']) > 0.95, `draw button at ${width}×${height}`);
+      // 2026-12-17 專案主：墨池的托盤照最早的位置，置中（不再靠右讓開字盒）；收著的標籤才會跟抽牌列對齊。
+      const off = await page.evaluate(() => { const r = document.querySelector('.fav-hand').getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - document.documentElement.clientWidth / 2); });
+      assert.ok(off < 8, `the tray stays centred at ${width}`);
+      await page.goto(origin + '/fuse.html');
+      await page.locator('.fav-hand[data-open="true"] .fav-card').first().waitFor();
+      await page.waitForTimeout(900);
+      const tray = await page.evaluate(() => document.querySelector('.fav-hand').getBoundingClientRect().right - document.querySelector('.side').getBoundingClientRect().left);
+      assert.ok(tray <= 0, `the tray stays off the print column at ${width}`);
+    }
+  });
+  await test('another room finishing never grows the header', async page => {
+    let jobs = [];
+    await page.route('**/api/gen/active*', route => route.fulfill({ json: { jobs } }));
+    for (const width of [1280, 1366, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      jobs = [];
+      await page.goto(origin + '/index.html');
+      await page.locator('#ping').waitFor();
+      await page.waitForTimeout(700);
+      const before = await page.locator('.mast').evaluate(n => n.offsetHeight);
+      jobs = Array.from({ length: 12 }, (_, i) => ({ id: 'f' + i, origin: 'fuse', state: 'done', finishedAt: i + 1 }));
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await page.locator('#gen-badge').waitFor();
+      assert.equal((await page.locator('#gen-badge').textContent()).trim(), '12');
+      assert.match(await page.locator('#gen-badge').getAttribute('title'), /疊印台.*印好了 12 張/);
+      assert.equal(await page.locator('.mast').evaluate(n => n.offsetHeight), before, `header height at ${width}`);
+    }
+  });
   await test('desktop toolbar folds without displacing the grid or losing selections', async page => {
     await page.setViewportSize({ width: 1280, height: 720 });
     await book(page);
@@ -118,10 +244,14 @@ try {
     assert.ok(await page.locator('#book-suits').isVisible());
     await page.evaluate(() => scrollBy(0, 800));
     await folded.waitFor({ timeout: 3000 });
+    // 收著的時候找牌：照收著（結果多露兩排），第一張在工具列底下、不用再捲。
     await page.locator('#book-q').fill('hair');
-    await folded.waitFor({ state: 'detached', timeout: 3000 });
+    await page.waitForFunction(() => document.getElementById('book-results').textContent !== '' && scrollY < 700);
+    await page.waitForTimeout(500);
+    assert.equal(await folded.count(), 1, 'searching keeps the toolbar folded');
     const tools = await page.locator('#book-tools').boundingBox();
-    assert.ok((await first.boundingBox()).y >= tools.y + tools.height, 'first match clears expanded toolbar');
+    const hit = (await first.boundingBox()).y;
+    assert.ok(hit >= tools.y + tools.height && hit < 200, 'first match sits right under the toolbar');
   });
   await test('desktop hover, original preview keys, filter motion and detail return', async page => {
     await book(page);
@@ -369,6 +499,97 @@ try {
     }
     assert.deepEqual(await page.evaluate(() => deckModule.cachedDecks().map(d => d.id).sort()), decks.map(d => d.id).sort());
     assert.equal(await page.evaluate(() => deckModule.cachedDecks().some(d => d.id === 'one') && deckModule.cachedDecks().some(d => d.id === 'two')), true);
+  });
+  // 2026-12-16：「更多規則」併進規則那排；顯存從抽牌列上面搬到頂欄 Comfy 燈旁，點開才看細節。
+  const GB = 1024 ** 3;
+  const vramRoute = async (page, state) => {
+    await page.route('**/api/vram', r => r.fulfill({ json: state.cpu ? { ok: true, gpu: false } : { ok: true, gpu: true, engine: false, name: 'RTX Test', total: 16 * GB, used: state.used * GB, util: 33, temp: 43 } }));
+    await page.route('**/api/vram/free', r => { state.freed = (state.freed || 0) + 1; state.used = 1.5; return r.fulfill({ json: { ok: true } }); });
+  };
+  await test('more rules sits on the rules row and folds without leaving focusable controls', async page => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(origin + '/'); const btn = page.locator('#more-rules-btn'); await btn.waitFor();
+    const rows = () => page.evaluate(() => [document.querySelector('.rule-main').offsetHeight, document.querySelector('#more-rules').offsetHeight]);
+    const [row, closed] = await rows();
+    assert.ok(row < 50, 'rules stay on one line at 1440: ' + row); assert.equal(closed, 0, 'folded panel takes no room');
+    assert.equal(await page.locator('#draw-summary').isVisible(), false, 'nothing to list while every count is 0');
+    await btn.focus(); await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => !!document.activeElement.closest('#more-rules')), false, 'Tab skips the folded panel');
+    await btn.click(); assert.equal(await btn.getAttribute('aria-expanded'), 'true');
+    const plus = page.locator('#more-rules .count-cell .stepper button:last-of-type'); await plus.first().waitFor();
+    for (let i = 0; i < 4; i++) await plus.nth(i).click();
+    await btn.click(); await page.waitForFunction(() => document.querySelector('#more-rules').offsetHeight === 0);
+    assert.equal((await rows())[0], row, 'listing the counts must not push the row onto a second line');
+    assert.equal(await page.locator('#draw-summary').isVisible(), true); assert.match(await btn.textContent(), /4/);
+  });
+  await test('VRAM lives beside the Comfy light and Escape closes only its panel', async page => {
+    const state = { used: 7.5 }; await vramRoute(page, state); let link = true;
+    await page.route('**/api/ping', r => r.fulfill({ json: { ok: link } }));
+    await page.goto(origin + '/'); const chip = page.locator('#vram-chip'), pop = page.locator('#vram-pop');
+    await page.waitForFunction(() => document.querySelector('.vram-chip-num')?.textContent === '7.5 GB');
+    assert.equal(await page.evaluate(() => document.querySelector('#vram-chip').nextElementSibling.id), 'ping');
+    assert.equal(await page.locator('#ping .ping-name').isVisible(), false, 'the reading replaces the Comfy label');
+    await chip.click(); assert.equal(await pop.isVisible(), true); assert.match(await pop.textContent(), /RTX Test.*7\.5 \/ 16\.0 GB.*8\.5 GB.*33%.*43°C/);
+    await page.keyboard.press('Enter'); assert.equal(state.freed || 0, 0, 'opening the panel must not arm the unload button');
+    await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.vram-chip-num').textContent === '1.5 GB' && !document.querySelector('#vram-pop').dataset.freeing, null, { timeout: 5000 });
+    assert.equal(state.freed, 1, 'a second press while freeing is ignored');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'ghost vram-unload', 'focus stays on the button');
+    await page.keyboard.press('Escape'); await page.waitForFunction(() => document.querySelector('#vram-pop').hidden);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'vram-chip');
+    await chip.click(); link = false; await page.evaluate(() => dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => !document.querySelector('#vram-chip') && !document.querySelector('#vram-pop'));
+    assert.equal(await page.locator('#ping .ping-name').isVisible(), true, 'offline shows the Comfy label again');
+    assert.match(await page.locator('#go-offline').textContent(), /ComfyUI/);
+    link = true; await page.evaluate(() => dispatchEvent(new Event('online'))); await chip.waitFor();
+    state.cpu = true; await page.waitForFunction(() => document.querySelector('#vram-chip').hidden, null, { timeout: 5000 });
+  });
+  // 2026-12-17 專案主：淺色主題下圖上的按鈕看不到字；抽牌列、偏好卡牌、廢字簍要照最早的位置。
+  const wall = async (page, theme) => {
+    await page.addInitScript(t => {
+      localStorage.setItem('mochi.theme.v1', t); localStorage.setItem('mochi.hand.v1.open', 'false');
+      localStorage.setItem('mochi.shots.v1', JSON.stringify(Array.from({ length: 12 }, (_, i) => ({ id: 's' + i, status: 'done', seed: i + 1, pos: 'red hair', mine: ['red hair'], drawn: [], width: 832, height: 1216, rating: 'general', era: 'modern', image: '/api/recipes/files/x.svg?retry=' + i }))));
+    }, theme);
+    await page.goto(origin + '/'); await page.locator('#wall .shot').first().waitFor(); await page.waitForFunction(() => document.querySelector('#trash').textContent.includes('廢字簍'));
+  };
+  for (const theme of ['light', 'dark']) await test('buttons on a picture stay readable in the ' + theme + ' theme', async page => {
+    imageMode = 'success'; await page.setViewportSize({ width: 1440, height: 900 }); await wall(page, theme);
+    const shot = page.locator('#wall .shot').first(); await shot.scrollIntoViewIfNeeded(); await shot.hover();
+    const low = await shot.locator('.shot-actions .btn').evaluateAll(list => list.filter(n => n.getClientRects().length).map(n => {
+      const s = getComputedStyle(n), c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgba = v => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+      const lum = v => { const [r, g, b] = v.map(x => (x /= 255) <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+      const bg = rgba(s.backgroundColor), fg = rgba(s.color), a = bg[3] / 255, f = fg[3] / 255;
+      // 圖可能全白、也可能全黑：兩種底都要看得清
+      return Math.min(...[0, 255].map(under => { const back = bg.slice(0, 3).map(x => x * a + under * (1 - a)), ink = fg.slice(0, 3).map((x, i) => x * f + back[i] * (1 - f)), [hi, lo] = [lum(ink), lum(back)].sort((x, y) => y - x); return (hi + .05) / (lo + .05); }));
+    }));
+    assert.ok(low.length >= 5 && low.every(x => x >= 3), 'contrast ' + low.map(x => x.toFixed(1)).join(' '));
+  });
+  await test('floating bar, favorites and bin keep their original places', async page => {
+    imageMode = 'success';
+    for (const [width, height] of [[1280, 720], [1440, 900], [1990, 950]]) {
+      await page.setViewportSize({ width, height }); await wall(page, 'light');
+      const read = () => page.evaluate(() => { const box = s => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.left + b.width / 2, l: b.left, t: b.top, r: b.right, b: b.bottom }; }; return { go: box('#go-float'), tab: box('.fav-hand'), trash: box('#trash'), lib: box('#library'), w: document.documentElement.clientWidth }; });
+      const home = await read();
+      assert.ok(Math.abs(home.tab.x - home.w / 2) < 8 && width - home.trash.r < 40 && height - home.trash.b < 40, 'favorites centred, bin bottom right ' + JSON.stringify(home));
+      await page.evaluate(() => { document.querySelector('#wall').style.minHeight = '3000px'; scrollTo(0, document.querySelector('#wall').getBoundingClientRect().top + scrollY + 300); });
+      await page.waitForFunction(() => document.querySelector('#go-float').dataset.show === 'true'); await page.waitForTimeout(400);
+      const r = await read();
+      assert.ok(Math.abs(r.go.x - r.tab.x) < 2, 'favorites sit centred above the draw buttons'); assert.ok(r.tab.b <= r.go.t + 1 && r.go.r < r.trash.l);
+      assert.deepEqual([r.trash.l, r.trash.t], [home.trash.l, home.trash.t], 'the bin never moves');
+    }
+  });
+  for (const lang of ['zh-Hant', 'en']) await test('masthead stays on one row with the VRAM reading and a progress badge in ' + lang, async page => {
+    await vramRoute(page, { used: 10.2 }); await page.addInitScript(l => localStorage.setItem('mochi.language.v1', l), lang);
+    for (const path of ['/', '/fuse.html']) {
+      await page.setViewportSize({ width: 1920, height: 900 }); await page.goto(origin + path);
+      await page.waitForFunction(() => document.querySelector('.vram-chip-num')?.textContent === '10.2 GB' && document.querySelector('#gen-badge') && document.querySelector('#ckpt-pick-btn'));
+      for (const width of [1280, 1320, 1366, 1440, 1500, 1536, 1600, 1760, 1920]) {
+        await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(80);
+        const height = await page.evaluate(() => { const b = document.querySelector('#gen-badge'); b.hidden = false; b.querySelector('.gen-badge-text').textContent = '99%'; return document.querySelector('.mast').offsetHeight; });
+        assert.ok(height < 70, `${path} at ${width}: masthead ${height}px`);
+      }
+    }
   });
   await test('failed queued write rejects its caller and leaves the next write usable', async page => {
     await page.goto(origin + '/fixture.html'); failNextWrite = true;

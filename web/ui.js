@@ -611,8 +611,10 @@ export const isNetError = (err) => friendlyError(err) !== String(err && err.mess
  * 連不到主機：說清楚、給「重試」。其他（多半是這台瀏覽器的本機存檔讀不懂）：給「重設本機存檔」，
  * 只清 mochi. 開頭的本機資料（成品牆、規則、篩選、偏好卡牌），語言保留；伺服器上的牌組、作品冊、次數不受影響。
  */
-export function bootFailed(err) {
+export async function bootFailed(err) {
   console.error(err);
+  // 主機還在、只是詞庫那一次斷了：各頁 <head> 的開頁守門自動重新載入（最多兩次），不用人按重試。
+  if (isNetError(err) && (await globalThis.__bootRetry?.())) return;
   delete document.documentElement.dataset.booting;
   delete document.documentElement.dataset.entering;
   if (document.getElementById("boot-failed")) return;

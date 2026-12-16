@@ -61,7 +61,8 @@ export function wireCardSearch(input, host) {
     input.addEventListener("blur", sync);
   }
   function sync() {
-    input.placeholder = desktop.matches ? t("找牌：紅髮、red hair…") : original;
+    // 墨池字盒照最早的寫法（「…（按 / 跳到這裡）」）；卡冊用短的，游標進去時換成按鍵說明
+    input.placeholder = desktop.matches && input.id === "book-q" ? t("找牌：紅髮、red hair…") : original;
     if (!desktop.matches) menu.hidePopover();
   }
   desktop.addEventListener("change", sync);

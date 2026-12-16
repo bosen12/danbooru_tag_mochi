@@ -452,7 +452,7 @@ def gpu_name(raw) -> str:
     return name
 
 
-# ---------- 顯存用量表（墨池抽牌那排上面，app.js 的 vram-meter.js）----------
+# ---------- 顯存（墨池、疊印台頂欄 Comfy 燈旁的小鈕，web6/vram-meter.js）----------
 def vram_status() -> dict:
     """現在送圖的那一邊（ComfyUI 或內建引擎）回報的顯示卡記憶體。
 

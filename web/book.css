@@ -1850,7 +1850,8 @@ html[data-mast="peek"] .book-mini {
   #book-q { min-width: 0; max-width: none; padding-left: 2.25rem; }
   #book-search-slot:has(input:not(:placeholder-shown)) kbd { display: none; }
   #book-search-slot::before {
-    content: ""; position: absolute; left: .8rem; width: 16px; height: 16px;
+    /* z-index：輸入框有 view-transition-name，自成一層，不墊高的話放大鏡被它的底色蓋掉。 */
+    content: ""; position: absolute; z-index: 1; left: .8rem; width: 16px; height: 16px;
     background-color: var(--color-ink-2);
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15L22 22'/%3E%3C/svg%3E") center / contain;
     pointer-events: none;
@@ -1902,15 +1903,20 @@ html[data-mast="peek"] .book-mini {
   #book-hint { margin: 0; padding: .35rem .75rem; border: 0; border-left: 3px solid var(--color-pool); border-radius: 0; background: var(--color-pool-soft); }
 }
 
+/* ---------- 找牌中（book.js 的 markFinding） ----------
+ * 一開始打字就把搜尋列捲到頂端（book.js 的 backToTop）：結果只有一兩張、頁面不夠長時也要捲得上去。 */
+html[data-book-find] #book-grid { min-height: calc(100dvh - var(--mast-h, 0px) - 3rem); }
+@media (max-width: 40rem) {
+  html[data-book-find] #book-grid { min-height: calc(100dvh - 8rem); }
+  /* 手機：群組、排序、提示先收起來，第一張牌就在搜尋框和花色底下（鍵盤打開時也看得到）。開著的「只看用過的」留著，才知道為什麼少牌。 */
+  html[data-book-find] :is(#book-shelf, #book-sort, #book-hint, #book-used:not([aria-pressed="true"]), #book-banned:not([aria-pressed="true"])) { display: none; }
+}
+
 #book-filters { display: none; }
 @media (min-width: 64rem) {
   #book-filters { display: inline-flex; gap: .45rem; }
   @media (prefers-reduced-motion: no-preference) {
     #book-filters::before { transition: rotate var(--dur-short) var(--ease-out); }
-    #book-tools:not([data-folded]) .book-bar { animation: book-unfold var(--dur-short) var(--ease-out); }
-  }
-  @keyframes book-unfold {
-    from { opacity: 0; translate: 0 -4px; }
   }
   #book-filters::before {
     content: "";
@@ -1921,7 +1927,8 @@ html[data-mast="peek"] .book-mini {
     rotate: 225deg;
   }
   #book-filters[aria-expanded="false"]::before { rotate: 45deg; }
-  #book-tools[data-folded] :is(.book-bar, #book-groups, #book-group-now) { display: none; }
+  /* data-folding：收起的那 320ms 幾排還在（被高度裁掉、淡掉），走完才真的拿掉（book.js 的 wireBookFold）。 */
+  #book-tools[data-folded]:not([data-folding]) :is(.book-bar, #book-groups, #book-group-now) { display: none; }
   #book-tools[data-folded] .book-tools-in { padding-block: .4rem; background: var(--color-paper); }
   #book-tools[data-folded] #book-filters { background: var(--color-pool-soft); }
   .book-desk { flex-wrap: wrap; }

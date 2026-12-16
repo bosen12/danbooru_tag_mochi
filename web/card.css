@@ -587,12 +587,13 @@ button.card:active {
 /* 托盤：霧面紙，一道淺弧排開整張牌；寬度照張數長（--fav-want），夾在視窗裡。 */
 .fav-hand {
   position: fixed;
-  left: 50%;
+  /* --tray-c、--tray-room：疊印台電腦版的托盤讓開右邊付印那一欄（fuse.js 的 fitTray）。沒寫就是視窗正中間（墨池、卡冊）。 */
+  left: var(--tray-c, 50%);
   /* 加到主畫面（全螢幕）時，底下那條橫槓的範圍（safe-area-inset-bottom）也讓開；Safari 裡是 0。 */
   bottom: calc(10px + env(safe-area-inset-bottom));
   z-index: 26;
   box-sizing: border-box;
-  width: min(calc(100vw - 20px), max(var(--fav-want, 360px), 360px));
+  width: min(var(--tray-room, calc(100vw - 20px)), max(var(--fav-want, 360px), 360px));
   translate: -50% 0;
   padding: 8px 12px 14px;
   border: 1px solid var(--color-rule-2);
@@ -1409,7 +1410,7 @@ body .toast {
 
 @media (min-width: 68.75rem) {
   .fav-hand {
-    width: min(calc(100vw - 200px), max(var(--fav-want, 360px), 360px));
+    width: min(var(--tray-room, calc(100vw - 200px)), max(var(--fav-want, 360px), 360px));
   }
 }
 

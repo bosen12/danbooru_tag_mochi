@@ -188,8 +188,6 @@ tag（最多 5 個）|Tags (up to 5)
 取消送出|Remove from selection
 緊湊|Compact
 切換每列三張或四張牌|Switch between three and four cards per row
-放入首張|Pin first
-移到牌面|Browse
 選牌，組成你的提示詞|Build your prompt
 已選詞|Pinned tags
 複製已選詞|Copy tags
@@ -971,6 +969,7 @@ Hires：放大並重畫細節|Hires · Upscale and refine
 這一格沒有角色。|No characters in this category.
 先挑幾個偏好角色|Pick a few favorite characters first
 「抽角色」也一起打開了|Draw characters was turned on too
+改成每張抽 1 個|Draw 1 per image
 抽角色時只從你的偏好角色裡抽；名單裡沒有那個性別的角色，那個人就照舊是一般人物|Draw characters only from your favorites. If the list has no character of that gender, that person stays an ordinary character
 偏好角色：挑幾個常用的角色，打開「只抽偏好角色」就只從這裡面抽|Favorite characters: pick the ones you use often, then turn on Only favorite characters to draw from them alone
 加入偏好角色|Add to favorite characters
@@ -2257,6 +2256,11 @@ AI 助手（聊天室）|AI assistant (chat)
 抽角色時只從勾的群組抽：偏好角色、你在卡冊建的角色群組|Characters are drawn only from the checked groups: your favorite characters and the character groups you built in the Card Book
 顯存|VRAM
 卸載顯存|Free VRAM
+每段張數加起來|Total across sections
+可用|Free
+使用率|Load
+溫度|Temperature
+用掉的包含其他程式。卸載後，下一張圖要重新載入模型。|In use includes other apps. After freeing, the next image has to load the model again.
 卸載中…|Freeing…
 正在畫的這張畫完就卸載|VRAM will be freed after the current image finishes
 顯存裡沒有模型可以卸載了|No models left in VRAM to free
@@ -3141,6 +3145,7 @@ LoRA 觸發詞|LoRA trigger
 正在印 {0} 張|Generating {0} images
 正在印，畫到 {0}%|Generating · {0}%
 還有 {0} 張排著，回去才接著印|{0} queued images will resume when you return
+印好了 {0} 張|{0} images ready
 {0}印好了 {1} 張|{0} generated {1} images
 繪製 {0}/{1}|Generating {0}/{1}
 Comfy 靜默超過 {0} 秒，這張放棄|ComfyUI did not respond for {0} seconds. Generation stopped.
@@ -3478,6 +3483,7 @@ ComfyUI 不收：{0}|ComfyUI rejected it: {0!}
 一個群組最多 {0} 張|A group holds up to {0} cards
 一個群組最多 {0} 張牌|A group holds up to {0} cards
 群組最多 {0} 組，先刪掉一些|Up to {0} groups; delete some first
+「{0}」也調成每張抽 1 個|{0} is now set to 1 per image
 {0}設 0：這一段不抽，群組也不會用到。|{0} is set to 0: nothing is drawn here, so the groups aren't used.
 共 {0} 格；{1}每張抽 {2} 個，名額先給群組的格子，可能輪不到群組外的。|{0} slots in all; {1} draws {2} per image, and group slots come first, so there may be no room for others.
 共 {0} 格；{1}每張抽 {2} 個：群組的 {0} 格從群組抽，其他 {3} 個照常抽。|{0} slots in all; {1} draws {2} per image: {0} come from the groups, the other {3} draw as usual.
@@ -3669,6 +3675,7 @@ LoRA {0} 個|{0} LoRA
 {0} 個在現在的設定下抽不到（分級、性別）|{0} cannot be drawn with the current settings (rating, gender)
 把合成池裡的 {0} 個角色存成群組（以後抽角色從勾的群組裡抽，合成池不會被換掉）：|Save the {0} characters in the pool as a group (characters will then be drawn from the checked groups; the pool is not replaced):
 {0} · {1} 個|{0} · {1}
+顯存 {0}|VRAM {0}
 ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by ComfyUI: {0} in use (including other apps) · {1} free
 內建引擎所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}|GPU used by the built-in engine: {0} in use (including other apps) · {1} free
 ComfyUI所在的顯示卡：用掉 {0}（含其他程式）・可用 {1}・使用率 {2}・溫度 {3}|GPU used by ComfyUI: {0} in use (including other apps) · {1} free · {2} load · {3}

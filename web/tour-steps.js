@@ -120,10 +120,10 @@ const MOCHI = [
     // 卡片群組（group-picks.js）：「更多規則」收著就幫忙打開，亮出每段張數那一列（旁邊的疊牌圖示）。
     // 導覽先看目標在不在才進這一步，所以收著時先拿「更多規則」本身當目標，打開之後才換成那一列。
     enter: () => {
-      const more = $("#rules .more-rules");
-      if (more && !more.open) more.open = true;
+      const more = $("#more-rules-btn");
+      if (more?.getAttribute("aria-expanded") === "false") more.click();
     },
-    target: () => ($("#rules .more-rules")?.open && $("#rules .gp-pill")?.closest(".rule-row")) || $("#rules .more-rules"),
+    target: () => ($("#more-rules-btn")?.getAttribute("aria-expanded") === "true" && $("#rules .gp-pill")?.closest(".rule-row")) || $("#more-rules-btn"),
     title: "群組：指定從哪幾組抽",
     text: "「更多規則」裡，每段張數旁邊那顆疊牌圖示是群組。長相、服裝、姿勢、場景各自可以建好幾組牌（在卡冊上方的書架建）；勾了哪幾組，那一段就只從那幾組抽，可以選整組一起或混著抽。沒勾就照常隨機。姿勢的群組面板裡還能勾每個尺度格抽哪些小分類、每張抽幾張。",
   },

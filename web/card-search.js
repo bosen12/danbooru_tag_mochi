@@ -7,6 +7,7 @@
  */
 import { toSimplified } from "./t2s.js";
 import { SEARCH_WORDS, SERIES_ALIASES } from "./search-words.js";
+import { ENGLISH_ALIASES, ENGLISH_NEAR } from "./english-names.js";
 
 // 異體字：兩邊都通用的寫法換成同一個（瑜「珈」／瑜「伽」、「瀏」海／「劉」海）。
 const variants = (s) => s.replace(/珈/g, "伽").replace(/浏海/g, "刘海");
@@ -55,7 +56,10 @@ function termsOf(q) {
 }
 
 // 同義詞（search-words.js）：打的某一段等於鍵，就帶出那幾張（「胖」→ 豐滿、「夕陽」→ 日落）。
-const WORDS = new Map(Object.entries(SEARCH_WORDS).map(([w, tags]) => [searchKey(w), tags]));
+const WORDS = new Map([
+  ...[...ENGLISH_ALIASES].map(([w, tag]) => [searchKey(w), [tag]]),
+  ...Object.entries({ ...ENGLISH_NEAR, ...SEARCH_WORDS }).map(([w, tags]) => [searchKey(w), tags]),
+]);
 const wordAt = (k, t) => WORDS.get(t)?.indexOf(k.raw) ?? -1;
 
 const HAN = /[㐀-鿿]/;

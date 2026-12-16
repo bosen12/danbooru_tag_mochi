@@ -116,6 +116,24 @@ test("everyday words find the cards named differently", () => {
   assert.deepEqual(black.list.map((c) => c.tag).sort(), ["black pantyhose", "black thighhighs"]);
 });
 
+// 2026-12-16：英文的另一種說法（silver hair、peace sign）。貼上時換成詞庫的那張，字盒打整句也找得到。
+const { ENGLISH_ALIASES, ENGLISH_NEAR } = await import(new URL(dir + "english-names.js", import.meta.url));
+
+test("every English alias points at a real card and never shadows a lexicon tag", () => {
+  const tags = new Set(data.tags.map((x) => x.tag.toLowerCase()));
+  for (const [word, tag] of ENGLISH_ALIASES) {
+    assert.ok(tags.has(tag), `${word} → ${tag} is not in the lexicon`);
+    assert.ok(!tags.has(word), `${word} is already a lexicon tag`);
+    assert.equal(word, word.toLowerCase());
+  }
+  for (const [word, list] of Object.entries(ENGLISH_NEAR)) for (const tag of list) assert.ok(tags.has(tag), `${word} → ${tag}`);
+});
+
+test("common English prompt words find the Danbooru card", () => {
+  for (const [q, tag] of [["silver hair", "grey hair"], ["twin tails", "twintails"], ["peace sign", "v"], ["wink", "one eye closed"], ["golden hour", "sunset"], ["thigh highs", "thighhighs"]])
+    assert.ok(find(q).list.some((c) => c.tag === tag), `${q} should find ${tag}`);
+});
+
 // 連寫的中文、英文複數、牌格那一行（中文句子要對得上 en.js 的模板，英文版才換得了）。
 const { templates } = await import(new URL(dir + "locales/en.js", import.meta.url));
 const enOf = (text) => {

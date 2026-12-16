@@ -18,7 +18,7 @@ import { cloneCard } from "./card-images.js";
  */
 import { HARD_BANNED } from "./card-art.js";
 import { reviewTransfer } from "./transfer.js";
-import { applyPin, indexLexicon, sanitizeSettings } from "./engine.js";
+import { applyPin, indexLexicon, sanitizeSettings, stepSkeletonKeepHeat } from "./engine.js";
 import { FIRST_RUN_SETTINGS } from "./first-run.js";
 import { ratingBlocked, RATING_LABEL } from "./rules/rating.js";
 import { mountRatingFree } from "./rating-free.js";
@@ -332,7 +332,7 @@ async function boot() {
     lib,
     assets,
     onChange: ({ keepScroll = false } = {}) => {
-      expandBookTools();
+      bookFold?.open();
       renderSuits({ groups: false });
       renderGroups();
       if (!keepScroll) backToTop();
@@ -348,7 +348,9 @@ async function boot() {
       const had = Array.isArray(cur.ids) && cur.ids.length ? cur.ids : chara && s.characterFavOnly ? ["fav-chars"] : [];
       const ids = [...new Set([...had, g.id])];
       const groups = { ...(s.groups || {}), [g.section]: { ids, mode: cur.mode === "mix" ? "mix" : "whole" } };
-      S.saveSettings({ ...s, groups, ...(chara ? { characterFavOnly: false, drawCharacter: true } : {}) });
+      // 這一段每張抽 0 個的話群組用不到：跟在墨池勾群組一樣，調成每張抽 1 個。
+      const asleep = !chara && s.counts && !(Number(s.counts[g.section]) > 0);
+      S.saveSettings({ ...s, ...(asleep ? stepSkeletonKeepHeat(sanitizeSettings(s, data), g.section, 1) : {}), groups, ...(chara ? { characterFavOnly: false, drawCharacter: true } : {}) });
       // 勾選是所有裝置共用一份（group-picks-sync.js）：墨池一開會拿伺服器那份。只改這台的設定的話，
       // 一換過去就被伺服器的舊勾選蓋回去（2026-12-03 實測：剛加的組不見了）。先送上去再換頁；送不出去照樣換。
       try {
@@ -623,19 +625,29 @@ function renderSuits({ groups = true } = {}) {
  *     捲到很下面、用跟著頂欄的小工具列找牌：結果從第一張開始看（捲到牌格頂端、讓開小工具列）。
  *     以前畫面停在原本的深度，看到的是排很後面的牌，最相符的那張在畫面外。
  */
-function backToTop({ always = false } = {}) {
-  expandBookTools?.();
+function backToTop({ always = false, find = false } = {}) {
+  // 找牌時工具列收著就照收著：結果多露出兩排。
+  if (!find) bookFold?.open();
   const tools = $("book-tools");
+  const gridTop = $("book-grid").getBoundingClientRect().top;
+  // 找牌：第一張牌還在畫面三分之一以下（上面有群組、工具列），往下捲到搜尋列貼著頂端，結果馬上看得到。
+  const far = find && gridTop > innerHeight / 3;
   if (getComputedStyle(tools).position === "sticky") {
-    const below = tools.getBoundingClientRect().height + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--mast-h")) || 0);
-    const top = $("book-grid").getBoundingClientRect().top + scrollY - below - 8;
-    if (scrollY > top) scrollTo({ top, behavior: "instant" });
+    const below = (bookFold?.height() ?? tools.getBoundingClientRect().height) + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--mast-h")) || 0);
+    const top = gridTop + scrollY - below - 8;
+    if (scrollY > top || far) scrollTo({ top, behavior: "instant" });
+    bookFold?.settle();
     return;
   }
   const mini = $("book-mini");
   if (!always && mini?.dataset.show === "true") {
     const top = $("book-grid").getBoundingClientRect().top + scrollY - mini.getBoundingClientRect().bottom - 8;
     if (scrollY > top) scrollTo({ top, behavior: "instant" });
+    return;
+  }
+  if (far) {
+    const top = $("book-q").getBoundingClientRect().top + scrollY - 8;
+    if (scrollY < top) scrollTo({ top, behavior: "instant" });
     return;
   }
   if (!always) return;
@@ -727,9 +739,10 @@ function renderGroups() {
   // 黏在工具列裡那一排也一樣；收起或換一批籤時，舊的那排淡出（殘影），不是一格不見（2026-11-21）。
   const stickyMove = rowChange(sticky, $("book-grid"));
   const stickyGhost = sticky && !sticky.hidden ? ghostOut(sticky.parentElement, ":scope > #book-groups") : null;
+  // 長出來的那一排先算（高度從 0 開始），另一個才量得到牌格現在的位置。順序反過來，牌格會先往上彈一排高再滑下來
+  // （全部 → 服裝：520 → 428 → 624，2026-12-16 量）。
   const finish = () => {
-    rowMove.done();
-    stickyMove.done();
+    for (const move of sticky?.hidden ? [rowMove, stickyMove] : [stickyMove, rowMove]) move.done();
     stickyGhost?.done();
   };
   for (const b of [sticky, flow, now]) {
@@ -959,19 +972,39 @@ function renderUsedToggle() {
 
 const desktopBook = matchMedia("(min-width: 64rem)");
 
-// 收起時把少掉的高度留在工具列後面，避免改變虛擬牌格的文件座標。
-let expandBookTools;
+// 工具列收起、打開（wireBookFold 填）：open() 打開、height() 收放完會是多高、settle() 程式自己捲過之後對一下位置。
+let bookFold = null;
+const FOLD_ROWS = ".book-bar, #book-groups, #book-group-now, #book-review";
 function wireBookFold() {
   const tools = $("book-tools");
+  const inner = tools.firstElementChild;
   const toggle = $("book-filters");
   const review = $("book-review");
   let last = scrollY;
   let frame = 0;
   let restoreReview = false;
-  function fold(small) {
+  let anims = [];
+  let target = 0;
+  const look = () => {
+    const cs = getComputedStyle(inner);
+    return { h: inner.getBoundingClientRect().height, top: cs.paddingTop, bottom: cs.paddingBottom, gap: getComputedStyle(tools).marginBottom };
+  };
+  /**
+   * 收起、打開：高度慢慢變，底下的牌跟著滑，裡面幾排淡出／淡入（2026-12-16 專案主：點篩選會跳、沒有過渡。
+   * 以前一格內直接換高度，牌格一下跳 58px，選了花色、有小分類時跳 162px）。
+   * 捲到中間收起時把少掉的高度留在工具列後面（marginBottom），牌不動；兩個一起變，加起來一直一樣高。
+   * 上一段還沒走完又按：從畫面上那一刻的高度接著走。
+   */
+  function fold(small, { still = false } = {}) {
     if (small === tools.hasAttribute("data-folded")) return;
     // 鍵盤使用者仍在操作篩選時留下焦點。滑鼠點過花色後則能照常往下收起。
     if (small && (shelf?.editing() || tools.querySelector(":is(.book-bar, #book-groups, #book-group-now, #book-review) :focus-visible"))) return;
+    const motion = !still && desktopBook.matches && !reducedMotion() && !("booting" in document.documentElement.dataset);
+    const from = motion ? look() : null;
+    const seen = motion && anims.length ? Number(getComputedStyle(tools.querySelector(".book-bar")).opacity) : small ? 1 : 0;
+    for (const a of anims) a.cancel();
+    anims = [];
+    delete tools.dataset.folding;
     const before = tools.getBoundingClientRect().height;
     const reserve = small && $("book-grid").getBoundingClientRect().top < 0;
     if (small) {
@@ -981,14 +1014,42 @@ function wireBookFold() {
     tools.toggleAttribute("data-folded", small);
     toggle.setAttribute("aria-expanded", String(!small));
     tools.style.marginBottom = reserve ? Math.max(0, before - tools.getBoundingClientRect().height) + "px" : "";
+    if (!motion) return;
+    const to = look();
+    target = to.h;
+    // 收起的那一段：幾排還要看得到（book.css 的 [data-folding]），被高度裁掉、同時淡掉。
+    if (small) tools.dataset.folding = "";
+    const time = { duration: DUR.medium, easing: css(CURVE.out) };
+    const size = (s) => ({ height: s.h + "px", paddingTop: s.top, paddingBottom: s.bottom, overflow: "hidden" });
+    const main = inner.animate([size(from), size(to)], time);
+    anims = [main, tools.animate([{ marginBottom: from.gap }, { marginBottom: to.gap }], time)];
+    for (const row of tools.querySelectorAll(FOLD_ROWS)) {
+      if (row.hidden) continue;
+      anims.push(
+        small
+          ? row.animate([{ opacity: seen, transform: "none" }, { opacity: 0, transform: "translateY(-6px)" }], { duration: DUR.short, easing: css(CURVE.out), fill: "forwards" })
+          : row.animate([{ opacity: seen, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], time)
+      );
+    }
+    const mine = anims;
+    main.onfinish = () => {
+      if (anims !== mine) return;
+      delete tools.dataset.folding;
+      for (const a of mine) a.cancel();
+      anims = [];
+    };
   }
-  expandBookTools = () => fold(false);
+  bookFold = {
+    open: () => fold(false),
+    height: () => (anims.length ? target : tools.getBoundingClientRect().height),
+    settle: () => { last = scrollY; },
+  };
   toggle.onclick = () => {
     fold(!tools.hasAttribute("data-folded"));
     last = scrollY;
   };
   $("book-selection").addEventListener("click", () => { restoreReview = false; fold(false); });
-  addEventListener("resize", () => { fold(false); last = scrollY; });
+  addEventListener("resize", () => { fold(false, { still: true }); last = scrollY; });
   addEventListener("scroll", () => {
     if (!desktopBook.matches || frame) return;
     frame = requestAnimationFrame(() => {
@@ -1064,8 +1125,14 @@ function paintReview() {
   }));
 }
 
+/** 找牌中（book.css 的 html[data-book-find]）：手機先收起群組、排序，牌格至少一個畫面高（結果只有一兩張時也捲得上來）。 */
+function markFinding() {
+  document.documentElement.toggleAttribute("data-book-find", !!ui.query);
+}
+
 function wireSearch() {
   const q = $("book-q");
+  markFinding();
   wireCardSearch(q, $("book-search-slot"));
   q.value = ui.query;
   let timer = 0;
@@ -1073,7 +1140,23 @@ function wireSearch() {
     clearTimeout(timer);
     if (ui.query === q.value.trim()) return;
     ui.query = q.value.trim();
+    find();
+  };
+  // 開始找、找完：標題、群組、工具列滑到新位置（牌格自己會滑，見 render），不是整頁跳一下。
+  const find = () => {
+    const blocks = reducedMotion() ? [] : [document.querySelector(".book-head"), $("book-shelf"), $("book-tools")];
+    const was = blocks.map((n) => (n.offsetHeight ? n.getBoundingClientRect().top : null));
+    // 清掉搜尋字：牌還沒重排、最小高度先拿掉的話，頁面會短一下、捲動位置被夾回最上面。
+    const grid = $("book-grid");
+    grid.style.minHeight = "100dvh";
+    markFinding();
     render({ resetSearch: true });
+    grid.style.minHeight = "";
+    blocks.forEach((n, i) => {
+      if (was[i] == null || !n.offsetHeight) return;
+      const d = was[i] - n.getBoundingClientRect().top;
+      if (Math.abs(d) > 1) n.animate([{ transform: `translateY(${d.toFixed(1)}px)` }, { transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
+    });
   };
   q.addEventListener("input", (e) => {
     clearTimeout(timer);
@@ -1097,7 +1180,7 @@ function wireSearch() {
     if (e.key === "Escape" && q.value) {
       q.value = "";
       ui.query = "";
-      render({ resetSearch: true });
+      find();
     } else if (e.key === "ArrowDown" && desktopBook.matches) {
       e.preventDefault();
       apply();
@@ -1149,6 +1232,7 @@ function clearFilters() {
   ui.charGender = "";
   ui.favOnly = false;
   $("book-q").value = "";
+  markFinding();
   saveUi();
   renderSuits();
   renderUsedToggle();
@@ -2164,7 +2248,7 @@ function render({ animate = true, shuffle = false, deal = false, resetSearch = f
   // 戰績排序看的是日誌，不是使用次數：「還沒有使用紀錄」的引導不出現（沒資料時格子裡自己會說）。
   $("book-hint").hidden = any || isWar() || !!ui.query;
   // 搜尋會改變提示列與工具列高度，分頁視窗要按最終位置從第一排開始。
-  if (resetSearch) backToTop();
+  if (resetSearch) backToTop({ find: !!ui.query });
   layoutWindow(true);
   ghost?.done();
   if (!motion) return;

@@ -68,7 +68,7 @@ try {
       assert.equal(state.names.length, 3);
       assert.ok(state.names.every(n => reduced ? n === 'none' : n === 'starter-in'), JSON.stringify(state));
     });
-    if (!(await page.locator('.more-rules').evaluate(n => n.open))) await page.locator('.more-rules > summary').click();
+    if (await page.locator('#more-rules-btn').getAttribute('aria-expanded') === 'false') await page.locator('#more-rules-btn').click();
     await page.waitForTimeout(380);
     const details = page.locator('.skel-row[data-section="feature"] .skel-more');
     await check(label + ' nested disclosure belongs to its own open state', async () => {

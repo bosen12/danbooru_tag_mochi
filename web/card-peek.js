@@ -316,6 +316,11 @@ export function attachPeek(root, selector, getInfo, intent = INTENT_MS) {
   });
   if (!scrollWired) {
     scrollWired = true;
+    // 滑鼠在牌格外面時也記著它在哪：在搜尋框打字、頁面自己捲上來，牌跑到沒動的滑鼠底下，不算「移上去」（見 track 的 still）。
+    window.addEventListener("pointermove", (e) => {
+      lastX = e.clientX;
+      lastY = e.clientY;
+    }, { passive: true });
     window.addEventListener("blur", () => hidePeek());
     window.addEventListener("resize", () => hidePeek());
     // Esc 收起放大卡（2026-11-20 外部檢查：放大卡蓋住右邊四張，按 Esc 還在，只能挪滑鼠）。

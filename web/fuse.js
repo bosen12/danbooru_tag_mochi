@@ -66,7 +66,7 @@ import { handStore, mergeLegacyHand } from "./hand-store.js";
 import { createDrag, inkRing } from "./drag.js";
 import { createGenerator, comfyOnline, viewSrc, tabTitle, markGenLog } from "./gen.js";
 import { pingLoop } from "./ping.js";
-import { vramMeter } from "./vram-meter.js";
+import { mountVram, reserveVram, unmountVram } from "./vram-meter.js";
 import { attachPeek, hidePeek, showPeek } from "./card-peek.js";
 import { attachTilt } from "./card-tilt.js";
 import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, isCustomTag, customOf, extraText, handOffCustom, startFromPrompt } from "./custom-cards.js";
@@ -305,9 +305,13 @@ async function boot() {
   addEventListener("mochi:lora-triggers", () => renderAll());
   initWorkflow({ sampling: true, faceFix: true, gallery: true, motion: { DUR, CURVE, css } });
   discord = mountDiscord(zh, "疊印台", { lib: () => lib });
+  reserveVram();
   pingLoop((st, ok) => {
     comfyOk = ok;
     linkNow = st;
+    // 顯存小鈕在頂欄燈號旁（跟墨池同一顆，vram-meter.js）
+    if (ok) mountVram({ busy: () => prints.some((x) => x.status === "queued" || x.status === "running") });
+    else unmountVram();
     if (trials.length) renderPrintBar();
   });
   wireChrome();
@@ -3550,8 +3554,7 @@ function renderPrintBar() {
     ),
     offline
       ? el("p", { class: "pb-hint", dataset: { fresh: wasOffline ? "0" : "1" } }, linkNow === "net" ? "連不到主機（網路斷了？）。可以繼續疊版、挑試印，接上了再付印。" : "印刷機（ComfyUI）沒開。可以繼續疊版、挑試印，開了再付印。")
-      : // 連上了：同一個位置是顯存用量表＋卸載顯存（跟墨池同一個，vram-meter.js）。整列重畫時放回同一個節點，數字不從 0 重來。
-        vramMeter({ busy: () => prints.some((x) => x.status === "queued" || x.status === "running") }),
+      : null,
     p && p.status === "failed" ? el("p", { class: "pb-hint", dataset: { kind: "err" } }, p.note || "印壞了") : null,
     el("p", { class: "pb-links" },
       el("button", { class: "link-btn pressable", type: "button", onclick: showPos }, "看提示詞"),
@@ -4676,6 +4679,9 @@ function handAct(tag, anchor) {
  *  疊印台以前自己一份（mochi.fuse.hand.v1）：第一次開時併進共用那份（接在後面）。 */
 function buildHand() {
   mergeLegacyHand("mochi.fuse.hand.v1");
+  fitTray();
+  if (typeof ResizeObserver === "function") new ResizeObserver(fitTray).observe(document.querySelector(".side"));
+  addEventListener("resize", fitTray, { passive: true });
   hand = createHand({
     key: "mochi.fuse.hand.v1",
     store: handStore,
@@ -4692,6 +4698,7 @@ function buildHand() {
     // 照花色分段；群組選單的牌名。「看詳情」跟長按一樣開放大卡（疊印台沒有詳情視窗）。
     suitOf,
     nameOf: zh,
+    room: () => trayRoom,
     onDetails: (t, node) => {
       const info = node && peekInfo(node);
       if (info) showPeek(node, info);
@@ -4701,6 +4708,25 @@ function buildHand() {
   // 新裝置第一次開疊印台托盤是空的，墨池那邊加的牌這邊也要重新整理才看得到）。
   handStore.onChange(() => hand.reload());
   syncHand();
+}
+
+/**
+ * 三欄並排時，偏好卡牌的托盤放在右邊那一欄（試印、付印）的左邊：付印隨時按得到。
+ * 以前托盤橫跨整個視窗，1280～1920 寬付印鈕都只露出兩成多（2026-12-16 量）。
+ */
+let trayRoom = null;
+function fitTray() {
+  const root = document.documentElement;
+  const side = document.querySelector(".side");
+  const left = side && !narrowFuse.matches ? side.getBoundingClientRect().left : 0;
+  const room = left > 400 ? Math.round(left - 20) : null;
+  if (room === trayRoom) return;
+  trayRoom = room;
+  if (room) {
+    root.style.setProperty("--tray-c", Math.round(left / 2) + "px");
+    root.style.setProperty("--tray-room", room + "px");
+  } else for (const k of ["--tray-c", "--tray-room"]) root.style.removeProperty(k);
+  hand?.fit();
 }
 
 function syncHand() {

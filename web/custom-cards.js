@@ -7,6 +7,7 @@
  */
 import { HARD_BANNED } from "./card-art.js";
 import { matchRank, cardMatches, CARD_SUIT_INFO } from "./cards.js";
+import { ENGLISH_ALIASES } from "./english-names.js";
 
 export const CUSTOM = "custom:";
 export const isCustomTag = (t) => typeof t === "string" && t.startsWith(CUSTOM);
@@ -218,7 +219,7 @@ export const isBannedWord = (t) => HARD.has(normTag(t)) || charBan.has(normTag(t
 /**
  * text：一整串提示詞。lib：牌庫（byTag、cards）；renamed：詞庫的舊名→新名。
  * 回傳 { members:[{tag,w}], extra:[{text,w}], banned:[字], suggest:{原字: 建議的 tag} }。
- * 對法：tag 本身 → 舊名換新名 → 中文名（完全一樣）。對不到就是詞庫外，另外找一個拼法很像的當建議。
+ * 對法：tag 本身 → 舊名換新名 → 中文名（完全一樣）→ 英文的另一種說法（english-names.js 的 ENGLISH_ALIASES）。對不到就是詞庫外，另外找一個拼法很像的當建議。
  */
 export function parsePrompt(text, { lib, renamed = {} }) {
   const byZh = zhIndex(lib);
@@ -239,7 +240,7 @@ export function parsePrompt(text, { lib, renamed = {} }) {
       banned.push(t);
       continue;
     }
-    let tag = lib.byTag.has(t) ? t : renamed[t] && lib.byTag.has(renamed[t]) ? renamed[t] : byZh.get(piece.replace(/[()[\]{}:\d.\s]+$/g, "").trim()) || null;
+    let tag = lib.byTag.has(t) ? t : renamed[t] && lib.byTag.has(renamed[t]) ? renamed[t] : byZh.get(piece.replace(/[()[\]{}:\d.\s]+$/g, "").trim()) || (lib.byTag.has(ENGLISH_ALIASES.get(t)) ? ENGLISH_ALIASES.get(t) : null);
     if (tag && lib.byTag.get(tag)?.suit === "custom") tag = null;
     if (tag) {
       if (!members.some((x) => x.tag === tag)) members.push({ tag, w });

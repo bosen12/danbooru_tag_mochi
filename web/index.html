@@ -2,6 +2,113 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
+    <!-- 開頁守門：這一頁要載一百多支檔，少一支模組就整頁沒反應（app.js 一行都沒跑，ui.js 的 bootFailed 也叫不到）。
+         要在所有 src 前面、寫在頁面裡（另外放一支檔，那支也可能掉）。五個房間各一份，內容要一樣（test_web6_collection_interactions_browser.mjs 會比）。 -->
+    <script>
+      (() => {
+        const KEY = "mochi.bootretry.v1";
+        const keep = (n) => {
+          try {
+            if (n) sessionStorage.setItem(KEY, n);
+            else sessionStorage.removeItem(KEY);
+            return true;
+          } catch {
+            return false;
+          }
+        };
+        const tried = () => {
+          try {
+            return Number(sessionStorage.getItem(KEY)) || 0;
+          } catch {
+            return 9;
+          }
+        };
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        let booted = false;
+        let running = null;
+        let up = true;
+        // 主機還在、這一頁還沒自動重試過兩次：重新載入，回 true（載過的檔有快取，只補少的那幾支）。
+        // 先問主機在不在：伺服器關著時重新載入，會變成瀏覽器自己的錯誤頁，連說明都沒有。
+        window.__bootRetry = () =>
+          (running ||= (async () => {
+            if (document.prerendering) await new Promise((r) => document.addEventListener("prerenderingchange", r, { once: true }));
+            up = false;
+            for (let i = 0; i < 5 && !up; i++) {
+              if (i) await wait(400);
+              up = await fetch("favicon.svg", { cache: "no-store" }).then((r) => r.ok, () => false);
+            }
+            const n = tried();
+            if (up && n < 2 && keep(n + 1)) {
+              location.reload();
+              return true;
+            }
+            keep(0);
+            return false;
+          })());
+        // 開好了（motion.js 的 settleMotion）：次數歸零，卡片收掉。
+        window.__bootDone = () => {
+          booted = true;
+          if (!running) keep(0);
+          document.getElementById("boot-failed")?.remove();
+        };
+        const lost = async () => {
+          if (booted || (await window.__bootRetry()) || booted) return;
+          if (document.readyState === "loading") await new Promise((r) => addEventListener("DOMContentLoaded", r, { once: true }));
+          if (booted || document.getElementById("boot-failed")) return;
+          delete document.documentElement.dataset.booting;
+          delete document.documentElement.dataset.entering;
+          delete document.documentElement.dataset.languagePending;
+          const en = document.documentElement.lang === "en";
+          const box = document.createElement("div");
+          box.className = "boot-failed";
+          box.id = "boot-failed";
+          box.setAttribute("role", "alert");
+          const add = (tag, text, cls) => {
+            const n = document.createElement(tag);
+            n.textContent = text;
+            if (cls) n.className = cls;
+            box.append(n);
+            return n;
+          };
+          add("h2", up ? (en ? "This page did not load completely" : "這一頁沒載完整") : en ? "Cannot reach the server" : "連不到主機");
+          add(
+            "p",
+            up
+              ? en ? "The connection dropped for a moment and some files are missing. Retry to load them again." : "連線斷了一下，少了幾個檔。按重試再載一次。"
+              : en ? "The network is down, or the server is not running. Retry when it is back." : "網路斷了，或伺服器沒開。網路回來（或開好伺服器）之後按重試。"
+          );
+          const again = add("button", en ? "Retry" : "重試", "btn btn-primary");
+          again.type = "button";
+          again.addEventListener("click", () => location.reload());
+          document.body.append(box);
+          again.focus({ preventScroll: true });
+        };
+        addEventListener(
+          "error",
+          (e) => {
+            const n = e.target;
+            if (booted) return;
+            // 英文字典是 i18n.js 用 await import 載的：掉了是 window 的 error，不是哪個標籤的。
+            if (n === window) {
+              if (/dynamically imported module|importing a module script failed/i.test(e.message)) lost();
+              return;
+            }
+            if (!(n instanceof HTMLElement)) return;
+            // 樣式表：就地再載一次，不用整頁重來。
+            if (n.matches('link[rel="stylesheet"]')) {
+              const k = Number(n.dataset.again) || 0;
+              if (k >= 3) return;
+              const next = n.cloneNode();
+              next.dataset.again = k + 1;
+              setTimeout(() => n.replaceWith(next), 300 * k);
+            }
+            // 開場動畫、加到主畫面：沒有也能用。
+            else if (n.matches("script[src]") && n.src.startsWith(location.origin) && !/\/(ink-intro|install-app)\.js/.test(n.src)) lost();
+          },
+          true
+        );
+      })();
+    </script>
     <script src="language.js"></script>
     <script src="theme.js"></script>
     <script src="ink-intro.js"></script>
@@ -275,7 +382,6 @@
         <div class="lib-search">
           <input id="lib-q" type="search" placeholder="搜尋：紅髮、red hair…（按 / 跳到這裡）" aria-label="搜尋字盒" autocomplete="off" />
         </div>
-        <div class="lib-keys" aria-hidden="true"><kbd>Enter</kbd><span>放入首張</span><kbd>↓</kbd><span>移到牌面</span><kbd>/</kbd><span>搜尋字盒</span></div>
         <div class="suit-tabs" id="suit-tabs" role="group" aria-label="花色"></div>
         <div class="group-now" id="lib-group-now" hidden></div>
         <!-- 細分類籤跟牌一起捲（電腦的字盒、手機的挑牌抽屜；styles.css 的 .lib-scroll）：籤多的花色牌格才不會只剩一小條。 -->
@@ -340,6 +446,7 @@
             bridge.style.setProperty("--tray-w", `${box.w}px`);
             bridge.style.setProperty("--tray-h", `${box.h}px`);
             if (box.b >= 0 && box.b < innerHeight / 2) bridge.style.setProperty("--tray-b", `${box.b}px`);
+            if (box.c > 0) bridge.style.setProperty("--tray-x", `${box.c}px`);
           } else bridge.style.setProperty("--tray-w", `${Math.max(360, 40 + Math.min(cards.length, 10) * 93)}px`);
           bridge.firstElementChild.textContent = `偏好卡牌 ${cards.length}`;
         }

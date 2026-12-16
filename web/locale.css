@@ -100,8 +100,22 @@ html[lang="en"] .page-switch a[aria-current="page"] { color: var(--locale-regist
 html[lang="en"] :is(.panel-head h2, .book-title h2, .album-title h2, .wall-head h2, .plate-head h2, .case-head h2) { letter-spacing: -0.03em; }
 html[lang="en"] :is(.btn, .quiet-btn, .segmented button) { letter-spacing: 0; }
 html[lang="en"] :is(.panel-head, .plate-head, .trials-head, .wall-head) { flex-wrap: wrap; row-gap: 8px; }
+/* 疊印台 1280 寬：按鈕那排的英文長，說明那一格被壓到 0 寬，「No cards yet」一個字母一行（185px 高）。
+ * 1408 以下跟手機一樣放到下一行。 */
+@media (min-width: 40.0625rem) and (max-width: 88rem) {
+  html[lang="en"] .plate-head > .plate-sub { grid-row: 2; grid-column: 1 / -1; }
+  html[lang="en"] .plate-head > .plate-acts { grid-row: 1; grid-column: 3; }
+}
 html[lang="en"] :is(.rule-row, .rule-steppers, .go-bar, .go-options, .plate-acts, .book-order) { flex-wrap: wrap; }
 html[lang="en"] .rule-label { min-width: 7rem; }
+/* 墨池電腦版：規則那排一項接一項排，不是表格，標籤不用對齊（省下的寬度讓「More rules」跟它們同一排） */
+@media (min-width: 64rem) {
+  html[lang="en"] .rule-main .rule-label { min-width: 0; }
+}
+@media (min-width: 1760px) {
+  html[lang="en"] .rule-main { column-gap: 12px; }
+  html[lang="en"] .era-pick { width: 11.5rem; }
+}
 /* 疊印台的規則表標籤欄只有 6rem：英文長的（Cards per category、Pose reference）換行，不要壓到右邊的控制項。 */
 html[lang="en"] .rules-sheet .rule-label { min-width: 0; white-space: normal; line-height: 1.25; }
 html[lang="en"] .group-chip { min-height: 30px; white-space: normal; line-height: 1.25; text-align: left; }
@@ -246,12 +260,21 @@ html[lang="en"] .tseg span { font-size: 12px; letter-spacing: -0.02em; }
    * always has room on its right, so the dot sits there on every page. */
   .mast-controls { position: relative; }
   .mast-tools .ping { position: absolute; top: 14px; right: 4px; }
+  /* 顯存小鈕（vram-meter.js）也坐在分級那一排的右邊空位，燈號左邊 */
+  .mast-tools .vram-chip { position: absolute; top: 2px; right: 32px; }
+  .mast-tools .vram-chip:not([hidden]) + .ping:not([data-ok="0"]) { top: 2px; }
+  .mast-tools .vram-chip:not([hidden]) + .ping .ping-name { display: none; }
 }
 /* styles.css lets the tools scroll sideways below 24rem. On a 320px Fuse Bed
  * (one more tool) the whole page scrolled sideways instead. Wrap only when the
  * row really does not fit, as the English masthead already does. */
 @media (max-width: 24rem) {
   .mast-controls { flex-wrap: wrap; overflow-x: visible; }
+}
+/* 320 寬的英文版：分級那排右邊沒有空位了，顯存小鈕改跟其他工具排在一起，只留墨線（數字點開看，讀屏照念）。 */
+@media (max-width: 22rem) {
+  html[lang="en"] .mast-tools .vram-chip { position: relative; top: auto; right: auto; width: 26px; }
+  html[lang="en"] .vram-chip-num { display: none; }
 }
 /* English LoRA, checkpoint and connection labels are long. Between 34rem and
  * 44rem the tools keep only their icons, as both languages already do below
@@ -319,11 +342,21 @@ html[lang="en"][data-book-group="edit"] .book-cell[data-ingroup="true"]::after {
 }
 
 /* Keep the English workbench controls on one line on laptops. */
-@media (min-width: 75rem) and (max-width: 94rem) {
+@media (min-width: 75rem) and (max-width: 100rem) {
   html[lang="en"] .mast :is(.mast-primary, .mast-controls, .mast-tools) { column-gap: 6px; }
   html[lang="en"] .mast { column-gap: 8px; padding-inline: 10px; }
   html[lang="en"] .mast .desk-trigger { padding-inline: 4px; font-size: .8125rem; }
   html[lang="en"] .mast .page-switch a { padding-inline: 6px; }
+}
+/* 1360 以下再差 10～70px（多了顯存小鈕，別的房間在印時還多一顆徽章）：空隙再收，徽章只留那圈進度（幾 % 在滑鼠提示）。 */
+@media (min-width: 75rem) and (max-width: 85rem) {
+  html[lang="en"] .mast :is(.mast-controls, .mast-tools) { column-gap: 4px; }
+  html[lang="en"] .mast .vram-chip:not([hidden]) + .ping:not([data-ok="0"]) { min-width: 14px; }
+  html[lang="en"] .mast .gen-badge { min-width: 36px; padding-inline: 6px; }
+  html[lang="en"] .mast .gen-badge-text { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+}
+/* 2016 以下放不下底模、LoRA 的名字（以前 1505～1900 寬放了，頂欄一直是兩排；1920 寬多一顆生圖進度就變兩排）：也只留圖示，名字在 title。 */
+@media (min-width: 75rem) and (max-width: 126rem) {
   html[lang="en"] .mast #ckpt-pick-btn .gen-pick-label,
   html[lang="en"] .mast #lora-pick-btn:has(img,svg) .gen-pick-label {
     position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden;

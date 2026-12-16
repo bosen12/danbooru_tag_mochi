@@ -37,7 +37,7 @@ srv.stdout.on('data', (d) => (log += d));
 srv.stderr.on('data', (d) => (log += d));
 const origin = `http://127.0.0.1:${port}`;
 const drafts = () => (existsSync(resolve(tmp, 'custom_cards/drafts')) ? readdirSync(resolve(tmp, 'custom_cards/drafts')) : []);
-const PROMPT = '1girl, falin touden, solo focus, mature female, (huge breasts:1.2), cow print bikini, bikini, cowboy shot, standing, bursting breasts, beach, outdoors, people, sparkle eyelashes, blond hair, loli';
+const PROMPT = '1girl, falin touden, solo focus, mature female, (huge breasts:1.2), cow print bikini, bikini, cowboy shot, standing, bursting breasts, beach, outdoors, people, sparkle eyelashes, blonde hiar, loli';
 
 // 卡冊開頁後使用次數晚到會整排重畫花色分頁：點到被換掉的那顆就沒反應。點了要確認真的選中，沒有就再點。
 async function pickSuitTab(page, selector) {
@@ -194,7 +194,7 @@ try {
     }));
     for (const t of ['1girl', 'falin touden', 'huge breasts', 'cow print bikini', 'bikini', 'bursting breasts', 'beach', 'people']) assert.ok(got.chips.includes(t), `member ${t}`);
     assert.ok(!/null|undefined/.test(await page.textContent('.cce-content')), 'no stray null/undefined in the card contents');
-    assert.ok(got.chips.includes('sparkle eyelashes') && got.chips.includes('blond hair'), 'unknown words go to “not in lexicon”');
+    assert.ok(got.chips.includes('sparkle eyelashes') && got.chips.includes('blonde hiar'), 'unknown words go to “not in lexicon”');
     assert.ok(!got.chips.includes('loli') && /loli/.test(got.banned), 'banned words are dropped and reported');
     assert.match(got.sug, /blonde hair/, 'near spelling is suggested');
     assert.deepEqual(got.notes['bikini'], ['「乳牛紋比基尼」已經會帶出它'], 'implied card: one note, no false “same slot”');
@@ -217,7 +217,7 @@ try {
     assert.equal(c.rating, 'sensitive');
     assert.equal(c.face.seed, 1383);
     assert.match(c.face.art, /^c_[0-9a-f]{8}-[0-9a-f]{10}\.webp$/);
-    assert.ok(c.members.some((m) => m.tag === 'blonde hair') && !c.extra.some((x) => x.text === 'blond hair'), 'suggestion swapped the word for the card');
+    assert.ok(c.members.some((m) => m.tag === 'blonde hair') && !c.extra.some((x) => x.text === 'blonde hiar'), 'suggestion swapped the word for the card');
     // 分級是全年齡的卡冊照樣看得到自己做的牌，蓋「分級擋掉」。
     const cell = page.locator(`.book-cell[data-tag="${customTag}"]`);
     await cell.waitFor();
