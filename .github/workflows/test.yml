@@ -22,7 +22,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Compile Python
         run: python -m compileall -q setup_tasks.py server.py card_usage.py card_decks.py gen_log.py lora_scan.py recipes.py workflows.py scripts tests
       - name: Core and isolated HTTP checks
@@ -36,7 +36,7 @@ jobs:
           python-version: "3.13"
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Install browser test dependencies
         run: npm install --no-save playwright@1.62.1
       - name: Install Chromium
@@ -56,6 +56,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
       - name: Full historical engine regression
         run: node tests/test_engine.mjs

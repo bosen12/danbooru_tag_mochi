@@ -8,7 +8,7 @@ New contributions to Mochi are accepted under GNU GPLv3 only (`GPL-3.0-only`), t
 
 ## Development checks
 
-Python 3.9+ and Node.js 20+ are needed for tests. The application server itself only uses Python's standard library.
+Python 3.9+ and Node.js 22.15+ are needed for tests. The application server itself only uses Python's standard library.
 
 ```sh
 python tests/run.py
@@ -50,7 +50,7 @@ Maintainers work on shared code in upstream, run its tests, run `python scripts/
 
 歡迎開 issue 或送 PR。錯誤回報請附重現步驟、作業系統、Python／ComfyUI 版本、GPU／VRAM 與相關錯誤訊息，先移除憑證及私人資料。
 
-開發測試需要 Python 3.9+、Node.js 20+；跑 `python tests/run.py`；完整歷史引擎回歸用 `python tests/run.py --full`，需要較長時間。安裝上方 Playwright 開發依賴後，可用 `python tests/run.py --browser` 驗證真實頁面與中英文安裝選擇。測試使用假 API，不會安裝套件或送到你的 ComfyUI 生圖。
+開發測試需要 Python 3.9+、Node.js 22.15+；跑 `python tests/run.py`；完整歷史引擎回歸用 `python tests/run.py --full`，需要較長時間。安裝上方 Playwright 開發依賴後，可用 `python tests/run.py --browser` 驗證真實頁面與中英文安裝選擇。測試使用假 API，不會安裝套件或送到你的 ComfyUI 生圖。
 
 詞庫 `web/lexicon.json` 由 `web/lexicon_parts/`、`scripts/merge_lexicon.py`、`scripts/characters.json` 產生，改原料再重做（見 README〈改詞庫〉），`tests/test_lexicon_rebuild.py` 會檢查對不對得上。
 

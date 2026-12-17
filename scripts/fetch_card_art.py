@@ -133,9 +133,12 @@ def pack_covers() -> dict | None:
 def fix_misnamed_markers() -> None:
     """標記名字寫錯版本的認回來：標記的內容是當時的 BASE 網址，內容是這一版的網址、名字卻是別版的
     （2026-11-26～12-02 抓完 v14 的人拿到的是 .card-art-v13），補上這一版的標記，
-    不然會被當成只有舊版、再抓一次增量包或整包。內容是別版網址的（真的舊版）不動。"""
+    不然會被當成只有舊版、再抓一次增量包或整包。內容是別版網址的（真的舊版）不動。
+
+    先認「完成」的標記、再認縮圖的：完成了就不補縮圖標記。列檔的順序各系統不一樣（Linux、macOS 不照字母），
+    先碰到縮圖的就會多補一個。"""
     try:
-        found = list(CARDS.glob(".card-art-v*"))
+        found = sorted(CARDS.glob(".card-art-v*"), key=lambda p: p.name.endswith("-thumbs"))
     except OSError:
         return
     want = f"/card-art-{PACK_VERSION}/"

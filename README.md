@@ -232,7 +232,7 @@ python tests/run.py
 python tests/run.py --browser
 ```
 
-Core engine, setup decisions, asset handling, server behavior and clean-copy HTTP checks. Node.js 20+ is required for development tests. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Core engine, setup decisions, asset handling, server behavior and clean-copy HTTP checks. Node.js 22.15+ is required for development tests. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Language detection, English translation, user content left untranslated, and selections kept across a language switch. ComfyUI is not needed.
 

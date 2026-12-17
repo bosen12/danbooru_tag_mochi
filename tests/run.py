@@ -1,4 +1,4 @@
-"""Portable release checks. Python standard library and Node 20+; no downloads or real ComfyUI.
+"""Portable release checks. Python standard library and Node 22.15+; no downloads or real ComfyUI.
 
 Browser checks (they load Playwright) run when Playwright is installed and are skipped otherwise.
 --playwright runs only those (the CI job that installs Chromium); --browser adds the longer UI suite."""
@@ -98,8 +98,9 @@ if "--browser" in sys.argv:
     checks.append(("test_pwa_browser.mjs", "test_web6_pwa_browser.mjs"))
     checks.append(("test_theme_browser.mjs", "test_web6_theme_browser.mjs"))
 node = shutil.which("node")
-if not node:
-    sys.exit("Node.js 20+ is required to run the development tests")
+# 有幾支測試用 node:module 的 registerHooks（22.15 才有）：版本太舊就先講，不要跑到一半才冒 SyntaxError。
+if not node or subprocess.run([node, "-e", "process.exit(require('node:module').registerHooks ? 0 : 1)"]).returncode:
+    sys.exit("Node.js 22.15+ is required to run the development tests")
 stage = Path(tempfile.mkdtemp(prefix="mochi-checks-"))
 env = {**os.environ, "PYTHONUTF8": "1", "APP_CONFIG": str(stage / "config.json"), "APP_SETTINGS": str(stage / "settings.json")}
 # 整支抽幾千張的引擎測試：詞庫 8179 字之後，GitHub 的 Windows 機器跑引擎 release 超過 600 秒。

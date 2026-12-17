@@ -80,10 +80,26 @@ fc.fix_misnamed_markers()
 ok("真的舊版標記（內容是舊版網址）：不當成這一版", not fc.MARKER.exists())
 (cards / ".card-art-v13").write_text(_url + "\n", encoding="utf-8")
 (cards / ".card-art-v13-thumbs").write_text(_url + "\n", encoding="utf-8")
-fc.fix_misnamed_markers()
-ok("名字寫成 v13、內容是這一版網址：補上這一版的標記", fc.MARKER.exists() and fc.have_enough() is True)
-ok("這一版已經完成：不再補縮圖標記（不然下次以為原圖還沒抓完）", not fc.THUMB_MARKER.exists())
-fc.MARKER.unlink()
+
+
+class Listed:
+    """檔案系統列檔的順序不固定（Windows 照字母，Linux、macOS 不一定）：指定先列誰，兩種順序都要測。"""
+    def __init__(self, thumbs_first: bool):
+        self.thumbs_first = thumbs_first
+
+    def glob(self, pattern):
+        return sorted(cards.glob(pattern), key=lambda p: p.name.endswith("-thumbs"), reverse=self.thumbs_first)
+
+
+for thumbs_first in (False, True):
+    how = "先列縮圖標記" if thumbs_first else "先列完成標記"
+    fc.CARDS = Listed(thumbs_first)
+    fc.fix_misnamed_markers()
+    fc.CARDS = cards
+    ok(f"名字寫成 v13、內容是這一版網址：補上這一版的標記（{how}）", fc.MARKER.exists() and fc.have_enough() is True)
+    ok(f"這一版已經完成：不再補縮圖標記，不然下次以為原圖還沒抓完（{how}）", not fc.THUMB_MARKER.exists())
+    fc.MARKER.unlink()
+    fc.THUMB_MARKER.unlink(missing_ok=True)
 (cards / ".card-art-v13").unlink()
 fc.fix_misnamed_markers()
 ok("只抓到一半（縮圖標記寫錯版本）：補上這一版的縮圖標記，接著抓原圖", fc.THUMB_MARKER.exists() and not fc.MARKER.exists())
