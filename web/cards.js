@@ -655,7 +655,7 @@ export function setCardFlag(node, flag) {
   const f = el("span", { class: "card-flag", dataset: { kind: flag.kind } }, flag.text);
   node.querySelector(".card-art").append(f);
   // 新蓋上去的章（放進池子、丟進廢字簍）：像橡皮章一樣從上面壓下來。第一次畫出來的不蓋。
-  if (stampNow && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (stampNow && !reducedMotion()) {
     f.classList.add("is-stamping");
     setTimeout(() => f.classList.remove("is-stamping"), 420);
   }

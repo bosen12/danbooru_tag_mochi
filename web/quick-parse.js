@@ -15,9 +15,11 @@
 import { el, openSheet, toast, friendlyError } from "./ui.js";
 import { parsePrompt } from "./paste-prompt.js";
 import { cardNode, eagerArt, CARD_SUITS } from "./cards.js";
-import { refuse, reducedMotion, CURVE, DUR, css } from "./motion.js";
+import { filterResults, stopFilter, countChange } from "./parse-motion.js";
+import { confirmButton, refuse, lightMotion, reducedMotion, CURVE, DUR, css } from "./motion.js";
 import { copyText } from "./copy-text.js";
 import * as S from "./store.js";
+import { PIXAI_MODEL, isPixaiBusy, createPixaiMeter } from "./pixai-progress.js";
 
 const SETTINGS_KEY = "mochi.parse.v1";
 const AFTER_KEY = "mochi.parse.after.v1";
@@ -187,9 +189,12 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
     ].map(([v, label]) => {
       const b = el("button", { class: "qp-seg pressable", type: "button", dataset: { v } }, label);
       b.addEventListener("click", () => {
-        trust = v;
         stopAuto();
-        paintAll();
+        if (!parsed || trust === v) return;
+        trust = v;
+        paintTrust();
+        paintCount();
+        filterResults(grid, v === "sure", paintFilter);
       });
       return b;
     });
@@ -206,7 +211,8 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       el("div", { class: "qp-segs", role: "group", "aria-label": "可能的字帶不帶" }, trustBtns),
       el("label", { class: "qp-after-wrap" }, el("span", {}, "解析完"), afterSel)
     );
-    const addBtn = el("button", { class: "btn btn-primary qp-add", type: "button", disabled: "" }, `加進${where}`);
+    const addLabel = el("span", {}, `加進${where}`);
+    const addBtn = el("button", { class: "btn btn-primary qp-add", type: "button", disabled: "" }, addLabel);
     const replaceBtn = el("button", { class: "btn", type: "button", disabled: "" }, "換成這些牌");
     const moreBtn = el("button", { class: "link-btn pressable qp-more", type: "button", disabled: "" }, "在解析池打開");
     const body = el("div", { class: "qp", dataset: { state: "loading" } }, el("div", { class: "qp-shot" }, frame, statusEl), el("div", { class: "qp-side" }, tools, grid, extra));
@@ -215,6 +221,7 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       foot: [addBtn, replaceBtn, moreBtn],
       onClose: () => {
         closed = true;
+        stopFilter(grid);
         clearInterval(tick);
         clearTimeout(autoT);
         // 還在解析就關掉：請求中止，伺服器照 tab 拿掉這一張（不碰正在印的圖）。
@@ -243,33 +250,86 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       failed = "";
       if (!shot.tags) moreBtn.disabled = true;
       const t0 = performance.now();
+      const curCfg = taggerSettings();
+      const isPixai = curCfg.model === PIXAI_MODEL;
+      let qpPixBox = null;
+      let qpPixMeter = null;
+      let qpPixSawBusy = false;
+      let qpPixPoll = 0;
+      const stopQpPixPoll = () => {
+        clearInterval(qpPixPoll);
+        qpPixPoll = 0;
+      };
+      const pollQpPix = async () => {
+        if (closed || ac !== mine || mine.signal.aborted) return stopQpPixPoll();
+        try {
+          const r = await fetch("/api/parse/pixai", { cache: "no-store", signal: mine.signal });
+          const px = await r.json();
+          if (!px?.ok || closed || ac !== mine) return;
+          if (isPixaiBusy(px)) {
+            qpPixSawBusy = true;
+            if (!qpPixBox) {
+              qpPixMeter = createPixaiMeter({ compact: true, firstUse: true });
+              qpPixBox = el("div", { class: "qp-pixai-live" }, qpPixMeter.root);
+              status(qpPixBox);
+              if (!reducedMotion()) {
+                qpPixBox.animate(
+                  [{ opacity: 0, transform: "translateY(5px)" }, { opacity: 1, transform: "none" }],
+                  { duration: DUR.short, easing: css(CURVE.out) }
+                );
+              }
+            }
+            qpPixMeter.update(px.download);
+          } else if (qpPixSawBusy && qpPixMeter) {
+            qpPixMeter.finish("下載完成，正在解析圖片…");
+            stopQpPixPoll();
+          }
+        } catch {
+          /* ignore */
+        }
+      };
       const say = () => {
         if (closed || ac !== mine) return;
+        if (qpPixBox) return;
         const s = (performance.now() - t0) / 1000;
         status(
           el("span", {}, s * 1000 >= SLOW_MS ? "還在解析…" : "解析中…"),
           el("b", { class: "qp-secs" }, `${s.toFixed(0)} 秒`),
-          s * 1000 >= SLOW_MS ? el("span", { class: "qp-why" }, "ComfyUI 可能正在印別張（等那張印完就輪到），或第一次用這個模型、正在下載。") : null
+          s * 1000 >= SLOW_MS
+            ? el(
+                "span",
+                { class: "qp-why" },
+                isPixai
+                  ? "首次使用內建 PixAI 模型會自動準備獨立環境與下載模型，之後每張不到一秒。"
+                  : "ComfyUI 可能正在印別張（等那張印完就輪到），或第一次用這個模型、正在下載。"
+              )
+            : null
         );
       };
       say();
       clearInterval(tick);
       tick = setInterval(say, 1000);
+      if (isPixai) {
+        pollQpPix();
+        qpPixPoll = setInterval(pollQpPix, 300);
+      }
       let j = null;
       let err = null;
       try {
         const r = await fetch("/api/parse", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ image: shot.url, settings: taggerSettings(), tab: tabId }),
+          body: JSON.stringify({ image: shot.url, settings: curCfg, tab: tabId }),
           signal: mine.signal,
         });
         j = await r.json().catch(() => ({ ok: false, error: `伺服器回 ${r.status}` }));
         if (!r.ok || !j.ok) err = j;
       } catch (e) {
+        stopQpPixPoll();
         if (mine.signal.aborted || closed) return;
         err = { error: friendlyError(e) };
       }
+      stopQpPixPoll();
       if (mine.signal.aborted || closed || ac !== mine) return;
       clearInterval(tick);
       if (err) {
@@ -316,7 +376,8 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
         stopAuto();
         if (offSet.has(c.tag)) offSet.delete(c.tag);
         else offSet.add(c.tag);
-        paintAll();
+        paintCell(c);
+        paintCount();
       });
       cell = el(
         "div",
@@ -332,39 +393,55 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
     function render() {
       tools.hidden = !parsed.cards.length;
       grid.replaceChildren(...parsed.cards.map(cellOf));
-      paintAll();
+      for (const c of parsed.cards) paintCell(c);
+      paintTrust();
+      paintFilter();
+      paintCount();
+      renderExtra();
     }
 
-    function paintAll() {
-      if (!parsed) return;
-      for (const b of trustBtns) b.setAttribute("aria-pressed", b.dataset.v === trust ? "true" : "false");
-      for (const c of parsed.cards) {
-        const cell = cellOf(c);
-        const w = why(c.tag);
-        const on = !offSet.has(c.tag) && !w;
-        cell.hidden = !shown(c);
-        cell.dataset.sure = c.sure ? "1" : "0";
-        cell.dataset.on = on ? "1" : "0";
-        if (w) cell.dataset.lock = "";
-        else delete cell.dataset.lock;
-        cell.querySelector(".qp-conf-text").textContent = w || (c.sure ? "確定" : "可能");
-        const btn = cell.querySelector(".card");
-        btn.setAttribute("aria-pressed", on ? "true" : "false");
-        const name = zh(c.tag);
-        btn.title = w ? w : on ? `${name}：會帶走，點一下不帶` : `${name}：不帶，點一下帶走`;
-      }
+    function paintCell(c) {
+      const cell = cellOf(c);
+      const w = why(c.tag);
+      const on = !offSet.has(c.tag) && !w;
+      cell.dataset.sure = c.sure ? "1" : "0";
+      cell.dataset.on = on ? "1" : "0";
+      if (w) cell.dataset.lock = "";
+      else delete cell.dataset.lock;
+      cell.querySelector(".qp-conf-text").textContent = w || (c.sure ? "確定" : "可能");
+      const btn = cell.querySelector(".card");
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      const name = zh(c.tag);
+      btn.title = w ? w : on ? `${name}：會帶走，點一下不帶` : `${name}：不帶，點一下帶走`;
+    }
+
+    function paintCount() {
       const n = picked().length;
-      const hiddenMaybe = trust === "sure" ? parsed.cards.filter((c) => !c.sure).length : 0;
       addBtn.disabled = !n;
       replaceBtn.disabled = !n;
       moreBtn.disabled = false;
-      if (!autoT) addBtn.textContent = n ? `加進${where}・${n} 張` : `加進${where}`;
+      if (!autoT) {
+        addLabel.textContent = n ? `加進${where}・${n} 張` : `加進${where}`;
+        countChange(addLabel, n);
+      }
+    }
+
+    function paintTrust() {
+      for (const b of trustBtns) b.setAttribute("aria-pressed", b.dataset.v === trust ? "true" : "false");
+    }
+
+    function paintFilter() {
+      for (const c of parsed.cards) if (!c.sure) cells.get(c.tag).hidden = !shown(c);
+      const hiddenMaybe = trust === "sure" ? parsed.cards.filter((c) => !c.sure).length : 0;
       status(
         el("span", {}, `認出 ${shot.tags.length} 個字`),
         el("b", {}, `${parsed.cards.length} 張是牌`),
         hiddenMaybe ? el("span", {}, `${hiddenMaybe} 張可能的先藏著`) : null,
         el("span", {}, `${shot.secs.toFixed(1)} 秒`)
       );
+    }
+
+    function renderExtra() {
       if (!parsed.cards.length) grid.replaceChildren(el("p", { class: "qp-none" }, shot.tags.length ? "認出來的字詞庫都沒有。換一張輪廓清楚的圖，或到解析池調低門檻。" : "這張圖認不出字。換一張輪廓清楚的圖試試。"));
       const copy = parsed.unknown.length
         ? el(
@@ -374,7 +451,7 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
               type: "button",
               onclick: async (e) => {
                 const b = e.currentTarget;
-                if (await copyText(parsed.unknown.join(", "))) b.textContent = "複製了";
+                if (await copyText(parsed.unknown.join(", "))) confirmButton(b, "複製了");
                 else refuse(b);
               },
             },
@@ -386,13 +463,14 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
 
     /** 牌從圖裡飛出來：從圖的正中間縮小、飛到自己那一格，一張接一張。 */
     function deal() {
-      if (reducedMotion()) return;
+      if (lightMotion()) return;
       const from = frame.getBoundingClientRect();
       const fx = from.left + from.width / 2;
       const fy = from.top + from.height / 2;
       const cellsShown = parsed.cards.filter(shown).map((c) => cells.get(c.tag));
+      const rects = cellsShown.map(cell => cell.getBoundingClientRect());
       cellsShown.forEach((cell, i) => {
-        const r = cell.getBoundingClientRect();
+        const r = rects[i];
         const dx = fx - (r.left + r.width / 2);
         const dy = fy - (r.top + r.height / 2);
         cell.animate(
@@ -401,7 +479,7 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
             { opacity: 1, offset: 0.35 },
             { transform: "none", opacity: 1 },
           ],
-          { duration: DUR.long, delay: Math.min(i, 14) * 38, easing: css(CURVE.settle), fill: "backwards" }
+          { id: "parse-deal", duration: DUR.long, delay: Math.min(i, 14) * 38, easing: css(CURVE.settle), fill: "backwards" }
         );
       });
     }
@@ -409,8 +487,8 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
     /** 直接放的模式：主按鈕上一條進度跑完就放進去。 */
     function startAuto() {
       const n = picked().length;
-      const wait = (reducedMotion() ? 0 : Math.min(parsed.cards.length, 14) * 38) + AUTO_MS;
-      addBtn.textContent = `${n} 張馬上放進${where}`;
+      const wait = (lightMotion() ? 0 : Math.min(parsed.cards.length, 14) * 38) + AUTO_MS;
+      addLabel.textContent = `${n} 張馬上放進${where}`;
       addBtn.dataset.auto = "";
       addBtn.style.setProperty("--qp-auto", `${wait}ms`);
       body.dataset.auto = "";
@@ -425,7 +503,7 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       autoT = 0;
       delete addBtn.dataset.auto;
       delete body.dataset.auto;
-      paintAll();
+      paintCount();
     }
 
     function go(replace) {

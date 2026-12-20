@@ -2791,7 +2791,7 @@ def extra_era_tags() -> list[dict]:
         C("sash", "clothing", ac + edo, mutex=None, layer="accessory"),
         C("hair stick", "clothing", ac + edo, mutex="headwear", layer="accessory", gate="female"),
         C("hairpin", "clothing", ac + edo, mutex="headwear", layer="accessory", gate="female"),
-        C("pelvic curtain", "clothing", ac, mutex="bottom", gate="female", heat=["flash", "sex"]),
+        C("pelvic curtain", "clothing", mod + ac, mutex="bottom", gate="female", heat=["flash", "sex"]),
         C("chiton", "clothing", ag, mutex="onepiece", bind=["ancient greek clothes"], heat=["tease", "flash", "sex"]),
         C("peplos", "clothing", ag, mutex="onepiece", gate="female", bind=["ancient greek clothes"], heat=["tease", "flash"]),
         C("himation", "clothing", ag, mutex="outer"),

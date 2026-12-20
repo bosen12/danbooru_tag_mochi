@@ -119,6 +119,8 @@ try {
   await remind.waitForSelector('#install-app-btn');
   await remind.waitForTimeout(4500);
   assert.equal(await remind.locator('#install-offer').count(), 0, 'the reminder is shown only once');
+  const learnBtn = remind.locator('[popovertarget="learn-menu"]:visible');
+  if (await learnBtn.count()) await learnBtn.click();
   await remind.click('button:has-text("導覽")');
   let title = '';
   for (let i = 0; i < 40 && !title.includes('安裝成 App'); i++) {

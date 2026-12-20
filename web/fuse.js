@@ -57,9 +57,10 @@ import { currentPose, poseButton, onPoseChange } from "./pose.js";
 import { openDecks, loadDecks, cachedDecks } from "./decks.js";
 import { openPaste, listenPaste } from "./paste-prompt.js";
 import { mountQuickParse } from "./quick-parse.js";
+import { openPoolComplete, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange } from "./pool-complete.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive } from "./weights.js";
 import { favButton } from "./album-save.js";
-import { initMotion, settleMotion, flip, flipBy, leave, gatherHome, flight, enter, seat, refuse, swapIn, rowChange, heightChange, ghostOut, CURVE, DUR, css, dropAnimated } from "./motion.js";
+import { cue, settleGrid, filterCard, reducedMotion, initMotion, settleMotion, flip, flipBy, leave, gatherHome, flight, enter, seat, refuse, swapIn, rowChange, heightChange, ghostOut, CURVE, DUR, css, dropAnimated } from "./motion.js";
 import { cloneCard, fixedSizes } from "./card-images.js";
 import { createHand } from "./hand.js";
 import { handStore, mergeLegacyHand } from "./hand-store.js";
@@ -128,6 +129,7 @@ let peekTimer = 0;
 let trials = [];
 let prints = [];
 let history = [];
+const redoSteps = [];
 let expanded = new Set();
 let comfyOk = null;
 // 最近一次探到的連線狀態（見 gen.js linkState）：斷的是網路還是 ComfyUI，提示要分開講。
@@ -156,7 +158,7 @@ const sfx = createSfx();
 for (const type of ["pointerdown", "keydown"]) {
   addEventListener(type, () => setTimeout(() => sfx.warm(), 0), { once: true, capture: true, passive: true });
 }
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => reducedMotion();
 
 // 數字換了才滾一下。節點常常整塊重畫，所以記的是字，不是那一個元素。
 const tickSeen = new Map();
@@ -500,22 +502,24 @@ function trialOf(d, i, seed) {
  * 影子小視窗的「換一張」：只重抽選中那張試印的這個位置。這張試印其他補的牌暫時釘住、這張這一次排除，
  * 同一顆種子抽一次；換到的牌就是那個位置的新影子。其他三張試印不動。版上一換牌（retrial）就照常重抽。
  */
-function swapGhost(tag, from) {
+function swapGhost(tag, from, skipped = []) {
   finishTrials();
   const i = picked;
   const t = trials[i];
   if (!t || !t.extra.includes(tag)) return;
   const pins = new Set([...bed.pins, ...t.extra.filter((x) => x !== tag)]);
-  const banned = new Set([...bans, ...HARD_BANNED, tag]);
+  const banned = new Set([...bans, ...HARD_BANNED, tag, ...skipped.filter(x => !pins.has(x))]);
   const next = trialOf(drawWithSeed(lex, withFavChars(settings), pins, banned, t.seed), i, t.seed);
   const added = next.extra.filter((x) => !t.extra.includes(x));
   const lost = t.extra.filter((x) => !next.extra.includes(x));
   if (!added.length) {
+    if (skipped.length) return swapGhost(tag, from);
     refuse(from);
     toast(`試印 ${t.letter} 的這個位置抽不出別張了（規則、廢字簍擋掉了其他的）`);
     return;
   }
   next.swapped = { from: lost, to: added };
+  rememberStep("換一張", { proofs: true });
   trials = trials.slice();
   trials[i] = next;
   // 不整片淡入（swapGhosts）：只有換上來的那張演，其他影子原地不動。
@@ -525,7 +529,7 @@ function swapGhost(tag, from) {
   renderPrintBar();
   sfx.shuffle();
   const text = `試印 ${t.letter} 換了：${lost.map(zh).join("、")} → ${added.map(zh).join("、")}`;
-  toast(text);
+  toastUndo(text);
   announce(text);
   // 換上來的那張影子亮一下：眼睛知道換到哪裡去了。
   setTimeout(() => {
@@ -538,6 +542,7 @@ function swapGhost(tag, from) {
       node.addEventListener("animationend", () => node.classList.remove("is-swapped"), { once: true });
     }
   }, 30);
+  return added.find(x => regOf(x) === regOf(tag)) || added[0];
 }
 
 /*
@@ -750,10 +755,22 @@ function dropStaleUndo() {
   }
 }
 
-function commit(next, label, events = []) {
-  history.push({ bed, label });
+// 已完成的試印可直接還原，保留手動換過的影子。背景還在抽就只記種子，避免卡住下一次操作。
+function currentStep(label, detail = {}) {
+  const snapshot = !trialsPending && trials.length === seeds.length
+    ? { trials, rules: JSON.stringify([withFavChars(settings), [...bans]]) } : null;
+  return { bed, label, seeds, picked, snapshot, ...detail };
+}
+
+function rememberStep(label, detail = {}) {
+  redoSteps.length = 0;
+  history.push(currentStep(label, detail));
   if (history.length > HISTORY_MAX) history.shift();
   dropStaleUndo();
+}
+
+function commit(next, label, events = []) {
+  rememberStep(label);
   bed = next;
   rowNotes = {};
   plateNotice = null;
@@ -979,10 +996,26 @@ function startWith(starter, btn = null, { fresh = false, kind = "起手" } = {})
   announce(`${kind}：${starter.name}，疊上${starter.tags.map((t) => `「${zh(t)}」`).join("")}`);
 }
 
-function undo() {
-  const h = history.pop();
-  if (!h) return refuse($("undo"));
+function undo() { replayStep(false); }
+function replayStep(redo) {
+  flushReroll();
+  const h = (redo ? redoSteps : history).pop();
+  if (!h) return refuse(redo && !$("redo").hidden ? $("redo") : $("undo"));
+  const inverse = currentStep(h.label, { proofs: h.proofs, weightTag: h.weightTag });
+  if (h.restore) inverse.restore = { seeds: [...seeds], picked, width: settings.width,
+    height: settings.height, rating: settings.rating, seed: seedState() };
+  (redo ? history : redoSteps).push(inverse);
+  const message = redo ? `重做：${h.label}` : `撤回：${h.label}`;
   dropStaleUndo();
+  closePop();
+  if (h.weightTag) {
+    bed = h.bed;
+    refreshWeight(h.weightTag);
+    renderUndo();
+    sfx.undo();
+    announce(message);
+    return;
+  }
   // 撤掉的牌先記下位置（重畫之後原地掀起飄走），回來的牌重畫之後一張一張落回去。
   const back = new Set(h.bed.pins);
   const was = new Set(bed.pins);
@@ -1008,8 +1041,18 @@ function undo() {
   if (h.restore) undoRestore(h.restore);
   rowNotes = {};
   plateNotice = null;
-  retrialLater();
+  if (h.proofs) {
+    seeds = h.seeds;
+    picked = h.picked;
+  }
+  if (h.snapshot && h.snapshot.rules === JSON.stringify([withFavChars(settings), [...bans]]) &&
+      seeds.every((seed, i) => seed === h.seeds[i])) {
+    settleTrials();
+    trials = h.snapshot.trials;
+  } else retrialLater();
   renderAll([]);
+  refreshInk();
+  if (caseTab === "match") renderCase();
   syncCaseStates();
   // 撤回：上一步放上來的回去（字盒的四張以上先疊成一疊再一起走，不然路線交叉看起來在亂飛）；
   // 上一步拿走的從它們去的地方飛回原位 —— 清版的反過來。影子都在這一刻做好，用 delay 錯開。
@@ -1025,7 +1068,7 @@ function undo() {
   });
   sfx.undo();
   if (returning.length) setTimeout(() => sfx.stamp(), 60);
-  announce(`撤回：${h.label}`);
+  announce(message);
 }
 
 function undoRestore(r) {
@@ -1106,6 +1149,7 @@ function flushReroll() {
 
 function reroll() {
   flushReroll();
+  closePop();
   const box = $("trials");
   if (!reduced()) {
     box.classList.remove("is-shuffling");
@@ -1121,6 +1165,7 @@ function reroll() {
     rerollSoon = null;
     cancelAnimationFrame(frame);
     clearTimeout(timer);
+    rememberStep("換一批試印", { proofs: true });
     seeds = freshSeeds();
     // 四張都丟背景執行緒（retrialLater，選中的排第一），洗牌動畫照跑、主執行緒不卡；抽回來就換上。
     retrialLater();
@@ -1464,6 +1509,7 @@ function serPrint(p) {
 
 function restorePrint(p) {
   // 回到舊版同時換了尺度、尺寸、試印種子、生圖種子：撤回要一起換回來，不然只有卡牌回去。
+  redoSteps.length = 0;
   history.push({
     bed,
     label: "回到舊版之前",
@@ -2327,6 +2373,7 @@ function renderPlate(events = []) {
   tickIfChanged(sub, "plate-sub");
   for (const n of box.querySelectorAll(".reg-count")) tickIfChanged(n, "reg:" + (n.closest(".register")?.dataset.suit || ""));
   $("clear").disabled = empty;
+  syncAiClearFuseBtn();
   applyFit(plan);
   renderPill();
   requestRelations(events);
@@ -2574,22 +2621,125 @@ function trialPositive(t) {
 }
 
 /**
- * 調一張版上的牌的份量（weights.js）。只改份量，不重抽試印（份量不影響抽牌），也不進撤回的紀錄；
+ * 調一張版上的牌的份量（weights.js）。連續微調同一張牌合併為一步，不重抽試印。
  * 撤回、清版會把整個版（連份量）一起退回去。
  */
 function setPlateWeight(tag, w) {
   if (!bed.pins.includes(tag) || ((bed.weights || {})[tag] || 1) === w) return;
+  const last = history.at(-1);
+  const now = Date.now();
+  redoSteps.length = 0;
+  if (last?.weightTag === tag && now - last.at < 600) last.at = now;
+  else rememberStep("調整份量", { weightTag: tag, at: now });
+  if ((history.at(-1).bed.weights?.[tag] || 1) === w) history.pop();
+  renderUndo();
   const next = { ...(bed.weights || {}) };
   if (w === 1) delete next[tag];
   else next[tag] = w;
   const { weights: _old, ...rest } = bed;
   bed = Object.keys(next).length ? { ...rest, weights: next } : rest;
-  paintWeight(plateNode(tag), w, { pop: true });
+  refreshWeight(tag);
   sfx.stamp?.();
+}
+
+function refreshWeight(tag) {
+  paintWeight(plateNode(tag), bed.weights?.[tag] || 1, { pop: true });
   // 份量不進簽名。試印臉、預覽、付印列要改看「現在這份提示詞」對得上的那張，對不上就不提供 Hires。
   for (let i = 0; i < trials.length; i++) paintTrialFace(i);
   renderPreview();
   renderPrintBar();
+}
+
+// 靈感補牌層（疊印台）：記錄哪些牌由「靈感補牌」放入，可單張點「靈」保留為自選，或一鍵清掉補牌／換成新一批。
+const AI_FILL_FUSE_STORE = "mochi.aiFilled.fuse.v1";
+const aiFilledFuse = new Set(
+  (() => {
+    try {
+      const a = JSON.parse(sessionStorage.getItem(AI_FILL_FUSE_STORE) || "[]");
+      return Array.isArray(a) ? a.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  })()
+);
+
+function saveAiFilledFuse() {
+  try {
+    if (aiFilledFuse.size) sessionStorage.setItem(AI_FILL_FUSE_STORE, JSON.stringify([...aiFilledFuse]));
+    else sessionStorage.removeItem(AI_FILL_FUSE_STORE);
+  } catch {}
+}
+
+function syncAiClearFuseBtn() {
+  const pinSet = new Set(bed.pins);
+  let dirty = false;
+  for (const t of [...aiFilledFuse]) {
+    if (!pinSet.has(t)) {
+      aiFilledFuse.delete(t);
+      dirty = true;
+    }
+  }
+  if (dirty) saveAiFilledFuse();
+  const btn = $("ai-clear-btn");
+  if (!btn) return;
+  const n = aiFilledFuse.size;
+  const keep = Math.max(0, bed.pins.length - n);
+  btn.hidden = !n;
+  if (n) {
+    btn.textContent = english ? `Clear fills (${n})` : `清掉補牌 (${n})`;
+    btn.title = english
+      ? keep
+        ? `Remove ${n} smart-filled cards and return to your ${keep} picks`
+        : `Remove ${n} smart-filled cards`
+      : keep
+        ? `只移除靈感補進來的 ${n} 張，保留你原本自選的 ${keep} 張`
+        : `移除靈感補進來的 ${n} 張`;
+  }
+}
+
+function promoteAiCardFuse(tag) {
+  if (!aiFilledFuse.delete(tag)) return;
+  saveAiFilledFuse();
+  renderPlate([]);
+  const nm = english ? String(tag).replace(/_/g, " ") : named(tag);
+  toast(english ? `Kept "${nm}" as your pick` : `已將「${nm}」保留為自選牌`, {
+    action: {
+      label: translate("復原"),
+      run: () => {
+        if (bed.pins.includes(tag)) {
+          aiFilledFuse.add(tag);
+          saveAiFilledFuse();
+          renderPlate([]);
+        }
+      },
+    },
+  });
+}
+
+function paintPlateAiBadge(node, tag) {
+  const isAi = aiFilledFuse.has(tag);
+  node.classList.toggle("is-ai-fill", isAi);
+  const existing = node.querySelector(".pool-ai-tag");
+  if (isAi && !existing) {
+    node.append(
+      el(
+        "button",
+        {
+          class: "pool-ai-tag pressable",
+          type: "button",
+          title: translate("靈感補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它"),
+          "aria-label": translate("保留為自選"),
+          onclick: (e) => {
+            e.stopPropagation();
+            promoteAiCardFuse(tag);
+          },
+        },
+        english ? "AI" : "靈"
+      )
+    );
+  } else if (!isAi && existing) {
+    existing.remove();
+  }
 }
 
 function plateCard(tag) {
@@ -2599,6 +2749,7 @@ function plateCard(tag) {
   if (inbound.has(tag)) node.style.visibility = "hidden";
   node.append(inkDots(tag));
   paintInk(node, tag);
+  paintPlateAiBadge(node, tag);
   node.addEventListener("click", () => openPop(node, tag, "plate"));
   // 份量：右下角的數字。滾輪只在指著角標時調（weights.js）；鍵盤 +／− 照舊。點開的選單裡也有一排。
   paintWeight(node, (bed.weights || {})[tag]);
@@ -2631,6 +2782,7 @@ function platePiece(tag) {
     node.style.visibility = inbound.has(tag) ? "hidden" : "";
     paintInk(node, tag);
     paintWeight(node, (bed.weights || {})[tag]);
+    paintPlateAiBadge(node, tag);
     return node;
   }
   node = plateCard(tag);
@@ -2717,8 +2869,21 @@ function renderUndo() {
   const b = $("undo");
   const last = history.at(-1);
   b.disabled = !last;
-  b.title = last ? `撤回：${last.label}（Z）` : "沒有可以撤回的";
-  b.setAttribute("aria-label", last ? `撤回：${last.label}` : "撤回");
+  const redo = $("redo");
+  if (redo.hidden && redoSteps.length) {
+    redo.hidden = false;
+    cue(redo);
+  } else if (!redoSteps.length) {
+    if (document.activeElement === redo) b.focus({ preventScroll: true });
+    redo.hidden = true;
+  }
+  const label = last && (last.proofs || last.weightTag) ? translate(last.label) : last?.label;
+  b.title = last ? `撤回：${label}（Z）` : "沒有可以撤回的";
+  b.setAttribute("aria-label", last ? `撤回：${label}` : "撤回");
+  const nextRedo = redoSteps.at(-1);
+  const redoLabel = nextRedo && (nextRedo.proofs || nextRedo.weightTag) ? translate(nextRedo.label) : nextRedo?.label;
+  redo.title = nextRedo ? `重做：${redoLabel}（Ctrl Shift Z）` : "重做（Ctrl Shift Z）";
+  redo.setAttribute("aria-label", nextRedo ? `重做：${redoLabel}` : "重做");
 }
 
 /* ---------- 關係：校對記號 ---------- */
@@ -2921,14 +3086,14 @@ function closePop({ focus = false } = {}) {
     setTimeout(() => gone.remove(), 130);
   }
   document.removeEventListener("pointerdown", onPopOutside, true);
-  if (focus && back) (from === "plate" ? plateNode(back) : null)?.focus({ preventScroll: true });
+  if (focus && back) (from === "plate" ? plateNode(back) : ghostCache.get(back))?.focus({ preventScroll: true });
 }
 
 function onPopOutside(e) {
   if (pop && !pop.contains(e.target)) closePop();
 }
 
-function openPop(anchor, tag, from) {
+function openPop(anchor, tag, from, skipped = []) {
   finishTrials();
   closePop();
   hidePeek();
@@ -2999,7 +3164,10 @@ function openPop(anchor, tag, from) {
           title: `只重抽試印 ${t.letter} 的這個位置，其他補的牌不動`,
           onclick: () => {
             closePop();
-            swapGhost(tag, anchor);
+            const next = swapGhost(tag, anchor, skipped);
+            const target = ghostCache.get(next);
+            if (target?.isConnected) openPop(target, next, "ghost", [...skipped.slice(-7), tag]);
+            else if (anchor.isConnected) anchor.focus({ preventScroll: true });
           },
         },
         "換一張"
@@ -3053,7 +3221,7 @@ function openPop(anchor, tag, from) {
   anchor.classList.add("is-popped");
   pop._anchorNode = anchor;
   setTimeout(() => document.addEventListener("pointerdown", onPopOutside, true), 0);
-  pop.querySelector(".pop-acts button")?.focus({ preventScroll: true });
+  pop.querySelector(skipped.length ? ".swap-ghost" : ".pop-acts button")?.focus({ preventScroll: true });
 }
 
 /* ---------- 動態：飛進版、掀起、壓印 ---------- */
@@ -4160,6 +4328,7 @@ function renderCase() {
   // 畫面上原本就有的牌：拿原本那一張接回去（moreCase 的 caseReuse）。以前換分級、放牌重畫都整批重做，
   // 留下來的牌圖要重新解碼（白一下），換分級時 24 張一模一樣的牌全部新做（2026-11-22 量）。
   caseReuse = new Map([...grid.querySelectorAll(":scope > .card[data-tag]")].map((n) => [n.dataset.tag, n]));
+  settleGrid(grid);
   grid.replaceChildren();
   grid._reasons = reasons;
   $("case-count").textContent = `${list.length.toLocaleString(dateLocale)} 張`;
@@ -4206,32 +4375,20 @@ function renderCase() {
   moreCase();
   caseReuse = null;
   markEnterTarget();
-  // 換花色、換小分類：捲回最上面，前二十張依序發進來（跟墨池的字盒一樣）。放牌、打字重畫不發。
-  if (deal) {
-    grid.scrollTop = 0;
-    if (!reduced()) {
-      [...grid.querySelectorAll(".card")].slice(0, 20).forEach((c, i) => {
-        c.style.setProperty("--i", String(i));
-        c.classList.add("dealt");
-        setTimeout(() => c.classList.remove("dealt"), 900);
-      });
-    }
-  } else if (!reduced() && (hadTags.size || wasEmpty)) {
-    [...grid.querySelectorAll(".card[data-tag]")].slice(0, 20).filter((c) => !hadTags.has(c.dataset.tag)).forEach((c, i) => {
-      c.style.setProperty("--i", String(i));
-      c.classList.add("dealt");
-      setTimeout(() => c.classList.remove("dealt"), 900);
-    });
-    let moving = 0;
+  // 共用卡冊的可中斷重排。先集中量測，再寫動畫，不對離屏牌排計時器。
+  if (deal) grid.scrollTop = 0;
+  if (!reduced() && (deal || hadTags.size || wasEmpty)) {
+    const visible = [];
+    const viewport = grid.getBoundingClientRect();
     for (const c of grid.querySelectorAll(".card[data-tag]")) {
       const was = hadAt.get(c.dataset.tag);
-      if (!was) continue;
+      if (!deal && !was && hadTags.has(c.dataset.tag)) continue;
       const r = c.getBoundingClientRect();
-      const dx = was.left - r.left;
-      const dy = was.top - r.top;
-      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-      c.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: Math.min(DUR.long + Math.hypot(dx, dy) * 0.15, 600), delay: Math.min(moving++, 16) * 10, easing: css(CURVE.travel), fill: "backwards" });
+      if (r.top > Math.min(innerHeight, viewport.bottom) + 40) break;
+      if (r.width && r.bottom > Math.max(0, viewport.top) - 40) visible.push([c, was, r]);
+      if (visible.length >= 40) break;
     }
+    visible.forEach(([c, was, r], i) => filterCard(c, was, r, i));
   }
   ghost?.done();
 }
@@ -4268,6 +4425,10 @@ function moreCase() {
       node._card = card;
       node._src = src;
       node.addEventListener("click", () => {
+        if (isAiSkipEditing()) {
+          toggleAiSkip(card.tag);
+          return;
+        }
         if (hand?.editing) hand.toggle(card.tag, node.getBoundingClientRect());
         else toggle(card.tag, node);
       });
@@ -4279,6 +4440,8 @@ function moreCase() {
     node.setAttribute("aria-pressed", has.has(card.tag) ? "true" : "false");
     if (hand?.has(card.tag)) node.dataset.inHand = "true";
     else delete node.dataset.inHand;
+    if (hasAiSkip(card.tag)) node.dataset.aiSkip = "true";
+    else delete node.dataset.aiSkip;
     if (card.suit === "chara") paintFavChar(node, card.tag);
     return node;
   });
@@ -4306,7 +4469,10 @@ function syncCaseStates() {
       setTimeout(() => node.classList.remove("is-flag-stamp"), 420);
     }
     if (on) node.dataset.state = "pinned";
-    else delete node.dataset.state;
+    else {
+      if (node.dataset.state === "pinned") cue(node, -1);
+      delete node.dataset.state;
+    }
     node.setAttribute("aria-pressed", on ? "true" : "false");
   }
 }
@@ -4734,6 +4900,7 @@ function syncHand() {
   const btn = $("hand-btn");
   btn.setAttribute("aria-pressed", hand.open ? "true" : "false");
   // 不限張數就只寫張數。
+  if (hand.editing && isAiSkipEditing()) stopAiSkipEditing();
   $("hand-count").textContent = Number.isFinite(hand.max) ? `${hand.count}/${hand.max}` : String(hand.count);
   hand.mark($("case-grid"));
 }
@@ -4756,7 +4923,147 @@ function wireChrome() {
     if (sfx.on) sfx.carry();
   });
   $("undo").addEventListener("click", undo);
+  $("redo").addEventListener("click", () => replayStep(true));
   $("decks-btn").addEventListener("click", openDeckSheet);
+  $("ai-clear-btn")?.addEventListener("click", () => {
+    const toRemove = [...aiFilledFuse].filter((t) => bed.pins.includes(t));
+    if (!toRemove.length) return;
+    const anchors = bed.pins.filter((t) => !aiFilledFuse.has(t));
+    const aw = {};
+    for (const t of anchors) if (bed.weights?.[t] && bed.weights[t] !== 1) aw[t] = bed.weights[t];
+    aiFilledFuse.clear();
+    saveAiFilledFuse();
+    if (anchors.length) {
+      applyDeck({ name: "退回自選牌", tags: anchors, weights: aw }, null, {
+        fresh: true,
+        kind: "退回",
+        label: english ? `your ${anchors.length} picks` : `原本自選的 ${anchors.length} 張`,
+      });
+    } else {
+      clearBed();
+    }
+  });
+  onAiSkipChange(() => markAiSkipGrid($("case-grid")));
+  $("ai-fill-btn")?.addEventListener("click", () => {
+    if (!data || !lib || !lex) return;
+    const anchor = $("ai-fill-btn");
+    const currentAiList = () => [...aiFilledFuse].filter((t) => bed.pins.includes(t));
+    openPoolComplete(anchor, {
+      getAiCount: () => currentAiList().length,
+      initialAvoid: () => currentAiList(),
+      tagLabel: (tag) => {
+        const c = lib.byTag.get(tag);
+        return english ? String(tag).replace(/_/g, " ") : c?.zh || tag;
+      },
+      onSkipEditChange: (editing) => {
+        if (editing && hand?.editing) hand.toggleEdit(false);
+        markAiSkipGrid($("case-grid"));
+      },
+      nameOf: (it) => {
+        const c = lib.byTag.get(it.tag);
+        return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
+      },
+      query: async ({ section, mode, style, chain, seed, avoid, limit }) => {
+        const r = ratingOf(settings);
+        const heat = settings.heat || (r === "general" ? "tease" : r === "sensitive" ? "flash" : "mixed");
+        const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
+        const hasAi = currentAiList().length > 0;
+        const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t)) : [...bed.pins];
+        const curPins = basePins.filter((tag) => !isCustomTag(tag));
+        const pinSet = new Set(basePins);
+        const skipSet = new Set(readAiSkip());
+        const resp = await fetch("/api/complete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tags: curPins,
+            heat,
+            rating: r,
+            era,
+            section,
+            mode,
+            style,
+            chain: !!chain,
+            seed: Number(seed) || 0,
+            avoid: Array.isArray(avoid) ? avoid : [],
+            limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
+            exclude: [...new Set([...bans, ...skipSet])],
+          }),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        const raw = Array.isArray(json.items) ? json.items : [];
+        const safeItems = [];
+        for (const it of raw) {
+          if (!lib.byTag.has(it.tag) || pinSet.has(it.tag) || bans.has(it.tag) || skipSet.has(it.tag)) continue;
+          if (!rankOk(cardOf(it.tag))) continue;
+          const next = pinFor(lex, pinSet, bans, it.tag);
+          if ([...pinSet].some((t) => !next.pinned.has(t))) continue;
+          safeItems.push(it);
+          if (safeItems.length >= (limit || 50)) break;
+        }
+        return {
+          available: json.available !== false,
+          hasDarkroom: !!json.hasDarkroom,
+          ms: Number(json.ms) || 0,
+          poolCount: curPins.length,
+          items: safeItems,
+        };
+      },
+      onPickOne: (it, _rect, btnEl) => {
+        if (!lib.byTag.has(it.tag) || bed.pins.includes(it.tag) || bans.has(it.tag)) return false;
+        const beforePins = new Set(bed.pins);
+        const { bed: preview } = placeCard(bed, it.tag, deps());
+        for (const t of preview.pins) if (!beforePins.has(t)) aiFilledFuse.add(t);
+        saveAiFilledFuse();
+        place(it.tag, btnEl || null);
+        return true;
+      },
+      onBring: (items) => {
+        const beforePins = new Set(bed.pins);
+        const added = [];
+        let sim = new Set(bed.pins);
+        for (const it of items) {
+          if (sim.has(it.tag) || bans.has(it.tag) || !lib.byTag.has(it.tag)) continue;
+          if (!rankOk(cardOf(it.tag))) continue;
+          const next = pinFor(lex, sim, bans, it.tag);
+          if ([...sim].some((t) => !next.pinned.has(t))) continue;
+          sim = next.pinned;
+          added.push(it.tag);
+        }
+        if (added.length) {
+          for (const t of sim) if (!beforePins.has(t)) aiFilledFuse.add(t);
+          saveAiFilledFuse();
+          applyDeck({ name: "靈感補牌", tags: added }, null, { fresh: false, kind: "補牌", label: `靈感補牌 ${added.length} 張` });
+        }
+      },
+      onReplace: (items) => {
+        const anchors = bed.pins.filter((t) => !aiFilledFuse.has(t));
+        const anchorSet = new Set(anchors);
+        const aw = {};
+        for (const t of anchors) if (bed.weights?.[t] && bed.weights[t] !== 1) aw[t] = bed.weights[t];
+        const added = [];
+        let sim = new Set(anchorSet);
+        for (const it of items) {
+          if (sim.has(it.tag) || bans.has(it.tag) || !lib.byTag.has(it.tag)) continue;
+          if (!rankOk(cardOf(it.tag))) continue;
+          const next = pinFor(lex, sim, bans, it.tag);
+          if ([...anchorSet].some((t) => !next.pinned.has(t))) continue;
+          sim = next.pinned;
+          added.push(it.tag);
+        }
+        if (!added.length) return;
+        aiFilledFuse.clear();
+        for (const t of sim) if (!anchorSet.has(t)) aiFilledFuse.add(t);
+        saveAiFilledFuse();
+        applyDeck({ name: "靈感補牌", tags: [...anchors, ...added], weights: aw }, null, {
+          fresh: true,
+          kind: "補牌",
+          label: `靈感補牌 ${added.length} 張`,
+        });
+      },
+    });
+  });
   buildCasePicker();
   listenPaste((text) => openPastePlate(text));
   // 從圖變成牌（quick-parse.js）：圖拖進來、在空白處貼圖、或按「從圖」選一張；認出來的牌放上版（可以換成）。
@@ -4864,15 +5171,22 @@ function onKey(e) {
   const t = e.target;
   const typing = t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA");
   if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) {
-    if (typing) return;
+    if (typing || t?.isContentEditable) return;
     e.preventDefault();
-    undo();
+    replayStep(e.shiftKey);
     return;
   }
   if (e.ctrlKey || e.metaKey) return;
   if (e.key === "Escape") {
     if (pop) closePop({ focus: true });
-    else if (typing && t.id === "case-q") t.blur();
+    else if (typing && t.id === "case-q" && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      if (!t.value) return t.blur();
+      clearTimeout(caseSearchTimer);
+      caseQuery = t.value = "";
+      caseBackToTop();
+      renderCase();
+    }
     return;
   }
   if (typing) return;
@@ -4887,7 +5201,7 @@ function onKey(e) {
     pick(Number(e.key) - 1);
   } else if (e.key === "r" || e.key === "R") {
     e.preventDefault();
-    reroll();
+    if (!e.repeat) reroll();
   } else if (e.key === "g" || e.key === "G") {
     // 付印用 G：跟墨池一樣，G 會送 ComfyUI 生圖。以前疊印台是 P，而墨池的 P 是「只抽牌」（不花顯示卡），
     // 在墨池養成的手感按到這裡就真的開始印了。按住不放（鍵盤自動重複）只算第一下。
@@ -4996,10 +5310,12 @@ function buildCasePicker() {
   updateCaseFoot();
 }
 
+let caseExit = null;
 function openCasePicker() {
   if (caseOpen || !caseMQ.matches) return;
   closePop();
   hidePeek();
+  caseExit?.();
   caseOpen = true;
   caseFrom = new Set(bed.pins);
   const box = $("case");
@@ -5051,14 +5367,16 @@ function closeCasePicker({ fromHistory = false } = {}) {
   if (reduced()) return done();
   const from = box.style.transform || "none";
   const a = box.animate([{ transform: from }, { transform: "translateY(100%)" }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards" });
-  $("case-scrim").animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards" });
+  const fade = $("case-scrim").animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards" });
   const finish = () => {
+    if (caseExit !== finish) return;
+    caseExit = null;
     a.cancel();
-    for (const x of $("case-scrim").getAnimations()) x.cancel();
+    fade.cancel();
     done();
   };
-  a.onfinish = finish;
-  setTimeout(() => !caseOpen && document.body.dataset.picker && finish(), DUR.short + 80);
+  caseExit = finish;
+  a.onfinish = a.oncancel = finish;
 }
 
 /** 握把（或標題列）往下拉：超過 90px 或甩一下就收起，不到就彈回。 */
@@ -5085,7 +5403,7 @@ function swipeCaseDown(handle, sheet) {
     const { dy, t } = drag;
     drag = null;
     const speed = dy / Math.max(1, performance.now() - t);
-    if (dy > 90 || (dy > 24 && speed > 0.6)) return closeCasePicker();
+    if (e.type !== "pointercancel" && (dy > 90 || (dy > 24 && speed > 0.6))) return closeCasePicker();
     if (dy && !reduced()) sheet.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: DUR.medium, easing: css(CURVE.settle) });
     sheet.style.transform = "";
   };

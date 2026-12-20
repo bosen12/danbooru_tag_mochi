@@ -1,4 +1,3 @@
-import { wireCardSearch, clearSearchButton, markMatch } from "./card-search-ui.js";
 /**
  * 墨池：排字匣的卡牌版。
  *
@@ -11,6 +10,7 @@ import { wireCardSearch, clearSearchButton, markMatch } from "./card-search-ui.j
  */
 // 詞庫換過名的字：存著的舊名先換成新名（一定要第一個 import，見 tag-renames.js）。
 import "./tag-renames.js";
+import { wireCardSearch, clearSearchButton, markMatch } from "./card-search-ui.js";
 import { guardPrerender, prerenderNeighbors, whenActive } from "./prerender.js";
 import { vibrate } from "./haptic.js";
 import {
@@ -41,6 +41,8 @@ import { watchGone, sweepGone } from "./gone.js";
 import { relationsOf } from "./fuse-bed.js";
 import { drawWithSeed } from "./draw-with-seed.js";
 import { zoomFromThumb } from "./zoom.js";
+import { attachPanZoom } from "./pan-zoom.js";
+import { updateSafelight, clearSafelight } from "./safelight.js";
 import { favChars, withFavChars, paintFavChar, paintFavChars, favCharsButton, openFavChars, favZone, dropToFav, flyToFav, heartIcon, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty, favOnlyReason } from "./fav-chars.js";
 import { ratingBlocked, ratingOf, RATING_LABEL } from "./rules/rating.js";
 import { mountRatingFree } from "./rating-free.js";
@@ -76,10 +78,10 @@ import { syncGroupPicks, picksKey } from "./group-picks-sync.js";
 import { handTools } from "./hand-tools.js";
 import { openPaste, listenPaste, parsePrompt } from "./paste-prompt.js";
 import { mountQuickParse } from "./quick-parse.js";
-import { paintWeight, wireWeightInput, weightRow, weightPositive } from "./weights.js";
+import { paintWeight, wireWeightInput, weightRow, weightPositive, stepWeight } from "./weights.js";
 import { favButton } from "./album-save.js";
 import { createDrag, inkRing } from "./drag.js";
-import { initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
+import { cue, initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
 import { cloneCard } from "./card-images.js";
 import { createHand } from "./hand.js";
 import { handStore } from "./hand-store.js";
@@ -105,6 +107,8 @@ import { english, t, takeLanguageState, dateLocale } from "./i18n.js";
 import { danbooruLinks } from "./danbooru-link.js";
 import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated, tagMapButton } from "./related.js";
 import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
+import { openPoolComplete, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange } from "./pool-complete.js";
+import { mountPoolType } from "./pool-type.js";
 import { pickStarters, refreshStarters } from "./starters.js";
 
 // 背後預先開好的這一頁（prerender.js）：點進去之前這個房間讀的存檔被別頁改過，就重新整理。
@@ -161,8 +165,12 @@ let looping = false;
 // 無限抽這一趟送出去幾張（打開開關、或開著時自己按「抽並生圖」從 0 算起）；到 ui.loopMax 就停（0＝不限）。
 let loopSent = 0;
 const LOOP_MAX_CHOICES = [0, 10, 20, 50, 100, 200];
-const ui = S.typedLike({ suit: "all", group: "", query: "", eraOnly: true, charGender: "", favOnly: false, collapsed: matchMedia("(max-width: 63.99rem)").matches, wallCols: "auto", loopMax: 0, rulesOpen: false }, S.loadUi());
+const AUTO_AI_FILL_CHOICES = [5, 8, 12, 15, 20, 30, 40, 50];
+const ui = S.typedLike({ suit: "all", group: "", query: "", eraOnly: true, charGender: "", favOnly: false, collapsed: matchMedia("(max-width: 63.99rem)").matches, wallCols: "auto", loopMax: 0, rulesOpen: false, autoAiFill: false, autoAiFillN: 15, autoAiFillOrder: "ai" }, S.loadUi());
 if (!LOOP_MAX_CHOICES.includes(ui.loopMax)) ui.loopMax = 0;
+if (!AUTO_AI_FILL_CHOICES.includes(ui.autoAiFillN)) ui.autoAiFillN = 15;
+if (ui.autoAiFillOrder !== "ai" && ui.autoAiFillOrder !== "engine") ui.autoAiFillOrder = "ai";
+let recentAutoAiAvoid = [];
 // 存檔裡的花色不是現在有的（改版、壞掉）：回到「全部」，不然字盒整盒是空的。
 // 「自製」不在共用的 CARD_SUITS 裡（只有 web6 有）：字盒自己多一格（有自製牌才出現）。
 const MOCHI_SUITS = [...CARD_SUITS, "custom"];
@@ -175,11 +183,9 @@ const $ = (id) => document.getElementById(id);
 function settleText(node, text) {
   text = t(text);
   if (!node || node.textContent === text) return;
+  const delta = parseInt(text, 10) - parseInt(node.textContent, 10);
   node.textContent = text;
-  if (!reducedMotion()) node.animate(
-    [{ opacity: 0.45, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }],
-    { duration: DUR.short, easing: css(CURVE.out) }
-  );
+  cue(node, delta < 0 ? -1 : 1);
 }
 
 /* ================= 開機 ================= */
@@ -495,6 +501,7 @@ function setSettings(patch) {
   if (patch.counts) updateDrawSummary();
   // 空池的說明照「每段抽幾個是不是全 0」寫：數字換了要跟著換。
   if (!pool.size && ["feature", "clothing", "pose", "env"].some((k) => prev.counts?.[k] !== settings.counts?.[k])) renderPool();
+  if (["feature", "clothing", "pose", "env"].some((k) => prev.counts?.[k] !== settings.counts?.[k])) syncAutoAiFillHint();
   workVersion++;
   // 群組勾選所有裝置共用（group-picks-sync.js）：這台改了就送上去。
   if (picksKey(prev.groups) !== picksKey(settings.groups)) groupPicksSync?.push();
@@ -505,7 +512,7 @@ function setSettings(patch) {
 }
 
 function saveUi() {
-  S.saveUi({ suit: ui.suit, group: ui.group, eraOnly: ui.eraOnly, collapsed: ui.collapsed, charGender: ui.charGender, favOnly: ui.favOnly, wallCols: ui.wallCols, loopMax: ui.loopMax, rulesOpen: ui.rulesOpen });
+  S.saveUi({ suit: ui.suit, group: ui.group, eraOnly: ui.eraOnly, collapsed: ui.collapsed, charGender: ui.charGender, favOnly: ui.favOnly, wallCols: ui.wallCols, loopMax: ui.loopMax, rulesOpen: ui.rulesOpen, autoAiFill: ui.autoAiFill, autoAiFillN: ui.autoAiFillN, autoAiFillOrder: ui.autoAiFillOrder });
 }
 
 /* ================= 分級與 Comfy ================= */
@@ -863,9 +870,10 @@ function updatePickerFoot() {
   // 偏好卡牌在挑牌、廢字簍開著時，點字盒的牌不是放進合成池：底下這行直接講點了會怎樣。
   // 電腦版有字盒那圈虛線；手機的抽屜把那兩個開關蓋在後面，以前這裡照樣寫「合成池還是空的」，
   // 人以為在挑牌，其實一路在封鎖。
-  const mode = hand?.editing ? "hand" : trashPanel?.isOpen ? "trash" : "";
+  const mode = isAiSkipEditing() ? "aif-skip" : hand?.editing ? "hand" : trashPanel?.isOpen ? "trash" : "";
   const text =
-    mode === "hand" ? `點牌＝加進偏好卡牌 ${handCount()}`
+    mode === "aif-skip" ? (english ? `Click card = Skip in Smart Fill (${readAiSkip().length})` : `點牌＝加入補牌跳過（${readAiSkip().length}）`)
+    : mode === "hand" ? `點牌＝加進偏好卡牌 ${handCount()}`
     : mode === "trash" ? `點牌＝丟進廢字簍（${bans.size}）`
     : count ? `合成池 ${count} 張` : "合成池還是空的";
   n.parentElement.dataset.mode = mode;
@@ -1111,11 +1119,14 @@ function renderLibrary() {
         : el("p", { class: "lib-empty" }, "這一格沒有字。")
     );
     if (q) grid.firstElementChild?.append(clearSearchButton($("lib-q")));
+    if (q && was !== "empty") cue(grid.firstElementChild);
     dealLibrary = false;
     ghost.done();
     markEnterTarget();
     return;
   }
+  const hintExit = !lowered && grid.querySelector(".lib-empty, .lib-hint") ?
+    ghostOut(grid, ".lib-empty, .lib-hint") : null;
   libList = list;
   libObserver?.disconnect();
   if (pickerMode()) {
@@ -1132,7 +1143,7 @@ function renderLibrary() {
     libReuse = null;
   }
   rowMove.done();
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches && (dealLibrary || hadResults)) {
+  if (!reducedMotion() && (dealLibrary || hadResults)) {
     const cards = grid.querySelectorAll(".card[data-tag]");
     if (dealLibrary) {
       [...cards].slice(0, 20).forEach((c, i) => {
@@ -1141,17 +1152,20 @@ function renderLibrary() {
       });
     } else {
       let entering = 0;
+      const visible = [];
       const bounds = $("lib-scroll").getBoundingClientRect();
       for (const c of cards) {
         const r = c.getBoundingClientRect();
         if (r.top >= Math.min(innerHeight, bounds.bottom)) break;
         if (r.bottom <= Math.max(0, bounds.top)) continue;
         const was = hadAt.get(c.dataset.tag);
-        filterCard(c, was, r, was ? 0 : entering++);
+        visible.push([c, was, r, was ? 0 : entering++]);
       }
+      for (const args of visible) filterCard(...args);
     }
   }
   dealLibrary = false;
+  hintExit?.done();
   ghost.done();
   markEnterTarget();
 }
@@ -1290,6 +1304,8 @@ function refreshLibCard(node, card) {
   paintState(node, card.tag);
   if (hand?.has(card.tag)) node.dataset.inHand = "true";
   else delete node.dataset.inHand;
+  if (hasAiSkip(card.tag)) node.dataset.aiSkip = "true";
+  else delete node.dataset.aiSkip;
   if (card.suit === "chara") paintFavChar(node, card.tag);
 }
 
@@ -1417,8 +1433,9 @@ function buildHand() {
       if (r) flyInto(t, r);
     },
     onChange: () => {
-      // 挑偏好卡牌跟丟廢字簍都是「點字盒的牌」：同時只能開一個。
+      // 挑偏好卡牌、丟廢字簍、選補牌跳過都是「點字盒的牌」：同時只能開一個。
       if (hand.editing && trashPanel?.isOpen) trashPanel.close();
+      if (hand.editing && isAiSkipEditing()) stopAiSkipEditing();
       renderGoBar();
       hand.mark($("lib-grid"));
       updatePickerFoot();
@@ -1443,8 +1460,13 @@ function libCard(card) {
   node._card = card;
   paintState(node, card.tag);
   if (hand?.has(card.tag)) node.dataset.inHand = "true";
+  if (hasAiSkip(card.tag)) node.dataset.aiSkip = "true";
   if (card.suit === "chara") paintFavChar(node, card.tag);
   node.addEventListener("click", () => {
+    if (isAiSkipEditing()) {
+      toggleAiSkip(card.tag);
+      return;
+    }
     if (hand?.editing) return void hand.toggle(card.tag, node.getBoundingClientRect());
     // 廢字簍開著：點一下丟進去，再點一次撿回來（可以一直點，不用開關）。
     if (trashPanel?.isOpen) {
@@ -1488,7 +1510,7 @@ function flyInto(tag, from, { delay = 0, src = null, startRotate = 0, startScale
     n?.closest(".pool-slot")?.style.setProperty("visibility", "");
     return n;
   };
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !target) return void show();
+  if (poolMode === "type" || reducedMotion() || !target) return void show();
   target.classList.remove("dropped");
   const to = target.getBoundingClientRect();
   // 合成池捲出畫面了（手機上從字盒底下、托盤出牌）：飛過去看起來像牌飛出螢幕。
@@ -1782,9 +1804,9 @@ function pinCustom(tag) {
   if (gone.length && pickerOpen) toast(poolNote.text);
 }
 
-/** 池子裡自製牌的詞庫外字（接進提示詞）。這一檔分級擋掉的自製牌不算：畫面上標「分級擋掉」，字也不能偷偷送出去。 */
+/** 池子裡自製牌的詞庫外字＋打字模式「自由詞」（開關開啟時接進提示詞）。這一檔分級擋掉的自製牌不算。 */
 function poolExtras(r = ratingOf(settings)) {
-  return [...pool]
+  const parts = [...pool]
     .filter((t) => {
       const card = isCustomTag(t) && lib.byTag.get(t);
       return card && !ratingBlocked(card.item, r);
@@ -1792,8 +1814,15 @@ function poolExtras(r = ratingOf(settings)) {
     .map((t) => customOf(t))
     .filter(Boolean)
     .map(extraText)
-    .filter(Boolean)
-    .join(", ");
+    .filter(Boolean);
+  if (poolFreeEnabled && freeTerms.length) {
+    const hard = new Set([...HARD_BANNED, ...(data?.characterBan || [])].map((x) => x.toLowerCase()));
+    for (const ft of freeTerms) {
+      const clean = String(ft || "").trim();
+      if (clean && !hard.has(clean.toLowerCase().replace(/_/g, " "))) parts.push(clean);
+    }
+  }
+  return parts.join(", ");
 }
 
 /** 池子裡的一格自製牌：右下角標裡面有幾張；裡面有牌跟別的牌相剋時，整格標相剋。 */
@@ -1903,7 +1932,7 @@ function keepBothEras(tags) {
 }
 
 function popCarried(tag, delay) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (poolMode === "type" || reducedMotion()) return;
   const node = poolNode(tag);
   if (!node) return;
   node.animate(
@@ -1992,10 +2021,11 @@ const poolNode = (tag) => [...$("pool-well").querySelectorAll(".card")].find((n)
  * 字盒整個不在畫面上才原地掀開飄走。以前一律往下飄走，看不出牌去了哪裡。
  */
 function liftOut({ node, rect }, delay = 0) {
+  if (poolMode === "type") return;
   const tag = node.dataset.tag;
   // 偏好卡牌：回到手上（托盤開著回那一格，收著收進標籤），由托盤自己演。
   if (hand?.has(tag)) return void hand.receive([{ node, rect }], { delay });
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !rect.width) return;
+  if (reducedMotion() || !rect.width) return;
   const inView = (r) => r && r.width > 0 && r.bottom > 0 && r.top < innerHeight;
   const homeNow = () => (hand?.has(tag) && hand.nodeOf(tag)) || libCardNode(tag);
   const home = homeNow();
@@ -2064,6 +2094,7 @@ function undoLastStep() {
   const s = lastStep;
   lastStep = null;
   if (!s || Date.now() - s.at > 10000 || stepKey() !== s.after) return false;
+  const restored = [...s.before.pool].filter(tag => !pool.has(tag));
   orderedPins = !!s.before.orderedPins;
   pool = s.before.pool;
   bans = s.before.bans;
@@ -2071,6 +2102,7 @@ function undoLastStep() {
   // 封鎖時從偏好卡牌拿掉的那張（ban）：一起放回托盤。
   if (s.before.hand && hand && !hand.has(s.before.hand)) hand.add(s.before.hand, null, { quiet: true });
   commitPins();
+  restored.slice(0, 12).forEach((tag, i) => cue(poolNode(tag), -1, i * 12));
   renderTrash();
   sfx.lift();
   toast(s.text);
@@ -2135,7 +2167,7 @@ function ban(tag, { viaDrag = false, from = null } = {}) {
 
 /** 牌轉著縮進右下角的廢字簍（跟拖進去的吸入同一個樣子）。 */
 function flyToTrash({ node, rect }) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !rect.width) return;
+  if (reducedMotion() || !rect.width) return;
   const bin = $("trash")?.getBoundingClientRect();
   if (!bin || !bin.width) return;
   const ghost = cloneCard(node);
@@ -2424,11 +2456,33 @@ wirePopover(weightPanel, () => weightAnchor);
 
 function syncPinMode() {
   const plain = plainPins || !("showPopover" in HTMLElement.prototype) || !matchMedia("(min-width: 64rem)").matches;
+  const tagsBox = $("pin-tags");
+  const textBox = $("pin-text");
+  const changed = tagsBox.hidden !== plain;
+  const fromEl = plain ? tagsBox : textBox;
+  const maxFrom = fromEl.scrollHeight - fromEl.clientHeight;
+  const scrollRatio = changed && maxFrom > 0 ? fromEl.scrollTop / maxFrom : 0;
+  const grow = changed ? heightChange($("pin-preview")) : null;
+  const outgoing = changed ? ghostOut($("pin-preview"), plain ? ".pin-tag" : "#pin-text", { max: 16 }) : null;
   if (plain) weightPanel.hidePopover?.();
-  $("pin-text").classList.toggle("visually-clipped", !plain);
-  $("pin-text").tabIndex = plain ? 0 : -1;
-  $("pin-text").setAttribute("aria-hidden", String(!plain));
-  $("pin-tags").hidden = plain;
+  textBox.classList.toggle("visually-clipped", !plain);
+  textBox.tabIndex = plain ? 0 : -1;
+  textBox.setAttribute("aria-hidden", String(!plain));
+  tagsBox.hidden = plain;
+  if (changed) {
+    const toEl = plain ? textBox : tagsBox;
+    const maxTo = toEl.scrollHeight - toEl.clientHeight;
+    if (scrollRatio > 0 && maxTo > 0) toEl.scrollTop = Math.round(scrollRatio * maxTo);
+    grow.done();
+    outgoing.done();
+    if (plain) cue(textBox, -1);
+    else {
+      const chips = [...tagsBox.querySelectorAll(".pin-tag")];
+      if (chips.length) chips.slice(0, 10).forEach((n, i) => cue(n, 1, i * 10));
+      else cue(tagsBox, 1);
+    }
+    if (!("booting" in document.documentElement.dataset)) seat(tagMode);
+  }
   tagMode.textContent = t(plain ? "標籤模式" : "文字模式");
 }
 tagMode.onclick = () => { plainPins = !plainPins; syncPinMode(); };
@@ -2448,16 +2502,52 @@ for (const type of ["pointerover", "pointerout", "focusin", "focusout"]) {
   });
 }
 function updatePinTag(btn, tag) {
-  btn.textContent = weightPositive(tag, { [tag]: weights.get(tag) });
+  const label = weightPositive(tag, { [tag]: weights.get(tag) });
+  if (btn.textContent === label) return;
+  const weight = weights.get(tag) || 1;
+  const previous = Number(btn.dataset.weight);
+  btn.dataset.weight = String(weight);
+  btn.textContent = label;
+  if (previous) cue(btn, weight < previous ? -1 : 1);
   btn.setAttribute("aria-label", btn.textContent + " · " + t("調整份量"));
 }
 
-function renderPinTags(tags, extra) {
+let lastPreviewRating;
+function renderPinTags(tags, extra, rating) {
   const box = $("pin-tags");
   const owner = customOwners();
   const active = document.activeElement?.dataset.pin;
   const oldScroll = box.scrollTop;
-  box.replaceChildren(...tags.map(tag => {
+  const old = new Map([...box.querySelectorAll(".pin-tag")].map(n => [n.dataset.pin, n]));
+  const added = [];
+  const animate = !box.hidden && !reducedMotion() && lastPreviewRating === rating;
+  lastPreviewRating = rating;
+  const ghost = animate && [...old.keys()].some(k => !pool.has(k)) ?
+    ghostOut(box, ".pin-tag", { key: n => n.dataset.pin, onlyGone: true, max: 18 }) : null;
+  const reconcile = () => {
+    let cursor = box.firstChild;
+    for (const tag of tags) {
+      const btn = old.get(tag) || makeTag(tag);
+      if (!old.has(tag)) added.push(btn);
+      btn.dataset.owner = owner.get(tag) || tag;
+      updatePinTag(btn, tag);
+      if (btn !== cursor) box.insertBefore(btn, cursor);
+      cursor = btn.nextSibling;
+    }
+    if (extra && cursor?.nodeType === Node.TEXT_NODE && cursor.data === extra) cursor = cursor.nextSibling;
+    else if (extra) box.insertBefore(document.createTextNode(extra), cursor);
+    while (cursor) {
+      const next = cursor.nextSibling;
+      cursor.remove();
+      cursor = next;
+    }
+    box.scrollTop = oldScroll;
+  };
+  if (animate) flipBy(box, ".pin-tag", n => n.dataset.pin, reconcile);
+  else reconcile();
+  ghost?.done();
+  if (animate) added.slice(0, 16).forEach((n, i) => cue(n, 1, i * 8));
+  function makeTag(tag) {
     const btn = el("button", { type: "button", class: "pin-tag", title: "調整份量", popovertarget: "pin-weight",
       dataset: { pin: tag, owner: owner.get(tag) || tag }, onclick: () => {
         weightAnchor = btn;
@@ -2466,10 +2556,8 @@ function renderPinTags(tags, extra) {
         weightPanel.replaceChildren(el("strong", { "data-no-i18n": true }, tag), row);
       }
     });
-    updatePinTag(btn, tag);
     return btn;
-  }), extra);
-  box.scrollTop = oldScroll;
+  }
   if (active) [...box.children].find(n => n.dataset.pin === active)?.focus({ preventScroll: true });
 }
 
@@ -2481,13 +2569,14 @@ function renderPinPreview(changedWeight) {
   });
   const extra = poolExtras(rating);
   const text = [weightPositive(tags.join(", "), Object.fromEntries(weights)), extra].filter(Boolean).join(", ");
-  $("pin-preview").hidden = !text;
+  $("pin-preview").hidden = !text || poolMode === "type";
   const existing = changedWeight && [...$("pin-tags").children].find(btn => btn.dataset.pin === changedWeight);
   if (existing) updatePinTag(existing, changedWeight);
-  else renderPinTags(tags, extra);
+  else renderPinTags(tags, extra, rating);
   if ($("pin-text").textContent !== text) {
     $("pin-text").textContent = text;
-    $("pin-text").scrollTop = 0;
+    if (!$("pin-tags").hidden) $("pin-text").scrollTop = 0;
+    else cue($("pin-text"));
     const btn = $("pin-copy");
     if (btn.classList.contains("is-confirmed")) {
       clearTimeout(btn._confirmTimer);
@@ -2504,12 +2593,169 @@ $("pin-copy").addEventListener("click", async (event) => {
   if (text !== $("pin-text").textContent) return;
   if (copied) confirmButton(btn);
   else {
+    refuse(btn);
     plainPins = true;
     syncPinMode();
     window.getSelection()?.selectAllChildren($("pin-text"));
     toast("請手動複製已選取的文字");
   }
 });
+
+// 靈感補牌層（aiFilled）：記住哪些牌是由「靈感補牌」補進來的，方便一眼辨識、單張點「靈」保留成自選、或一鍵退回原本自選的骨架牌。
+const AI_FILL_STORE = "mochi.aiFilled.pool.v1";
+const POOL_MODE_STORE = "mochi.poolMode.v1";
+const POOL_FREE_STORE = "mochi.poolFree.v1";
+const POOL_FREE_TERMS_STORE = "mochi.poolFreeTerms.v1";
+let poolMode = (() => {
+  try {
+    return localStorage.getItem(POOL_MODE_STORE) === "type" ? "type" : "cards";
+  } catch {
+    return "cards";
+  }
+})();
+let poolFreeEnabled = (() => {
+  try {
+    const v = localStorage.getItem(POOL_FREE_STORE);
+    return v === null ? true : v === "true";
+  } catch {
+    return true;
+  }
+})();
+let freeTerms = (() => {
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(POOL_FREE_TERMS_STORE) || "[]");
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === "string" && x.trim()) : [];
+  } catch {
+    return [];
+  }
+})();
+let lastCarriedBy = {};
+let lastClashing = new Set();
+let poolType = null;
+
+function saveFreeTerms() {
+  try {
+    if (freeTerms.length) sessionStorage.setItem(POOL_FREE_TERMS_STORE, JSON.stringify(freeTerms));
+    else sessionStorage.removeItem(POOL_FREE_TERMS_STORE);
+  } catch {
+    // ignore
+  }
+}
+
+function setPoolFreeEnabled(next) {
+  poolFreeEnabled = !!next;
+  try {
+    localStorage.setItem(POOL_FREE_STORE, String(poolFreeEnabled));
+  } catch {
+    // ignore
+  }
+  renderPinPreview();
+  poolType?.render();
+}
+
+function setPoolMode(nextMode, { animate = true, focus = false } = {}) {
+  const target = nextMode === "type" ? "type" : "cards";
+  const changed = poolMode !== target;
+  const well = $("pool-well");
+  const typeEl = $("pool-type");
+  const fromEl = poolMode === "type" ? typeEl : well;
+  const toEl = target === "type" ? typeEl : well;
+  const below = changed && animate && !reducedMotion() && typeEl ? slideBelow(typeEl) : null;
+
+  poolMode = target;
+  try {
+    localStorage.setItem(POOL_MODE_STORE, poolMode);
+  } catch {
+    // ignore
+  }
+  const seg = $("pool-mode-seg");
+  if (seg) {
+    seg.querySelectorAll(".pt-mode-btn").forEach((b) => {
+      b.setAttribute("aria-pressed", b.dataset.mode === poolMode ? "true" : "false");
+    });
+  }
+  if (well) well.hidden = poolMode === "type";
+  if (typeEl) typeEl.hidden = poolMode !== "type";
+  poolType?.setActive(poolMode === "type");
+  if (data && lib) renderPinPreview();
+  below?.done();
+
+  if (changed && animate && !reducedMotion() && toEl) {
+    const dx = target === "type" ? 10 : -10;
+    toEl.animate(
+      [
+        { opacity: 0, transform: `translateX(${dx}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: DUR.short, easing: css(CURVE.out) }
+    );
+  }
+  if (focus && poolMode === "type") {
+    requestAnimationFrame(() => poolType?.focus());
+  }
+}
+const aiFilled = new Set(
+  (() => {
+    try {
+      const a = JSON.parse(sessionStorage.getItem(AI_FILL_STORE) || "[]");
+      return Array.isArray(a) ? a.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  })()
+);
+
+function saveAiFilled() {
+  try {
+    if (aiFilled.size) sessionStorage.setItem(AI_FILL_STORE, JSON.stringify([...aiFilled]));
+    else sessionStorage.removeItem(AI_FILL_STORE);
+  } catch {}
+}
+
+function syncAiFillClearBtn(totalCount) {
+  let dirty = false;
+  for (const t of [...aiFilled]) {
+    if (!pool.has(t)) {
+      aiFilled.delete(t);
+      dirty = true;
+    }
+  }
+  if (dirty) saveAiFilled();
+  const btn = $("pool-ai-clear");
+  if (!btn) return;
+  const n = aiFilled.size;
+  const keep = Math.max(0, totalCount - n);
+  btn.hidden = !n;
+  if (n) {
+    btn.textContent = english ? `Clear fills (${n})` : `清掉補牌 (${n})`;
+    btn.title = english
+      ? keep
+        ? `Remove ${n} smart-filled cards and return to your ${keep} picks`
+        : `Remove ${n} smart-filled cards`
+      : keep
+        ? `只移除靈感補進來的 ${n} 張，保留你原本自選的 ${keep} 張`
+        : `移除靈感補進來的 ${n} 張`;
+  }
+}
+
+function promoteAiCard(tag) {
+  if (!aiFilled.delete(tag)) return;
+  saveAiFilled();
+  renderPool();
+  const nm = english ? String(tag).replace(/_/g, " ") : zh(tag);
+  toast(english ? `Kept "${nm}" as your pick` : `已將「${nm}」保留為自選牌`, {
+    action: {
+      label: t("復原"),
+      run: () => {
+        if (pool.has(tag)) {
+          aiFilled.add(tag);
+          saveAiFilled();
+          renderPool();
+        }
+      },
+    },
+  });
+}
 
 function renderPool(fresh) {
   updatePickerFoot();
@@ -2528,11 +2774,14 @@ function renderPool(fresh) {
   const rowWas = reducedMotion() ? [] : [...countRow.children].map((n) => [n, n.getBoundingClientRect()]);
   // 這一級分級用不到的牌不算「一定進圖」（抽的時候會被拿掉）：另外說有幾張這一級不會用，跟牌上的「分級擋掉」對得上。
   const r = ratingOf(settings);
+  const changedRating = well.dataset.rating && well.dataset.rating !== r;
+  well.dataset.rating = r;
   const off = allTags.filter((t) => ratingBlocked(lib.byTag.get(t).item, r)).length;
   const on = allTags.length - off;
   settleText($("pool-count"), on && off ? `${on} 張會一定進圖・${off} 張這一級不會用` : on ? `${on} 張會一定進圖` : off ? `${off} 張這一級不會用` : "");
-  shownInPlace($("pool-clear"), tags.length);
+  shownInPlace($("pool-clear"), tags.length || freeTerms.length);
   shownInPlace($("pool-to-fuse"), tags.length);
+  syncAiFillClearBtn(allTags.length);
   for (const [n, r] of rowWas) {
     if (n.id === "pool-count") continue;
     const a = n.getBoundingClientRect();
@@ -2544,7 +2793,10 @@ function renderPool(fresh) {
     starterPick = refreshStarters(starterPick, starterAllowed);
     const starters = starterPick;
     lastClash = new Set();
+    lastCarriedBy = {};
+    lastClashing = new Set();
     renderPoolClash([]);
+    poolType?.render();
     const emptyNode = (
       el(
         "div",
@@ -2617,7 +2869,10 @@ function renderPool(fresh) {
   }
   const newlyClashing = [...clashing].filter((t) => !lastClash.has(t));
   lastClash = clashing;
+  lastCarriedBy = carriedBy;
+  lastClashing = clashing;
   const ghostEmpty = fadeOutPoolEmpty(well);
+  const tr = t;
   well.replaceChildren(
     ...tags.map((t) => {
       if (isCustomTag(t)) return customSlot(t, owner, clashing, fresh);
@@ -2629,7 +2884,7 @@ function renderPool(fresh) {
       if (clashing.has(t)) {
         node.classList.add("is-clash");
         // 剛變成相剋的那一刻抖一下；之後重畫池子（加別的牌）不再抖。
-        if (newlyClashing.includes(t) && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        if (newlyClashing.includes(t) && !reducedMotion()) {
           node.classList.add("is-clashing");
           setTimeout(() => node.classList.remove("is-clashing"), 460);
         }
@@ -2652,17 +2907,39 @@ function renderPool(fresh) {
       wireWeightInput(node, { get: () => weights.get(t) || 1, set: (w) => setWeight(t, w) });
       // 滾輪只在右下角的份量上才調（2026-11-20：停下來看牌再往下捲，份量被默默調淡）。
       node.title = node.title ? `${node.title}（+／− 或在右下角的份量上滾滾輪：調份量）` : "點開看詳情；+／− 或在右下角的份量上滾滾輪：調份量";
+      const isAi = aiFilled.has(t);
       return el(
         "div",
-        { class: "pool-slot", style: poolInbound.has(t) ? "visibility: hidden" : undefined },
+        { class: `pool-slot${isAi ? " is-ai-fill" : ""}`, style: poolInbound.has(t) ? "visibility: hidden" : undefined },
         node,
+        isAi
+          ? el(
+              "button",
+              {
+                class: "pool-ai-tag pressable",
+                type: "button",
+                title: tr("靈感補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它"),
+                "aria-label": tr("保留為自選"),
+                onclick: (e) => {
+                  e.stopPropagation();
+                  promoteAiCard(t);
+                },
+              },
+              english ? "AI" : "靈"
+            )
+          : null,
         // 英文版直接寫 tag：中文名有一百五十組是好幾張共用，翻回去只認得第一張（china dress 寫成 qipao）。
         el("button", { class: "pool-x pressable", type: "button", "aria-label": `把「${english ? card.tag : card.zh}」拿出合成池`, onclick: () => unpin(t) }, "×")
       );
     })
   );
   ghostEmpty?.();
+  if (changedRating) {
+    const blocked = allTags.filter(t => ratingBlocked(lib.byTag.get(t).item, r));
+    blocked.slice(0, 12).forEach((tag, i) => cue(poolNode(tag)?.querySelector(".card-flag") || poolNode(tag), 1, i * 12));
+  }
   renderPoolClash(clashPairs);
+  poolType?.render();
 }
 
 /** 池子底下一行：哪兩張放不到一起（跟疊印台卡池上面那句同一個講法）。 */
@@ -2672,11 +2949,26 @@ function renderPoolClash(pairs) {
     box = el("p", { class: "pool-clash", id: "pool-clash", role: "status" });
     $("pool-well").after(box);
   }
+  const before = box.textContent;
+  const wasHidden = box.hidden;
+  const shift = before && !pairs.length ? ghostOut(box.parentNode, "#pool-clash") : null;
+  const move = (wasHidden !== !pairs.length) ? rowChange(box, box.nextElementSibling) : null;
   box.hidden = !pairs.length;
-  if (!pairs.length) return box.replaceChildren();
+  if (!pairs.length) {
+    if (before) box.replaceChildren();
+    delete box.dataset.pair;
+    move?.done();
+    shift?.done();
+    return;
+  }
   const [a, b] = pairs[0];
   const more = pairs.length > 1 ? `（還有 ${pairs.length - 1} 組）` : "";
+  const key = JSON.stringify([a, b, pairs.length]);
+  if (before && box.dataset.pair === key) return;
+  box.dataset.pair = key;
+  if (before) cue(box);
   box.replaceChildren(el("b", {}, "相剋"), `「${zh(a)}」跟「${zh(b)}」同時成立不了，引擎會摘掉其中一個${more}`);
+  move?.done();
 }
 
 /* ================= 規則 ================= */
@@ -2689,11 +2981,11 @@ function updateDrawSummary() {
   for (const [key] of drawSections) {
     const count = settings.counts[key];
     const item = summary.querySelector(`[data-section="${key}"]`);
-    item.querySelector("b").textContent = count;
+    settleText(item.querySelector("b"), String(count));
     item.classList.toggle("active", count > 0);
   }
   summary.dataset.none = summary.querySelector(".active") ? "false" : "true";
-  summary.querySelector(".draw-total").textContent = drawSections.reduce((sum, [key]) => sum + settings.counts[key], 0);
+  settleText(summary.querySelector(".draw-total"), String(drawSections.reduce((sum, [key]) => sum + settings.counts[key], 0)));
   fitDrawSummary();
 }
 
@@ -3293,6 +3585,90 @@ function loopMaxPicker() {
   return sel;
 }
 
+/** 抽牌列「靈感補牌」開著時的精簡狀態字：讓使用者一眼確認現在會走純 AI 或哪一種順序。 */
+function autoAiFillHintText() {
+  if (!ui.autoAiFill) return "";
+  const allZero = ["feature", "clothing", "pose", "env"].every((k) => !(Number(settings.counts?.[k]) > 0));
+  if (allZero) return english ? `AI only · +${ui.autoAiFillN}` : `純 AI 補 ${ui.autoAiFillN} 張`;
+  return ui.autoAiFillOrder === "engine" ? t("引擎先 → AI") : t("AI先 → 引擎");
+}
+
+function syncAutoAiFillHint() {
+  const hint = $("go-bar")?.querySelector(".auto-aif-hint");
+  if (!hint) return;
+  const txt = autoAiFillHintText();
+  hint.hidden = !txt;
+  if (txt && hint.textContent !== txt) hint.textContent = txt;
+}
+
+/** 抽牌列「靈感補牌」開著時，旁邊滑出的統一膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]（記在 ui）。 */
+function autoAiFillBar() {
+  const aiBtn = el(
+    "button",
+    {
+      class: "auto-aif-opt pressable",
+      type: "button",
+      dataset: { order: "ai" },
+      "aria-pressed": ui.autoAiFillOrder === "ai" ? "true" : "false",
+      title: "AI 靈感優先：先由本地 AI 依合成池補出連貫劇本，再由規則引擎補齊剩餘張數",
+      onclick: () => setOrder("ai"),
+    },
+    "AI先"
+  );
+  const engBtn = el(
+    "button",
+    {
+      class: "auto-aif-opt pressable",
+      type: "button",
+      dataset: { order: "engine" },
+      "aria-pressed": ui.autoAiFillOrder === "engine" ? "true" : "false",
+      title: "規則引擎優先：先由引擎依規則隨機開牌，再交給本地 AI 依結果自動圓場補細節",
+      onclick: () => setOrder("engine"),
+    },
+    "引擎先"
+  );
+  const setOrder = (v) => {
+    if (ui.autoAiFillOrder === v) return;
+    ui.autoAiFillOrder = v;
+    saveUi();
+    aiBtn.setAttribute("aria-pressed", v === "ai" ? "true" : "false");
+    engBtn.setAttribute("aria-pressed", v === "engine" ? "true" : "false");
+    syncAutoAiFillHint();
+  };
+  const sel = el(
+    "select",
+    { class: "auto-aif-n", "aria-label": "每張自動靈感補牌張數", title: "每次抽牌與生圖時，為每張圖隨機補入的靈感牌張數" },
+    ...AUTO_AI_FILL_CHOICES.map((v) => el("option", { value: String(v) }, `補 ${v} 張`))
+  );
+  sel.value = String(ui.autoAiFillN);
+  sel.onchange = () => {
+    ui.autoAiFillN = Number(sel.value) || 15;
+    saveUi();
+    syncAutoAiFillHint();
+  };
+  const chev = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  chev.setAttribute("viewBox", "0 0 12 12");
+  chev.setAttribute("width", "10");
+  chev.setAttribute("height", "10");
+  chev.setAttribute("fill", "none");
+  chev.setAttribute("stroke", "currentColor");
+  chev.setAttribute("stroke-width", "1.6");
+  chev.setAttribute("stroke-linecap", "round");
+  chev.setAttribute("stroke-linejoin", "round");
+  chev.setAttribute("aria-hidden", "true");
+  chev.classList.add("auto-aif-chev");
+  chev.innerHTML = '<path d="M2.5 4.5L6 8l3.5-3.5"/>';
+  const selWrap = el("span", { class: "auto-aif-n-wrap" }, sel, chev);
+  const wrap = el(
+    "span",
+    { class: "auto-aif-bar" },
+    el("span", { class: "auto-aif-order", role: "group", "aria-label": "靈感補牌順序" }, aiBtn, engBtn),
+    selWrap
+  );
+  wrap.hidden = !ui.autoAiFill;
+  return wrap;
+}
+
 /** 只換狀態字，不整列重畫（改張數、開關的時候：重畫會把鍵盤焦點弄丟）。 */
 /** 合成池標題列的「偏好卡牌」：托盤開著就亮、張數跟著換；第一次叫到時掛上點擊。 */
 function syncHandBtn() {
@@ -3317,7 +3693,7 @@ function handCount() {
 
 function renderGoStatus() {
   const s = $("go-bar")?.querySelector(".go-status");
-  if (s) s.textContent = goStatusText();
+  if (s) settleText(s, goStatusText());
 }
 
 /**
@@ -3370,23 +3746,24 @@ function renderWarm(bar, warm) {
 function renderGoBar() {
   const bar = $("go-bar");
   const busy = busyNow();
+  if (!busy) clearSafelight();
   const n = settings.n;
   // 狀態沒變就不重畫。生圖時每個進度事件都會叫到這裡，以前整排按鈕一秒換好幾次新的：
   // 滑鼠停在「停」上看起來在閃，按下去的那一瞬間按鈕剛好被換掉，按下跟放開落在兩個不同的
   // 元素上，瀏覽器不算一次點擊 —— 要按好幾次才停得下來。
   // 「偏好卡牌」在合成池標題列（跟疊印台一樣放在池子旁邊）：只換選中狀態和張數，不跟著整排重畫。
   syncHandBtn();
-  const key = [busy, generator.pending, infinite, infinite ? loopSent : 0, n, settings.samePerson, hiresStatusKey()].join("|");
+  const key = [busy, generator.pending, infinite, infinite ? loopSent : 0, n, settings.samePerson, ui.autoAiFill, hiresStatusKey()].join("|");
   if (bar.dataset.key === key && bar.childElementCount) return renderGoFloat();
   // 只是開始印、印完、還剩幾張換了（每抽一輪頭尾各一次）：整排的開關、步進器、按鈕都一樣，只換狀態字。
   // 以前整排拆掉重建，連帶分段滑塊整頁重量一次（抽一輪多兩次同步排版）；滑鼠停在按鈕上也會閃一下。
-  const shape = [infinite, n, settings.samePerson].join("|");
+  const shape = [infinite, n, settings.samePerson, ui.autoAiFill].join("|");
   if (bar.dataset.shape === shape && bar.childElementCount && bar.querySelector(".go-status")) {
     bar.dataset.key = key;
     if (bar.dataset.busy !== (busy ? "true" : "false")) bar.dataset.busy = busy ? "true" : "false";
     const status = bar.querySelector(".go-status");
     const text = goStatusText(busy);
-    if (status.textContent !== t(text)) status.textContent = text;
+    settleText(status, text);
     bar._busy = busy;
     renderWallBusy();
     renderGoFloat();
@@ -3440,8 +3817,30 @@ function renderGoBar() {
       el("button", { class: "btn btn-ghost", type: "button", onclick: () => drawBatch(false), title: "只抽牌，不送 Comfy（P）" }, "只抽牌"),
       el("button", { class: "btn btn-primary", type: "button", onclick: () => drawBatch(true), title: "抽並生圖（G）" }, "抽並生圖", el("span", { class: "count" }, goCount(n)))
     ),
-    // 自己一行，放在按鈕底下：不要把「抽並生圖」擠到下一行去。
+    el("span", { class: "go-break", "aria-hidden": "true" }),
+    // 第 2 排（輔助列）：左邊生圖種子，右邊自動靈感補牌，完全不擠動第 1 排「抽並生圖」位置。
     seedNode || (seedNode = mountSeedControl(null, { compact: true, fixedNote: "固定：每張都用這顆種子（一次多張、無限抽也一樣）。抽牌照樣每張隨機" })),
+    el("span", { class: "go-sep", "aria-hidden": "true" }),
+    el(
+      "span",
+      { class: "auto-aif-group" },
+      switchBox("靈感補牌", ui.autoAiFill, (v) => {
+        ui.autoAiFill = v;
+        saveUi();
+        const grp = $("go-bar").querySelector(".auto-aif-group");
+        const pick = grp?.querySelector(".auto-aif-bar");
+        if (pick && pick.hidden === v) {
+          const ghost = !v ? ghostOut(grp, ":scope > .auto-aif-bar") : null;
+          pick.hidden = !v;
+          ghost?.done();
+          if (v && !reducedMotion()) pick.animate([{ opacity: 0, transform: "translateX(-6px) scale(0.96)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
+        }
+        syncAutoAiFillHint();
+        renderGoStatus();
+      }, "抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的靈感牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒"),
+      autoAiFillBar(),
+      el("span", { class: "auto-aif-hint", hidden: !ui.autoAiFill }, autoAiFillHintText())
+    ),
     ].filter(Boolean)
   );
   bar._busy = busy;
@@ -3468,7 +3867,12 @@ function renderWallBusy() {
     stop = el("button", { class: "btn btn-small go-stop", type: "button", onclick: stopAll, title: "停（Esc）" }, "停");
     if (!reducedMotion() && was !== undefined) stop.animate([{ opacity: 0, transform: "scale(0.9)" }], { duration: DUR.short, easing: css(CURVE.settle) });
   }
-  wallBusy.replaceChildren(el("span", { class: "wall-busy-text" }, goStatusText(true)), stop);
+  let label = wallBusy.querySelector(".wall-busy-text");
+  if (!label) {
+    label = el("span", { class: "wall-busy-text" });
+    wallBusy.append(label, stop);
+  }
+  settleText(label, goStatusText(true));
 }
 
 /** 主按鈕上的張數：無限抽開著時多一個 ∞（以前只寫 ×1，看不出會一輪接一輪抽下去）。 */
@@ -4103,6 +4507,7 @@ function drawBatch(gen, { auto = false, n = null } = {}) {
     // 按下去那一刻的群組內容：排隊中別處改了群組，這一輪照舊。還沒讀到是 null（抽之前再讀一次）。
     groups: cachedGroups() ? structuredClone(cachedGroups()) : null,
     fixedSeed,
+    autoAiFill: ui.autoAiFill ? { on: true, count: ui.autoAiFillN, order: ui.autoAiFillOrder } : null,
     shot: {
       width: settings.width, height: settings.height, rating: settings.rating,
       loras: structuredClone(currentLorasPayload()), ckpt: currentCkpt(), workflowId: currentWorkflowId(),
@@ -4180,17 +4585,95 @@ async function drawBatchNow(gen, intent, epoch) {
   let first = null;
   // 同一個人＋整組一起：第 2 張起沿用第 1 張挑中的長相群組（不然可能 A 的髮色配 B 的妝容）。
   let firstGroupIds = null;
+  let aiFillEnabled = !!intent.autoAiFill?.on;
+  const aiFillCount = Math.max(1, Math.min(50, Number(intent.autoAiFill?.count) || 15));
+  const aiFillOrder = intent.autoAiFill?.order === "engine" ? "engine" : "ai";
+  let aiPrefMode = "balanced";
+  let aiPrefStyle = "base";
+  if (aiFillEnabled) {
+    try {
+      const pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
+      if (["safe", "balanced", "context"].includes(pref.mode)) aiPrefMode = pref.mode;
+      if (pref.style === "darkroom") aiPrefStyle = "darkroom";
+    } catch {}
+  }
+  const aiSkipSet = aiFillEnabled ? new Set(readAiSkip()) : null;
+  const batchAiAvoid = [];
+  const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed }) => {
+    const rNow = ratingOf(intent.settings);
+    const heatNow = intent.settings.heat || (rNow === "general" ? "tease" : rNow === "sensitive" ? "flash" : "mixed");
+    const eraNow = eraOverride || (intent.settings.eraMix || !Array.isArray(intent.settings.eras) || intent.settings.eras.length !== 1 ? "mixed" : intent.settings.eras[0]);
+    const avoidNow = [...new Set([...batchAiAvoid, ...recentAutoAiAvoid])].slice(0, 40);
+    try {
+      const resp = await fetch("/api/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tags: queryTags,
+          heat: heatNow,
+          rating: rNow,
+          era: eraNow,
+          section: "all",
+          mode: aiPrefMode,
+          style: aiPrefStyle,
+          chain: true,
+          seed: aiSeed,
+          temperature: 1.18,
+          avoid: avoidNow,
+          limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
+          exclude: [...new Set([...bannedSet, ...aiSkipSet])],
+        }),
+      });
+      if (epoch !== drawEpoch || !resp.ok) return null;
+      const json = await resp.json();
+      if (json.available === false) {
+        aiFillEnabled = false;
+        toast("找不到本機補牌模型，改由規則引擎照常抽牌");
+        return null;
+      }
+      return { items: Array.isArray(json.items) ? json.items : [], rNow };
+    } catch {
+      return null;
+    }
+  };
   const made = [];
   let workStart = performance.now();
   for (let i = 0; i < n; i++) {
     if (epoch !== drawEpoch) break;
-    const pins = new Set(intent.pool);
-    const banned = new Set(intent.bans);
+    let pins = new Set(intent.pool);
+    let banned = new Set(intent.bans);
     if (intent.settings.samePerson && first) {
       for (const t of identityPins(lex, first)) pins.add(t);
       for (const t of identityBans(lex, first)) if (!pins.has(t)) banned.add(t);
     }
     const seed = randomSeed();
+    const aiSeed = ((seed ^ Math.imul(i + 1, 2654435761)) >>> 0) || 1;
+    // 模式 1（AI先）：先以骨架推演連貫劇本當暫時釘選，再交給規則引擎補齊剩餘張數。
+    if (aiFillEnabled && aiFillOrder === "ai") {
+      const anchorSnapshot = new Set(pins);
+      const queryTags = [...pins].filter((t) => !isCustomTag(t));
+      const gotAi = await fetchAiSuggestions(queryTags, banned, { aiSeed });
+      if (epoch !== drawEpoch) break;
+      if (gotAi?.items?.length) {
+        const addedThisShot = [];
+        for (const it of gotAi.items) {
+          const card = lib.byTag.get(it.tag);
+          if (!card || pins.has(it.tag) || banned.has(it.tag) || aiSkipSet.has(it.tag)) continue;
+          if (ratingBlocked(card.item, gotAi.rNow)) continue;
+          const next = applyPin(lex, pins, banned, it.tag, pinOpts());
+          if ([...anchorSnapshot].some((t) => !next.pinned.has(t))) continue;
+          pins = next.pinned;
+          banned = next.userBanned;
+          addedThisShot.push(it.tag);
+          if (addedThisShot.length >= aiFillCount) break;
+        }
+        if (addedThisShot.length) {
+          const lead = addedThisShot.slice(0, 8);
+          batchAiAvoid.unshift(...lead);
+          recentAutoAiAvoid = [...new Set([...lead, ...recentAutoAiAvoid])].slice(0, 36);
+        }
+      }
+    }
     const keepGroups = intent.settings.samePerson && firstGroupIds?.feature ? { feature: firstGroupIds.feature } : null;
     // usable：整組一起時，跳過在這份設定下一張都抽不到的組（不然那一段靜靜變回一般抽法）。
     const grouped = withGroupPools(withFavChars(intent.settings), intent.groups, seed, { keep: keepGroups, usable: groupUsable });
@@ -4200,6 +4683,65 @@ async function drawBatchNow(gen, intent, epoch) {
     const viaWorker = hasDrawWorker() ? await drawInWorker({ settings: drawSettings, pins, banned, seeds: [seed], trace: true, ifReady: true }) : null;
     if (epoch !== drawEpoch) break;
     const drawn = viaWorker?.[0] || drawWithSeed(lex, drawSettings, pins, banned, seed, { trace: true });
+    // 模式 2（引擎先）：先由規則引擎隨機開牌，再把這張抽出的牌交給本地 AI 圓場補細節（沿用引擎剛挑的時代）。
+    if (aiFillEnabled && aiFillOrder === "engine" && drawn?.sections) {
+      const drawnSet = new Set();
+      for (const sec of SECTION_ORDER) {
+        for (const t of drawn.sections[sec] || []) if (lib.byTag.has(t)) drawnSet.add(t);
+      }
+      const queryTags = [...drawnSet].filter((t) => !isCustomTag(t));
+      const eraForAi = drawn.era && drawn.era !== "mixed" ? drawn.era : null;
+      const gotAi = await fetchAiSuggestions(queryTags, banned, { eraOverride: eraForAi, aiSeed });
+      if (epoch !== drawEpoch) break;
+      if (gotAi?.items?.length) {
+        let curSet = new Set(drawnSet);
+        let curBan = new Set(banned);
+        const addedThisShot = [];
+        for (const it of gotAi.items) {
+          const card = lib.byTag.get(it.tag);
+          if (!card || curSet.has(it.tag) || curBan.has(it.tag) || aiSkipSet.has(it.tag)) continue;
+          if (ratingBlocked(card.item, gotAi.rNow)) continue;
+          const next = applyPin(lex, curSet, curBan, it.tag, pinOpts());
+          if ([...drawnSet].some((t) => !next.pinned.has(t))) continue;
+          for (const nt of next.pinned) {
+            if (curSet.has(nt)) continue;
+            const nc = lib.byTag.get(nt);
+            if (!nc) continue;
+            const sec = nc.item.section || "env";
+            if (!Array.isArray(drawn.sections[sec])) drawn.sections[sec] = [];
+            if (!drawn.sections[sec].includes(nt)) drawn.sections[sec].push(nt);
+            if (Array.isArray(drawn.trace?.kept)) drawn.trace.kept.push({ tag: nt, source: "ai" });
+            addedThisShot.push(nt);
+          }
+          curSet = next.pinned;
+          curBan = next.userBanned;
+          if (addedThisShot.length >= aiFillCount) break;
+        }
+        if (addedThisShot.length) {
+          const orderedPos = [];
+          const seenPos = new Set();
+          for (const sec of ["quality", "style", "subject", "feature", "pose", "clothing", "env", "nsfw"]) {
+            for (const t of drawn.sections[sec] || []) {
+              if (!seenPos.has(t)) {
+                seenPos.add(t);
+                orderedPos.push(t);
+              }
+            }
+          }
+          for (const raw of String(drawn.positive || "").split(",").map((s) => s.trim()).filter(Boolean)) {
+            if (!seenPos.has(raw)) {
+              seenPos.add(raw);
+              orderedPos.push(raw);
+            }
+          }
+          drawn.positive = orderedPos.join(", ");
+          drawn.shownHeat = maxShownHeat(drawn.shownHeat ?? null, shownHeatOfPrompt(lex, addedThisShot.join(", "), heatSubsOf(drawSettings, "tease")));
+          const lead = addedThisShot.slice(0, 8);
+          batchAiAvoid.unshift(...lead);
+          recentAutoAiAvoid = [...new Set([...lead, ...recentAutoAiAvoid])].slice(0, 36);
+        }
+      }
+    }
     if (drawn.positive && String(drawn.positive).trim()) {
       if (!first) {
         first = drawn.positive;
@@ -4758,6 +5300,7 @@ function paintShot(node, shot) {
   if (previousStatus && previousStatus !== shot.status && (shot.status === "done" || shot.status === "failed")) seat(node);
   const frame = node.querySelector(".shot-frame");
   const src = wallSrc(shot.image) || shot.preview;
+  if (shot.status === "running" && shot.preview) updateSafelight(shot.preview, true);
   if (shot._goneSrc && shot._goneSrc !== viewSrc(shot.image)) clearShotGone(shot, node);
   // 只拿畫框自己那張圖：沒有圖的時候，畫框裡第一張 <img> 是手牌上的插畫（以前被當成成品圖拿掉，
   // 排隊時每重畫一次就少一張牌的圖）。
@@ -4779,7 +5322,7 @@ function paintShot(node, shot) {
       // Hires 換上來的大圖也一樣顯影：跟圖上那條由上往下掃的進度線接起來。
       const developing = shot.status === "done" && ((node.dataset.shown !== "done" && node.dataset.shown !== undefined) || shot._hiresFresh);
       shot._hiresFresh = false;
-      const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const motion = !reducedMotion();
       const prevSrc = img.getAttribute("src");
       // 上一幀墊在底下（.shot-under，排在主圖後面，querySelector("img") 拿到的還是主圖）。
       // 以前直接換 src：預覽之間新的一幀解碼時那格是空的；成品則是動畫先播、圖後到 ——
@@ -5332,7 +5875,7 @@ function reprint(shot) {
   wallFlip(() => $("wall").prepend(node));
   enter(node);
   const r = node.getBoundingClientRect();
-  if (r.top < 0 || r.top > innerHeight - 80) node.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+  if (r.top < 0 || r.top > innerHeight - 80) node.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
   trimWall();
   generator.enqueue(copy);
   S.saveShots(shots);
@@ -5574,10 +6117,17 @@ function shotDetailBody(shot, { deal = true } = {}) {
   const src = viewSrc(shot.image) || shot.preview;
   const size = shot.hires ? `${shot.hires.width}×${shot.hires.height}（原圖 ${shot.width}×${shot.height}）` : `${shot.width}×${shot.height}`;
   const chips = [size, RATING_ZH[shot.rating], ERA_LABELS[shot.era], shot.face ? "修過臉" : "", shot.swap ? swapText(shot.swap) : "", shotWhen(shot)].filter(Boolean);
+  const imgNode = !shot._goneSrc && src ? detailImg(shot, src) : null;
+  const imgBox = el(
+    "div",
+    { class: "sd-image" + (!shot._goneSrc && !src ? " is-draft" : "") },
+    shot._goneSrc ? goneNote() : imgNode || el("div", { class: "shot-empty sd-draft" }, ...draftFace(shot, shotWords(shot)[shot.status] || "這張還沒有圖。"))
+  );
+  if (imgNode) attachPanZoom(imgBox, imgNode);
   return el(
     "div",
     { class: "shot-detail" },
-    el("div", { class: "sd-image" + (!shot._goneSrc && !src ? " is-draft" : "") }, shot._goneSrc ? goneNote() : src ? detailImg(shot, src) : el("div", { class: "shot-empty sd-draft" }, ...draftFace(shot, shotWords(shot)[shot.status] || "這張還沒有圖。"))),
+    imgBox,
     el(
       "div",
       { class: "sd-side" },
@@ -5740,7 +6290,7 @@ function showShot(shot, { focus } = {}) {
     const oldBox = body.querySelector(".sd-image");
     const motion = !reducedMotion();
     // 舊的那張留下來當影子（.sd-ghost），疊在新圖框裡滑出去；上一個還沒演完的影子直接收掉。
-    const ghost = motion && oldBox ? el("div", { class: "sd-ghost", "aria-hidden": "true" }, ...[...oldBox.children].filter((n) => !n.classList.contains("sd-nav") && !n.classList.contains("sd-ghost"))) : null;
+    const ghost = motion && oldBox ? el("div", { class: "sd-ghost", "aria-hidden": "true" }, ...[...oldBox.children].filter((n) => !n.classList.contains("sd-nav") && !n.classList.contains("sd-ghost") && !n.classList.contains("pz-pill"))) : null;
     for (const n of ghost ? ghost.children : []) n.style.transform = "";
     const fresh = shotDetailBody(next, { deal: false });
     body.replaceWith(fresh);
@@ -5763,7 +6313,7 @@ function showShot(shot, { focus } = {}) {
         )
         .finished.then(() => dropAnimated(ghost), () => dropAnimated(ghost));
     }
-    for (const n of [...box.children].filter((c) => !c.classList.contains("sd-nav") && c !== ghost)) {
+    for (const n of [...box.children].filter((c) => !c.classList.contains("sd-nav") && !c.classList.contains("pz-pill") && c !== ghost)) {
       n.animate(
         [
           { transform: `translateX(${(dir * shift).toFixed(1)}px) scale(0.97)`, opacity: 0 },
@@ -5788,8 +6338,8 @@ function showShot(shot, { focus } = {}) {
   sheet.sheet.addEventListener("pointerdown", (e) => {
     if (e.pointerType === "mouse" || !e.isPrimary) return;
     const box = e.target.closest?.(".sd-image");
-    if (!box || e.target.closest(".sd-nav, button, a")) return;
-    const content = [...box.children].filter((n) => !n.classList.contains("sd-nav") && !n.classList.contains("sd-ghost"));
+    if (!box || box.dataset.zoomed === "true" || e.target.closest(".sd-nav, .pz-pill, button, a")) return;
+    const content = [...box.children].filter((n) => !n.classList.contains("sd-nav") && !n.classList.contains("sd-ghost") && !n.classList.contains("pz-pill"));
     const x0 = e.clientX;
     const y0 = e.clientY;
     let axis = null;
@@ -6065,7 +6615,7 @@ function renderTrash(bump, { arriving = null } = {}) {
   t.querySelector("b").textContent = bans.size;
   t.setAttribute("aria-label", `廢字簍：封鎖了 ${bans.size} 個字，點開可以一直點字盒的牌丟進來`);
   trashPanel?.sync([...bans].filter((x) => lib.byTag.has(x)), { arriving });
-  if (bump && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (bump && !reducedMotion()) {
     t.animate([{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: DUR.short, easing: css(CURVE.out) });
   }
 }
@@ -6100,6 +6650,7 @@ function buildTrashPanel() {
     },
     onToggle: (open) => {
       if (open && hand?.editing) hand.toggleEdit(false);
+      if (open && isAiSkipEditing()) stopAiSkipEditing();
       if (open) sfx.lift();
       updatePickerFoot();
     },
@@ -6110,6 +6661,38 @@ function buildTrashPanel() {
 /* ================= 拖曳 ================= */
 
 const libCardNode = (tag) => [...$("lib-grid").querySelectorAll(".card")].find((n) => n.dataset.tag === tag) || null;
+
+function reorderPin(tag, to) {
+  if (!to || to === tag || !pool.has(tag)) return false;
+  const owners = customOwners();
+  const keys = [...pool].filter(tag => !owners.has(tag));
+  const index = keys.indexOf(to);
+  if (index < 0 || !keys.includes(tag)) return false;
+  keys.splice(keys.indexOf(tag), 1);
+  keys.splice(index, 0, tag);
+  const before = stepBefore();
+  const positions = new Map(keys.map((key, i) => [key, i]));
+  const rank = tag => positions.get(owners.get(tag) || tag);
+  pool = new Set([...pool].sort((a, b) => rank(a) - rank(b)));
+  orderedPins = true;
+  commitPins();
+  rememberStep("已復原卡牌順序", before);
+  return poolNode(tag);
+}
+
+// 拖曳的鍵盤等價操作，用同一份排序與復原紀錄。
+$("pool-well").addEventListener("keydown", e => {
+  if (!e.altKey || e.ctrlKey || e.metaKey || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  const card = e.target.closest(".card[data-tag]");
+  if (!card) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const list = [...$("pool-well").querySelectorAll(".pool-slot .card[data-tag]")];
+  const to = list[list.indexOf(card) + (e.key === "ArrowLeft" ? -1 : 1)];
+  if (!to) return refuse(card);
+  const moved = reorderPin(card.dataset.tag, to.dataset.tag);
+  if (moved) moved.focus({ preventScroll: true });
+});
 
 function reorderTarget(x, y) {
   return [...$("pool-well").querySelectorAll(".pool-slot .card")].find(n => {
@@ -6138,8 +6721,11 @@ const drag = createDrag({
   onMove: (zone, p, x, y) => {
     hand?.hover(zone === "hand" ? x : null, p.tag);
     if (p.from !== "pool") return;
-    $("pool-well").querySelector(".order-target")?.classList.remove("order-target");
-    if (zone === "reorder") reorderTarget(x, y)?.classList.add("order-target");
+    const prev = $("pool-well").querySelector(".order-target");
+    const next = zone === "reorder" ? reorderTarget(x, y) : null;
+    if (prev === next) return;
+    prev?.classList.remove("order-target");
+    next?.classList.add("order-target");
   },
   // 回傳落點：影子飛到那張牌的位置落下（drag.js）。
   // 托盤上的牌長按：開牌的選單（放進群組、看詳情…）；其他的照舊開詳情。
@@ -6150,21 +6736,7 @@ const drag = createDrag({
   onDrop: (p, zone, at) => {
     if (zone === "reorder") {
       const to = reorderTarget(at.x, at.y)?.dataset.tag;
-      if (!to || to === p.tag || !pool.has(p.tag)) return false;
-      const owners = customOwners();
-      const keys = [...pool].filter(tag => !owners.has(tag));
-      const index = keys.indexOf(to);
-      if (index < 0 || !keys.includes(p.tag)) return false;
-      keys.splice(keys.indexOf(p.tag), 1);
-      keys.splice(index, 0, p.tag);
-      const before = stepBefore();
-      const positions = new Map(keys.map((key, i) => [key, i]));
-      const rank = tag => positions.get(owners.get(tag) || tag);
-      pool = new Set([...pool].sort((a, b) => rank(a) - rank(b)));
-      orderedPins = true;
-      commitPins();
-      rememberStep("已復原卡牌順序", before);
-      return poolNode(p.tag);
+      return reorderPin(p.tag, to);
     }
     if (zone === "favchars") return dropToFav(p.tag, zh(p.tag));
     if (zone.startsWith("favgroup:")) return hand.dropToGroup(zone.slice(9), p.tag);
@@ -6309,6 +6881,195 @@ function openPastePool(text = "") {
   });
 }
 $("pool-paste").addEventListener("click", () => openPastePool());
+$("pool-ai-clear")?.addEventListener("click", () => {
+  const toRemove = [...aiFilled].filter((t) => pool.has(t));
+  if (!toRemove.length) return;
+  const before = { orderedPins, pool: [...pool], bans: [...bans], weights: new Map(weights), ai: [...aiFilled] };
+  for (const t of toRemove) pool.delete(t);
+  aiFilled.clear();
+  saveAiFilled();
+  poolNote = null;
+  commitPins();
+  const kept = pool.size;
+  poolUndoToast(
+    english
+      ? kept
+        ? `Cleared ${toRemove.length} smart-filled cards · back to your ${kept} picks`
+        : `Cleared ${toRemove.length} smart-filled cards`
+      : kept
+        ? `已清掉 ${toRemove.length} 張補牌，回到原本自選的 ${kept} 張`
+        : `已清掉 ${toRemove.length} 張補牌`,
+    {
+      label: t("復原"),
+      run: () => {
+        orderedPins = before.orderedPins;
+        pool = new Set(before.pool.filter((t) => lib.byTag.has(t)));
+        bans = new Set(before.bans);
+        weights = before.weights;
+        aiFilled.clear();
+        for (const t of before.ai) if (pool.has(t)) aiFilled.add(t);
+        saveAiFilled();
+        commitPins();
+      },
+    }
+  );
+});
+
+// 補牌跳過清單有異動時，同步更新字盒卡面標記與底部狀態列
+onAiSkipChange(() => {
+  markAiSkipGrid($("lib-grid"));
+  updatePickerFoot();
+});
+
+// 靈感補牌（pool-complete.js）：本地小模型看目前池子推演最合拍的補牌（零延遲、免顯卡）。
+$("pool-ai-fill")?.addEventListener("click", () => {
+  if (!data || !lib || !lex) return;
+  const anchor = $("pool-ai-fill");
+  const currentAiList = () => [...aiFilled].filter((t) => pool.has(t));
+  openPoolComplete(anchor, {
+    getAiCount: () => currentAiList().length,
+    initialAvoid: () => currentAiList(),
+    tagLabel: (tag) => {
+      const c = lib.byTag.get(tag);
+      return english ? String(tag).replace(/_/g, " ") : c?.zh || tag;
+    },
+    onSkipEditChange: (editing) => {
+      if (editing) {
+        if (hand?.editing) hand.toggleEdit(false);
+        if (trashPanel?.isOpen) trashPanel.close();
+      }
+      markAiSkipGrid($("lib-grid"));
+      updatePickerFoot();
+    },
+    nameOf: (it) => {
+      const c = lib.byTag.get(it.tag);
+      return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
+    },
+    query: async ({ section, mode, style, chain, seed, avoid, limit }) => {
+      const r = ratingOf(settings);
+      const heat = settings.heat || (r === "general" ? "tease" : r === "sensitive" ? "flash" : "mixed");
+      const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
+      // 若池裡已有補牌，以「使用者自選的骨架牌」為推演基準（不會被上次補牌越滾越偏，方便一鍵換批）
+      const hasAi = currentAiList().length > 0;
+      const baseSet = hasAi ? new Set([...pool].filter((t) => !aiFilled.has(t))) : new Set(pool);
+      const queryTags = [...baseSet].filter((tag) => !isCustomTag(tag));
+      const skipSet = new Set(readAiSkip());
+      const resp = await fetch("/api/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tags: queryTags,
+          heat,
+          rating: r,
+          era,
+          section,
+          mode,
+          style,
+          chain: !!chain,
+          seed: Number(seed) || 0,
+          avoid: Array.isArray(avoid) ? avoid : [],
+          limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
+          exclude: [...new Set([...bans, ...skipSet])],
+        }),
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const json = await resp.json();
+      const raw = Array.isArray(json.items) ? json.items : [];
+      const safeItems = [];
+      for (const it of raw) {
+        const card = lib.byTag.get(it.tag);
+        if (!card || baseSet.has(it.tag) || bans.has(it.tag) || skipSet.has(it.tag)) continue;
+        if (ratingBlocked(card.item, r)) continue;
+        const next = applyPin(lex, baseSet, bans, it.tag, pinOpts());
+        if ([...baseSet].some((t) => !next.pinned.has(t))) continue;
+        safeItems.push(it);
+        if (safeItems.length >= (limit || 50)) break;
+      }
+      return {
+        available: json.available !== false,
+        hasDarkroom: !!json.hasDarkroom,
+        ms: Number(json.ms) || 0,
+        poolCount: queryTags.length,
+        items: safeItems,
+      };
+    },
+    onPickOne: (it, rect) => {
+      if (pool.has(it.tag) || bans.has(it.tag) || !lib.byTag.has(it.tag)) return false;
+      const next = applyPin(lex, pool, bans, it.tag, pinOpts());
+      for (const t of next.pinned) if (!pool.has(t)) aiFilled.add(t);
+      saveAiFilled();
+      pin(it.tag);
+      flyInto(it.tag, rect || null);
+      return true;
+    },
+    onBring: (items) => {
+      const added = [];
+      let sim = new Set(pool);
+      for (const it of items) {
+        if (sim.has(it.tag) || bans.has(it.tag) || !lib.byTag.has(it.tag)) continue;
+        const next = applyPin(lex, sim, bans, it.tag, pinOpts());
+        if ([...sim].some((t) => !next.pinned.has(t))) continue;
+        sim = next.pinned;
+        added.push(it.tag);
+      }
+      if (added.length) {
+        applyCards(added, { replace: false, label: "靈感補牌", markAi: true });
+      }
+    },
+    onReplace: (items) => {
+      const before = { orderedPins, pool: [...pool], bans: [...bans], weights: new Map(weights), ai: [...aiFilled] };
+      const anchors = new Set([...pool].filter((t) => !aiFilled.has(t)));
+      const added = [];
+      let sim = new Set(anchors);
+      let banned = new Set(bans);
+      for (const it of items) {
+        if (sim.has(it.tag) || banned.has(it.tag) || !lib.byTag.has(it.tag)) continue;
+        const next = applyPin(lex, sim, banned, it.tag, pinOpts());
+        if ([...anchors].some((t) => !next.pinned.has(t))) continue;
+        sim = next.pinned;
+        banned = next.userBanned;
+        added.push(it.tag);
+      }
+      if (!added.length) return;
+      pool = sim;
+      bans = banned;
+      aiFilled.clear();
+      for (const t of pool) if (!anchors.has(t)) aiFilled.add(t);
+      saveAiFilled();
+      poolNote = null;
+      commitPins();
+      if (!reducedMotion()) {
+        [...$("pool-well").querySelectorAll(".card")]
+          .filter((c) => aiFilled.has(c.dataset.tag))
+          .forEach((c, i) =>
+            c.animate(
+              [{ opacity: 0, transform: "translateY(-16px) scale(0.95)" }, { opacity: 1, transform: "none" }],
+              { duration: DUR.long, delay: Math.min(i, 10) * 35, easing: css(CURVE.settle), fill: "backwards" }
+            )
+          );
+        sfx.deal?.(Math.min(6, added.length + 1));
+      }
+      poolUndoToast(
+        english
+          ? `Swapped to ${added.length} new smart-filled cards (kept your ${anchors.size} picks)`
+          : `已換成這批 ${added.length} 張補牌（保留原本自選的 ${anchors.size} 張）`,
+        {
+          label: t("復原"),
+          run: () => {
+            orderedPins = before.orderedPins;
+            pool = new Set(before.pool.filter((t) => lib.byTag.has(t)));
+            bans = new Set(before.bans);
+            weights = before.weights;
+            aiFilled.clear();
+            for (const t of before.ai) if (pool.has(t)) aiFilled.add(t);
+            saveAiFilled();
+            commitPins();
+          },
+        }
+      );
+    },
+  });
+});
 // 從圖變成牌（quick-parse.js）：圖拖進來、在空白處貼圖、或按「從圖」選一張；認出來的牌加進合成池（可以換成）。
 mountQuickParse({
   where: "合成池",
@@ -6334,8 +7095,243 @@ $("pool-to-fuse").addEventListener("click", (e) => {
   });
 });
 listenPaste((text) => {
+  if (document.activeElement?.closest?.("#pool-type")) return;
   if (!pickerOpen) openPastePool(text);
 });
+
+// 合成池「卡牌 ｜ 打字」模式切換與行內打字稿紙（pool-type.js）
+const typeUndoStack = [];
+function pushTypeUndo() {
+  typeUndoStack.push({
+    orderedPins,
+    pool: [...pool],
+    bans: [...bans],
+    weights: new Map(weights),
+    ai: [...aiFilled],
+    freeTerms: [...freeTerms],
+  });
+  if (typeUndoStack.length > 30) typeUndoStack.shift();
+}
+function reorderPoolInsert(beforePoolSet, nextPinned, insertAt) {
+  const beforeVisible = [...beforePoolSet].filter((t) => lib?.byTag.has(t) && !isCustomTag(t));
+  const addedNow = [...nextPinned].filter((t) => !beforePoolSet.has(t));
+  if (typeof insertAt !== "number" || insertAt >= beforeVisible.length || !addedNow.length) {
+    return { pinned: nextPinned, addedCount: addedNow.length };
+  }
+  const anchorTag = beforeVisible[insertAt];
+  const ordered = new Set();
+  let inserted = false;
+  for (const t of nextPinned) {
+    if (addedNow.includes(t)) continue;
+    if (!inserted && t === anchorTag) {
+      for (const a of addedNow) ordered.add(a);
+      inserted = true;
+    }
+    ordered.add(t);
+  }
+  if (!inserted) for (const a of addedNow) ordered.add(a);
+  orderedPins = true;
+  return { pinned: ordered, addedCount: addedNow.length };
+}
+
+poolType = mountPoolType($("pool-type"), {
+  getState: () => {
+    const r = ratingOf(settings);
+    const owner = customOwners();
+    const visiblePool = [...pool].filter((t) => lib?.byTag.has(t) && !owner.has(t) && !isCustomTag(t));
+    const blockedSet = new Set(visiblePool.filter((t) => ratingBlocked(lib.byTag.get(t).item, r)));
+    return {
+      pool: visiblePool,
+      weights,
+      aiFilled,
+      carriedBy: lastCarriedBy,
+      clashing: lastClashing,
+      freeTerms,
+      freeEnabled: poolFreeEnabled,
+      blockedSet,
+    };
+  },
+  getLibrary: () =>
+    data && lib
+      ? {
+          tags: data.tags.map((it) => it.tag),
+          byTag: lib.byTag,
+          zh,
+          banned: data.characterBan || [],
+        }
+      : null,
+  onAddTag: (tag, { weight = 1, asAi = false, insertAt } = {}) => {
+    if (!lib?.byTag.has(tag) || HARD_BANNED.includes(tag) || bans.has(tag)) return 0;
+    if (pool.has(tag)) {
+      if (weight && weight !== 1) setWeight(tag, weight);
+      return 0;
+    }
+    pushTypeUndo();
+    const beforePool = new Set(pool);
+    const next = applyPin(lex, pool, bans, tag, pinOpts());
+    const { pinned, addedCount } = reorderPoolInsert(beforePool, next.pinned, insertAt);
+    pool = pinned;
+    bans = next.userBanned;
+    if (weight && weight !== 1) weights.set(tag, weight);
+    if (asAi) {
+      for (const t of pool) if (!beforePool.has(t)) aiFilled.add(t);
+      saveAiFilled();
+    }
+    poolNote = null;
+    commitPins();
+    return addedCount;
+  },
+  onAddBatch: (items, { asAi = false, insertAt } = {}) => {
+    if (!lib || !lex) return 0;
+    const beforePool = new Set(pool);
+    let pinned = new Set(pool);
+    let banned = new Set(bans);
+    let added = 0;
+    for (const it of items) {
+      const tag = it.tag;
+      if (!tag || pinned.has(tag) || banned.has(tag) || HARD_BANNED.includes(tag) || !lib.byTag.has(tag)) continue;
+      const next = applyPin(lex, pinned, banned, tag, pinOpts());
+      if (asAi && [...pinned].some((t) => !next.pinned.has(t))) continue;
+      pinned = next.pinned;
+      banned = next.userBanned;
+      if (it.weight && it.weight !== 1) weights.set(tag, it.weight);
+      added++;
+    }
+    if (!added) return 0;
+    pushTypeUndo();
+    const reordered = reorderPoolInsert(beforePool, pinned, insertAt);
+    pool = reordered.pinned;
+    bans = banned;
+    if (asAi) {
+      for (const t of pool) if (!beforePool.has(t)) aiFilled.add(t);
+      saveAiFilled();
+    }
+    poolNote = null;
+    commitPins();
+    return reordered.addedCount;
+  },
+  onRemoveTag: (tag) => {
+    if (!pool.has(tag)) return;
+    pushTypeUndo();
+    pool.delete(tag);
+    aiFilled.delete(tag);
+    saveAiFilled();
+    poolNote = null;
+    commitPins();
+  },
+  onPromoteAi: (tag) => promoteAiCard(tag),
+  onStepWeight: (tag, dir) => {
+    const cur = weights.get(tag) || 1;
+    const next = stepWeight(cur, dir);
+    if (next !== cur) setWeight(tag, next);
+  },
+  onSetFreeEnabled: (v) => setPoolFreeEnabled(v),
+  onAddFreeTerm: (text, insertAt) => {
+    const clean = String(text || "").trim();
+    if (!clean) return false;
+    if (freeTerms.some((x) => x.toLowerCase() === clean.toLowerCase())) return false;
+    pushTypeUndo();
+    const next = [...freeTerms];
+    if (typeof insertAt === "number" && insertAt >= 0 && insertAt < next.length) next.splice(insertAt, 0, clean);
+    else next.push(clean);
+    freeTerms = next;
+    saveFreeTerms();
+    renderPool();
+    return true;
+  },
+  onRemoveFreeTerm: (text) => {
+    const next = freeTerms.filter((x) => x !== text);
+    if (next.length === freeTerms.length) return;
+    pushTypeUndo();
+    freeTerms = next;
+    saveFreeTerms();
+    renderPool();
+  },
+  onReplaceFreeTerm: (oldText, newTag) => {
+    pushTypeUndo();
+    freeTerms = freeTerms.filter((x) => x !== oldText);
+    saveFreeTerms();
+    if (lib?.byTag.has(newTag) && !pool.has(newTag) && !bans.has(newTag)) {
+      const next = applyPin(lex, pool, bans, newTag, pinOpts());
+      pool = next.pinned;
+      bans = next.userBanned;
+      poolNote = null;
+      commitPins();
+    } else {
+      renderPool();
+    }
+  },
+  onUndo: () => {
+    const snap = typeUndoStack.pop();
+    if (!snap) return false;
+    orderedPins = snap.orderedPins;
+    pool = new Set(snap.pool.filter((t) => lib?.byTag.has(t)));
+    bans = new Set(snap.bans);
+    weights = new Map(snap.weights);
+    freeTerms = [...snap.freeTerms];
+    saveFreeTerms();
+    aiFilled.clear();
+    for (const t of snap.ai) if (pool.has(t)) aiFilled.add(t);
+    saveAiFilled();
+    poolNote = null;
+    commitPins();
+    return true;
+  },
+  queryGhost: async () => {
+    if (!data || !lib || !lex) return { items: [], available: false };
+    const r = ratingOf(settings);
+    const heat = settings.heat || (r === "general" ? "tease" : r === "sensitive" ? "flash" : "mixed");
+    const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
+    let savedStyle = "base";
+    let savedMode = "balanced";
+    try {
+      const pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
+      if (pref.style === "darkroom") savedStyle = "darkroom";
+      if (["safe", "balanced", "context"].includes(pref.mode)) savedMode = pref.mode;
+    } catch {
+      // ignore
+    }
+    const queryTags = [...pool].filter((tag) => !isCustomTag(tag));
+    const skipSet = new Set(readAiSkip());
+    const resp = await fetch("/api/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tags: queryTags,
+        heat,
+        rating: r,
+        era,
+        section: "all",
+        mode: savedMode,
+        style: savedStyle,
+        chain: true,
+        limit: 12,
+        exclude: [...new Set([...bans, ...skipSet])],
+      }),
+    });
+    if (!resp.ok) return { items: [], available: false };
+    const json = await resp.json();
+    const raw = Array.isArray(json.items) ? json.items : [];
+    const safe = [];
+    for (const it of raw) {
+      const card = lib.byTag.get(it.tag);
+      if (!card || pool.has(it.tag) || bans.has(it.tag) || skipSet.has(it.tag)) continue;
+      if (ratingBlocked(card.item, r)) continue;
+      const next = applyPin(lex, pool, bans, it.tag, pinOpts());
+      if ([...pool].some((t) => !next.pinned.has(t))) continue;
+      safe.push(it);
+      if (safe.length >= 10) break;
+    }
+    return { items: safe, available: json.available !== false };
+  },
+});
+
+$("pool-mode-seg")?.addEventListener("click", (e) => {
+  const btn = e.target.closest(".pt-mode-btn");
+  if (!btn) return;
+  setPoolMode(btn.dataset.mode, { animate: true, focus: btn.dataset.mode === "type" });
+});
+setPoolMode(poolMode, { animate: false, focus: false });
 
 const applyDeck = (deck) => applyCards(deck.tags, { replace: true, label: `牌組「${deck.name}」`, weights: deck.weights || {} });
 
@@ -6344,8 +7340,8 @@ const applyDeck = (deck) => applyCards(deck.tags, { replace: true, label: `牌�
  * 照放牌的規矩一張張釘上去（同一格、時代不合的互相讓，帶上該帶的），跟手放的結果一樣；
  * 新來的牌從上面輕輕落定。五秒內可以復原成原本的合成池。
  */
-function applyCards(tags, { replace = true, label = "", weights: w = {} } = {}) {
-  const before = { orderedPins, pool: [...pool], bans: [...bans], weights: new Map(weights) };
+function applyCards(tags, { replace = true, label = "", weights: w = {}, markAi = false } = {}) {
+  const before = { orderedPins, pool: [...pool], bans: [...bans], weights: new Map(weights), ai: [...aiFilled] };
   let pinned = replace ? new Set() : new Set(pool);
   let banned = new Set(bans);
   const customs = [];
@@ -6367,9 +7363,18 @@ function applyCards(tags, { replace = true, label = "", weights: w = {} } = {}) 
     pinned = r.pinned;
     banned = r.userBanned;
   }
-  if (replace) orderedPins = false;
+  if (replace) {
+    orderedPins = false;
+    aiFilled.clear();
+    saveAiFilled();
+  }
   pool = pinned;
   bans = banned;
+  if (markAi) {
+    const beforeSet = new Set(before.pool);
+    for (const t of pool) if (replace || !beforeSet.has(t)) aiFilled.add(t);
+    saveAiFilled();
+  }
   if (replace) weights = new Map();
   for (const c of customs) for (const m of c.members) if (pool.has(m.tag) && m.w !== 1 && !(m.tag in w)) weights.set(m.tag, m.w);
   for (const [t, v] of Object.entries(w)) if (pool.has(t) && v !== 1) weights.set(t, v);
@@ -6395,6 +7400,9 @@ function applyCards(tags, { replace = true, label = "", weights: w = {} } = {}) 
       pool = new Set(before.pool.filter((t) => lib.byTag.has(t)));
       bans = new Set(before.bans);
       weights = before.weights;
+      aiFilled.clear();
+      for (const t of before.ai) if (pool.has(t)) aiFilled.add(t);
+      saveAiFilled();
       commitPins();
     },
   });
@@ -6402,31 +7410,53 @@ function applyCards(tags, { replace = true, label = "", weights: w = {} } = {}) 
 
 $("pool-clear").addEventListener("click", () => {
   const before = [...pool];
+  const beforeFree = [...freeTerms];
   const beforeWeights = new Map(weights);
   const beforeOrder = orderedPins;
-  if (!before.length) return;
-  // 一張接一張收回字盒（從最後放的那張開始），五秒內可以反悔。
-  const leaving = before.map(poolNode).filter(Boolean).map((n) => ({ node: n, rect: n.getBoundingClientRect() })).reverse();
+  const beforeAi = [...aiFilled];
+  if (!before.length && !beforeFree.length) return;
+  const isType = poolMode === "type";
+  // 一張接一張收回字盒（從最後放的那張開始），五秒內可以反悔；打字模式靜音瞬間清空、無飛牌。
+  const leaving = isType ? [] : before.map(poolNode).filter(Boolean).map((n) => ({ node: n, rect: n.getBoundingClientRect() })).reverse();
   // 分兩路：偏好卡牌回到手上，其他的掃成一疊收回字盒。托盤那幾格在重畫的同一刻先藏著。
   const toHand = leaving.filter((l) => hand?.has(l.node.dataset.tag));
   const toLib = leaving.filter((l) => !hand?.has(l.node.dataset.tag));
   for (const l of toHand) hand.arriveAt(l.node.dataset.tag, 2400);
   pool = new Set();
+  freeTerms = [];
+  saveFreeTerms();
+  aiFilled.clear();
+  saveAiFilled();
   commitPins();
-  // 先在合成池中間掃成一疊，整疊一起收回字盒（一張張各飛各的會交叉亂飛）；偏好卡牌同時一張一張回到手上。
-  const well = $("pool-well").getBoundingClientRect();
-  const grid = $("lib-grid").getBoundingClientRect();
-  const home = grid.width && grid.bottom > 0 && grid.top < innerHeight ? { x: grid.left + grid.width / 2, y: Math.max(grid.top, 0) + 60 } : null;
-  // 偏好卡牌先動身回到手上，其他的晚一拍才收成一疊（兩件事分得開）。
-  hand?.receive(toHand);
-  gatherHome(toLib, { x: well.left + well.width / 2, y: well.top + well.height / 2 }, home, { start: toHand.length ? 110 : 0 });
-  poolUndoToast(`清空了合成池（${before.length} 張）`, {
+  if (!isType) {
+    // 先在合成池中間掃成一疊，整疊一起收回字盒（一張張各飛各的會交叉亂飛）；偏好卡牌同時一張一張回到手上。
+    const well = $("pool-well").getBoundingClientRect();
+    const grid = $("lib-grid").getBoundingClientRect();
+    const home = grid.width && grid.bottom > 0 && grid.top < innerHeight ? { x: grid.left + grid.width / 2, y: Math.max(grid.top, 0) + 60 } : null;
+    // 偏好卡牌先動身回到手上，其他的晚一拍才收成一疊（兩件事分得開）。
+    hand?.receive(toHand);
+    gatherHome(toLib, { x: well.left + well.width / 2, y: well.top + well.height / 2 }, home, { start: toHand.length ? 110 : 0 });
+  }
+  const totalCleared = before.length + beforeFree.length;
+  poolUndoToast(`清空了合成池（${totalCleared} 張）`, {
     label: "復原",
     key: "Z",
     run: () => {
+      const restore = before.filter((t) => lib.byTag.has(t) && !bans.has(t));
+      if (poolMode === "type") {
+        orderedPins = beforeOrder;
+        pool = new Set(restore);
+        freeTerms = [...beforeFree];
+        saveFreeTerms();
+        weights = new Map([...beforeWeights].filter(([t]) => pool.has(t)));
+        aiFilled.clear();
+        for (const t of beforeAi) if (pool.has(t)) aiFilled.add(t);
+        saveAiFilled();
+        commitPins();
+        return;
+      }
       // 清空的反過來：偏好卡牌從手上打出去（托盤那一格／標籤），其他的從字盒那張飛回來；
       // 出發點在重畫之前量，回來的那幾格重畫出來時就藏著，影子都在這一刻做好、用 delay 錯開。
-      const restore = before.filter((t) => lib.byTag.has(t) && !bans.has(t));
       const cardW = $("lib-grid").querySelector(".card")?.offsetWidth || 84;
       const launch = restore.map((t) => {
         const h = hand?.has(t) ? hand.launchFrom(t, cardW) : null;
@@ -6435,10 +7465,15 @@ $("pool-clear").addEventListener("click", () => {
         const r = c && c.getBoundingClientRect();
         return { t, rect: r && r.width && r.bottom > 0 && r.top < innerHeight ? r : null, node: null, rotate: 0 };
       });
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) for (const l of launch) claimPoolInbound(l.t);
+      if (!reducedMotion()) for (const l of launch) claimPoolInbound(l.t);
       orderedPins = beforeOrder;
       pool = new Set(restore);
+      freeTerms = [...beforeFree];
+      saveFreeTerms();
       weights = new Map([...beforeWeights].filter(([t]) => pool.has(t)));
+      aiFilled.clear();
+      for (const t of beforeAi) if (pool.has(t)) aiFilled.add(t);
+      saveAiFilled();
       commitPins();
       // 從手上打出去的先走（托盤正在收攏，等久了會蓋住留下來的牌），字盒的跟著一張一張來。
       const first = launch.filter((l) => l.fromHand);

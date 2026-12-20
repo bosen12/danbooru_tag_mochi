@@ -23,18 +23,20 @@ import { mountKeysHelp } from "./keys-help.js";
 import { mountTour } from "./tour.js";
 import { mountScreensaver } from "./screensaver.js";
 import { mountGenStatus } from "./gen-status.js";
-import { initMotion, settleMotion, seat, refuse, flight, reducedMotion, CURVE, DUR, css } from "./motion.js";
+import { initMotion, settleMotion, confirmButton, seat, refuse, flight, lightMotion, reducedMotion, CURVE, DUR, css } from "./motion.js";
 import { pingLoop } from "./ping.js";
 import { getSfx } from "./sfx.js";
 import { attachTilt } from "./card-tilt.js";
 import { cloneCard } from "./card-images.js";
 import { parsePrompt } from "./paste-prompt.js";
+import { filterResults, stopFilter, countChange } from "./parse-motion.js";
 import { takeLanguageState } from "./i18n.js";
 import { copyText } from "./copy-text.js";
 import { reviewFuseTransfer } from "./fuse-transfer.js";
 import { transferLabel, reviewTransfer } from "./transfer.js";
 import * as S from "./store.js";
 import { AFTER_MODES, parseAfter, setParseAfter } from "./quick-parse.js";
+import { PIXAI_MODEL, isPixaiBusy, createPixaiMeter } from "./pixai-progress.js";
 
 guardPrerender("parse");
 
@@ -59,6 +61,7 @@ let free = false;
 let ratingFreePaint = null;
 let defaults = { model: "wd-vit-tagger-v3", threshold: 0.35, characterThreshold: 0.85, exclude: "" };
 let models = [];
+let pixaiInfo = null;
 let sure = 0.7;
 
 // 這一張：圖（data URL）、伺服器回的字、解析時用的設定。
@@ -98,7 +101,11 @@ function loadTagger() {
     return {};
   }
 }
-const tagger = () => ({ ...defaults, ...loadTagger() });
+const tagger = () => {
+  const saved = loadTagger();
+  const autoModel = !saved.model && pixaiInfo?.ready ? PIXAI_MODEL : defaults.model;
+  return { ...defaults, model: autoModel, ...saved };
+};
 function saveTagger(next) {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
@@ -159,6 +166,7 @@ async function fetchOptions() {
     if (j.defaults) defaults = { ...defaults, ...j.defaults };
     if (typeof j.sure === "number") sure = j.sure;
     models = Array.isArray(j.models) ? j.models : [];
+    pixaiInfo = j.pixai && typeof j.pixai === "object" ? j.pixai : null;
     return j;
   } catch {
     return null;
@@ -339,12 +347,21 @@ function rememberUnresolved(message) {
   });
 }
 
+let dealTimer;
+function stopResults() {
+  clearTimeout(dealTimer);
+  const groups = $("parse-groups");
+  stopFilter(groups);
+  for (const cell of groups.querySelectorAll(".parse-cell")) cell.style.opacity = "";
+}
+
 /**
  * 換了一張圖：上一張的牌、張數、帶走列跟著收起來。以前只在新的這張解析成功時才重畫，
  * 新的這張失敗時畫面上還留著上一張的牌，點下去 parsed 已經是 null，整頁報錯。
  * 收的時候先淡出（同時就不能點），淡完再清空。
  */
 function clearResults() {
+  stopResults();
   const out = [$("parse-groups"), $("parse-extra"), $("parse-bar"), $("parse-tools")].filter((n) => n && !n.hidden && n.childElementCount);
   for (const n of out) n.inert = true;
   const done = () => {
@@ -415,9 +432,54 @@ async function run() {
   clearInterval(tick);
   // 新的一輪要再念一次「解析中」，即使上一輪也是這句。
   liveText = "";
-  const why = "ComfyUI 可能正在印別張（等那張印完就輪到），或第一次用這個模型、正在下載。";
+  const curSettings = tagger();
+  const isPixai = curSettings.model === PIXAI_MODEL;
+  const why = isPixai
+    ? "首次使用內建 PixAI 模型會自動準備獨立環境與下載模型，之後每張不到一秒。"
+    : "ComfyUI 可能正在印別張（等那張印完就輪到），或第一次用這個模型、正在下載。";
+  let livePixaiBox = null;
+  let livePixaiMeter = null;
+  let livePixaiSawBusy = false;
+  let livePixaiPoll = 0;
+  const stopLivePixaiPoll = () => {
+    clearInterval(livePixaiPoll);
+    livePixaiPoll = 0;
+  };
+  const mountLivePixai = () => {
+    if (livePixaiBox) return;
+    livePixaiMeter = createPixaiMeter({ compact: true, firstUse: true });
+    livePixaiBox = el("div", { class: "parse-pixai-live" }, livePixaiMeter.root);
+    status(livePixaiBox);
+    if (!reducedMotion()) {
+      livePixaiBox.animate(
+        [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+        { duration: DUR.short, easing: css(CURVE.out) }
+      );
+    }
+  };
+  const pollLivePixai = async () => {
+    if (mine !== job || shot !== target || ac.signal.aborted) return stopLivePixaiPoll();
+    try {
+      const r = await fetch("/api/parse/pixai", { cache: "no-store", signal: ac.signal });
+      const j = await r.json();
+      if (!j?.ok || mine !== job || shot !== target) return;
+      pixaiInfo = j;
+      if (isPixaiBusy(j)) {
+        livePixaiSawBusy = true;
+        mountLivePixai();
+        livePixaiMeter.update(j.download);
+        announce(j.download?.state === "installing_runtime" ? "正在安裝獨立加速環境…" : "正在下載 PixAI 模型…");
+      } else if (livePixaiSawBusy && livePixaiMeter) {
+        livePixaiMeter.finish("下載完成，正在解析圖片…");
+        stopLivePixaiPoll();
+      }
+    } catch {
+      /* 下次再輪詢 */
+    }
+  };
   const say = () => {
     if (mine !== job || shot !== target) return;
+    if (livePixaiBox) return;
     const s = (performance.now() - t0) / 1000;
     const slow = s * 1000 >= SLOW_MS;
     status(
@@ -429,22 +491,28 @@ async function run() {
   };
   say();
   tick = setInterval(say, 1000);
+  if (isPixai) {
+    pollLivePixai();
+    livePixaiPoll = setInterval(pollLivePixai, 300);
+  }
   let j = null;
   let err = null;
   try {
     const r = await fetch("/api/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image: target.url, settings: tagger(), tab: PARSE_TAB }),
+      body: JSON.stringify({ image: target.url, settings: curSettings, tab: PARSE_TAB }),
       signal: ac.signal,
     });
     j = await r.json().catch(() => ({ ok: false, error: `伺服器回 ${r.status}` }));
     if (!r.ok || !j.ok) err = j;
   } catch (e) {
+    stopLivePixaiPoll();
     // 換圖中止的：不要清掉新的那一輪的計時，也不要畫成失敗。
     if (ac.signal.aborted || mine !== job || shot !== target) return;
     err = { error: friendlyError(e) };
   }
+  stopLivePixaiPoll();
   if (ac.signal.aborted || mine !== job || shot !== target) return;
   clearInterval(tick);
   busy = false;
@@ -497,6 +565,7 @@ function paintStatus() {
 /** 伺服器的字 → 牌、詞庫沒有、不收（跟「貼上提示詞變成牌」同一套比對：paste-prompt.js）。 */
 function digest() {
   const sureOf = new Map(shot.tags.map((x) => [x.tag, !!x.sure]));
+  const scoreOf = new Map(shot.tags.map((x) => [x.tag, typeof x.score === "number" ? x.score : null]));
   const res = parsePrompt(shot.tags.map((x) => x.tag).join("\n"), {
     lexTags: data.tags.map((t) => t.tag),
     banned: data.characterBan || [],
@@ -504,8 +573,8 @@ function digest() {
     zh,
   });
   parsed = {
-    cards: res.cards.map(({ tag, raw }) => ({ tag, raw, sure: sureOf.get(raw) ?? true })),
-    unknown: [...res.unknown, ...res.engine].map((raw) => ({ raw, sure: sureOf.get(raw) ?? false })),
+    cards: res.cards.map(({ tag, raw }) => ({ tag, raw, sure: sureOf.get(raw) ?? true, score: scoreOf.get(raw) ?? null })),
+    unknown: [...res.unknown, ...res.engine].map((raw) => ({ raw, sure: sureOf.get(raw) ?? false, score: scoreOf.get(raw) ?? null })),
     blocked: res.blocked,
     quality: res.quality,
   };
@@ -542,14 +611,16 @@ function paintCell(cell, c) {
   else delete cell.dataset.lock;
   cell.hidden = !shown(c);
   const name = zh(c.tag);
-  cell.querySelector(".parse-conf-text").textContent = lock ? `${RATING_LABEL[rating]}用不了` : c.sure ? "確定" : "可能";
+  const pct = typeof c.score === "number" ? ` ${Math.round(c.score * 100)}%` : "";
+  cell.querySelector(".parse-conf-text").textContent = lock ? `${RATING_LABEL[rating]}用不了` : c.sure ? `確定${pct}` : `可能${pct}`;
   const btn = cell.querySelector(".card");
   btn.setAttribute("aria-pressed", on ? "true" : "false");
-  btn.title = lock ? `${name}：${RATING_LABEL[rating]}用不了（到頂欄換分級）` : on ? `${name}：會帶走，點一下不帶` : `${name}：不帶，點一下帶走`;
+  btn.title = lock ? `${name}：${RATING_LABEL[rating]}用不了（到頂欄換分級）` : on ? `${name}${pct ? `（${pct.trim()}）` : ""}：會帶走，點一下不帶` : `${name}${pct ? `（${pct.trim()}）` : ""}：不帶，點一下帶走`;
 }
 
 /** 整個結果區重畫。deal：牌從圖裡飛出來。 */
 function render({ deal = false } = {}) {
+  stopResults();
   const groups = $("parse-groups");
   const has = !!parsed;
   $("parse-empty").hidden = has;
@@ -588,10 +659,10 @@ function render({ deal = false } = {}) {
   if (narrow.matches && out.getBoundingClientRect().top > innerHeight * 0.55) {
     const head = parseFloat(getComputedStyle(document.querySelector(".mast")).height) || 0;
     const y = scrollY + out.getBoundingClientRect().top - (getComputedStyle(document.querySelector(".mast")).position === "sticky" ? head : 0) - 12;
-    if (reducedMotion()) return void scrollTo(0, y);
+    if (lightMotion()) return void scrollTo(0, y);
     for (const c of out.querySelectorAll(".parse-cell")) c.style.opacity = "0";
     scrollTo({ top: y, behavior: "smooth" });
-    setTimeout(() => {
+    dealTimer = setTimeout(() => {
       for (const c of out.querySelectorAll(".parse-cell")) c.style.opacity = "";
       dealIn();
     }, 420);
@@ -606,25 +677,43 @@ function paintAll() {
     const cell = cells.get(c.tag);
     if (cell) paintCell(cell, c);
   }
-  for (const sec of $("parse-groups").querySelectorAll(".parse-suit")) {
-    const all = [...sec.querySelectorAll(".parse-cell")];
-    const vis = all.filter((x) => !x.hidden);
-    sec.hidden = !vis.length;
-    sec.querySelector(".parse-suit-n").textContent = String(vis.filter((x) => x.dataset.on === "1").length);
-  }
+  paintSections();
   paintCount();
 }
 
+function paintSections() {
+  for (const sec of $("parse-groups").querySelectorAll(".parse-suit")) {
+    sec.hidden = !sec.querySelector(".parse-cell:not([hidden])");
+    paintSuitCount(sec);
+  }
+}
+
+function paintSuitCount(sec) {
+  const n = sec.querySelectorAll('.parse-cell:not([hidden])[data-on="1"]').length;
+  const label = sec.querySelector(".parse-suit-n");
+  if (label.textContent === String(n)) return;
+  label.textContent = String(n);
+  countChange(label, n);
+}
+
 function paintCount() {
-  const n = picked().length;
+  const can = parsed ? parsed.cards.filter((c) => shown(c) && !locked(c.tag)) : [];
+  const n = can.filter(c => !off.has(c.tag)).length;
   const btns = [$("parse-to-pool"), $("parse-to-fuse")];
   for (const b of btns) b.disabled = !n;
-  $("parse-count").replaceChildren(n ? el("span", {}, el("b", {}, String(n)), " ", el("span", {}, "張要帶走")) : el("span", {}, "還沒選牌"));
+  const count = $("parse-count");
+  if (count.dataset.count !== String(n)) {
+    const num = count.querySelector("b");
+    if (n && num) num.textContent = String(n);
+    else count.replaceChildren(n ? el("span", {}, el("b", {}, String(n)), " ", el("span", {}, "張要帶走")) : el("span", {}, "還沒選牌"));
+    countChange(count, n);
+  }
   const all = $("parse-all");
-  const can = parsed ? parsed.cards.filter((c) => shown(c) && !locked(c.tag)) : [];
-  const every = can.length && can.every((c) => !off.has(c.tag));
-  all.textContent = every ? "全不選" : "全選";
-  all.setAttribute("aria-pressed", every ? "true" : "false");
+  const every = n > 0 && n === can.length;
+  if (all.getAttribute("aria-pressed") !== String(every)) {
+    all.textContent = every ? "全不選" : "全選";
+    all.setAttribute("aria-pressed", String(every));
+  }
 }
 
 function paintLocks() {
@@ -649,13 +738,14 @@ function toggle(tag, cell) {
       { duration: DUR.medium, easing: css(on ? CURVE.settle : CURVE.out) }
     );
   }
-  paintAll();
+  paintSuitCount(cell.closest(".parse-suit"));
+  paintCount();
   keep();
 }
 
 /** 牌從圖裡飛出來：每張從圖上隨機一點、縮小透明，飛到自己那一格。確定的先到。 */
 function dealIn() {
-  if (reducedMotion()) return;
+  if (lightMotion()) return;
   const frame = $("parse-frame").getBoundingClientRect();
   const nodes = [...$("parse-groups").querySelectorAll(".parse-cell:not([hidden])")];
   const rects = nodes.map((n) => n.getBoundingClientRect());
@@ -678,11 +768,11 @@ function dealIn() {
         { transform: `translate(${dx * 0.85}px, ${dy * 0.85}px) scale(0.42) rotate(${spin * 0.8}deg)`, opacity: 1, offset: 0.12 },
         { transform: "none", opacity: 1 },
       ],
-      { duration: DUR.story, delay, easing: css(CURVE.out), fill: "backwards" }
+      { id: "parse-deal", duration: DUR.story, delay, easing: css(CURVE.out), fill: "backwards" }
     );
   });
   for (const [i, h] of [...$("parse-groups").querySelectorAll(".parse-suit-head")].entries())
-    h.animate([{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }], { duration: DUR.long, delay: 80 + i * 60, easing: css(CURVE.out), fill: "backwards" });
+    h.animate([{ opacity: 0, transform: "translateX(-10px)" }, { opacity: 1, transform: "none" }], { id: "parse-deal", duration: DUR.long, delay: 80 + i * 60, easing: css(CURVE.out), fill: "backwards" });
   // 掃描線最後再亮一下、收掉（styles：.parse-frame[data-flash]）。
   const f = $("parse-frame");
   f.dataset.flash = "";
@@ -720,43 +810,19 @@ function renderTrust() {
 function setTrust(v) {
   if (trust === v || !parsed) return;
   const groups = $("parse-groups");
-  const before = new Map([...groups.querySelectorAll(".parse-cell:not([hidden])")].map((n) => [n, n.getBoundingClientRect()]));
-  const heads = new Map([...groups.querySelectorAll(".parse-suit:not([hidden]) > .parse-suit-head")].map((n) => [n, n.getBoundingClientRect()]));
+  clearTimeout(dealTimer);
   trust = v;
   renderTrust();
   seat($("parse-trust").querySelector('[aria-checked="true"]'));
-  const leaving = [...before.keys()].filter((n) => !shown(parsed.cards.find((c) => c.tag === n.dataset.tag)));
-  const go = () => {
-    paintAll();
-    if (reducedMotion()) return;
-    for (const n of groups.querySelectorAll(".parse-cell:not([hidden])")) {
-      const was = before.get(n);
-      const now = n.getBoundingClientRect();
-      if (!was) {
-        n.animate([{ opacity: 0, transform: "translateY(10px) scale(0.92)" }, { opacity: 1, transform: "none" }], { duration: DUR.long, delay: DUR.micro, easing: css(CURVE.out), fill: "backwards" });
-        continue;
-      }
-      const dx = was.left - now.left;
-      const dy = was.top - now.top;
-      if (Math.abs(dx) + Math.abs(dy) < 1) continue;
-      n.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], { duration: DUR.long, easing: css(CURVE.out) });
+  paintCount();
+  filterResults(groups, v === "sure", () => {
+    for (const c of parsed.cards) {
+      const cell = cells.get(c.tag);
+      cell.style.opacity = "";
+      if (!c.sure) cell.hidden = !shown(c);
     }
-    for (const [h, was] of heads) {
-      if (!h.isConnected || h.parentElement.hidden) continue;
-      const now = h.getBoundingClientRect();
-      const dy = was.top - now.top;
-      if (Math.abs(dy) >= 1) h.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: DUR.long, easing: css(CURVE.out) });
-    }
-  };
-  if (!leaving.length || reducedMotion()) {
-    go();
-  } else {
-    const outs = leaving.map((n) => n.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.86)" }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards" }));
-    setTimeout(() => {
-      go();
-      for (const a of outs) a.cancel();
-    }, DUR.short);
-  }
+    paintSections();
+  });
   keep();
 }
 
@@ -776,8 +842,7 @@ function renderExtra() {
           const b = e.currentTarget;
           const ok = await copyText(unknown.map((u) => u.raw.replace(/_/g, " ")).join(", "));
           if (ok) {
-            b.textContent = "複製了";
-            setTimeout(() => (b.textContent = "複製"), 1400);
+            confirmButton(b, "複製了");
           } else {
             refuse(b);
           }
@@ -1010,13 +1075,165 @@ function restore() {
 async function openSettings() {
   const cur = tagger();
   const modelSel = el("select", { class: "parse-set-model", "aria-label": "解析模型" });
-  const fillModels = () => {
-    const list = models.length ? models : [cur.model];
-    if (!list.includes(cur.model)) list.unshift(cur.model);
-    modelSel.replaceChildren(...list.map((m) => el("option", { value: m, selected: m === cur.model }, m + (m === defaults.model ? "（預設）" : ""))));
+  const modelNote = el("span", { class: "parse-set-note" });
+  const pixaiStatusText = el("span", { class: "parse-pixai-status" });
+  const pixaiDlBtn = el("button", { class: "btn btn-small btn-ghost pressable", type: "button" }, "預先下載模型");
+  const pixaiTop = el("div", { class: "parse-pixai-top" }, pixaiStatusText, pixaiDlBtn);
+  const pixaiMeter = createPixaiMeter();
+  const pixaiBar = el("div", { class: "parse-pixai-bar", hidden: true }, pixaiTop, pixaiMeter.root);
+  let pollTimer = 0;
+  let closeMeterTimer = 0;
+  let wasPixaiBusy = false;
+
+  const modelLabel = (m) => {
+    if (m === PIXAI_MODEL) return `${m}（內建 ONNX・推薦）`;
+    return m + (m === defaults.model ? "（預設）" : "");
   };
+  const fillModels = () => {
+    const list = models.length ? [...models] : [cur.model];
+    if (!list.includes(cur.model)) list.unshift(cur.model);
+    const keepVal = modelSel.value || cur.model;
+    modelSel.replaceChildren(...list.map((m) => el("option", { value: m, selected: m === keepVal }, modelLabel(m))));
+    syncModelNote();
+  };
+  const syncPixaiBar = () => {
+    const isPix = modelSel.value === PIXAI_MODEL;
+    pixaiBar.hidden = !isPix;
+    if (!isPix) return;
+    const px = pixaiInfo;
+    if (!px || !px.available) {
+      pixaiBar.dataset.busy = "false";
+      pixaiBar.dataset.ready = "false";
+      pixaiStatusText.textContent = "此系統不支援自動安裝，請手動安裝 onnxruntime";
+      pixaiDlBtn.hidden = true;
+      pixaiMeter.close();
+      return;
+    }
+    const dl = px.download || {};
+    const accel = px.provider && px.provider.includes("CUDA")
+      ? "CUDA GPU"
+      : px.provider && px.provider.includes("Dml")
+        ? "DirectML GPU"
+        : px.provider && px.provider.includes("CoreML")
+          ? "CoreML GPU"
+          : "CPU";
+    const busyNow = isPixaiBusy(px);
+    pixaiBar.dataset.busy = busyNow ? "true" : "false";
+    if (busyNow) {
+      clearTimeout(closeMeterTimer);
+      wasPixaiBusy = true;
+      pixaiBar.dataset.ready = "false";
+      pixaiStatusText.textContent =
+        dl.state === "installing_runtime" ? "正在安裝獨立 GPU 環境…" : "正在下載 PixAI 模型…";
+      pixaiDlBtn.hidden = true;
+      pixaiMeter.update(dl);
+      return;
+    }
+    if (dl.state === "error") {
+      clearTimeout(closeMeterTimer);
+      wasPixaiBusy = false;
+      pixaiBar.dataset.ready = "false";
+      pixaiMeter.close();
+      pixaiStatusText.textContent = `安裝失敗：${dl.error || "請重試"}`;
+      pixaiDlBtn.hidden = false;
+      pixaiDlBtn.disabled = false;
+      pixaiDlBtn.textContent = "重新安裝";
+      return;
+    }
+    if (wasPixaiBusy) {
+      wasPixaiBusy = false;
+      pixaiMeter.finish("準備完成");
+      if (!reducedMotion()) {
+        pixaiBar.animate(
+          [{ backgroundColor: "color-mix(in oklch, var(--color-pool) 14%, var(--color-paper-2))" }, { backgroundColor: "" }],
+          { duration: DUR.story, easing: css(CURVE.out) }
+        );
+      }
+      clearTimeout(closeMeterTimer);
+      closeMeterTimer = setTimeout(() => pixaiMeter.close(), 900);
+    } else {
+      pixaiMeter.close();
+    }
+    if (px.downloaded && px.can_upgrade_gpu && !px.runtime_ready) {
+      const sz = px.runtime_size_label || "~1.2 GB";
+      pixaiBar.dataset.ready = "false";
+      pixaiStatusText.textContent = `模型已就緒（目前為 ${accel}）`;
+      pixaiDlBtn.hidden = false;
+      pixaiDlBtn.disabled = false;
+      pixaiDlBtn.textContent = `安裝 GPU 加速（${sz}）`;
+    } else if (px.downloaded && (px.runtime_ready || px.host_available)) {
+      pixaiBar.dataset.ready = "true";
+      pixaiStatusText.textContent = px.isolated ? `已就緒（${accel}・獨立環境）` : `模型已就緒（${accel}）`;
+      pixaiDlBtn.hidden = true;
+    } else if (!px.runtime_ready && px.can_install && (!px.host_available || px.can_upgrade_gpu)) {
+      const sz = px.runtime_size_label || "~60 MB";
+      pixaiBar.dataset.ready = "false";
+      pixaiStatusText.textContent = `尚未安裝（獨立環境 ${sz} + 模型 ~937 MB）`;
+      pixaiDlBtn.hidden = false;
+      pixaiDlBtn.disabled = false;
+      pixaiDlBtn.textContent = "一鍵安裝並下載";
+    } else {
+      pixaiBar.dataset.ready = "false";
+      pixaiStatusText.textContent = "尚未下載（~937 MB，支援續傳）";
+      pixaiDlBtn.hidden = false;
+      pixaiDlBtn.disabled = false;
+      pixaiDlBtn.textContent = "預先下載模型";
+    }
+  };
+  const syncModelNote = () => {
+    modelNote.textContent =
+      modelSel.value === PIXAI_MODEL
+        ? "本機內建 ONNX（免開 ComfyUI，支援 3 萬詞與 2026 新角色；首次解析會自動下載）。推薦門檻：最低信心 0.20～0.35、角色 0.35～0.65。"
+        : "ComfyUI 的 WD14 Tagger 認得的模型。沒下載過的第一次用會先下載（幾百 MB）。";
+    syncPixaiBar();
+  };
+  const startPoll = () => {
+    clearInterval(pollTimer);
+    pollTimer = setInterval(async () => {
+      try {
+        const r = await fetch("/api/parse/pixai", { cache: "no-store" });
+        const j = await r.json();
+        if (j?.ok) {
+          pixaiInfo = j;
+          syncPixaiBar();
+          if (!isPixaiBusy(j)) clearInterval(pollTimer);
+        }
+      } catch {
+        clearInterval(pollTimer);
+      }
+    }, 300);
+  };
+  pixaiDlBtn.addEventListener("click", async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    pixaiDlBtn.disabled = true;
+    pixaiMeter.reset();
+    try {
+      const r = await fetch("/api/parse/pixai/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const j = await r.json().catch(() => null);
+      if (r.ok && j?.ok) {
+        pixaiInfo = j;
+        syncPixaiBar();
+        if (isPixaiBusy(j)) startPoll();
+      } else {
+        pixaiDlBtn.disabled = false;
+        toast(j?.error || `啟動失敗（HTTP ${r.status}）`);
+      }
+    } catch (err) {
+      pixaiDlBtn.disabled = false;
+      toast(friendlyError(err));
+    }
+  });
+  modelSel.addEventListener("change", syncModelNote);
   fillModels();
-  if (!models.length) fetchOptions().then(fillModels);
+  fetchOptions().then(() => {
+    fillModels();
+    if (isPixaiBusy(pixaiInfo)) startPoll();
+  });
   const slider = (label, key, lo, hi, note) => {
     const out = el("output", { class: "parse-set-val" });
     const input = el("input", { type: "range", min: String(lo), max: String(hi), step: "0.05", value: String(cur[key]), "aria-label": label });
@@ -1035,7 +1252,7 @@ async function openSettings() {
   const body = el(
     "div",
     { class: "parse-set" },
-    el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, "解析模型"), modelSel, el("span", { class: "parse-set-note" }, "ComfyUI 的 WD14 Tagger 認得的模型。沒下載過的第一次用會先下載（幾百 MB）。")),
+    el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, "解析模型"), modelSel, pixaiBar, modelNote),
     th.row,
     ch.row,
     el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, "不要的字"), ex, el("span", { class: "parse-set-note" }, "逗號分開，底線、空格都可以。這些字不會出現。")),
@@ -1043,13 +1260,20 @@ async function openSettings() {
   );
   const reset = el("button", { class: "btn", type: "button" }, "恢復預設");
   const save = el("button", { class: "btn btn-primary", type: "button" }, "存起來");
-  const { close } = openSheet("解析設定", body, { foot: [reset, save] });
+  const { close } = openSheet("解析設定", body, {
+    foot: [reset, save],
+    onClose: () => {
+      clearInterval(pollTimer);
+      clearTimeout(closeMeterTimer);
+    },
+  });
   reset.addEventListener("click", () => {
-    modelSel.value = defaults.model;
+    modelSel.value = pixaiInfo?.ready ? PIXAI_MODEL : defaults.model;
     afterSel.value = "pick";
-    th.input.value = String(defaults.threshold);
-    ch.input.value = String(defaults.characterThreshold);
+    th.input.value = String(modelSel.value === PIXAI_MODEL ? 0.25 : defaults.threshold);
+    ch.input.value = String(modelSel.value === PIXAI_MODEL ? 0.45 : defaults.characterThreshold);
     ex.value = defaults.exclude || "";
+    syncModelNote();
     for (const i of [th.input, ch.input]) i.dispatchEvent(new Event("input"));
   });
   save.addEventListener("click", () => {

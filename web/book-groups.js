@@ -16,7 +16,7 @@
  *   shelf.clear()   回到全部（換花色時）；shelf.openFromHash(hash)
  */
 import { el, toast, friendlyError } from "./ui.js";
-import { reducedMotion, DUR, CURVE, css, swapIn, enter, seat, refuse, heightChange, ghostOut } from "./motion.js";
+import { cue, reducedMotion, DUR, CURVE, css, swapIn, enter, seat, refuse, heightChange, ghostOut } from "./motion.js";
 import { loadGroups, cachedGroups, onGroupsChange, saveGroup, deleteGroup, GROUP_SECTIONS, CHARACTER_SECTION } from "./card-groups.js";
 import { SECTION_ZH, SECTION_SUIT } from "./group-picks.js";
 import { t as tr, english } from "./i18n.js";
@@ -198,11 +198,16 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       const count = t.querySelector(".bs-count");
       const n = `${g.tags.length} ${unitOf(g)}`;
       // 英文版畫面上是翻過的字：比對要過 t()，不然每次都重寫一次。
-      if (count && count.textContent !== tr(n)) count.textContent = n;
+      if (count && count.textContent !== tr(n)) {
+        count.textContent = n;
+        cue(count);
+      }
       const leaves = leavesOf(g);
       if (t.dataset.leaves !== leaves) {
         t.dataset.leaves = leaves;
-        t.querySelector(".bs-stack")?.replaceWith(stack(g));
+        const next = stack(g);
+        t.querySelector(".bs-stack")?.replaceWith(next);
+        cue(next);
       }
     }
   }

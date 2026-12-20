@@ -730,7 +730,7 @@ wiping mouth|擦嘴巴|pose|activity|act_daily|all|activity|-|-|any|-|normal
 wrist straps|手腕束帶|clothing|acc|acc_hand|all|-|-|-|any|-|accessory
 x fingers|手指打叉|pose|tease|pose_sign|all|-|-|-|any|-|normal
 yes|YES字樣|env|other|obj_theme|all|-|-|-|any|-|normal
-habit|修道袍|clothing|onepiece|op_uniform|all|onepiece|-|-|any|-|garment
+habit|修道袍|clothing|onepiece|op_uniform|all|onepiece|-|-|any|modern,victorian,medieval|garment
 harem|後宮關係|feature|other|relation|all|-|group|-|any|-|normal
 ushanka|蘇聯毛帽|clothing|acc|acc_head|all|-|-|hat|any|-|accessory
 nike (company)|耐吉標誌|clothing|fabric|fab_style|all|-|-|-|any|modern|garment

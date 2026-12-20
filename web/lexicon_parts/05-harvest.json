@@ -2636,7 +2636,9 @@
     "implies": [],
     "layer": "garment",
     "era": [
-      "any"
+      "modern",
+      "victorian",
+      "medieval"
     ],
     "group": "onepiece"
   },

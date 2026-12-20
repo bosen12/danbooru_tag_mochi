@@ -452,6 +452,9 @@
   align-items: center;
   padding: 6px 2px;
 }
+.ai-typing {
+  order: 1;
+}
 .ai-dots {
   padding: 0 8px 0 0;
   vertical-align: middle;
@@ -756,6 +759,19 @@
 .ai-send[data-running="true"] {
   background: var(--color-paper-4);
   color: var(--color-ink);
+}
+.ai-send svg {
+  grid-area: 1 / 1;
+}
+.ai-send[data-running="true"] svg:first-child,
+.ai-send:not([data-running="true"]) svg:last-child {
+  opacity: 0;
+  transform: rotate(-75deg) scale(0.55);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ai-send svg {
+    transition: transform var(--dur-short) var(--ease-out), opacity var(--dur-micro) var(--ease-out);
+  }
 }
 .ai-send:active {
   transform: scale(0.94);

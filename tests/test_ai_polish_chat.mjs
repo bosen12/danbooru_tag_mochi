@@ -276,9 +276,9 @@ try {
     await page.locator(".ai-confirm[data-state='open']").waitFor({ timeout: 8000 });
     await idle(page);
     await page.locator("#settings-btn").click();
-    await page.locator(".lab-section input").click();
+    await page.locator(".lab-section [data-lab=assistant] input").click();
     await page.waitForTimeout(200);
-    await page.locator(".lab-section input").click();
+    await page.locator(".lab-section [data-lab=assistant] input").click();
     await page.keyboard.press("Escape");
     await page.locator("#ai-chat-btn").waitFor();
     await page.locator("#ai-chat-btn").click();

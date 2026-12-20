@@ -67,6 +67,10 @@ Mochi is the card interface of [danbooru_tag_random](https://github.com/bosen12/
 
 The **Intro film** (`/intro.html`, 3 min) and the **Tutorial** (`/tutorial.html`, 4.5 min) are rendered live in the page with the real engine and cards. **Tour** in the top bar walks you through each room step by step. **How it works** (`/arch.html`) explains the engine, rules and architecture with live examples, and **About** (`/about.html`) is a one-page introduction with the Discord and GitHub links. **Community** in the top bar opens the Discord invite; the first visit asks once whether you want to join.
 
+**Motion and keyboard controls.** Open **Settings → Motion level** from the gear in the top bar. System follows your device. Full keeps the card effects, Light reduces simultaneous flights, Minimal keeps short fades and color feedback, and Off skips transitions. System reduced motion takes precedence. The choice is saved in this browser and shared across tabs.
+
+In Ink Pool, focus a pinned card and press Alt+Left or Alt+Right to reorder it. Arrow keys adjust the selected weight. In Fuse Bed, use Z to undo and Ctrl+Shift+Z (⌘+Shift+Z on Mac) to redo, or choose **Redo** after undoing an edit.
+
 ## Requirements
 
 | | Version | Why |
@@ -303,6 +307,10 @@ Mochi code is distributed under **GNU GPLv3 only (`GPL-3.0-only`)**, see [LICENS
 **補相關牌**：墨池的「更多規則 → 補相關牌」會把合成池那幾張牌的相關牌補進每張圖：選幾個點以上（●○○、●●○、●●●）和最多幾張。最相關的先補；過不了規則的（同一格、時代、尺度、永遠不抽的字）跳過、換下一張。補進來的牌在成品上標「補相關」。合成池的牌按右鍵會跳出小面板，先列出它的相關牌，按了就帶進合成池，不會擠掉你放的牌。預設關著；關著時抽牌跟原本一模一樣。
 
 另外有兩支在頁面裡即時產生的影片：**介紹影片**（`/intro.html`，3 分鐘）和**使用教學**（`/tutorial.html`，4 分半）。頂欄的「導覽」會一步一步帶你操作。**原理**（`/arch.html`）用真的引擎示範抽牌、規則和整個架構；**介紹頁**（`/about.html`）是一頁看完的介紹，附 Discord 和 GitHub 連結。頂欄的「社群」打開 Discord 邀請；第一次來會問一次要不要加入。
+
+**動效與鍵盤操作**。從頂欄的齒輪開啟「設定 → 動效強度」。可選跟隨系統、完整、輕量、極簡或關閉。輕量會限制同時飛行的牌數，極簡只保留短淡化與顏色回饋。系統的減少動態偏好優先。選擇會保存在這個瀏覽器，分頁之間也會同步。
+
+墨池裡選中合成池的牌後，按 Alt 加左右方向鍵可調整順序。份量選單可用方向鍵微調。疊印台按 Z 撤回，按 Ctrl+Shift+Z（Mac 用 ⌘+Shift+Z）或點「重做」恢復剛撤回的操作。
 
 ## 你需要先有什麼
 

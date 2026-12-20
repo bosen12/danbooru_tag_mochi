@@ -24,7 +24,7 @@
 import { el, openSheet, toast } from "./ui.js";
 import { cardNode, cardMatches, searchCards, groupChips, genderChips, chipRun, seriesRun, sizeCards } from "./cards.js";
 import { cloneCard } from "./card-images.js";
-import { DUR, CURVE, css, reducedMotion, flight, heightChange } from "./motion.js";
+import { DUR, CURVE, css, reducedMotion, trackMotion, flight, heightChange, cue } from "./motion.js";
 import { createSyncedList } from "./synced-list.js";
 import { english } from "./i18n.js";
 import { cachedGroups, characterGroupsOf } from "./card-groups.js";
@@ -270,6 +270,26 @@ export function flyToFav(fromNode) {
   });
 }
 
+// 卡冊和角色清單共用。描邊常在，填色跟著收藏狀態，連點時取消舊的縮放。
+export function paintHeart(button, on) {
+  const previous = button.getAttribute("aria-pressed");
+  if (previous === String(on)) return;
+  button.setAttribute("aria-pressed", String(on));
+  const svg = button.querySelector(".heart-icon svg");
+  if (!svg) return;
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.5");
+  svg.setAttribute("fill-opacity", on ? "1" : "0");
+  if (previous == null || !button.isConnected) return;
+  for (const a of svg.getAnimations()) if (a.id === "fav-heart") a.cancel();
+  if (reducedMotion()) return;
+  trackMotion(svg.animate([
+    { fillOpacity: on ? 0 : 1, scale: "1" },
+    { fillOpacity: on ? 1 : 0, scale: on ? "1.18" : "0.84" },
+    { scale: "1" },
+  ], { id: "fav-heart", duration: DUR.medium, easing: css(CURVE.settle) }));
+}
+
 function pop(node) {
   node.animate(
     [{ transform: "scale(1)" }, { transform: "scale(1.45)" }, { transform: "scale(1)" }],
@@ -501,7 +521,6 @@ export function openFavChars({ cards, assets, tab: firstTab, onClose } = {}) {
       const b = btn;
       b.addEventListener("click", () => {
         paintCell(b, favChars.toggle(card.tag));
-        if (!reducedMotion()) pop(heart);
         paintCount();
       });
       cellOf.set(card.tag, btn);
@@ -514,7 +533,7 @@ export function openFavChars({ cards, assets, tab: firstTab, onClose } = {}) {
   }
   function paintCell(btn, on) {
     btn.dataset.on = on ? "true" : "false";
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    paintHeart(btn, on);
   }
 
   function paintCount() {
@@ -528,7 +547,9 @@ export function openFavChars({ cards, assets, tab: firstTab, onClose } = {}) {
       empty.hidden = true;
       return;
     }
+    const reveal = empty.hidden;
     empty.hidden = false;
+    if (reveal) cue(empty);
     const q = query.trim();
     if (q) {
       // 「我的偏好」裡沒有、加角色找得到：給一顆直接過去找（子分類清掉，不然可能又被篩掉）。

@@ -9,6 +9,27 @@
  *   第一排擠不下的寬度（手機等）改放在工具列聲音鈕後面，見 fit()。
  * 影片頁（介紹影片、使用教學）不載這支：它們是電影，永遠深色。 */
 (() => {
+  // 在首次繪製前套用，跨頁切換也不會先播一次開場。
+  const motionKey = "mochi.motion.v1";
+  function readMotion() {
+    let v;
+    try { v = localStorage.getItem(motionKey); } catch {}
+    return ["full", "light", "minimal", "off"].includes(v) ? v : "auto";
+  }
+  function applyMotion(mode) {
+    document.documentElement.dataset.motion = mode;
+    const picker = document.getElementById("motion-level");
+    if (picker) picker.value = mode;
+    dispatchEvent(new Event("mochi:motionchange"));
+  }
+  document.documentElement.dataset.motion = readMotion();
+  addEventListener("storage", e => {
+    if (!e.key || e.key === motionKey) applyMotion(readMotion());
+  });
+  globalThis.setMochiMotion = mode => {
+    try { localStorage.setItem(motionKey, mode); } catch {}
+    applyMotion(mode);
+  };
   const KEY = "mochi.theme.v1";
   const CHOICES = ["dark", "light", "auto"];
   const mq = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: light)") : null;
@@ -57,7 +78,7 @@
       localStorage.setItem(KEY, v);
     } catch {}
     const done = () => dispatchEvent(new CustomEvent("mochi:themechange", { detail: { pref: v, theme: resolve(v) } }));
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const calm = ["light", "minimal", "off"].includes(root.dataset.motion) || matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (calm || before === resolve(v)) return apply(), done();
     if (typeof document.startViewTransition !== "function" || document.visibilityState !== "visible") {
       root.classList.add("theme-shifting");

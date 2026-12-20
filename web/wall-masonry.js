@@ -10,12 +10,14 @@
  *   m.animate()          從現在的位置滑到新的位置（換每排張數、某張變高變矮）
  * 牆變寬變窄、某一張變高變矮、加進拿掉幾張：自己會重排（下一格畫面），不用叫。
  */
-import { reducedMotion, DUR, CURVE, css } from "./motion.js";
+import { lightMotion, reducedMotion, trackMotion, DUR, CURVE, css } from "./motion.js";
 
 export function mountMasonry(wall, { cols = () => "auto", minCol = 240, fixedMin = 140, gap = () => 12 } = {}) {
   let queued = 0;
   let animateNext = false;
   let lastWidth = -1;
+  const moving = new Map();
+  const previous = new WeakMap();
 
   const items = () => [...wall.children].filter((n) => n.nodeType === 1 && !n.hidden);
 
@@ -37,18 +39,24 @@ export function mountMasonry(wall, { cols = () => "auto", minCol = 240, fixedMin
     const g = gap();
     const n = colCount(width, g);
     const colW = (width - g * (n - 1)) / n;
-    wall.dataset.masonry = String(n);
-    wall.style.setProperty("--masonry-w", `${colW}px`);
-    // 舊位置：只記畫面附近的（滿 80 張也只演看得到的那幾張）。
-    const vh = innerHeight;
+    // 用上次排好的牆內座標略過遠處的格子。正在滑動的要量目前位置，再取消舊動畫。
     const before = new Map();
     const motion = animate && !reducedMotion();
     if (motion) {
+      const origin = wall.getBoundingClientRect().top;
       for (const node of list) {
+        const old = previous.get(node);
+        if (!moving.has(node) && (!old || origin + old.bottom <= 0 || origin + old.top >= innerHeight)) continue;
         const r = node.getBoundingClientRect();
-        if (r.width && r.bottom > -vh * 0.5 && r.top < vh * 1.5) before.set(node, r);
+        if (r.width && r.bottom > 0 && r.top < innerHeight) before.set(node, r);
       }
     }
+    if (animate || reducedMotion()) {
+      for (const a of moving.values()) a.cancel();
+      moving.clear();
+    }
+    wall.dataset.masonry = String(n);
+    wall.style.setProperty("--masonry-w", `${colW}px`);
     // 先寫寬度、再一起量高度：整面牆只排一次版。
     for (const node of list) {
       const w = `${colW}px`;
@@ -63,26 +71,31 @@ export function mountMasonry(wall, { cols = () => "auto", minCol = 240, fixedMin
       const top = `${tops[col].toFixed(2)}px`;
       if (node.style.left !== left) node.style.left = left;
       if (node.style.top !== top) node.style.top = top;
+      previous.set(node, { top: tops[col], bottom: tops[col] + heights[i] });
       tops[col] += heights[i] + g;
     });
     const total = Math.max(0, Math.max(...tops, g) - g);
     wall.style.height = `${total}px`;
     if (!motion) return;
-    for (const [node, a] of before) {
-      const b = node.getBoundingClientRect();
-      if (!b.width) continue;
+    const light = lightMotion();
+    const after = [...before].map(([node, a]) => [node, a, node.getBoundingClientRect()]);
+    for (const [node, a, b] of after) {
+      if (!b.width || b.bottom <= 0 || b.top >= innerHeight) continue;
       const k = a.width / b.width;
       const dx = a.left - b.left;
       const dy = a.top - b.top;
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(k - 1) < 0.01) continue;
-      for (const old of node.getAnimations()) if (old.id === "masonry") old.cancel();
-      node.animate(
-        [
+      const animation = trackMotion(node.animate(
+        light ? [{ opacity: 0.65 }, { opacity: 1 }] : [
           { transformOrigin: "0 0", transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${k.toFixed(4)})` },
           { transformOrigin: "0 0", transform: "none" },
         ],
-        { id: "masonry", duration: DUR.long, easing: css(CURVE.out) }
-      );
+        { id: "masonry", duration: light ? DUR.short : DUR.long, easing: css(CURVE.out) }
+      ));
+      moving.set(node, animation);
+      animation.onfinish = animation.oncancel = () => {
+        if (moving.get(node) === animation) moving.delete(node);
+      };
     }
   }
 

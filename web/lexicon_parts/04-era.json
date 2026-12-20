@@ -1677,6 +1677,7 @@
     "implies": [],
     "layer": "garment",
     "era": [
+      "modern",
       "ancient_china"
     ],
     "group": "fabric",
@@ -1696,7 +1697,7 @@
     "implies": [],
     "layer": "garment",
     "era": [
-      "ancient_china"
+      "any"
     ],
     "group": "fabric",
     "zh": "開衩"

@@ -6,7 +6,7 @@ config.json
 
 # Your own data: card usage, decks, saved works, generation log, imported workflows
 data/
-
+crack/
 # Discord / Telegram credentials
 .secrets/
 

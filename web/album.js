@@ -24,11 +24,12 @@ import { artFallback, bindArt } from "./card-images.js";
 import { el, openSheet, toast, syncChoices, bootFailed, friendlyError, isNetError } from "./ui.js";
 import { copyText } from "./copy-text.js";
 import { zoomFromThumb } from "./zoom.js";
+import { attachPanZoom } from "./pan-zoom.js";
 import { mountKeysHelp } from "./keys-help.js";
 import { mountTour } from "./tour.js";
 import { mountScreensaver } from "./screensaver.js";
 import { mountGenStatus } from "./gen-status.js";
-import { initMotion, settleMotion, seat, refuse, enter, leave, reducedMotion, swapIn, heightChange, ghostOut, CURVE, DUR, css } from "./motion.js";
+import { initMotion, settleMotion, seat, refuse, cue, lightMotion, enter, leave, reducedMotion, trackMotion, swapIn, heightChange, ghostOut, CURVE, DUR, css } from "./motion.js";
 import { pingLoop } from "./ping.js";
 import { getSfx } from "./sfx.js";
 import { transferLabel, reviewTransfer } from "./transfer.js";
@@ -495,7 +496,7 @@ function renderTabs() {
               /* 存不了：這一次照樣分 */
             }
             renderTabs();
-            render({ deal: true });
+            render();
           },
         },
         label
@@ -509,6 +510,14 @@ function renderTabs() {
 let tabTurn = 0;
 // 作品牆每一次繪製的編號。提示卡退場是晚一拍才換清單；那一拍只能改「還是這一輪」的牆。
 let gridPaint = 0;
+const tileAnimations = new Set();
+function moveTile(tile, from, time) {
+  const a = trackMotion(tile.animate([from, { transform: "none", opacity: 1 }], {
+    id: "album-move", easing: css(CURVE.travel), fill: "backwards", ...time,
+  }));
+  tileAnimations.add(a);
+  a.onfinish = a.oncancel = () => tileAnimations.delete(a);
+}
 
 async function pickTab(v) {
   if (tab === v) return;
@@ -667,6 +676,7 @@ let paneShown = "";
 
 function render({ deal = false } = {}) {
   guardOpenDetails();
+  const paint = ++gridPaint;
   const grid = $("album-grid");
   const logBox = $("album-log");
   const modelBox = $("album-models");
@@ -692,28 +702,13 @@ function render({ deal = false } = {}) {
   }
   const shown = works.filter((w) => visible(w) && (!query || w._text.includes(query) || hasTerms(w._key, query)));
   const hidden = works.filter((w) => !visible(w)).length;
-  $("album-hint").hidden = works.length > 0 || loadFailed;
+  const hint = $("album-hint");
+  const revealHint = hint.hidden && !works.length && !loadFailed;
+  hint.hidden = works.length > 0 || loadFailed;
+  if (revealHint) enter(hint);
   setSum(works.length ? `${shown.length.toLocaleString(dateLocale)} 件作品${hidden ? `・${hidden.toLocaleString(dateLocale)} 件在${RATING_LABEL[rating]}看不到` : ""}` : "");
   const groups = groupWorks(shown, shown.length ? grouping : "none", { lib, eraZh: ERA_ZH, cardsOf });
   const grouped = groups.length > 1 || (groups[0] && groups[0].label);
-  grid.classList.toggle("is-grouped", !!grouped);
-  const tiles = [];
-  const parts = grouped
-    ? groups.map((g) => {
-        const ts = g.items.map(tileOf);
-        tiles.push(...ts);
-        return el(
-          "section",
-          { class: "album-group", dataset: { rest: g.rest ? "true" : "false" } },
-          el("h3", { class: "log-day-head" }, g.label, " ", el("small", {}, `${g.items.length} 件`)),
-          el("div", { class: "album-grid-in", role: "list" }, ts)
-        );
-      })
-    : (groups[0]?.items || []).map((w) => {
-        const t = tileOf(w);
-        tiles.push(t);
-        return t;
-      });
   if (loadFailed && !works.length) {
     grid.replaceChildren(
       el(
@@ -730,7 +725,7 @@ function render({ deal = false } = {}) {
   const wantGate = !!(pending && !visible(pending));
   const oldNote = grid.querySelector(":scope > .album-empty-rating");
   let note = null;
-  if (wantGate || (!tiles.length && works.length && !query)) {
+  if (wantGate || (!shown.length && works.length && !query)) {
     const target = wantGate ? pending : null;
     const need = ratingNeed(target);
     // 正在退場的那張提示卡已經淡到看不見。這輪還要提示的話換一張新的，不要把舊的貼回來。
@@ -739,16 +734,10 @@ function render({ deal = false } = {}) {
       note = oldNote;
     } else note = hiddenNote(target);
   }
-  const body = tiles.length || !works.length
-    ? (note ? [note, ...parts] : parts)
-    : [note, query ? el("p", { class: "album-empty" }, `找不到「${query}」`) : null].filter(Boolean);
-  // 退場結束時只准最新一輪改清單。快速切回全年齡時，上一輪不能把受限作品放回來。
-  const paint = ++gridPaint;
   const applyGrid = () => {
     if (paint !== gridPaint) return;
     // 這輪還要用同一張提示卡：停掉把它淡掉的退場，不然摘要對了、提示卻是透明的。
     if (note) for (const a of note.getAnimations()) a.cancel();
-    const prev = new Set([...grid.querySelectorAll(".album-tile")].map((n) => n.dataset.id));
     // 換分輯、找字：留下來的作品從原本的位置滑到新位置，拿掉的淡出（殘影），分段標題淡進來。
     // 以前整面一格重排（2026-11-21 專案主：切換不能生硬）。藏起來的（分級調低）不演：那是要立刻看不到的。
     const before = new Map();
@@ -761,44 +750,57 @@ function render({ deal = false } = {}) {
     }
     const tileKey = (n) => (n.classList.contains("album-tile") ? n.dataset.id : "head:" + (n.firstChild?.textContent || ""));
     const ghost = !deal ? ghostOut(grid, ".album-tile:not([hidden]), .album-group > .log-day-head", { key: tileKey, onlyGone: true }) : null;
-    grid.replaceChildren(...body);
-    if (note && note !== oldNote) enter(note);
-    if (deal && !reducedMotion()) {
-      // 分段的標題（江戶 3 件…）跟著發牌一起淡進來，不是先整排印好、作品才落下。
-      for (const h of grid.querySelectorAll(":scope > .album-group > .log-day-head")) {
-        h.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out), fill: "backwards" });
-      }
-      tiles.slice(0, 12).forEach((t, i) =>
-        t.animate([{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }], {
-          duration: DUR.long,
-          delay: DUR.micro + i * 40,
-          easing: css(CURVE.out),
-          fill: "backwards",
+    // 快取中的格子仍在舊分輯裡。量完舊位置才可把它們移到新的 section。
+    for (const a of tileAnimations) a.cancel();
+    tileAnimations.clear();
+    grid.classList.toggle("is-grouped", !!grouped);
+    const tiles = [];
+    const parts = grouped
+      ? groups.map((g) => {
+          const ts = g.items.map(tileOf);
+          tiles.push(...ts);
+          return el(
+            "section",
+            { class: "album-group", dataset: { rest: g.rest ? "true" : "false" } },
+            el("h3", { class: "log-day-head" }, g.label, " ", el("small", {}, `${g.items.length} 件`)),
+            el("div", { class: "album-grid-in", role: "list" }, ts)
+          );
         })
-      );
-    } else if (!deal) {
-      // 分級打開後才冒出來的格子要進場；本來就在牆上的不要再演一次。
-      [...grid.querySelectorAll(".album-tile")].filter((n) => !prev.has(n.dataset.id)).slice(0, 12).forEach((n, i) => enter(n, { delay: DUR.micro + i * 24 }));
-      if (!reducedMotion()) {
-        let moving = 0;
-        for (const n of grid.querySelectorAll(".album-tile")) {
-          const was = before.get(n.dataset.id);
-          if (!was) continue;
-          const r = n.getBoundingClientRect();
-          const dx = was.left - r.left;
-          const dy = was.top - r.top;
-          if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
-          n.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }], {
-            duration: Math.min(DUR.long + Math.hypot(dx, dy) * 0.15, 600),
-            delay: Math.min(moving++, 12) * 14,
-            easing: css(CURVE.travel),
-            fill: "backwards",
+      : (groups[0]?.items || []).map((w) => {
+          const t = tileOf(w);
+          tiles.push(t);
+          return t;
+        });
+    const body = tiles.length || !works.length
+      ? (note ? [note, ...parts] : parts)
+      : [note, query ? el("p", { class: "album-empty" }, `找不到「${query}」`) : null].filter(Boolean);
+    grid.replaceChildren(...body);
+    if (query && !tiles.length) enter(grid.querySelector(".album-empty:not(.album-empty-rating)"));
+    if (note && note !== oldNote) enter(note);
+    if (!reducedMotion()) {
+      const light = lightMotion();
+      const visibleTiles = tiles.map(n => [n, n.getBoundingClientRect()])
+        .filter(([, r]) => r.width && r.bottom > 0 && r.top < innerHeight);
+      let entering = 0;
+      for (const [n, r] of visibleTiles) {
+        const was = before.get(n.dataset.id);
+        if (!was) {
+          if (light) cue(n);
+          else moveTile(n, { opacity: 0, transform: "translateY(12px)" }, {
+            duration: DUR.long, delay: (deal ? DUR.micro : 0) + Math.min(entering++, 8) * 18,
           });
+          continue;
         }
-        for (const h of grid.querySelectorAll(":scope > .album-group > .log-day-head")) {
-          if (heads.has(h.firstChild?.textContent || "")) continue;
-          h.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, delay: DUR.micro, easing: css(CURVE.out), fill: "backwards" });
-        }
+        const dx = was.left - r.left;
+        const dy = was.top - r.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+        if (light) cue(n);
+        else moveTile(n, { transform: `translate(${dx}px, ${dy}px)`, opacity: 1 }, { duration: DUR.long });
+      }
+      for (const h of grid.querySelectorAll(":scope > .album-group > .log-day-head")) {
+        if (!deal && heads.has(h.firstChild?.textContent || "")) continue;
+        const r = h.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < innerHeight) cue(h);
       }
     }
     ghost?.done();
@@ -848,7 +850,11 @@ function tile(w) {
         onerror: (e) => {
           const full = fileUrl(w.image);
           if (full && e.currentTarget.getAttribute("src") !== full) e.currentTarget.src = full;
-          else e.currentTarget.replaceWith(el("span", { class: "album-noimg" }, "圖片讀取失敗"));
+          else {
+            const label = el("span", { class: "album-noimg" }, "圖片讀取失敗");
+            e.currentTarget.replaceWith(label);
+            enter(label);
+          }
         },
         onload: (e) => {
           // 晚到的圖淡進來；本來就在快取裡的直接出現（不閃一格空白）。
@@ -1128,6 +1134,7 @@ function openWork(w) {
     imageNote.setAttribute("aria-busy", "true");
     imageStatus.textContent = "正在重新讀取圖片…";
     imageBlank.textContent = "正在重新讀取圖片…";
+    cue(imageBlank);
     image.src = `${full}${full.includes("?") ? "&" : "?"}retry=${Date.now()}`;
   } }, "重試讀取圖片");
   const imageNote = el("p", { class: "album-image-note", role: "status", tabindex: "-1", hidden: true }, imageStatus, retryImage);
@@ -1144,6 +1151,8 @@ function openWork(w) {
     big.removeAttribute("href");
     imageBlank.hidden = false;
     imageBlank.textContent = "圖片讀取失敗";
+    cue(imageBlank);
+    cue(imageNote);
   }, onload: () => {
     const recovered = retrying;
     retrying = false;
@@ -1208,7 +1217,29 @@ function openWork(w) {
       "div",
       { class: "album-info" },
       full ? imageNote : el("p", { class: "workspace-purpose" }, "這件作品只存了配方。把牌帶回墨池，就能重新生成圖片。"),
-      el("dl", { class: "album-facts" }, facts.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)])),
+      el("dl", { class: "album-facts" }, facts.flatMap(([k, v]) => {
+        if (k === "種子" && w.seed != null) {
+          const btn = el("button", {
+            type: "button",
+            class: "fact-copy",
+            title: "點一下複製種子",
+            onclick: async () => {
+              if (await copyText(String(w.seed))) {
+                btn.classList.remove("is-copied");
+                void btn.offsetWidth;
+                btn.classList.add("is-copied");
+                clearTimeout(btn._cpTimer);
+                btn._cpTimer = setTimeout(() => btn.classList.remove("is-copied"), DUR.story);
+                toast("已複製種子");
+              } else {
+                refuse(btn);
+              }
+            },
+          }, v);
+          return [el("dt", {}, k), el("dd", {}, btn)];
+        }
+        return [el("dt", {}, k), el("dd", {}, v)];
+      })),
       mine.length ? el("section", {}, el("h3", {}, `你選的牌・${mine.length}`), chips(mine, "mine", weightsOfPositive(w.positive))) : null,
       rest.length ? el("section", {}, el("h3", {}, `${mine.length ? "引擎補的" : "這張用到的牌"}・${rest.length}`), chips(rest, "drawn")) : null,
       el("details", { class: "album-pos" }, el("summary", {}, "提示詞"), el("pre", { class: "pos-text" }, w.positive || "")),
@@ -1256,7 +1287,9 @@ function openWork(w) {
   });
   sheet = s;
   openDetail = { id: w.id, close: () => s.close(), body };
+  const pz = image ? attachPanZoom(big, image) : null;
   s.sheet.addEventListener("sheet-close", () => {
+    pz?.destroy();
     if (openDetail?.id === w.id) openDetail = null;
   }, { once: true });
   // 圖從作品冊那一格長大到彈窗、關掉時縮回去（zoom.js）；那一格不在畫面上（從網址 #編號 直接打開）就照舊淡進來。

@@ -19529,6 +19529,7 @@
       "implies": [],
       "layer": "garment",
       "era": [
+        "modern",
         "ancient_china"
       ],
       "group": "fabric",
@@ -19549,7 +19550,7 @@
       "implies": [],
       "layer": "garment",
       "era": [
-        "ancient_china"
+        "any"
       ],
       "group": "fabric",
       "sub": "fab_sleeve",
@@ -25236,7 +25237,9 @@
       "implies": [],
       "layer": "garment",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval"
       ],
       "group": "onepiece",
       "sub": "op_uniform",
@@ -29133,9 +29136,10 @@
       "implies": [],
       "layer": "garment",
       "era": [
+        "modern",
         "ancient_china"
       ],
-      "group": "era",
+      "group": "bottom",
       "sub": "era_west",
       "zh": "遮胯巾"
     },
@@ -73406,7 +73410,9 @@
       ],
       "layer": "garment",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval"
       ],
       "group": "onepiece",
       "sub": "op_uniform",
@@ -145684,7 +145690,9 @@
       "implies": [],
       "layer": "accessory",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval"
       ],
       "group": "acc",
       "sub": "acc_head",
@@ -220902,6 +220910,7 @@
       ],
       "layer": "normal",
       "era": [
+        "modern",
         "ancient_china"
       ],
       "group": "flash",
@@ -242736,7 +242745,9 @@
       "implies": [],
       "layer": "garment",
       "era": [
-        "any"
+        "modern",
+        "victorian",
+        "medieval"
       ],
       "group": "onepiece",
       "sub": "op_uniform",

@@ -46,7 +46,7 @@ export function attachTilt(root, selector = ".card[data-tag]") {
   root.addEventListener(
     "pointermove",
     (e) => {
-      if (e.pointerType !== "mouse" || REDUCED.matches) return;
+      if (e.pointerType !== "mouse" || REDUCED.matches || ["light", "minimal", "off"].includes(document.documentElement.dataset.motion)) return;
       const n = e.target.closest?.(selector);
       const next = n && root.contains(n) && document.body.dataset.dragging !== "true" ? n : null;
       if (next !== cur) {

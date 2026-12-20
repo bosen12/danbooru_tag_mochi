@@ -119,7 +119,7 @@ const context = {
   favChars: { list: () => [], onChange() {} }, heartIcon: () => new Node("span", {}, []),
   SECTION_ZH: { feature: "長相" }, SECTION_SUIT: { feature: "look" },
   english: false, tr: x => x, toast: x => messages.push(x), friendlyError: e => e.message,
-  reducedMotion: () => true, swapIn() {}, seat() {}, enter() {}, refuse() {}, setTimeout, clearTimeout,
+  reducedMotion: () => true, cue() {}, swapIn() {}, seat() {}, enter() {}, refuse() {}, setTimeout, clearTimeout,
   groupChips: () => [], groupSlotKey: () => "slot", history: { replaceState() {} }, location: {},
 };
 const source = readFileSync(new URL("../" + W + "/book-groups.js", import.meta.url), "utf8")

@@ -102,6 +102,7 @@ function load(names, extra = {}) {
   const ctx = {
     TAB_KEY,
     SLOW_MS,
+    PIXAI_MODEL: "pixai-tagger-v1.0",
     SEND_EDGE: 1024,
     KEEP_EDGE: 640,
     keep() {},

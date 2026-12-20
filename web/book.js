@@ -1,6 +1,6 @@
-import { wireCardSearch, clearSearchButton, markMatch } from "./card-search-ui.js";
 // 詞庫換過名的字：存著的舊名先換成新名（一定要第一個 import，見 tag-renames.js）。
 import "./tag-renames.js";
+import { wireCardSearch, clearSearchButton, markMatch } from "./card-search-ui.js";
 import { guardPrerender, prerenderNeighbors, whenActive } from "./prerender.js";
 import { dateLocale, english, t } from "./i18n.js";
 import { danbooruLinks } from "./danbooru-link.js";
@@ -34,7 +34,7 @@ import { createHand, HAND_ICON } from "./hand.js";
 import { handStore } from "./hand-store.js";
 import { handTools } from "./hand-tools.js";
 import { measure, evaluate, announce, openWall } from "./achievements.js";
-import { initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, seat, refuse, flight, reducedMotion, swapIn, rowChange, heightChange, ghostOut, holdWidth, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
+import { initMotion, settleMotion, settleGrid, cue, flipBy, filterCard, resizeCardGrid, seat, refuse, flight, reducedMotion, swapIn, rowChange, heightChange, ghostOut, holdWidth, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
 import { mountRelated, refreshRelated, relatedTrail, trailTo, tagMapButton } from "./related.js";
 import { waitImage, unwaitImage, retrySrc } from "./img-wait.js";
 import { holdArt, resumeArt } from "./card-images.js";
@@ -46,7 +46,7 @@ import { attachTilt } from "./card-tilt.js";
 import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, customOf, deleteCustom, saveCustom, shareCode, readShareCode, startFromPrompt, takeCustomStart, fillText, RATING_NAME } from "./custom-cards.js";
 import { openCustomEditor } from "./custom-editor.js";
 import { createDrag } from "./drag.js";
-import { favChars, paintFavChar, favZone, dropToFav, flyToFav, heartIcon, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty } from "./fav-chars.js";
+import { favChars, paintFavChar, favZone, dropToFav, flyToFav, heartIcon, paintHeart, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty } from "./fav-chars.js";
 import * as S from "./store.js";
 import { USAGE_KEY, loadUsage, seedUsage, fetchUsage, tagsOfPositive } from "./usage.js";
 import { weightsOfPositive } from "./weights.js";
@@ -1095,22 +1095,37 @@ function wireBookDesk() {
 }
 
 function setReview(open) {
+  const row = $("book-review");
+  if (row.hidden === !open) return;
+  const change = rowChange(row, $("book-grid"));
   $("book-selection").setAttribute("aria-expanded", String(open));
-  $("book-review").hidden = !open;
+  row.hidden = !open;
   if (open) paintReview();
+  change.done();
 }
 
 function paintReview() {
   const toggle = $("book-selection");
-  toggle.querySelector("b").textContent = sending.length;
+  const count = toggle.querySelector("b");
+  if (count.textContent !== String(sending.length)) {
+    const dir = sending.length > Number(count.textContent) ? 1 : -1;
+    count.textContent = sending.length;
+    if (desktopBook.matches) cue(count, dir);
+  }
   toggle.disabled = !sending.length;
   if (!sending.length) setReview(false);
   const box = $("book-sent");
   if ($("book-review").hidden) return;
-  box.replaceChildren(...sending.map(tag => {
+  const names = sending.map(tag => {
     const card = lib.byTag.get(tag);
-    const name = card && !card.banned && !blocked(card, seeRating())
+    return card && !card.banned && !blocked(card, seeRating())
       ? (english && card.suit !== "custom" ? tag : card.zh) : t("分級擋掉");
+  });
+  // 飛到頁籤後還會再畫一次。保留原籤和焦點，分級變動時才換字。
+  const old = new Map([...box.children].map(n => [n._tag, n]));
+  const chips = sending.map((tag, i) => {
+    const name = names[i];
+    if (old.get(tag)?.firstChild?.textContent === name) return old.get(tag);
     const remove = el("button", {
       type: "button", "aria-label": t("取消送出") + " " + name,
       onclick: () => {
@@ -1121,8 +1136,13 @@ function paintReview() {
         else box.children[Math.min(index, sending.length - 1)]?.querySelector("button")?.focus();
       }
     }, "×");
-    return el("span", { dataset: { noI18n: "" } }, name, remove);
-  }));
+    const chip = el("span", { dataset: { noI18n: "" } }, name, remove);
+    chip._tag = tag;
+    return chip;
+  });
+  if (chips.length === old.size && chips.every((n, i) => n === box.children[i])) return;
+  flipBy(box, ":scope > span", n => n._tag, () => box.replaceChildren(...chips));
+  for (const chip of chips) if (!old.has(chip._tag)) seat(chip);
 }
 
 /** 找牌中（book.css 的 html[data-book-find]）：手機先收起群組、排序，牌格至少一個畫面高（結果只有一兩張時也捲得上來）。 */
@@ -1271,6 +1291,8 @@ function mountMiniBar() {
   };
   function shutMenu() {
     if (menu.hidden) return;
+    if (menu.contains(document.activeElement)) (menu.dataset.kind === "suit" ? suitBtn : sortBtn).focus({ preventScroll: true });
+    menu.inert = true;
     menu.hidden = true;
     for (const b of [suitBtn, sortBtn]) b.setAttribute("aria-expanded", "false");
   }
@@ -1302,10 +1324,32 @@ function mountMiniBar() {
         )
       )
     );
+    menu.inert = false;
     menu.hidden = false;
     for (const b of [suitBtn, sortBtn]) b.setAttribute("aria-expanded", b === btn ? "true" : "false");
-    if (!reducedMotion()) menu.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
+    (menu.querySelector('[aria-checked="true"]') || menu.firstElementChild)?.focus({ preventScroll: true });
   }
+  bar.addEventListener("keydown", e => {
+    if (menu.hidden || e.isComposing) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      shutMenu();
+      return;
+    }
+    if (!menu.contains(e.target)) return;
+    const items = [...menu.children];
+    const i = items.indexOf(e.target);
+    const next = { Home: 0, End: items.length - 1, ArrowUp: i - 1, ArrowLeft: i - 1,
+      ArrowDown: i + 1, ArrowRight: i + 1 }[e.key];
+    if (!Number.isInteger(next)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    items[(next + items.length) % items.length]?.focus();
+  });
+  bar.addEventListener("focusin", e => {
+    if (!menu.hidden && !menu.contains(e.target) && e.target !== suitBtn && e.target !== sortBtn) shutMenu();
+  });
   suitBtn.addEventListener("click", () => openMenu("suit", suitBtn));
   sortBtn.addEventListener("click", () => openMenu("sort", sortBtn));
   clear.addEventListener("click", () => {
@@ -2252,6 +2296,7 @@ function render({ animate = true, shuffle = false, deal = false, resetSearch = f
   layoutWindow(true);
   ghost?.done();
   if (!motion) return;
+  if (tail && before.size) cue(tail);
   if (deal) return;
   let entering = 0;
   let moving = 0;
@@ -3452,7 +3497,7 @@ function favAddButton(card) {
 
 function paintFavButton(b, card) {
   const on = favChars.has(card.tag);
-  b.setAttribute("aria-pressed", on ? "true" : "false");
+  paintHeart(b, on);
   b.setAttribute("aria-label", `${on ? "從偏好角色拿掉" : "加入偏好角色"}：${card.zh}`);
 }
 

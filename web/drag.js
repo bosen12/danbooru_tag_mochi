@@ -24,7 +24,7 @@
 import { getSfx } from "./sfx.js";
 import { vibrate } from "./haptic.js";
 import { cloneCard } from "./card-images.js";
-import { CURVE, DUR, css } from "./motion.js";
+import { reducedMotion, trackMotion, CURVE, DUR, css } from "./motion.js";
 
 const MOUSE_SLOP = 5;
 const TOUCH_HOLD = 280;
@@ -37,7 +37,7 @@ const HOME_MS = DUR.medium;
 const SINK_MS = DUR.short;
 const BASE_TILT = -2;
 
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => reducedMotion();
 const buzz = (ms) => {
   try {
     // 頁面還沒被點過（長按的第一下還算不上），Chrome 會擋掉震動並在主控台報錯：那時候就不震。
@@ -272,11 +272,14 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
     g.classList.add("is-leaving");
     g.dataset.over = "";
     state.card.style.setProperty("--g-tilt", "0deg");
-    g.animate(keyframes, { duration: ms, easing, fill: "forwards" });
-    setTimeout(() => {
+    const a = trackMotion(g.animate(keyframes, { duration: ms, easing, fill: "forwards" }));
+    const done = () => {
+      a.onfinish = a.oncancel = null;
       g.remove();
-      after && after();
-    }, ms + 20);
+      a.cancel();
+      after?.();
+    };
+    a.onfinish = a.oncancel = done;
   }
 
   /** 放下：飛到落點、落地壓一下、散一圈墨。 */

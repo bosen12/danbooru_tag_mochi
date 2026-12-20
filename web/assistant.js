@@ -18,7 +18,7 @@
  * 模型的回覆、牌名一律不翻譯（data-no-i18n）；介面上的字照 i18n.js 畫完再翻。
  */
 import { el, openSheet, toast, friendlyError } from "./ui.js";
-import { reducedMotion, DUR, CURVE, css, travelTime } from "./motion.js";
+import { reducedMotion, trackMotion, DUR, CURVE, css, travelTime, flip, ghostOut, refuse } from "./motion.js";
 import { english, t } from "./i18n.js";
 import { registerLab } from "./lab.js";
 
@@ -466,15 +466,18 @@ export function mountAssistant({ ctx }) {
     const input = el("textarea", { class: "ai-input", rows: "1", placeholder: "交代墨池助手…（Enter 送出，Shift+Enter 換行）", "aria-label": "給助手的訊息" });
     // 「送出」在英文字典裡是完成式（Sent，別處用）：這顆用自己的字。
     const SEND = "送出訊息";
-    const sendBtn = el("button", { class: "ai-send", type: "button", title: SEND, "aria-label": SEND, html: ICON.send });
-    const foot = el("div", { class: "ai-foot" }, refs, el("div", { class: "ai-compose" }, input, sendBtn), el("p", { class: "ai-hint" }, "問意見只回答；說「幫我加入」「改成」「建立」「抽」才會動工作台。"));
+    const sendBtn = el("button", { class: "ai-send", type: "button", title: SEND, "aria-label": SEND, html: ICON.send + ICON.stop });
+    const latest = el("button", { class: "btn btn-small ai-latest", type: "button", hidden: true }, el("span", { html: ICON.send }), "回到最新訊息");
+    const foot = el("div", { class: "ai-foot" }, el("div", {}, refs), el("div", { class: "ai-compose" }, input, sendBtn), el("p", { class: "ai-hint" }, "問意見只回答；說「幫我加入」「改成」「建立」「抽」才會動工作台。"));
+    foot.prepend(latest);
     const grip = el("div", { class: "ai-grip", "aria-hidden": "true" });
-    const root = el("aside", { class: "ai-panel", id: "ai-panel", "aria-label": "墨池助手", hidden: true, tabindex: "-1" }, grip, head, log, foot);
+    const root = el("aside", { class: "ai-panel edge-lit", id: "ai-panel", "aria-label": "墨池助手", hidden: true, tabindex: "-1" }, grip, head, log, foot);
     document.body.append(root);
     let pendingRefs = [];
     let dropEvents = null;
 
     newBtn.addEventListener("click", async () => {
+      if (log.inert) return;
       // 點下去的當下就是新的一輪：舊的那輪停掉、它的確認計畫作廢、借走的字盒收回，
       // 狀態列、印章、送出鈕、待用的引用和草稿全部歸零（不然空的對話配著「理解中」和停止鈕，草稿一送還帶著舊引用）。
       if (running) stopTurn("cancelled");
@@ -487,6 +490,7 @@ export function mountAssistant({ ctx }) {
       }
       halo.clear();
       closeFound();
+      streaming.clear();
       chat = { messages: [], log: [] };
       saveChat();
       dropRefs();
@@ -494,11 +498,17 @@ export function mountAssistant({ ctx }) {
       grow();
       setState("idle");
       if (!reducedMotion() && log.firstElementChild && !log.querySelector(".ai-empty")) {
+        const cleared = chat;
+        log.inert = true;
+        latest.hidden = true;
         await log.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-14px)" }], { duration: DUR.short, easing: css(CURVE.exit) }).finished.catch(() => {});
+        log.inert = false;
+        if (chat !== cleared) return;
+        if (chat.log.length) return;
       }
       renderLog();
       rise(log.querySelector(".ai-empty"));
-      input.focus();
+      if (api_.isOpen()) input.focus();
     });
     gearBtn.addEventListener("click", () => openSettings());
     closeBtn.addEventListener("click", () => api_.close());
@@ -564,14 +574,9 @@ export function mountAssistant({ ctx }) {
       stateBar.dataset.kind = kind;
       swapText(stateText, text || STATUS_ZH[kind] || "");
       swapText(stepText, step ? `· ${step}` : "");
-      const was = sendBtn.dataset.running;
-      sendBtn.innerHTML = running ? ICON.stop : ICON.send;
       sendBtn.title = running ? t("停止") : t(SEND);
       sendBtn.setAttribute("aria-label", sendBtn.title);
       sendBtn.dataset.running = running ? "true" : "false";
-      // 箭頭 ↔ 停止：圖示轉一下換過去，不是一格跳。
-      if (was !== undefined && was !== sendBtn.dataset.running && !reducedMotion())
-        sendBtn.firstElementChild?.animate([{ opacity: 0, transform: "rotate(-90deg) scale(0.6)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
       paintBusy();
       // 收起時的狀態：開啟鍵旁邊寫目前這一步
       if (!api_.isOpen()) paintChatState(step || (kind !== "idle" ? STATUS_ZH[kind] : ""), kind);
@@ -583,53 +588,81 @@ export function mountAssistant({ ctx }) {
       if (!ref || pendingRefs.some((r) => work
         ? r.work?.id === work.id && r.work?.kind === work.kind
         : r.kind === ref.kind && r.label === ref.label)) return;
-      if (work && pendingRefs.filter(referenceInfo).length >= 2) return toast(t("一次最多引用兩件作品"));
-      pendingRefs.push(ref);
-      const wasHidden = refs.hidden;
-      paintRefs();
-      if (!reducedMotion()) {
-        refs.lastElementChild?.animate([{ opacity: 0, transform: "translateY(6px) scale(0.9)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
-        if (wasHidden) refs.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.short, easing: css(CURVE.out) });
+      if (work && pendingRefs.filter(referenceInfo).length >= 2) {
+        refuse(refs);
+        return toast(t("一次最多引用兩件作品"));
       }
+      pendingRefs.push(ref);
+      paintRefs();
       input.focus();
     }
     // 新對話：待用的引用一起清掉（淡出），不然下一句送出去還帶著上一段的「使用者指著…」。
     function dropRefs() {
       if (!pendingRefs.length) return;
       pendingRefs = [];
-      if (reducedMotion() || refs.hidden) return paintRefs();
-      refs.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(4px)" }], { duration: DUR.short, easing: css(CURVE.exit) }).onfinish = () => {
-        if (!pendingRefs.length) paintRefs();
-      };
+      paintRefs();
     }
+    const chips = new Map();
     function paintRefs() {
-      refs.hidden = !pendingRefs.length;
+      // 立即移除，避免退場途中按送出仍夾帶已刪的引用。留下的縮圖沿用原節點。
+      const wrap = refs.parentElement;
+      const prevWrap = wrap?.getAnimations().find((a) => a.id === "ai-refs-height");
+      const fromH = wrap ? wrap.getBoundingClientRect().height : 0;
+      prevWrap?.cancel();
+      const wasHidden = refs.hidden;
+      const gone = [...chips.keys()].filter((r) => !pendingRefs.includes(r));
+      const exit = gone.length && ghostOut(wrap, ".ai-ref", { key: (n) => n, onlyGone: true });
+      const added = [];
+      flip(refs, () => {
+        for (const r of gone) {
+          chips.get(r).remove();
+          chips.delete(r);
+        }
+        refs.hidden = !pendingRefs.length;
+        for (const r of pendingRefs) {
+          if (chips.has(r)) continue;
+          const chip = refChip(r);
+          chips.set(r, chip);
+          refs.append(chip);
+          added.push(chip);
+        }
+      });
+      if (exit) exit.done();
+      if (wrap && !reducedMotion() && (wasHidden !== refs.hidden || prevWrap)) {
+        const toH = wrap.getBoundingClientRect().height;
+        if (Math.abs(toH - fromH) >= 1) {
+          trackMotion(
+            wrap.animate(
+              [
+                { height: `${fromH}px`, overflow: "hidden" },
+                { height: `${toH}px`, overflow: "hidden" },
+              ],
+              { id: "ai-refs-height", duration: DUR.short, easing: css(CURVE.out) }
+            )
+          );
+        }
+      }
+      if (!reducedMotion()) for (const chip of added)
+        trackMotion(chip.animate([{ opacity: 0, transform: "translateY(6px) scale(0.9)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) }));
       queueMicrotask(refreshEmpty);
-      refs.replaceChildren(
-        ...pendingRefs.map((r) =>
-          el(
-            "span",
-            { class: "ai-ref", dataset: r.work ? { workId: r.work.id } : {} },
-            // 搜尋的引用不再整段標成不翻：交給 i18n 照模板「字盒搜尋「{0}」」翻，只有搜尋字（{0!}）原樣。
-            referenceName(r),
-            el("button", {
-              type: "button",
-              class: "ai-ref-x",
-              "aria-label": t(`拿掉「${r.label}」`),
-              html: ICON.close,
-              onclick: (e) => {
-                const chip = e.currentTarget.closest(".ai-ref");
-                const drop = () => {
-                  pendingRefs = pendingRefs.filter((ref) => ref !== r);
-                  paintRefs();
-                  if (api_.isOpen()) input.focus();
-                };
-                if (!chip || reducedMotion()) return drop();
-                chip.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.85)" }], { duration: DUR.short, easing: css(CURVE.exit) }).onfinish = drop;
-              },
-            })
-          )
-        )
+    }
+    function refChip(r) {
+      return el(
+        "span",
+        { class: "ai-ref", dataset: r.work ? { workId: r.work.id } : {} },
+        // 搜尋的引用交給 i18n 照模板翻，只有搜尋字（{0!}）原樣。
+        referenceName(r),
+        el("button", {
+          type: "button",
+          class: "ai-ref-x",
+          "aria-label": t(`拿掉「${r.label}」`),
+          html: ICON.close,
+          onclick: () => {
+            pendingRefs = pendingRefs.filter((ref) => ref !== r);
+            paintRefs();
+            if (api_.isOpen()) input.focus();
+          },
+        })
       );
     }
 
@@ -644,11 +677,13 @@ export function mountAssistant({ ctx }) {
     }
 
     /* ----- 對話畫面 ----- */
-    function renderLog() {
+    const deferredItems = new Set();
+    function renderLog(force = true) {
+      deferredItems.clear();
       log.replaceChildren();
       if (!chat.log.length) log.append(emptyState());
       for (const item of chat.log) log.append(renderItem(item));
-      scrollDown(true);
+      scrollDown(force);
     }
     function emptyState() {
       const sample = (text) => el("button", { class: "ai-sample", type: "button", onclick: () => ((input.value = t(text)), grow(), input.focus()) }, text);
@@ -701,7 +736,7 @@ export function mountAssistant({ ctx }) {
       old.replaceWith(next);
       if (!reducedMotion()) next.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
     }
-    function renderItem(item) {
+    function renderItem(item, existing = null) {
       if (item.role === "user")
         return el(
           "div",
@@ -716,10 +751,12 @@ export function mountAssistant({ ctx }) {
         return n;
       }
       // 助手的一則：文字（串流進來）＋這一輪的步驟
-      const node = el("div", { class: "ai-msg ai-bot", dataset: { id: item.id } });
-      node.append(el("div", { class: "ai-avatar", html: ICON.seal }));
-      const col = el("div", { class: "ai-col" });
-      node.append(col);
+      const node = existing || el("div", { class: "ai-msg ai-bot", dataset: { id: item.id } },
+        el("div", { class: "ai-avatar", html: ICON.seal }), el("div", { class: "ai-col" }));
+      const col = node.querySelector(".ai-col");
+      // 保留等待中的圓點，工具更新時節拍不會重新起算。
+      const dots = item.pending && col.querySelector(".ai-typing");
+      for (const child of [...col.children]) if (child !== dots) child.remove();
       for (const seg of item.segs || []) {
         const steps = (item.steps || []).filter((st) => st.seg === seg.n);
         // 這一段有叫工具：模型那句話說的是做完的結果，排在步驟後面、等工具做完才出現（不然話說完了牌還沒進來）。
@@ -733,7 +770,7 @@ export function mountAssistant({ ctx }) {
       }
       if (item.error) col.append(el("p", { class: "ai-error" }, item.error));
       for (const c of item.confirms || []) col.append(confirmNode(item, c));
-      if (item.pending) col.append(el("div", { class: "ai-typing", "aria-hidden": "true" }, el("i"), el("i"), el("i")));
+      if (item.pending && !dots) col.append(el("div", { class: "ai-typing", "aria-hidden": "true" }, el("i"), el("i"), el("i")));
       return node;
     }
     // 一批工具還在跑時，「復原」和舊的確認卡先鎖著（位置不動、淡一點）：中途插進一則「使用者按了…」，
@@ -785,7 +822,12 @@ export function mountAssistant({ ctx }) {
       }
       return ol;
     }
+    const completed = new WeakMap();
     function stepNode(item, s) {
+      // 已結案的步驟只在復原或推薦卡狀態變動時更新，展開中的明細留在原節點。
+      const key = [s.status, s.undoable, ...(s.cards || []).map((c) => c.state)].join("|");
+      const prev = completed.get(s);
+      if (prev?.key === key) return prev.li;
       {
         // 做完的寫入排成墨池自己的操作紀錄：左邊動詞、右邊牌名或數字（「加入　日落、走路」「長相　2 → 3」）。
         // 紀錄已經寫了的明細不再列；只留紀錄之外的提醒（notes）。進行中、失敗、復原了的照舊一行字。
@@ -821,12 +863,7 @@ export function mountAssistant({ ctx }) {
             ...(detail ? { "aria-controls": detail.id, "aria-expanded": "false" } : {}),
             onclick: (e) => {
               if (detail) {
-                detail.hidden = !detail.hidden;
-                e.currentTarget.setAttribute("aria-expanded", String(!detail.hidden));
-                if (!detail.hidden && !reducedMotion()) detail.animate(
-                  [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }],
-                  { duration: DUR.short, easing: css(CURVE.out) }
-                );
+                toggleChanges(detail, e.currentTarget);
               }
               // 手機會先收聊天室；有清單時留在原地就能看。
               if (!detail || !matchMedia("(max-width: 40rem)").matches) look(s.target, s.summary || s.label, s.id);
@@ -839,10 +876,32 @@ export function mountAssistant({ ctx }) {
           lockBtn(b, !!running);
           li.append(b);
         }
+        if (s.status !== "running") completed.set(s, { key, li });
         return li;
       }
     }
     const cardName = (tag) => ctx.cardInfo?.(tag)?.zh || tag;
+
+    function toggleChanges(detail, button) {
+      const open = button.getAttribute("aria-expanded") !== "true";
+      button.setAttribute("aria-expanded", String(open));
+      const anim = detail.getAnimations().find((a) => a.id === "ai-changes");
+      if (reducedMotion()) {
+        anim?.cancel();
+        detail.hidden = !open;
+        return;
+      }
+      if (anim) return anim.reverse();
+      detail.hidden = false;
+      const h = detail.scrollHeight;
+      if (!h) {
+        detail.hidden = !open;
+        return;
+      }
+      const frames = [{ height: "0px", opacity: 0 }, { height: h + "px", opacity: 1 }];
+      const slide = trackMotion(detail.animate(open ? frames : frames.reverse(), { id: "ai-changes", duration: DUR.short, easing: css(CURVE.inOut) }));
+      slide.onfinish = () => { detail.hidden = button.getAttribute("aria-expanded") !== "true"; };
+    }
 
     function changesNode(changes, id) {
       const ops = [];
@@ -935,9 +994,13 @@ export function mountAssistant({ ctx }) {
     }
     // 排字盤：助手寫的提示詞一顆一顆排出來。認得的字是牌名（剛排出來那一下先是原文，再墨成牌名），
     // 詞庫沒有的是虛線框（去字盒找），引擎自己處理的淡掉。
+    const renderedText = new WeakMap();
     function segNode(seg) {
+      const previous = renderedText.get(seg);
+      if (previous?.text === seg.text) return previous.node;
       const n = richText(seg.text);
       n.dataset.seg = String(seg.n);
+      renderedText.set(seg, { text: seg.text, node: n });
       return n;
     }
     // 一個影格最多補畫一次；聊天室收起時不畫（打開時 renderLog 整串畫）。這一段還沒出現過就整則重畫一次。
@@ -945,18 +1008,23 @@ export function mountAssistant({ ctx }) {
     const streaming = new Map();
     let streamRaf = 0;
     function streamText(item, seg) {
-      if (!api_.isOpen()) return;
+      if (!api_.isOpen()) return void deferredItems.add(item);
       streaming.set(item.id, [item, seg]);
       if (streamRaf) return;
       streamRaf = requestAnimationFrame(() => {
         streamRaf = 0;
         for (const [it, sg] of streaming.values()) {
-          if (sg.held) continue;
+          if (!api_.isOpen()) {
+            deferredItems.add(it);
+            continue;
+          }
+          if (sg.held || !it.pending) continue;
           const host = log.querySelector(`.ai-msg[data-id="${it.id}"]`);
           const old = host?.querySelector(`.ai-rich[data-seg="${sg.n}"]`);
-          if (!host || !old) repaint(it);
+          if (!host) repaint(it);
           else {
-            old.replaceWith(segNode(sg));
+            if (old) old.replaceWith(segNode(sg));
+            else host.querySelector(".ai-col").append(segNode(sg));
             scrollDown();
           }
         }
@@ -1005,24 +1073,32 @@ export function mountAssistant({ ctx }) {
     // 貼著最新那則：送出時貼上；使用者自己往上捲（離底部超過一點）就放開，捲回底部再貼上。
     // 以前只看「現在離底部近不近」：回覆一長（步驟明細展開）就超過門檻，之後的內容都在畫面下面，看起來像沒反應。
     let stick = true;
-    let autoScrolling = false;
+    let readingTop = 0;
+    latest.addEventListener("click", () => {
+      stick = true;
+      latest.hidden = true;
+      log.focus({ preventScroll: true });
+      if (api_.isOpen()) log.scrollTo({ top: log.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
+    });
     log.addEventListener("scroll", () => {
-      if (autoScrolling) return;
+      if (!api_.isOpen() || log.inert) return;
       stick = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+      readingTop = log.scrollTop;
+      latest.hidden = stick;
     }, { passive: true });
     function scrollDown(force = false) {
       if (force) stick = true;
-      if (!stick) return;
-      autoScrolling = true;
-      log.scrollTop = log.scrollHeight;
-      requestAnimationFrame(() => (autoScrolling = false));
+      latest.hidden = stick || log.inert;
+      if (stick && api_.isOpen()) log.scrollTop = log.scrollHeight;
     }
+    new ResizeObserver(() => { if (api_.isOpen()) scrollDown(); }).observe(log);
     function repaint(item) {
+      streaming.delete(item.id);
+      if (!api_.isOpen()) return void deferredItems.add(item);
       const old = log.querySelector(`.ai-msg[data-id="${item.id}"]`);
       const before = old ? snapshot(old) : null;
-      const fresh = renderItem(item);
-      if (old) old.replaceWith(fresh);
-      else {
+      const fresh = renderItem(item, old);
+      if (!old) {
         log.querySelector(".ai-empty")?.remove();
         log.append(fresh);
         rise(fresh);
@@ -1054,7 +1130,9 @@ export function mountAssistant({ ctx }) {
         }
         if (was.status !== li.dataset.status) {
           li.querySelector(".ai-step-dot")?.animate([{ transform: "scale(0.5)" }, { transform: "scale(1.22)", offset: 0.55 }, { transform: "none" }], { duration: DUR.medium, easing: ease });
-          li.querySelector("b")?.animate([{ opacity: 0, transform: "translateY(4px)", filter: "blur(2px)" }, { opacity: 1, transform: "none", filter: "none" }], { duration: DUR.medium, easing: ease });
+          li.querySelector("b, .ai-ops")?.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: ease });
+          if (li.dataset.status === "undone")
+            li.animate([{ backgroundColor: "color-mix(in oklch, var(--ai-glow) 32%, transparent)" }, { backgroundColor: "transparent" }], { duration: DUR.story, easing: ease });
           li.querySelectorAll(".ai-step-line, .ai-step-look, .ai-step-undo").forEach((n, k) =>
             n.animate([{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, delay: 90 + k * 40, easing: ease, fill: "backwards" })
           );
@@ -1088,7 +1166,7 @@ export function mountAssistant({ ctx }) {
     }
     // 對話尾巴多了 n 則：只把這幾則接上去（以前整串重畫，長對話送一句就拆掉、重建幾百個節點）。
     function appendLast(n) {
-      if (log.querySelector(".ai-empty") || log.childElementCount < chat.log.length - n) return renderLog();
+      if (log.querySelector(".ai-empty") || log.childElementCount !== chat.log.length - n) return renderLog();
       for (const item of chat.log.slice(-n)) log.append(renderItem(item));
       scrollDown(true);
     }
@@ -1162,22 +1240,32 @@ export function mountAssistant({ ctx }) {
       }
     }
 
+    let closing = 0;
     const api_ = {
       isOpen: () => !root.hidden && root.dataset.state !== "closing",
       open() {
         if (api_.isOpen()) return input.focus();
+        clearTimeout(closing);
         placeTop();
+        root.inert = false;
         root.hidden = false;
         root.dataset.state = "open";
         dropEvents = new AbortController();
         bindReferenceDrop(input, { ctx, isOpen: api_.isOpen, accept: acceptWork, signal: dropEvents.signal });
         document.documentElement.dataset.aiPanel = "open";
         chatBtn.setAttribute("aria-expanded", "true");
-        renderLog();
+        // 收起期間只補畫變過的訊息，保留其他訊息的展開狀態和捲動位置。
+        if (!chat.log.length || chat.log.length !== log.childElementCount) renderLog(false);
+        else {
+          for (const item of deferredItems) if (chat.log.includes(item)) repaint(item);
+          deferredItems.clear();
+          scrollDown();
+        }
+        if (!stick) log.scrollTop = readingTop;
         paintHead();
         refreshStatus();
         paintChatState("");
-        requestAnimationFrame(() => input.focus({ preventScroll: true }));
+        requestAnimationFrame(() => api_.isOpen() && input.focus({ preventScroll: true }));
         // 手機上按「看變更」會先收起聊天室；回來時那一步重新入鏡、亮一下（不然又捲回最底下，找不到剛才看的是哪一步）。
         const back = lookFrom && log.querySelector(`.ai-step[data-id="${CSS.escape(lookFrom)}"]`);
         lookFrom = null;
@@ -1192,12 +1280,14 @@ export function mountAssistant({ ctx }) {
         if (root.hidden) return;
         dropEvents?.abort();
         dropEvents = null;
+        root.inert = true;
         root.dataset.state = "closing";
         chatBtn.setAttribute("aria-expanded", "false");
         delete document.documentElement.dataset.aiPanel;
         prefs = { ...prefs, open: false };
         writePrefs(prefs);
-        setTimeout(() => {
+        clearTimeout(closing);
+        closing = setTimeout(() => {
           if (root.dataset.state === "closing") root.hidden = true;
         }, reducedMotion() ? 0 : DUR.medium);
         // 收起時印章接著說目前的狀態：在跑、等你確認（黃點）、部分完成、失敗都留著；純回答、做完的不留（已經看過了）。
@@ -1784,7 +1874,6 @@ export function mountAssistant({ ctx }) {
   async function addSuggested(item, step, card) {
     if (!runner || card.state === "added" || card.state === "busy" || !canAct(item)) return;
     card.state = "busy";
-    panel.repaint(item);
     const uid = `${step.id}:add:${card.tag}:${Date.now().toString(36)}`;
     const lab = safeLabel({ name: "change_pool", args: { add: [card.tag] } });
     const added = { id: uid, label: lab.zh, status: "running", seg: step.seg, kind: "write", by: "user" };
@@ -1792,7 +1881,14 @@ export function mountAssistant({ ctx }) {
     panel.repaint(item);
     let res;
     try {
-      res = await runner.run({ id: uid, name: "change_pool", args: { add: [card.tag] } }, { turn: { version: ctx.version() } });
+      const from = (tag) => {
+        if (!panel.isOpen() || tag !== card.tag || reducedMotion()) return null;
+        const face = panel.log.querySelector(`.ai-step[data-id="${CSS.escape(step.id)}"] .ai-sugg-item[data-tag="${CSS.escape(tag)}"] .card`);
+        const r = face?.getBoundingClientRect();
+        const box = panel.log.getBoundingClientRect();
+        return r?.width && r.bottom > box.top && r.top < box.bottom ? r : null;
+      };
+      res = await runner.run({ id: uid, name: "change_pool", args: { add: [card.tag] } }, { turn: { version: ctx.version() }, from });
     } catch (err) {
       res = { ok: false, status: "failed", summary: friendlyError(err) };
     }
@@ -1800,6 +1896,7 @@ export function mountAssistant({ ctx }) {
     Object.assign(added, { status: res.status || (res.ok ? "done" : "failed"), summary: res.summary || "", lines: res.lines || [], target: res.target || null, undoable: !!res.undo });
     if (res.ops?.length) added.ops = res.ops;
     if (res.notes?.length) added.notes = res.notes;
+    if (res.changes) added.changes = res.changes;
     if (res.undo) undos.set(`${item.id}:${uid}`, res.undo);
     if (res.status === "needs_confirm" && res.confirm) item.confirms.push({ ...res.confirm, callId: uid, state: "open" });
     const done = res.ok && (res.status || "done") === "done";

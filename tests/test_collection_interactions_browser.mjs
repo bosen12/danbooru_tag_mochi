@@ -199,6 +199,46 @@ try {
       assert.ok(tray <= 0, `the tray stays off the print column at ${width}`);
     }
   });
+  await test('fuse fine edits undo in order without losing pins or proof swaps', async page => {
+    await page.goto(origin + '/fuse.html?debug');
+    await page.waitForFunction(() => window.fuse?.trials.length === 4);
+    await page.evaluate(() => window.fuse.place('red hair'));
+    await page.waitForFunction(() => window.fuse.trials.every(t => t.mine.includes('red hair')));
+    const proofs = () => page.evaluate(() => window.fuse.trials.map(t => [t.seed, t.positive]));
+    const before = await proofs();
+    const card = page.locator('.plate-card[data-tag="red hair"]').first();
+    await card.press('+');
+    await card.press('+');
+    assert.ok(await page.evaluate(() => window.fuse.bed.weights?.['red hair'] > 1));
+    await page.keyboard.press('z');
+    assert.equal(await page.evaluate(() => window.fuse.bed.weights?.['red hair'] ?? 1), 1);
+    assert.deepEqual(await proofs(), before);
+    for (const ghost of await page.locator('#plate .ghost-card').all()) {
+      await ghost.evaluate(n => n.click());
+      await page.locator('.swap-ghost').evaluate(n => n.click());
+      if (JSON.stringify(await proofs()) !== JSON.stringify(before)) break;
+    }
+    const swapped = await proofs();
+    assert.notDeepEqual(swapped, before);
+    assert.ok(await page.evaluate(() => document.activeElement.matches('.swap-ghost')));
+    await page.keyboard.press('Escape');
+    assert.ok(await page.evaluate(() => document.activeElement.matches('.ghost-card')));
+    await page.evaluate(() => window.fuse.reroll());
+    await page.waitForFunction(seed => window.fuse.trials[0].seed !== seed, before[0][0]);
+    await page.locator('#undo').evaluate(n => n.click());
+    assert.deepEqual(await proofs(), swapped);
+    await page.locator('#undo').evaluate(n => n.click());
+    assert.deepEqual(await proofs(), before);
+    await page.keyboard.press('Control+Shift+z');
+    assert.deepEqual(await proofs(), swapped);
+    await page.keyboard.press('Control+z');
+    assert.deepEqual(await proofs(), before);
+    assert.deepEqual(await page.evaluate(() => window.fuse.bed.pins), ['red hair']);
+    await page.fill('#case-q', 'hair');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.inputValue('#case-q'), '');
+    assert.ok(await page.evaluate(() => document.activeElement.id === 'case-q'));
+  });
   await test('another room finishing never grows the header', async page => {
     let jobs = [];
     await page.route('**/api/gen/active*', route => route.fulfill({ json: { jobs } }));

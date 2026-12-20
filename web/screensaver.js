@@ -384,6 +384,11 @@ function soundSection() {
 
 function openSettings() {
   let conf = loadSaver();
+  const level = el("select", { id: "motion-level", "aria-label": "動效強度", title: "動效強度" },
+    ...[["auto", "跟隨系統"], ["full", "完整"], ["light", "輕量"], ["minimal", "極簡"], ["off", "關閉"]]
+      .map(([value, text]) => el("option", { value }, text)));
+  level.value = document.documentElement.dataset.motion || "auto";
+  level.onchange = () => globalThis.setMochiMotion(level.value);
   const row = (label, items, key, help) => {
     const box = el(
       "div",
@@ -415,6 +420,8 @@ function openSettings() {
       "div",
       { class: "saver-settings settings-sheet" },
       soundSection(),
+      el("label", { class: "motion-picker" }, "動效強度", level),
+      el("p", { class: "saver-help" }, "輕量會減少同時飛行的牌。開啟系統的減少動態時，會優先遵守系統設定。"),
       el("h3", { class: "settings-h3" }, "螢幕保護"),
       el("p", { class: "saver-lead" }, "閒置一陣子就飛進一條無盡的牌河，你最近生成的圖晾在中間，剛印好的會飛到眼前顯影。按 Enter 或空白鍵（或點一下）回來；滑鼠不小心動到不會關掉。"),
       row("閒置多久出現", IDLE, "idle"),
@@ -461,7 +468,7 @@ function midTask() {
 export function mountScreensaver() {
   const sound = document.getElementById("sound-btn");
   if (sound && !document.getElementById("settings-btn")) {
-    sound.before(el("button", { class: "ghost icon-btn", id: "settings-btn", type: "button", title: "設定：聲音、螢幕保護、實驗功能", "aria-label": "設定", html: GEAR, onclick: openSettings }));
+    sound.before(el("button", { class: "ghost icon-btn", id: "settings-btn", type: "button", title: "設定：聲音、動效、螢幕保護、實驗功能", "aria-label": "設定", html: GEAR, onclick: openSettings }));
     // 喇叭不放頂欄了（在「設定」裡切）。節點留著、只是不顯示：各房間的開關程式、別的鈕排位置都還認它。
     sound.hidden = true;
   }

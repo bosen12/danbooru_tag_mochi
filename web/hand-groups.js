@@ -19,10 +19,10 @@
  * }
  */
 import { favGroups, UNGROUPED, COLORS, COLOR_ZH } from "./fav-groups.js";
-import { DUR, CURVE, css } from "./motion.js";
+import { reducedMotion, DUR, CURVE, css } from "./motion.js";
 import { toast } from "./ui.js";
 
-const reduced = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => reducedMotion();
 const HOLD_MS = 450;
 const SLOP = 8;
 const CHECK =

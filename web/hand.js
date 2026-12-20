@@ -38,12 +38,12 @@
  * 群組（2026-12-04，hand-groups.js、fav-groups.js）：標頭那行說明字換成一排群組膠囊，可複選、有「全部」「未分組」。
  * 選了群組，托盤只擺那幾組的牌（混在一起照花色排）。牌的右鍵／長按選單放進群組；牌拖到膠囊上也是。
  */
-import { flight, CURVE, DUR, css } from "./motion.js";
+import { reducedMotion, flight, CURVE, DUR, css } from "./motion.js";
 import { cloneCard } from "./card-images.js";
 import { setCardFlag, CARD_SUITS, CARD_SUIT_INFO } from "./cards.js";
 import { mountHandGroups } from "./hand-groups.js";
 import { favGroups, UNGROUPED as UNGROUPED_ID } from "./fav-groups.js";
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => reducedMotion();
 export const HAND_ICON =
   '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="8" height="12" rx="1.5" transform="rotate(-14 7 13)"/><rect x="8" y="5" width="8" height="12" rx="1.5"/><rect x="13" y="7" width="8" height="12" rx="1.5" transform="rotate(14 17 13)"/></svg>';
 const CHEVRON =
@@ -615,7 +615,7 @@ export function createHand({
       const had = hint.dataset.src !== undefined;
       hint.dataset.src = hintText;
       hint.textContent = hintText;
-      if (had && !matchMedia("(prefers-reduced-motion: reduce)").matches) hint.animate([{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
+      if (had && !reducedMotion()) hint.animate([{ opacity: 0, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
     }
   }
 

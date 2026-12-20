@@ -88,9 +88,11 @@ import gen_log
 import image_parse
 import lora_scan
 import negative_prompts
+import pixai_tagger
 import prompt_formats
 import recipes
 import setup_tasks
+import tag_completer
 import workflows
 
 # 這支程式原本把機器專屬的路徑寫死在原始碼裡（checkpoint 目錄、ComfyUI 位址…），
@@ -1767,12 +1769,39 @@ def tagger_models(fresh: bool = False) -> list[str]:
 
 
 def parse_options() -> dict:
-    """GET /api/parse：解析設定面板要的模型清單、預設值。ComfyUI 沒開回 ok: false。"""
+    """GET /api/parse：解析設定面板要的模型清單、預設值。
+    有本機 PixAI Tagger v1.0（onnxruntime）時，就算 ComfyUI 沒開也能解析！
+    """
+    px = pixai_tagger.status()
+    comfy_models: list[str] = []
+    comfy_err: str | None = None
     try:
-        models = tagger_models(fresh=True)
+        comfy_models = tagger_models(fresh=True)
     except Exception as exc:
-        return {"ok": False, "error": f"連不到 ComfyUI：{exc}"[:200], "code": "comfy_down", "defaults": image_parse.DEFAULTS, "sure": image_parse.SURE}
-    return {"ok": True, "installed": bool(models), "models": models, "defaults": image_parse.DEFAULTS, "sure": image_parse.SURE}
+        comfy_err = str(exc)[:200]
+    models: list[str] = []
+    if px["available"]:
+        models.append(pixai_tagger.MODEL_ID)
+    for m in comfy_models:
+        if m not in models:
+            models.append(m)
+    if not models and comfy_err is not None:
+        return {
+            "ok": False,
+            "error": f"連不到 ComfyUI：{comfy_err}",
+            "code": "comfy_down",
+            "defaults": image_parse.DEFAULTS,
+            "sure": image_parse.SURE,
+            "pixai": px,
+        }
+    return {
+        "ok": True,
+        "installed": bool(models),
+        "models": models,
+        "defaults": image_parse.DEFAULTS,
+        "sure": image_parse.SURE,
+        "pixai": px,
+    }
 
 
 def parse_input_dir() -> Path | None:
@@ -1833,10 +1862,14 @@ def _prune_parse_inputs(protect: set[str]) -> None:
 
 def parse_image(payload: dict) -> dict:
     """POST /api/parse：{"image": dataURL, "settings": {...}} → {"tags": [{"tag", "sure"}], ...}。"""
+    clean = image_parse.clean_settings((payload or {}).get("settings"))
+    if clean["model"] == pixai_tagger.MODEL_ID:
+        img_bytes, _ext = image_parse.decode_image((payload or {}).get("image"))
+        return pixai_tagger.parse_bytes(img_bytes, clean)
     if not tagger_models():
         # 剛裝好、還沒重開的 ComfyUI 快取裡沒有：再問一次才說沒裝。
         if not tagger_models(fresh=True):
-            raise image_parse.ParseError("ComfyUI 沒有裝 WD14 Tagger：在 ComfyUI Manager 搜「WD14 Tagger」（pysssss）安裝、重開 ComfyUI", "no_tagger")
+            raise image_parse.ParseError("ComfyUI 沒有裝 WD14 Tagger：在 ComfyUI Manager 搜「WD14 Tagger」（pysssss）安裝、重開 ComfyUI（或在解析設定改選內建 PixAI Tagger v1.0）", "no_tagger")
     tab = str((payload or {}).get("tab") or "")[:64]
 
     def forget(pid: str) -> None:
@@ -7748,6 +7781,10 @@ class Handler(BaseHTTPRequestHandler):
             qs = urllib.parse.urlparse(self.path).query
             self._json(200, related_payload(related_query_tags(qs)))
             return
+        # AI 補牌小模型狀態（web/tag_completer.npz，純 NumPy 推論，見 tag_completer.py）。
+        if path == "/api/complete/status":
+            self._json(200, {"ok": True, **tag_completer.status()})
+            return
         # 牌系：?tag= 一張牌的 Danbooru 數字；?posts=1 每張牌的圖數（整份，有 ETag）。只讀。
         if path == "/api/tag-links":
             q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
@@ -7875,6 +7912,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/parse":
             self._json(200, parse_options())
+            return
+        if path == "/api/parse/pixai":
+            self._json(200, {"ok": True, **pixai_tagger.status()})
             return
         if path == "/api/sampling":
             self._json(200, sampling_defaults())
@@ -8009,7 +8049,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json(200, {"ok": True, **out})
             return
-        # 解析池：一張圖丟進 WD14 Tagger（image_parse.py）。
+        # 解析池：PixAI v1.0 內建 ONNX 預先下載（不阻擋主請求）
+        if path == "/api/parse/pixai/download":
+            self._json(200, {"ok": True, **pixai_tagger.start_background_download()})
+            return
+        # 解析池：一張圖丟進 PixAI ONNX 或 ComfyUI 的 WD14 Tagger（image_parse.py）。
         if path == "/api/parse":
             try:
                 self._json(200, {"ok": True, **parse_image(payload)})
@@ -8066,6 +8110,28 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, **card_groups.save_picks(payload)})
             except card_groups.GroupError as exc:
                 self._json(400, {"ok": False, "error": str(exc), "code": "invalid"})
+            return
+        if path == "/api/complete":
+            tags = payload.get("tags") if isinstance(payload.get("tags"), list) else []
+            excl = payload.get("exclude") if isinstance(payload.get("exclude"), list) else []
+            avoid = payload.get("avoid") if isinstance(payload.get("avoid"), list) else []
+            res = tag_completer.complete(
+                tags,
+                heat=str(payload.get("heat") or "tease"),
+                rating=str(payload.get("rating") or "explicit"),
+                era=str(payload.get("era") or "mixed"),
+                section=str(payload.get("section") or "all"),
+                mode=str(payload.get("mode") or "balanced"),
+                limit=int(payload.get("limit") or 12),
+                include_characters=bool(payload.get("includeCharacters", False)),
+                exclude=excl,
+                avoid=avoid,
+                style=str(payload.get("style") or "base"),
+                chain=bool(payload.get("chain", False)),
+                seed=int(payload.get("seed") or 0),
+                temperature=float(payload.get("temperature") or 1.0),
+            )
+            self._json(200, res)
             return
         if path == "/api/decks":
             try:

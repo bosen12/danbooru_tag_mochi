@@ -171,7 +171,7 @@ try {
   await page.locator('#pin-weight [data-v="1.2"]').click();
   assert.ok((await page.locator('#pin-text').textContent()).includes('(' + firstPin + ':1.2)'));
   await page.keyboard.press('Escape');
-  assert.ok(await page.locator('#pin-weight').isHidden());
+  await page.locator('#pin-weight').waitFor({state:'hidden',timeout:1500});
   assert.ok(await chips.first().evaluate(n => document.activeElement === n), 'Escape restores tag focus');
   const beforeDrag = await page.locator('#pin-text').textContent();
   await page.locator('#pin-mode').click();

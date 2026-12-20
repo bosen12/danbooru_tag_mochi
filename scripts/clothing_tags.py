@@ -1015,7 +1015,9 @@ ROWS = [
     ],
     "layer": "accessory",
     "era": [
-      "any"
+      "modern",
+      "victorian",
+      "medieval"
     ],
     "needs": [],
     "sub": "acc_head"

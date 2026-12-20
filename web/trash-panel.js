@@ -17,10 +17,10 @@
  *   homeOf(t)       撿回去的牌要飛去哪（字盒那一張；沒有就 null）
  *   decorate(n, t)  面板上的牌做好之後給房間掛東西（拖曳）
  */
-import { flip, flight, CURVE, DUR, css } from "./motion.js";
+import { reducedMotion, flip, flight, CURVE, DUR, css } from "./motion.js";
 import { cloneCard } from "./card-images.js";
 
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const reduced = () => reducedMotion();
 // 面板收成簍子那個角（右下，尖角的位置）；::after 的尖角在面板外面，底下多留 12px 不要被切掉。
 const FOLDED = "inset(calc(100% - 34px) 14px -12px calc(100% - 78px) round 999px)";
 const UNFOLDED = "inset(0px 0px -12px 0px round 10px)";

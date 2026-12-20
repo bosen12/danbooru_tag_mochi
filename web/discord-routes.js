@@ -1,3 +1,4 @@
+import { reducedMotion } from "./motion.js";
 /**
  * 墨池、疊印台的 Discord 分頻道：設定面板（web/discord.js）最上面那一塊。
  *
@@ -190,7 +191,7 @@ function paint() {
     const row = slot.querySelector(`[data-route="${CSS.escape(justSaved)}"]`);
     justSaved = "";
     if (row) {
-      row.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      row.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "instant" : "smooth" });
       row.classList.add("is-saved");
       setTimeout(() => row.classList.remove("is-saved"), 1400);
     }

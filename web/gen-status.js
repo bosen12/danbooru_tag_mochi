@@ -128,6 +128,8 @@ export function mountGenStatus(room) {
   let last = null;
   let timer = 0;
   let inflight = false;
+  let failures = 0;
+  let lastGood = 0;
   // 這一頁開著的時候看著它從印製中變成印好的：跳一則提示（打開頁面時早就印好的只掛徽章）。
   const watching = new Set();
 
@@ -188,11 +190,17 @@ export function mountGenStatus(room) {
     badge.hidden = false;
     badge.dataset.state = sum.state;
     badge.href = sum.href;
-    badge.title = sum.label;
-    badge.setAttribute("aria-label", sum.label);
+    const stale = failures >= 2 && lastGood;
+    const time = stale && new Date(lastGood).toLocaleTimeString();
+    const label = stale ? (document.documentElement.lang === "en" ?
+      `Progress unavailable. Last update ${time}` : `進度暫時無法更新，最後更新 ${time}`) : sum.label;
+    badge.dataset.stale = stale ? "true" : "false";
+    badge.title = label;
+    badge.setAttribute("aria-label", label);
     badge.dataset.queued = sum.queued ? "true" : "false";
     badge.style.setProperty("--p", String(sum.progress));
-    if (text.textContent !== sum.short) text.textContent = sum.short;
+    const short = stale ? "…" : sum.short;
+    if (text.textContent !== short) text.textContent = short;
     if (grew) {
       badge.classList.remove("gen-badge-pop");
       void badge.offsetWidth;
@@ -205,14 +213,22 @@ export function mountGenStatus(room) {
     if (inflight) return;
     inflight = true;
     let got = null;
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), 8000);
     try {
-      const r = await fetch("/api/gen/active?keep=1", { cache: "no-store" });
+      const r = await fetch("/api/gen/active?keep=1", { cache: "no-store", signal: request.signal });
       if (r.ok) got = (await r.json()).jobs;
     } catch {
       /* 連不到：下一輪再問 */
+    } finally {
+      clearTimeout(timeout);
+      inflight = false;
     }
-    inflight = false;
     if (Array.isArray(got)) {
+      const recovered = failures >= 2 && badge.dataset.stale === "true" && !badge.hidden;
+      failures = 0;
+      lastGood = Date.now();
+      if (recovered && !document.hidden) toast("生圖進度已恢復更新");
       const seen = new Set(readJSON(SEEN_KEY, []));
       const fresh = got.filter((j) => j.origin && j.origin !== room && watching.has(j.id) && j.state === "done" && !seen.has(j.id));
       watching.clear();
@@ -223,10 +239,14 @@ export function mountGenStatus(room) {
         const o = fresh[fresh.length - 1].origin;
         toast(`${ROOM_ZH[o]}印好了 ${fresh.length} 張`, { action: { label: "去看", run: () => badge.click() } });
       }
+    } else if (++failures === 2) {
+      render();
     }
     const busy = jobs.some((j) => j.origin !== room && isActive(j));
     // 有別頁的在印：兩秒問一次（進度才跟得上）。沒有：十秒一次就好，也順便替沒人接的那張續命。
-    timer = setTimeout(poll, document.hidden ? (busy ? 20000 : 60000) : busy ? 2000 : 10000);
+    const base = document.hidden ? (busy ? 20000 : 60000) : busy ? 2000 : 10000;
+    // 重試仍要比伺服器的續命期限短。
+    timer = setTimeout(poll, failures ? Math.min(20000, base * 2 ** Math.min(4, failures)) : base);
   }
 
   document.addEventListener("visibilitychange", () => {

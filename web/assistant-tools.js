@@ -2308,7 +2308,7 @@ export function createToolRunner(ctx) {
       }
       if (!st?.ready) return fail(targetFor(name, args), "not_ready", TEXT.notReadyWrite);
     }
-    return handlers[name](args, { signal: opts.signal, callId: call?.id || null, planGeneration: opts.planGeneration, referenceOf: opts.turn?.referenceOf }, base);
+    return handlers[name](args, { signal: opts.signal, from: opts.from, callId: call?.id || null, planGeneration: opts.planGeneration, referenceOf: opts.turn?.referenceOf }, base);
   }
 
   async function run(call, opts = {}) {

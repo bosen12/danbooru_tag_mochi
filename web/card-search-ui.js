@@ -1,4 +1,5 @@
 import { el, wirePopover } from "./ui.js";
+import { flip, leave, DUR } from "./motion.js";
 import { t } from "./i18n.js";
 
 // Keep completed desktop searches in this tab only. Never save IME fragments.
@@ -39,15 +40,34 @@ export function wireCardSearch(input, host) {
   input.addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) remember();
   });
+  function result(word) {
+    const choose = el("button", { type: "button", "data-no-i18n": true, onclick: () => {
+      menu.hidePopover();
+      input.value = word;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.focus();
+    } }, word);
+    const remove = el("button", { type: "button", "aria-label": t("刪除") + " " + word, onclick: () => {
+      if (row.inert) return;
+      save(recent.filter(v => v !== word));
+      if (!recent.length) {
+        menu.hidePopover();
+        input.focus();
+        return;
+      }
+      row.inert = true;
+      (row.nextElementSibling?.querySelector("button") || row.previousElementSibling?.querySelector("button"))?.focus();
+      leave(row, () => {
+        if (row.isConnected) flip(menu, () => row.remove());
+      }, { duration: DUR.micro });
+    } }, "×");
+    const row = el("div", { class: "recent-row" }, choose, remove);
+    return row;
+  }
   menu.addEventListener("beforetoggle", e => {
     if (e.newState !== "open") return;
-    menu.replaceChildren(el("strong", {}, "最近搜尋"), ...recent.map(word =>
-      el("button", { type: "button", "data-no-i18n": true, onclick: () => {
-        menu.hidePopover();
-        input.value = word;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        input.focus();
-      } }, word)), el("button", { type: "button", onclick: () => {
+    menu.replaceChildren(el("strong", {}, "最近搜尋"), ...recent.map(result),
+      el("button", { type: "button", onclick: () => {
         menu.hidePopover();
         save([]);
         input.focus();
@@ -77,10 +97,7 @@ export function clearSearchButton(input) {
   } }, "清除搜尋");
 }
 
-// The spine can contain vertical line breaks. Keep its original DOM intact.
-export function markMatch(node, query) {
-  const name = node.querySelector(".card-name");
-  if (!name) return;
-  const word = query.trim().toLowerCase().replaceAll("_", " ");
-  name.classList.toggle("search-hit", !!word && name.textContent.toLowerCase().includes(word));
+// 保留匯出介面；直排書脊不對整個卡名鋪底色（避免搜尋時像滑鼠反白）。
+export function markMatch(node) {
+  node?.querySelector(".card-name")?.classList.remove("search-hit");
 }

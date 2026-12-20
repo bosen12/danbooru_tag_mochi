@@ -139,7 +139,8 @@ try {
     await del.click();
     assert.equal(await page.locator('.foot-more-menu').isVisible(), true, 'armed delete keeps the menu open for the second press');
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.foot-more-menu').isHidden(), true, 'Escape closes the menu first');
+    assert.ok(await page.locator('.foot-more-menu').evaluate(n => n.hidden && n.inert), 'Escape disables the menu immediately');
+    await page.locator('.foot-more-menu').waitFor({state:'hidden',timeout:1500});
     await page.keyboard.press('Escape');
     await page.goto(origin + '/album.html?tab=log');
     await page.locator('.log-row').first().click();

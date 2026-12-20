@@ -9,8 +9,12 @@
 
 import { getSfx } from "./sfx.js";
 import { cloneCard } from "./card-images.js";
+import { initTooltips } from "./tooltip.js";
 
-export const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionMode = () => globalThis.document?.documentElement?.dataset?.motion;
+export const reducedMotion = () => ["minimal", "off"].includes(motionMode()) ||
+  (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
+export const lightMotion = () => motionMode() === "light" || reducedMotion();
 
 /* ---------- 動態詞彙：兩個房間的曲線與時間（跟 tokens.css 的 --ease-*／--dur-* 同一套） ---------- */
 
@@ -32,6 +36,107 @@ export const CURVE = {
 };
 export const DUR = { micro: 120, short: 220, medium: 320, long: 420, xl: 540, story: 800, develop: 1200, breath: 1400 };
 export const css = (c) => `cubic-bezier(${c.join(", ")})`;
+
+/* 阻尼彈簧 → CSS linear() 取樣。stiffness / damping 以質量 1 計，自動算出實際靜止時間。
+   CSS 端使用 var(--spring-snappy / bouncy / gentle) 與 var(--spring-*-dur)，與 JS 端完全同一條曲線。 */
+function springCurve(stiffness, damping, samples = 48) {
+  const w0 = Math.sqrt(stiffness);
+  const zeta = damping / (2 * w0);
+  const x = (t) => {
+    if (zeta < 1) {
+      const wd = w0 * Math.sqrt(1 - zeta * zeta);
+      return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+    }
+    return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+  };
+  let end = 0;
+  for (let t = 0; t < 4; t += 1 / 240) {
+    if (Math.abs(1 - x(t)) > 0.001) end = t;
+  }
+  end = Math.max(end, 0.2);
+  const pts = [];
+  for (let i = 0; i <= samples; i++) pts.push(+x((end * i) / samples).toFixed(4));
+  pts[pts.length - 1] = 1;
+  return { easing: `linear(${pts.join(", ")})`, duration: Math.round(end * 1000) };
+}
+
+const LINEAR_SPRING_OK =
+  typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("transition-timing-function", "linear(0, 1)");
+
+const makeSpring = (k, d, fallbackCurve) => {
+  const s = springCurve(k, d);
+  return LINEAR_SPRING_OK ? s : { easing: css(fallbackCurve), duration: Math.min(s.duration, DUR.xl) };
+};
+
+export const SPRING = {
+  snappy: makeSpring(420, 34, CURVE.out),
+  bouncy: makeSpring(260, 18, CURVE.settle),
+  gentle: makeSpring(170, 26, CURVE.out),
+};
+
+const rootStyle = globalThis.document?.documentElement?.style;
+if (rootStyle && typeof rootStyle.setProperty === "function") {
+  for (const [k, v] of Object.entries(SPRING)) {
+    rootStyle.setProperty(`--spring-${k}`, v.easing);
+    rootStyle.setProperty(`--spring-${k}-dur`, `${v.duration}ms`);
+  }
+}
+
+/** 物理彈簧 WAAPI 包裝：自動登記 trackMotion，減少動態時略過位移。 */
+export function spring(node, keyframes, kind = "gentle", extra = {}) {
+  if (!node?.animate || reducedMotion()) return null;
+  const s = SPRING[kind] || SPRING.gentle;
+  const timing = { duration: s.duration, easing: s.easing, fill: "backwards", ...extra };
+  try {
+    return trackMotion(node.animate(keyframes, timing));
+  } catch {
+    return null;
+  }
+}
+
+/** 等待動畫結束的保底工具：背景分頁 rAF 暫停時不會永久掛起，也不會重啟已 cancel 的動畫。 */
+export function settle(anim, ms) {
+  if (!anim) return Promise.resolve();
+  const timing = anim.effect?.getTiming?.() || {};
+  const wait = ms ?? (Number(timing.duration) || DUR.long) + (Number(timing.delay) || 0) + 250;
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        if (anim.playState === "running" || anim.playState === "paused") anim.finish();
+      } catch {}
+      resolve();
+    };
+    const timer = setTimeout(finish, wait);
+    anim.finished?.then(finish, finish);
+  });
+}
+
+/** 頁面／面板層級的請求生命週期（相容無 AbortSignal.any 的 Safari）：離開或切換時自動中止未完成請求。 */
+export function createPageScope() {
+  const lifetime = new AbortController();
+  return {
+    get active() { return !lifetime.signal.aborted; },
+    get signal() { return lifetime.signal; },
+    dispose() { lifetime.abort(); },
+    async fetch(url, opts = {}, timeout = 8000) {
+      if (lifetime.signal.aborted) throw lifetime.signal.reason;
+      const req = new AbortController();
+      const abort = () => req.abort(lifetime.signal.reason);
+      lifetime.signal.addEventListener("abort", abort, { once: true });
+      const timer = setTimeout(() => req.abort(new DOMException("Request timed out", "TimeoutError")), timeout);
+      try {
+        return await fetch(url, { ...opts, signal: req.signal });
+      } finally {
+        clearTimeout(timer);
+        lifetime.signal.removeEventListener("abort", abort);
+      }
+    },
+  };
+}
 
 /** cubic-bezier 曲線 → 函式 t(0..1) → 進度。JS 自己算位置的動畫（飛行）跟 CSS 用同一條曲線。 */
 export function bezier([x1, y1, x2, y2]) {
@@ -195,6 +300,7 @@ export function flight(ghost, from, target, opts = {}) {
   paint(0);
   document.body.append(ghost);
   const frame = {
+    finish,
     measure: (cache) => resolve(cache) || first,
     paint(now, raw) {
       if (done) return;
@@ -205,6 +311,12 @@ export function flight(ghost, from, target, opts = {}) {
       if (p >= 1) finish();
     },
   };
+  // 輕量模式只保留少量飛牌；同一批其餘牌仍走正常落地清理。
+  if (reducedMotion() || (motionMode() === "light" && flightFrames.size >= 3)) {
+    ghost.style.visibility = "hidden";
+    queueMicrotask(finish);
+    return { cancel: finish, duration: 0 };
+  }
   flightFrames.add(frame);
   scheduleFlights();
   // 分頁在背景時 rAF 不跑：時間到了直接落地，不會卡一張影子在畫面上。
@@ -273,12 +385,14 @@ function syncSteppers(root = document) {
     stepAt.set(key, v);
     if (was === undefined || Number.isNaN(v) || v === was || reducedMotion()) continue;
     const up = v > was;
-    out.animate(
-      [
-        { transform: `translateY(${up ? 60 : -60}%)`, opacity: 0 },
-        { transform: "none", opacity: 1 },
-      ],
-      { duration: DUR.short, easing: css(CURVE.out) }
+    trackMotion(
+      out.animate(
+        [
+          { transform: `translateY(${up ? 60 : -60}%)`, opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
+        { duration: DUR.short, easing: css(CURVE.out) }
+      )
     );
   }
 }
@@ -370,7 +484,7 @@ export function playPageEntrance() {
   const media = matchMedia("(prefers-reduced-motion: reduce)");
   // scrollY 留到下一格（rAF）才看：開機中間讀它會逼瀏覽器當場把整頁排一次（電腦約 45ms），
   // 接著開機又改 DOM，第一格畫面得再排一次。rAF 裡讀不多花：那一格本來就要排。畫之前就判斷完，看不出差別。
-  const skip = (late) => media.matches || document.hidden || (late && window.scrollY > 24) ||
+  const skip = (late) => lightMotion() || media.matches || document.hidden || (late && window.scrollY > 24) ||
     performance.getEntriesByType("navigation")[0]?.type === "back_forward" ||
     "enterLate" in root.dataset ||
     root.dataset.vt || root.dataset.vtIn || root.dataset.vtPlayed;
@@ -391,12 +505,14 @@ export function playPageEntrance() {
     for (const event of inputs) window.removeEventListener(event, stop, true);
     document.removeEventListener("visibilitychange", visibility);
     media.removeEventListener?.("change", preference);
+    window.removeEventListener("mochi:motionchange", preference);
   };
-  const preference = () => { if (media.matches) stop(); };
+  const preference = () => { if (media.matches || lightMotion()) stop(); };
   const visibility = () => { if (document.hidden) stop(); };
   for (const event of inputs) window.addEventListener(event, stop, { capture: true, passive: true });
   document.addEventListener("visibilitychange", visibility, { passive: true });
   media.addEventListener?.("change", preference);
+  window.addEventListener("mochi:motionchange", preference);
 
   frame = requestAnimationFrame(() => {
     if (stopped || skip(true)) {
@@ -653,8 +769,99 @@ function watchScrolling() {
   );
 }
 
+// 同一個節點只留最後一次回饋。用獨立 translate / scale，不覆蓋 FLIP 的 transform。
+const cues = new WeakMap();
+const activeCues = new Set();
+const ownedAnimations = new Set();
+
+/** 登記由墨池動畫系統建立的有限 WAAPI 動畫，切換到極簡／關閉或系統減少動態時只收尾自家動畫，不碰外部動畫。 */
+export function trackMotion(animation) {
+  if (!animation) return animation;
+  ownedAnimations.add(animation);
+  const drop = () => ownedAnimations.delete(animation);
+  animation.finished?.then(drop, drop);
+  return animation;
+}
+
+export function cue(node, direction = 1, delay = 0) {
+  if (!node) return;
+  const prev = cues.get(node);
+  if (prev) {
+    prev.cancel();
+    activeCues.delete(prev);
+  }
+  if (node.hidden || !node.isConnected || document.hidden || reducedMotion()) return;
+  const a = node.animate([
+    { opacity: 0.42, translate: "0 " + 4 * direction + "px", scale: "0.98" },
+    { opacity: 1, translate: "0 0", scale: "1" },
+  ], { duration: DUR.short, delay, easing: css(CURVE.out), fill: "backwards" });
+  cues.set(node, a);
+  activeCues.add(a);
+  a.onfinish = a.oncancel = () => {
+    if (cues.get(node) === a) cues.delete(node);
+    activeCues.delete(a);
+  };
+}
+
+let paletteShortcutWired = false;
+function wirePaletteShortcut() {
+  if (paletteShortcutWired || typeof document === "undefined") return;
+  paletteShortcutWired = true;
+  document.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "k" || e.key === "K")) {
+      e.preventDefault();
+      e.stopPropagation();
+      import("./palette.js").then((m) => m.togglePalette());
+    }
+  }, true);
+}
+
+let preferenceWired = false;
+function settlePreference() {
+  if (!lightMotion()) return;
+  for (const frame of [...flightFrames]) frame.finish();
+  if (!reducedMotion()) return;
+  for (const node of [...activeFlips.values()]) cancelFlip(node);
+  for (const a of [...activeCues]) a.cancel();
+  activeCues.clear();
+  for (const a of [...ownedAnimations]) {
+    ownedAnimations.delete(a);
+    try {
+      if (a.playState === "running" || a.playState === "pending") {
+        if (Number.isFinite(a.effect?.getComputedTiming().endTime) && a.playbackRate) a.finish();
+        else a.cancel();
+      }
+    } catch {
+      try { a.cancel(); } catch {}
+    }
+  }
+}
+
 export function initMotion() {
+  if (!preferenceWired) {
+    preferenceWired = true;
+    addEventListener("mochi:motionchange", settlePreference);
+    matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", settlePreference);
+  }
+  document.addEventListener("keydown", e => {
+    const row = e.target.closest?.(".weight-seg");
+    if (!row) return;
+    if (e.altKey || e.metaKey || e.ctrlKey || e.isComposing) return;
+    const buttons = [...row.querySelectorAll("button")];
+    const i = buttons.indexOf(e.target);
+    if (i < 0) return;
+    const next = { Home: 0, End: buttons.length - 1, ArrowLeft: i - 1, ArrowDown: i - 1,
+      ArrowRight: i + 1, ArrowUp: i + 1 }[e.key];
+    if (!Number.isInteger(next)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const button = buttons[Math.min(buttons.length - 1, Math.max(0, next))];
+    button.focus({ preventScroll: true });
+    button.click();
+  });
   wirePress();
+  initTooltips();
+  wirePaletteShortcut();
   watchMastPeek();
   watchScrolling();
   // 發牌（.dealt）的動畫是 fill: both，播完如果 class 還掛著，那個「已結束」的動畫就一直留著：
@@ -701,8 +908,8 @@ function stopFlipWatch() {
   flipMedia = null;
 }
 function settleFlips() {
-  if (!flipMedia?.matches) return;
-  for (const node of activeFlips.values()) cancelFlip(node);
+  if (!reducedMotion()) return;
+  for (const node of [...activeFlips.values()]) cancelFlip(node);
 }
 function cancelFlip(node) {
   const animation = flipAnimations.get(node);
@@ -906,7 +1113,7 @@ export function gatherHome(snaps, pile, home, { cls = "", duration = DUR.xl, sta
     }
     // 聚攏那段各自出發（最多差 80ms），之後同一時間一起走。
     const delay = start + Math.min(80, i * 14);
-    g.animate(frames, { duration: duration - (delay - start), delay, easing: "linear", fill: "both" });
+    trackMotion(g.animate(frames, { duration: duration - (delay - start), delay, easing: "linear", fill: "both" }));
     setTimeout(() => dropAnimated(g), start + duration + 40);
   });
   return start + duration;
@@ -935,24 +1142,27 @@ export function leave(node, done, { duration = DUR.short } = {}) {
     done();
     return;
   }
-  const a = node.animate(
-    [
-      { transform: "none", opacity: 1 },
-      { transform: "scale(0.92)", opacity: 0 },
-    ],
-    { duration, easing: css(CURVE.exit), fill: "forwards" }
-  );
+    const a = trackMotion(
+      node.animate(
+        [
+          { transform: "none", opacity: 1 },
+          { transform: "scale(0.92)", opacity: 0 },
+        ],
+        { duration, easing: css(CURVE.exit), fill: "forwards" }
+      )
+    );
   let finished = false;
   const end = () => {
     if (finished) return;
     finished = true;
+    clearTimeout(timeout);
     done();
     // 演完就拿掉的（大多數）：動畫也一起放掉，不要掛在拿掉的節點上（見 dropAnimated）。
     if (!node.isConnected) a.cancel();
   };
   a.onfinish = end;
   a.oncancel = end;
-  setTimeout(end, duration + 150);
+  const timeout = setTimeout(end, duration + 150);
 }
 
 /**
@@ -989,9 +1199,11 @@ export function swapIn(node, key, { firstToo = false } = {}) {
   const first = node.dataset.swapKey === undefined;
   node.dataset.swapKey = key;
   if ((first && !firstToo) || node.hidden || reducedMotion()) return;
-  node.animate(
-    [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }],
-    { duration: DUR.short, easing: css(CURVE.out) }
+  trackMotion(
+    node.animate(
+      [{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }],
+      { duration: DUR.short, easing: css(CURVE.out) }
+    )
   );
 }
 
@@ -1015,20 +1227,22 @@ export function rowChange(row, below) {
       if (shown(row) && !was) {
         const cs = getComputedStyle(row);
         const h = row.offsetHeight;
-        row.animate(
-          [
-            // flexShrink 0：放在直式 flex 捲動盒裡（疊印台的字盒）時，overflow hidden 讓它可以被壓到 0，整段動畫都是 0 高。
-            { height: "0px", paddingTop: "0px", paddingBottom: "0px", marginTop: "0px", marginBottom: "0px", opacity: 0, overflow: "hidden", flexShrink: 0 },
-            { height: h + "px", paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom, opacity: 1, overflow: "hidden", flexShrink: 0 },
-          ],
-          { duration: DUR.medium, easing: css(CURVE.out) }
+        trackMotion(
+          row.animate(
+            [
+              // flexShrink 0：放在直式 flex 捲動盒裡（疊印台的字盒）時，overflow hidden 讓它可以被壓到 0，整段動畫都是 0 高。
+              { height: "0px", paddingTop: "0px", paddingBottom: "0px", marginTop: "0px", marginBottom: "0px", opacity: 0, overflow: "hidden", flexShrink: 0 },
+              { height: h + "px", paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom, opacity: 1, overflow: "hidden", flexShrink: 0 },
+            ],
+            { duration: DUR.medium, easing: css(CURVE.out) }
+          )
         );
         return;
       }
       if (top == null || !below.isConnected) return;
       const d = top - below.getBoundingClientRect().top;
       if (Math.abs(d) < 1) return;
-      below.animate([{ transform: `translateY(${d.toFixed(1)}px)` }, { transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
+      trackMotion(below.animate([{ transform: `translateY(${d.toFixed(1)}px)` }, { transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) }));
     },
   };
 }
@@ -1059,7 +1273,7 @@ export function heightChange(node) {
       const to = node.getBoundingClientRect().height;
       const start = prev ? prev.from + (prev.to - prev.from) * bezier(CURVE.out)(at) : from;
       if (!to || Math.abs(to - start) < 2) return;
-      const a = node.animate([{ height: start + "px", minHeight: "0px", overflow: "hidden" }, { height: to + "px", minHeight: "0px", overflow: "hidden" }], { duration: DUR.medium, easing: css(CURVE.out) });
+      const a = trackMotion(node.animate([{ height: start + "px", minHeight: "0px", overflow: "hidden" }, { height: to + "px", minHeight: "0px", overflow: "hidden" }], { duration: DUR.medium, easing: css(CURVE.out) }));
       if (prev && Math.abs(to - prev.to) < 2) {
         // 目標沒變：接著原本那一段播，不重頭。
         a.effect.setKeyframes([{ height: prev.from + "px", minHeight: "0px", overflow: "hidden" }, { height: to + "px", minHeight: "0px", overflow: "hidden" }]);
@@ -1165,12 +1379,14 @@ export function ghostOut(container, selector, { key = null, onlyGone = false, ma
         shell.append(it.c);
       }
       const anims = keep.map((it, i) =>
-        it.c.animate(
-          [
-            { opacity: 1, transform: "none" },
-            { opacity: 0, transform: "translateY(6px) scale(0.98)" },
-          ],
-          { duration: GHOST_MS, delay: Math.min(i, 8) * 6, easing: css(CURVE.exit), fill: "forwards" }
+        trackMotion(
+          it.c.animate(
+            [
+              { opacity: 1, transform: "none" },
+              { opacity: 0, transform: "translateY(6px) scale(0.98)" },
+            ],
+            { duration: GHOST_MS, delay: Math.min(i, 8) * 6, easing: css(CURVE.exit), fill: "forwards" }
+          )
         )
       );
       let gone = false;
@@ -1229,12 +1445,14 @@ function ghostClone(node) {
 /** 一個東西進場：從上面一點浮下來。 */
 export function enter(node, { delay = 0 } = {}) {
   if (!node || reducedMotion()) return;
-  node.animate(
-    [
-      { transform: "translateY(-12px) scale(0.97)", opacity: 0 },
-      { transform: "none", opacity: 1 },
-    ],
-    { duration: DUR.long, delay, easing: css(CURVE.out), fill: "backwards" }
+  trackMotion(
+    node.animate(
+      [
+        { transform: "translateY(-12px) scale(0.97)", opacity: 0 },
+        { transform: "none", opacity: 1 },
+      ],
+      { duration: DUR.long, delay, easing: css(CURVE.out), fill: "backwards" }
+    )
   );
 }
 
@@ -1338,8 +1556,8 @@ function detailBack(sheetEl, dst, src, back) {
   // 收回去比打開快一成；travel 曲線：從靜止起步、大半段在減速，輕輕落回格子裡。
   const ms = Math.round(travelTime(reach) * 0.9);
   const fade = Math.min(DUR.micro, Math.round(ms / 4));
-  const anim = f.animate([start, cropFlipStart(from, to, node.querySelector?.(".card-art img") || null, shown)], { id: "detail-return", duration: ms, easing: css(CURVE.travel), fill: "forwards" });
-  f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, delay: ms - fade, easing: "linear", fill: "forwards" });
+  const anim = trackMotion(f.animate([start, cropFlipStart(from, to, node.querySelector?.(".card-art img") || null, shown)], { id: "detail-return", duration: ms, easing: css(CURVE.travel), fill: "forwards" }));
+  trackMotion(f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fade, delay: ms - fade, easing: "linear", fill: "forwards" }));
   const done = () => dropAnimated(f);
   anim.onfinish = done;
   // 保險：分頁在背景時動畫不跑，回來不要留一張複製品蓋著。
@@ -1378,7 +1596,7 @@ export function detailFlight(src, { back = null } = {}) {
     document.body.append(f);
     dst.style.visibility = "hidden";
     // 等比縮放＋裁切框打開（cropFlipStart）：長寬各縮各的會把多人的圖擠扁再彈開。
-    const anim = f.animate([cropFlipStart(from, to, img), cropFlipEnd], { duration: DUR.long, easing: css(CURVE.out), fill: "forwards" });
+    const anim = trackMotion(f.animate([cropFlipStart(from, to, img), cropFlipEnd], { duration: DUR.long, easing: css(CURVE.out), fill: "forwards" }));
     const land = () => {
       dropAnimated(f);
       dst.style.visibility = "";

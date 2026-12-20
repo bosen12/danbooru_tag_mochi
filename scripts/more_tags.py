@@ -219,7 +219,7 @@ def build() -> list[dict]:
     A(_row("blinking", "眨眼睛", f))
 
     # 傳統修女是那套衣服，不是職業。西部牛仔不帶女牛仔。
-    A(_row("traditional nun", "傳統修女", c, mutex="onepiece", layer=g, gate="female", implies=("nun",)))
+    A(_row("traditional nun", "傳統修女", c, mutex="onepiece", layer=g, gate="female", era=("modern", "victorian", "medieval"), implies=("nun",)))
     A(_row("cowboy western", "西部牛仔", f, mutex="job"))
     A(_row("spacesuit", "太空服", c, mutex="onepiece", layer=g, era=modern, implies=("bodysuit",)))
 

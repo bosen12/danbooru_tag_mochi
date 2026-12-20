@@ -600,6 +600,15 @@
   gap: var(--space-sm);
 }
 
+.parse-extra .link-btn {
+  min-inline-size: 3.6em;
+}
+
+.parse-extra .link-btn.is-confirmed {
+  color: var(--color-accent-text);
+  text-decoration-color: transparent;
+}
+
 .parse-more {
   border-top: 1px solid var(--color-rule-2);
   padding-top: var(--space-sm);
@@ -762,6 +771,261 @@
   accent-color: var(--color-accent);
 }
 
+.parse-pixai-bar {
+  display: grid;
+  gap: 0;
+  padding: 8px 11px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper-2);
+  font-size: var(--text-xs);
+  transition:
+    border-color var(--dur-short) var(--ease-out),
+    background-color var(--dur-medium) var(--ease-out);
+}
+
+.parse-pixai-bar[data-busy="true"] {
+  border-color: color-mix(in oklch, var(--color-accent) 42%, var(--color-rule-2));
+  background: color-mix(in oklch, var(--color-accent) 4%, var(--color-paper-2));
+}
+
+.parse-pixai-bar[data-ready="true"] {
+  border-color: color-mix(in oklch, var(--color-pool) 36%, var(--color-rule-2));
+}
+
+.parse-pixai-bar[hidden] {
+  display: none;
+}
+
+.parse-pixai-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 24px;
+}
+
+.parse-pixai-status {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.parse-pixai-bar .btn {
+  transition:
+    opacity var(--dur-short) var(--ease-out),
+    transform var(--dur-short) var(--ease-out);
+}
+
+/* ---------- PixAI 進度條（設定面板 & 首次解析共用） ---------- */
+
+.pixai-meter-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translateY(-3px);
+  margin-top: 0;
+  transition:
+    grid-template-rows var(--dur-medium) var(--ease-out),
+    opacity var(--dur-short) var(--ease-out),
+    transform var(--dur-medium) var(--ease-out),
+    margin-top var(--dur-medium) var(--ease-out);
+}
+
+.pixai-meter-wrap[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: none;
+  margin-top: 8px;
+}
+
+.pixai-meter-wrap.is-compact[data-open="true"] {
+  margin-top: 0;
+}
+
+.pixai-meter-inner {
+  overflow: hidden;
+  min-height: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pixai-meter-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 20px;
+  padding-inline: 4px 0;
+  font-size: var(--text-xs);
+}
+
+.pixai-meter-dot {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-paper);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    width var(--dur-short) var(--ease-settle),
+    height var(--dur-short) var(--ease-settle),
+    background-color var(--dur-medium) var(--ease-out);
+}
+
+.pixai-meter-wrap[data-active="true"] .pixai-meter-dot::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in oklch, var(--color-accent) 60%, transparent);
+  animation: pixai-dot-pulse 1.6s var(--ease-out) infinite;
+}
+
+.pixai-meter-wrap[data-done="true"] .pixai-meter-dot {
+  width: 15px;
+  height: 15px;
+  background: var(--color-pool);
+}
+
+.pixai-meter-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-ink);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pixai-meter-pct {
+  flex: none;
+  color: var(--color-accent-text);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.pixai-meter-wrap[data-done="true"] .pixai-meter-pct {
+  color: var(--color-pool);
+}
+
+.pixai-meter-track {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-ink) 10%, var(--color-paper));
+  overflow: hidden;
+}
+
+.pixai-meter-fill {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--color-accent-3), var(--color-accent));
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+  transition:
+    transform 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 320ms var(--ease-out);
+  will-change: transform;
+  overflow: hidden;
+}
+
+.pixai-meter-wrap[data-done="true"] .pixai-meter-fill {
+  background: var(--color-pool);
+}
+
+.pixai-meter-sheen {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(100% 0 0 / 0.32) 48%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  opacity: 0;
+  transition: opacity var(--dur-short) var(--ease-out);
+}
+
+.pixai-meter-wrap[data-active="true"] .pixai-meter-sheen {
+  opacity: 1;
+  animation: pixai-sheen 1.75s var(--ease-in-out) infinite;
+}
+
+.pixai-meter-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pixai-meter-sub[hidden] {
+  display: none;
+}
+
+.pixai-meter-step {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--color-ink) 7%, transparent);
+  color: var(--color-ink-2);
+  font-weight: 600;
+}
+
+.pixai-meter-step[hidden] {
+  display: none;
+}
+
+.pixai-meter-detail {
+  min-width: 0;
+  margin-inline-start: auto;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.parse-pixai-live {
+  flex-basis: 100%;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid color-mix(in oklch, var(--color-accent) 30%, var(--color-rule-2));
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--color-accent) 4%, var(--color-paper-2));
+  margin-top: 2px;
+}
+
+@keyframes pixai-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(180%);
+  }
+}
+
+@keyframes pixai-dot-pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
 /* ---------- 手機 ---------- */
 
 @media (max-width: 52rem) {
@@ -827,8 +1091,15 @@
   .parse-drop-ring::after,
   .parse-plate[data-state="loading"] .parse-scan,
   .parse-plate[data-state="loading"] .parse-frame,
-  .parse-bar {
+  .parse-bar,
+  .pixai-meter-wrap[data-active="true"] .pixai-meter-sheen,
+  .pixai-meter-wrap[data-active="true"] .pixai-meter-dot::after {
     animation: none;
+  }
+
+  .pixai-meter-wrap,
+  .pixai-meter-fill {
+    transition: none;
   }
 
   .parse-plate[data-state="loading"] .parse-scan {

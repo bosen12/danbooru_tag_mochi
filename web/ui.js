@@ -1,6 +1,6 @@
 /** 墨池的畫面零件：建元素、遮罩、提示、滑鼠停留說明。只產生 DOM，不管流程。 */
 import { lockScroll, unlockScroll } from "./scroll-lock.js";
-import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
+import { DUR, CURVE, css, reducedMotion, dropAnimated, spring, settle, trackMotion } from "./motion.js";
 import { translateTree, t } from "./i18n.js";
 
 export function el(tag, props = {}, ...children) {
@@ -78,7 +78,7 @@ export function openSheet(title, body, { wide = false, onClose, foot, translateT
   const grip = el("div", { class: "sheet-grip", "aria-hidden": "true" });
   const sheet = el(
     "div",
-    { class: wide ? "sheet sheet-wide" : "sheet", role: "dialog", tabindex: "-1", "aria-modal": "true", "aria-labelledby": titleId },
+    { class: wide ? "sheet sheet-wide edge-lit" : "sheet edge-lit", role: "dialog", tabindex: "-1", "aria-modal": "true", "aria-labelledby": titleId },
     grip,
     el("h2", { id: titleId, dataset: translateTitle ? {} : { noI18n: "" } }, title),
     closeBtn,
@@ -322,23 +322,68 @@ function swipeToClose(sheet, close) {
   sheet.addEventListener("pointercancel", (e) => end(e, true));
 }
 
-// 桌面選單開著時，Esc 只關這一層。保留瀏覽器內建的焦點還原與 Tab 導覽。
+// 桌面選單開著時，Esc 只關這一層；.desk-menu 補齊上下方向鍵與 Home/End，保留瀏覽器內建的焦點還原與 Tab 導覽。
 export function wirePopover(panel, anchor) {
   if (!panel.showPopover) return;
   const close = () => panel.hidePopover();
+  const isMenu = () => panel.classList.contains("desk-menu");
+  const primaryItems = () => {
+    const out = [];
+    for (const child of panel.children) {
+      if (child.hidden || child.inert) continue;
+      if (child.classList.contains("recent-row")) {
+        const btn = child.querySelector("button:not([disabled]):not([hidden])");
+        if (btn) out.push(btn);
+      } else if (child.matches("a[href], button:not([disabled])")) {
+        out.push(child);
+      }
+    }
+    return out;
+  };
   const keys = e => {
-    if (e.key === "Escape" && !e.isComposing) {
+    if (e.isComposing) return;
+    if (e.key === "Escape") {
       e.stopPropagation();
       e.preventDefault();
       close();
+      return;
     }
+    if (!isMenu() || e.altKey || e.ctrlKey || e.metaKey) return;
+    const active = document.activeElement;
+    const row = active?.closest?.(".recent-row");
+    if (row && panel.contains(row) && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      const pair = [...row.querySelectorAll("button:not([disabled]):not([hidden])")];
+      if (pair.length > 1) {
+        e.preventDefault();
+        e.stopPropagation();
+        const idx = pair.indexOf(active);
+        pair[(idx + (e.key === "ArrowRight" ? 1 : -1) + pair.length) % pair.length]?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+    const items = primaryItems();
+    if (!items.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const cur = row ? items.indexOf(row.querySelector("button")) : items.indexOf(active);
+    let next;
+    if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = items.length - 1;
+    else if (cur < 0) next = e.key === "ArrowUp" ? items.length - 1 : 0;
+    else next = (cur + (e.key === "ArrowUp" ? -1 : 1) + items.length) % items.length;
+    items[next]?.focus({ preventScroll: true });
   };
   panel.addEventListener("beforetoggle", e => {
+    panel.inert = e.newState !== "open";
     if (e.newState === "open") {
       addEventListener("keydown", keys, true);
       addEventListener("resize", close);
       const r = anchor().getBoundingClientRect();
-      panel.style.top = r.bottom + 5 + "px";
+      const estH = panel._lastH || 180;
+      const above = r.bottom + 5 + estH > innerHeight - 8;
+      panel.dataset.above = String(above);
+      panel.style.top = Math.max(8, above ? r.top - estH - 5 : r.bottom + 5) + "px";
       panel.style.left = Math.max(8, r.left) + "px";
     } else {
       removeEventListener("keydown", keys, true);
@@ -348,8 +393,11 @@ export function wirePopover(panel, anchor) {
   panel.addEventListener("toggle", e => {
     if (e.newState !== "open") return;
     const r = anchor().getBoundingClientRect();
+    panel._lastH = panel.offsetHeight;
     panel.style.left = Math.max(8, Math.min(r.left, innerWidth - panel.offsetWidth - 8)) + "px";
-    const y = r.bottom + 5 + panel.offsetHeight > innerHeight - 8 ? r.top - panel.offsetHeight - 5 : r.bottom + 5;
+    const above = r.bottom + 5 + panel.offsetHeight > innerHeight - 8;
+    panel.dataset.above = String(above);
+    const y = above ? r.top - panel.offsetHeight - 5 : r.bottom + 5;
     panel.style.top = Math.max(8, y) + "px";
   });
 }
@@ -435,7 +483,7 @@ function watchOverlays() {
  * 可以點；按了就收起來。底下一條線倒數還剩多久；key 是鍵盤上也能按的那個字（見 runToastAction）。
  * 沒帶 action 的跟以前一樣 2.6 秒自己消失。
  */
-export function toast(text, { action = null, ms = action ? 5200 : 2600, later = false } = {}) {
+export function toast(text, { action = null, ms = action ? 5200 : 2600, later = false, thumb = null } = {}) {
   const t = document.getElementById("toast");
   if (!t) return;
   wireToast(t);
@@ -447,7 +495,17 @@ export function toast(text, { action = null, ms = action ? 5200 : 2600, later = 
   }
   // 上一則還掛著就換下一則（複製完馬上撤下一張）：字和寬度不要一格就換掉，蓋一下章表示是新的一則。
   const replacing = t.dataset.show === "true";
-  t.replaceChildren(document.createTextNode(text));
+  const parts = [];
+  if (thumb) {
+    const img = document.createElement("img");
+    img.className = "toast-thumb";
+    img.src = thumb;
+    img.alt = "";
+    img.decoding = "async";
+    parts.push(img);
+  }
+  parts.push(document.createTextNode(text));
+  t.replaceChildren(...parts);
   toastNow = action;
   if (action) {
     const b = document.createElement("button");
@@ -460,28 +518,103 @@ export function toast(text, { action = null, ms = action ? 5200 : 2600, later = 
       b.append(k);
       b.setAttribute("aria-keyshortcuts", action.key);
     }
-    b.addEventListener("click", () => {
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
       hideToast();
       action.run();
     });
     t.append(b);
-    // 倒數線：每次都是新的一條，動畫從頭跑（CSS 用 --toast-ms）。
-    const clock = document.createElement("i");
-    clock.className = "toast-clock";
-    clock.setAttribute("aria-hidden", "true");
-    t.append(clock);
   }
+  // 倒數線：每次都是新的一條，動畫從頭跑（CSS 用 --toast-ms）。
+  const clock = document.createElement("i");
+  clock.className = "toast-clock";
+  clock.setAttribute("aria-hidden", "true");
+  t.append(clock);
+  t.onclick = action ? null : () => hideToast();
   t.style.setProperty("--toast-ms", ms + "ms");
   t.inert = false;
   t.dataset.action = action ? "true" : "false";
   t.dataset.paused = "false";
   t.dataset.show = "true";
   if (replacing && !reducedMotion()) {
-    t.animate([{ scale: 0.96, opacity: 0.4 }, { scale: 1, opacity: 1 }], { duration: DUR.short, easing: css(CURVE.out) });
+    trackMotion(t.animate([{ scale: 0.96, opacity: 0.4 }, { scale: 1, opacity: 1 }], { duration: DUR.short, easing: css(CURVE.out) }));
   }
   clearTimeout(toastTimer);
   toastDeadline = Date.now() + ms;
   toastTimer = setTimeout(hideToast, ms);
+}
+
+/** 紙墨風格確認對話框：危險操作預設聚焦「取消」防誤按 Enter，支援 Esc／Tab 焦點循環與彈簧進退場。 */
+let activeConfirmClose = null;
+export function confirmDialog({
+  title = "確認操作",
+  message = "",
+  confirmLabel = "確定",
+  cancelLabel = "取消",
+  danger = true,
+} = {}) {
+  if (activeConfirmClose) activeConfirmClose(false);
+  const returnFocus = document.activeElement;
+  return new Promise((resolve) => {
+    let closed = false;
+    const idBase = `mochi-dlg-${Date.now().toString(36)}`;
+    const btnCancel = el("button", { type: "button", class: "btn btn-small pressable" }, cancelLabel);
+    const btnOk = el("button", { type: "button", class: `btn btn-small pressable ${danger ? "btn-danger" : "btn-primary"}` }, confirmLabel);
+    const bg = el("div", { class: "mochi-dlg-bg" });
+    const panel = el(
+      "div",
+      { class: "mochi-dlg-panel edge-lit", role: "alertdialog", "aria-modal": "true", "aria-labelledby": `${idBase}-t`, "aria-describedby": `${idBase}-b` },
+      el("h3", { class: "mochi-dlg-title", id: `${idBase}-t` }, title),
+      el("p", { class: "mochi-dlg-body", id: `${idBase}-b` }, message),
+      el("div", { class: "mochi-dlg-acts" }, btnCancel, btnOk)
+    );
+    const root = el("div", { class: "mochi-dlg" }, bg, panel);
+    document.body.append(root);
+    const release = holdOverlay(root);
+
+    const finish = (result) => {
+      if (closed) return;
+      closed = true;
+      if (activeConfirmClose === finish) activeConfirmClose = null;
+      document.removeEventListener("keydown", onKey, true);
+      release();
+      root.inert = true;
+      const done = () => {
+        root.remove();
+        try { returnFocus?.focus?.({ preventScroll: true }); } catch {}
+      };
+      if (reducedMotion()) done();
+      else {
+        trackMotion(bg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.micro, easing: css(CURVE.exit), fill: "forwards" }));
+        const a = trackMotion(panel.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.95) translateY(4px)" }], { duration: DUR.micro, easing: css(CURVE.exit), fill: "forwards" }));
+        settle(a).then(done);
+      }
+      resolve(result);
+    };
+
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        finish(false);
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        (document.activeElement === btnOk ? btnCancel : btnOk).focus();
+      }
+    };
+
+    activeConfirmClose = finish;
+    document.addEventListener("keydown", onKey, true);
+    bg.addEventListener("click", () => finish(false));
+    btnCancel.addEventListener("click", () => finish(false));
+    btnOk.addEventListener("click", () => finish(true));
+
+    if (!reducedMotion()) {
+      trackMotion(bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.short, easing: css(CURVE.out) }));
+      spring(panel, [{ opacity: 0, transform: "translateY(12px) scale(0.95)" }, { opacity: 1, transform: "none" }], "snappy");
+    }
+    requestAnimationFrame(() => (danger ? btnCancel : btnOk).focus({ preventScroll: true }));
+  });
 }
 
 // 伺服器的存檔壞了（server.py 回 503 store_corrupt，usage.js 這類背景存檔丟 mochi-store-corrupt）：

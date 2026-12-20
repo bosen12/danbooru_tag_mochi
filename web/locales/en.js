@@ -1,6 +1,44 @@
 /* English UI copy. Chinese source phrases are stable presentation keys.
  * Keep canonical Danbooru tags and user-provided names out of this catalog. */
 const copy = String.raw`
+生圖進度已恢復更新|Generation progress is updating again
+動效強度|Motion level
+輕量會減少同時飛行的牌。開啟系統的減少動態時，會優先遵守系統設定。|Light limits simultaneous card flights. Your device’s reduced motion setting takes precedence.
+設定：聲音、動效、螢幕保護、實驗功能|Settings: sound, motion, screensaver, experimental features
+跟隨系統|System
+輕量|Light
+極簡|Minimal
+回到最新訊息|Jump to latest message
+快速指令（跨房間跳轉與常用動作）|Command palette (jump between rooms & quick actions)
+還原縮放|Reset zoom
+還原|Reset
+點一下複製種子|Click to copy seed
+已複製種子|Seed copied
+四張試印與微調|Four proofs & fine tuning
+翻牌、分組與自製牌|Browse, group & custom cards
+收藏、出圖日誌與模型|Saved works, generation log & models
+從圖片認出提示詞|Extract prompt cards from an image
+目前頁面|Current room
+目前|Current
+跳到搜尋框|Focus search box
+停止生圖|Stop generation
+打開牌組|Open decks
+從圖片解析成牌|Parse cards from image
+開關 AI 助手|Toggle AI assistant
+切換深淺外觀|Toggle light/dark appearance
+外觀|Appearance
+動作|Action
+動效|Motion
+打開設定|Open settings
+快捷鍵說明|Keyboard shortcuts
+回到頂端|Scroll to top
+找不到符合的指令|No matching command
+前往房間或執行動作…|Jump to a room or run an action…
+指令面板搜尋|Search commands
+快速指令|Command palette
+選擇|Select
+執行|Run
+確認操作|Confirm action
 體型|Body type
 膚質／標記|Skin / markings
 種族|Species
@@ -548,6 +586,8 @@ Comfy 未連|Comfy offline
 停|Stop
 知道了|Got it
 復原|Undo
+重做|Redo
+重做（Ctrl Shift Z）|Redo (Ctrl Shift Z)
 撤回|Undo
 換回|Restore
 這張牌不能用|This card can't be used
@@ -641,7 +681,7 @@ Enter 放上第一張，↓ 走進字盒|Enter adds the first result; ↓ moves 
 不限制：打開後所有牌都不受全年齡／敏感／色情限制|No limit: allow every card regardless of General / Sensitive / Explicit
 混合|Mixed
 混合（不同時代一起出現）|Mixed · eras can combine
-每張隨機|Random each
+每張隨機|Random
 篩選與排序|Filters and sorting
 每段抽幾個|Cards per category
 每段補幾張|Cards per category
@@ -2700,6 +2740,121 @@ ComfyUI 網址不是有效的 http(s) 位址。|The ComfyUI address is not a val
 ComfyUI 網址不能帶帳號密碼。|The ComfyUI address cannot include a username or password.
 ComfyUI 網址只接受 http 或 https。|The ComfyUI address must use http or https.
 ComfyUI 網址缺少主機名稱。|The ComfyUI address is missing a host name.
+靈感補牌|Smart fill
+本地小模型看目前池中的牌，自動推薦最合拍的補牌（零延遲，免連網）|Local mini-model suggests the best matching cards for your pool (instant, offline)
+本地小模型看目前卡池的牌，自動推薦最合拍的補牌（零延遲，免連網）|Local mini-model suggests the best matching cards for your plate (instant, offline)
+正在推演…|Thinking…
+尚未安裝本機補牌模型|Local fill model not installed
+切換為本機暗房實戰微調權重|Switch to local Darkroom fine-tuned style
+切換為本機暗房實戰微調權重，偏向具體場景物件與成人搭配|Switch to local Darkroom fine-tuned style (richer scene props & adult combos)
+不限花色，從場景、服裝、姿勢與長相一起挑最合拍的|All categories: pick the best matching cards across scene, wear, pose, and look
+只補地點、背景、天氣與光影|Scene only: locations, backgrounds, weather, and lighting
+只補衣服、飾品與配件|Clothing only: outfits, jewelry, and accessories
+只補動作、視角與互動|Pose only: actions, camera angles, and interactions
+只補髮型、表情與外觀特徵|Look only: hair, expressions, and appearance details
+照最高機率排，補最穩、百搭不踩雷的基本牌|Highest probability: safe, versatile baseline cards
+基本牌與情境細節各半（預設）|Balanced mix of baseline cards and scene details (default)
+壓低萬用詞，專拉出這組牌專屬的高辨識度細節|Suppresses generic tags to surface distinctive context-specific details
+一次直接補入的張數（上限 50 張）|Number of cards added at once (up to 50)
+減少補牌張數（按住 Shift 一次減 5 張）|Fewer cards (Shift-click for -5)
+增加補牌張數（按住 Shift 一次加 5 張，上限 50 張）|More cards (Shift-click for +5, max 50)
+一口氣直接補入全部，不逐張飛牌不掉幀，可復原|Add all selected cards at once in a single frame (undoable)
+保留池中現有的牌，以輕量抽樣換一套全新靈感劇本|Keep your current pool and roll a fresh, coherent set of ideas
+清掉補牌|Clear fills
+只移除靈感補進來的牌，保留原本自選的牌|Remove smart-filled cards and keep your own picks
+靈感補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它|Smart-filled card: click to keep as your own pick so clearing or swapping keeps it
+保留為自選|Keep as your pick
+再疊加|Add more
+保留上次的補牌，再額外疊加這批進去|Keep previous smart-filled cards and add these on top
+只替換上次靈感補進來的牌，完整保留你原本自選的牌（可復原）|Replace only previous smart-filled cards while keeping your own picks (undoable)
+暗房風味|Darkroom flavor
+連鎖推理|Chained
+逐張接龍推演：每補一張就放回池裡再推下一張，補多張更連貫不互撞|Step-by-step chaining: each added card feeds back into the next prediction for coherent multi-card fills
+風格|Style
+批次|Batch
+穩健|Classic
+平衡|Balanced
+語境|Context
+找不到 web/tag_completer.npz 模型檔，請先執行訓練腳本。|web/tag_completer.npz not found. Run the training script first.
+目前條件下沒有更合拍且不衝突的補牌|No matching non-conflicting cards for current filters
+補入|Add
+沒有可以補入的|Nothing to add
+補牌跳過清單|Smart fill skip list
+補牌跳過清單：點開後可從字盒大量連點加入不算與跳過的卡牌（只影響靈感補牌，不進廢字簍）|Smart fill skip list: click cards in the library to bulk-add excluded cards (Smart fill only; does not affect Blocked cards)
+不算／跳過|Skipped cards
+點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響靈感補牌）|Click cards in the library to bulk-skip them; click again to remove (Smart fill only)
+還沒加入跳過的牌。直接點左邊字盒的牌即可連續加入。|No skipped cards yet. Click cards in the library to add them continuously.
+全部清空|Clear all
+抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的靈感牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒|When drawing or generating, pair with local AI to randomly fill coherent cards per image (pool stays untouched), choosing AI-first or Engine-first
+靈感補牌順序|Smart fill order
+AI先|AI first
+引擎先|Engine first
+AI先 → 引擎|AI → Engine
+引擎先 → AI|Engine → AI
+AI 靈感優先：先由本地 AI 依合成池補出連貫劇本，再由規則引擎補齊剩餘張數|AI first: local AI builds a coherent scene from your pool first, then the rule engine fills remaining slots
+規則引擎優先：先由引擎依規則隨機開牌，再交給本地 AI 依結果自動圓場補細節|Engine first: rule engine draws cards first, then local AI builds matching details around the result
+每張自動靈感補牌張數|Auto smart-fill card count per image
+每次抽牌與生圖時，為每張圖隨機補入的靈感牌張數|Number of smart-filled cards randomly added to each drawn image
+找不到本機補牌模型，改由規則引擎照常抽牌|Local fill model not found; continuing with the rule engine
+本機內建 ONNX（免開 ComfyUI，支援 3 萬詞與 2026 新角色；首次解析會自動下載）。推薦門檻：最低信心 0.20～0.35、角色 0.35～0.65。|Built-in local ONNX (works without ComfyUI, 30k tags & 2026 characters; auto-downloads on first use). Recommended: min confidence 0.20–0.35, character 0.35–0.65.
+預先下載模型|Download model
+重新下載|Retry download
+重新安裝|Retry install
+一鍵安裝並下載|Install runtime & model
+本機 Python 尚未安裝 onnxruntime|onnxruntime is not installed in local Python
+此系統不支援自動安裝，請手動安裝 onnxruntime|Auto-install is unsupported on this OS; please install onnxruntime manually
+尚未下載（~937 MB，支援續傳）|Not downloaded (~937 MB, resumable)
+正在安裝獨立 GPU 環境…|Installing isolated GPU runtime…
+正在下載 PixAI 模型…|Downloading PixAI model…
+正在安裝獨立加速環境…|Installing isolated acceleration runtime…
+下載安裝工具…|Downloading installer…
+安裝獨立 Python 3.12…|Installing isolated Python 3.12…
+解析加速套件相依…|Resolving acceleration packages…
+下載 GPU 加速套件…|Downloading GPU acceleration packages…
+下載 ONNX 套件…|Downloading ONNX Runtime packages…
+解壓與設定套件…|Unpacking and configuring packages…
+驗證顯卡加速…|Verifying GPU acceleration…
+安裝獨立環境中…|Installing isolated runtime…
+下載標籤詞表…|Downloading tag vocabulary…
+下載 PixAI 模型…|Downloading PixAI model…
+準備完成|Ready
+獨立環境（不影響系統 Python）|Isolated runtime (does not touch system Python)
+首次使用・正在下載模型…|First use · downloading model…
+首次使用・正在安裝獨立環境…|First use · installing isolated runtime…
+下載完成，正在解析圖片…|Download complete, analyzing image…
+首次使用內建 PixAI 模型會自動準備獨立環境與下載模型，之後每張不到一秒。|First use of built-in PixAI automatically sets up its isolated runtime and downloads the model; subsequent parses take under a second.
+合成池模式|Pool view mode
+卡牌|Cards
+打字|Type
+卡牌模式：以插畫卡片檢視與拖曳選牌|Cards mode: browse and drag illustrated cards
+打字模式：直接輸入提示詞、無飛牌動畫，支援即時標籤偵測與 Tab 自動補滿|Type mode: type prompts directly with zero card flights, live tag detection, and Tab auto-fill
+合成池打字模式|Pool type mode
+自由詞|Free text
+自由|Free
+未收錄|Unknown
+開：詞庫未收錄的字會以虛線膠囊保留並送進提示詞；關：未收錄的字只標示為疑似拼錯並提供修正建議，不送出圖|On: keep words outside the lexicon as dashed free-text pills and include them in prompts. Off: flag them as unknown/typo with fix suggestions without sending them
+複製目前合成池（含份量與已啟用的自由詞）為逗號分隔提示詞|Copy current pool (including weights and enabled free text) as a comma-separated prompt
+目前沒有可複製的標籤|No tags to copy yet
+直接輸入 Danbooru 標籤，按逗號或 Enter 確認，按 Tab 自動補滿|Type a Danbooru tag, press comma or Enter to commit, or Tab to auto-fill
+相近的詞庫標籤（點一下替換）|Similar lexicon tags (click to replace)
+詞庫未收錄（目前會以自由詞送進提示詞）|Not in lexicon (included in prompt as free text)
+詞庫未收錄（目前不會送進提示詞，可開啟「自由詞」）|Not in lexicon (excluded from prompt; enable Free text to include)
+改開自由詞|Enable free text
+移除|Remove
+本地靈感模型推薦|Suggested by local smart-fill model
+詞庫未收錄 — 按 Enter 或 , 以自由詞保留並送進提示詞|Not in lexicon — press Enter or , to keep as free text
+詞庫未收錄 — 按 Enter 或 , 記為待修正（不送出圖），或開啟上方「自由詞」|Not in lexicon — press Enter or , to flag for review (excluded), or enable Free text above
+一次補入這批推薦（等同 Ctrl+Tab）|Add this whole batch of suggestions (same as Ctrl+Tab)
+此標籤受安全規則限制，無法加入|This tag is blocked by safety rules
+畫質／分級詞會由生圖規則自動套用，不需重複加入|Quality and rating tags are applied automatically by generation rules
+LoRA 請從「選 LoRA」面板套用|Apply LoRAs from the LoRA picker panel
+與池中另一張牌互斥或衝突|Conflicts with another card in the pool
+目前分級會擋掉這張牌|Blocked by current rating
+雙擊改字 · 滾輪調份量|Double-click to edit · scroll to adjust weight
+點左右移游標 · 雙擊改字 · 滾輪調份量|Click left/right to move cursor · double-click to edit · scroll to adjust weight
+靈感補入的牌：點一下保留為自選|Smart-filled card: click to keep as your own pick
+自由詞：出圖時會一起送進提示詞（點一下可查看相近詞庫標籤）|Free text: included in generated prompts (click for similar lexicon tags)
+未收錄於詞庫（未送出圖）：點一下查看相近修正建議，或開啟上方「自由詞」|Not in lexicon (not sent): click for typo suggestions or enable Free text above
 `;
 
 export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n").map((line) => {
@@ -2722,6 +2877,7 @@ LoRA 清單載入失敗：{0}|Could not load LoRA: {0}
 連續失敗三張，停下來了：{0}|Stopped after three consecutive failures: {0}
 撤下了 {0} 張|{0} images discarded
 印 {0} 張停|Stop after {0}
+補 {0} 張|Fill {0}
 無限抽 {0} / {1}|Continuous {0} / {1}
 無限抽印完 {0} 張，到了設定的張數，停下了|Continuous generation stopped after {0} images, as set
 略過 {0} 張：跟印過的一模一樣（固定種子）|Skipped {0}: identical to images already printed with this fixed seed
@@ -2736,6 +2892,20 @@ LoRA 清單載入失敗：{0}|Could not load LoRA: {0}
 成品牆最多 {0} 張：最舊的先拿下，作品冊的日誌裡都還在|Results hold up to {0} images. The oldest were taken down; they are all still in the Gallery history.
 修臉 {0}|Face fix {0}
 {0}（預設）|{0!} (default)
+{0}（內建 ONNX・推薦）|{0!} (Built-in ONNX · Recommended)
+模型已就緒（{0}）|Model ready ({0!})
+模型已就緒（目前為 {0}）|Model ready (currently {0!})
+安裝 GPU 加速（{0}）|Install GPU acceleration ({0!})
+尚未安裝（獨立環境 {0} + 模型 ~937 MB）|Not installed (runtime {0!} + model ~937 MB)
+已就緒（{0}・獨立環境）|Ready ({0!} · isolated runtime)
+步驟 {0}/{1}|Step {0!}/{1!}
+安裝獨立環境中 {0}%…|Installing isolated runtime {0!}%…
+下載中 {0}%…|Downloading {0!}%…
+下載失敗：{0}|Download failed: {0!}
+安裝失敗：{0}|Install failed: {0!}
+啟動失敗（HTTP {0}）|Failed to start (HTTP {0!})
+確定 {0}%|Sure {0!}%
+可能 {0}%|Likely {0!}%
 {0} 的底模都用這一套；換成別家的底模會換成那一家的。改過的會描一道底線。|All {0!} models share these settings; other model families have their own. Changed values are underlined.
 沒有配合這個底模（{0}）的 LoRA。|No LoRA matches this checkpoint ({0}).
 找不到配合這個底模（{0}）的 LoRA。|No matching LoRA found for this checkpoint ({0}).
@@ -2863,6 +3033,8 @@ Discord 設定（自動傳送{0}）|Discord settings (auto sharing {0})
 拿下「{0}」{1}|Removed “{0}”{1}
 ，連同它帶上來的{0}|, along with {0}
 {0}：{1}，疊上{2}|{0} · {1} · Layered {2}
+重做：{0}（Ctrl Shift Z）|Redo · {0} (Ctrl Shift Z)
+重做：{0}|Redo · {0}
 撤回：{0}|Undo · {0}
 付印試印 {0}|Generate proof {0}
 分級切回「{0}」|Rating restored to {0}
@@ -3700,6 +3872,8 @@ Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engin
 符合的只有 {0} 張|Only {0} match
 帶入 {0} 張|Add {0}
 帶入 {0} 張相關牌|Added {0} related cards
+靈感補入 {0} 張牌|Smart fill added {0} cards
+靈感補牌 {0} 張|Smart fill ({0})
 最多 {0} 張|Up to {0} cards
 相關度：一格（{0}）|Relatedness: one dot ({0})
 相關度：兩格（{0}）|Relatedness: two dots ({0})
