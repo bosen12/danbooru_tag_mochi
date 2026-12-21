@@ -2,10 +2,16 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked } from '../web/engine.js';
+import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook } from '../web/engine.js';
 import { genderCount } from '../web/rules/cast.js';
 const data = JSON.parse(readFileSync(resolve(import.meta.dirname, '../web/lexicon.json'), 'utf8'));
 const lex = indexLexicon(data);
+// 抽角色時「AI 先」補牌靠這個判斷哪些長相要留給角色；服裝、場地、動作不能被誤擋。
+{
+  const look = (t) => bringsCharacterLook(lex, lex.byTag.get(t));
+  for (const t of ['brown hair', 'blue eyes', 'long hair', 'twintails', 'cat ears']) assert.equal(look(t), true, `${t} is a character look`);
+  for (const t of ['shirt', 'ocean', 'smile', 'sitting', 'fishing', 'hat']) assert.equal(look(t), false, `${t} is not a character look`);
+}
 // The cast may include explicitly pinned people outside the selected gender;
 // automatic named characters must still respect the user's gender selection.
 {

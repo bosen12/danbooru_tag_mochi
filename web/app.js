@@ -20,6 +20,8 @@ import {
   applyBan,
   identityPins,
   identityBans,
+  isCharacter,
+  bringsCharacterLook,
   insertTriggerAfterCast,
   randomSeed,
   ERAS,
@@ -173,6 +175,8 @@ if (!LOOP_MAX_CHOICES.includes(ui.loopMax)) ui.loopMax = 0;
 if (!AUTO_AI_FILL_CHOICES.includes(ui.autoAiFillN)) ui.autoAiFillN = 15;
 if (ui.autoAiFillOrder !== "ai" && ui.autoAiFillOrder !== "engine") ui.autoAiFillOrder = "ai";
 let recentAutoAiAvoid = [];
+// 抽牌時自動補過的牌，新到舊（V6 換一批規則照這個順序決定扣多少分）。
+let recentAiFill = [];
 // 存檔裡的花色不是現在有的（改版、壞掉）：回到「全部」，不然字盒整盒是空的。
 // 「自製」不在共用的 CARD_SUITS 裡（只有 web6 有）：字盒自己多一格（有自製牌才出現）。
 const MOCHI_SUITS = [...CARD_SUITS, "custom"];
@@ -4638,9 +4642,20 @@ async function drawBatchNow(gen, intent, epoch) {
   const aiSkipSet = aiFillEnabled ? new Set(readAiSkip()) : null;
   const mainAvoidMutex = new Set(["sex_act", "place", "onepiece", "top", "activity", "body_pose", "job"]);
   const isMainAvoidTag = (t) => mainAvoidMutex.has(lib?.byTag?.get?.(t)?.item?.mutex || "");
+  // 用 V6 的挑牌規則（reroll_policy.py），連抽比較不會一直補到同樣的牌。
+  // 只有「AI 先」又只補 5 張時照舊：實測 V6 重複反而多一點。
+  const aiFillV6 = aiFillOrder === "engine" || aiFillCount >= 8;
+  // 抽角色＋AI 先：補牌時還不知道會抽到誰，髮色、瞳色這些長相留給角色自己帶（引擎抽牌也是這條規則）。
+  // 以前先補了棕髮、再抽到白髮的角色，兩個一起寫進提示詞。自己釘的長相照留。
+  const lookBans = aiFillEnabled && aiFillOrder === "ai" && intent.settings.drawCharacter
+    ? lex.data.tags.filter((it) => bringsCharacterLook(lex, it)).map((it) => it.tag)
+    : [];
   const batchAiMain = [];
   const batchAiSide = [];
-  const pushBatchAvoid = (added) => {
+  const pushBatchAvoid = (added, withCharacter = false) => {
+    // 有角色時長相跟著角色走，不算重複：不然上一個角色黑髮，這個角色真正的黑髮就被避開。
+    const seen = withCharacter ? added.filter((t) => !bringsCharacterLook(lex, lex.byTag.get(t))) : added;
+    recentAiFill = [...new Set([...seen, ...recentAiFill])].slice(0, Math.max(40, aiFillCount * 2));
     const mains = [];
     const sides = [];
     for (const t of added) {
@@ -4694,9 +4709,10 @@ async function drawBatchNow(gen, intent, epoch) {
           eraMix: !!intent.settings.eraMix,
           seed: aiSeed,
           temperature: 1.18,
-          avoid: avoidNow,
+          avoid: aiFillV6 ? recentAiFill : avoidNow,
+          reroll: aiFillV6,
           limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
-          exclude: [...new Set([...bannedSet, ...aiSkipSet])],
+          exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans])],
         }),
       });
       if (epoch !== drawEpoch || !resp.ok) return null;
@@ -4809,7 +4825,7 @@ async function drawBatchNow(gen, intent, epoch) {
           }
           drawn.positive = orderedPos.join(", ");
           drawn.shownHeat = maxShownHeat(drawn.shownHeat ?? null, shownHeatOfPrompt(lex, addedThisShot.join(", "), heatSubsOf(drawSettings, "tease")));
-          pushBatchAvoid(addedThisShot);
+          pushBatchAvoid(addedThisShot, [...drawnSet].some((t) => isCharacter(lex.byTag.get(t))));
         }
       }
     }

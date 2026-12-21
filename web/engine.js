@@ -10029,7 +10029,7 @@ const isCharacterLook = (it) => !!it && it.section === "feature" &&
   (CHARACTER_LOOK_GROUPS.has(it.group) || CHARACTER_LOOK_SUBS.has(it.sub) || it.mutex === "breast_size");
 // 這張牌自己、或順著 implies／bind 帶出來的字裡，有沒有角色自帶的長相。算過記在牌上。
 // 有角色時，引擎自己抽的姿勢牌也不能偷帶長相進來：尾巴纏握帶出可抓握尾巴、平胸抓胸帶出平胸（2026-11-28）。
-function bringsCharacterLook(lex, item) {
+export function bringsCharacterLook(lex, item) {
   if (item._bcl !== undefined) return item._bcl;
   const seen = new Set();
   const walk = (t) => {
