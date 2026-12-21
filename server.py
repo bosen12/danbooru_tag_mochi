@@ -18,6 +18,13 @@ mimetypes.add_type("image/svg+xml", ".svg")
 mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("font/woff", ".woff")
 import os
+
+# Windows/Linux 上 OpenBLAS 預設拉滿所有邏輯核心會在小型矩陣上嚴重搶鎖（靈感補牌單步從 4.5ms 拖慢到 ~100ms）；
+# 在尚未匯入 numpy 前預設鎖定最多 4 執行緒（使用者仍可用環境變數覆寫），純 CPU 連鎖推論立刻提速 ~20 倍。
+_default_blas_threads = str(min(4, os.cpu_count() or 1))
+for _blas_env in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_blas_env, _default_blas_threads)
+
 import queue
 import random
 import re
@@ -8117,9 +8124,10 @@ class Handler(BaseHTTPRequestHandler):
             avoid = payload.get("avoid") if isinstance(payload.get("avoid"), list) else []
             res = tag_completer.complete(
                 tags,
-                heat=str(payload.get("heat") or "tease"),
+                heat=str(payload.get("heat") or "mixed"),
                 rating=str(payload.get("rating") or "explicit"),
                 era=str(payload.get("era") or "mixed"),
+                quality=str(payload.get("quality") or "neutral"),
                 section=str(payload.get("section") or "all"),
                 mode=str(payload.get("mode") or "balanced"),
                 limit=int(payload.get("limit") or 12),

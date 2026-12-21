@@ -4601,7 +4601,8 @@ async function drawBatchNow(gen, intent, epoch) {
   const batchAiAvoid = [];
   const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed }) => {
     const rNow = ratingOf(intent.settings);
-    const heatNow = intent.settings.heat || (rNow === "general" ? "tease" : rNow === "sensitive" ? "flash" : "mixed");
+    const aiRatingNow = intent.settings.ratingFree ? "free" : rNow;
+    const heatNow = intent.settings.heat || (rNow === "general" ? "tease" : "mixed");
     const eraNow = eraOverride || (intent.settings.eraMix || !Array.isArray(intent.settings.eras) || intent.settings.eras.length !== 1 ? "mixed" : intent.settings.eras[0]);
     const avoidNow = [...new Set([...batchAiAvoid, ...recentAutoAiAvoid])].slice(0, 40);
     try {
@@ -4611,7 +4612,7 @@ async function drawBatchNow(gen, intent, epoch) {
         body: JSON.stringify({
           tags: queryTags,
           heat: heatNow,
-          rating: rNow,
+          rating: aiRatingNow,
           era: eraNow,
           section: "all",
           mode: aiPrefMode,
@@ -6947,7 +6948,8 @@ $("pool-ai-fill")?.addEventListener("click", () => {
     },
     query: async ({ section, mode, style, chain, seed, avoid, limit }) => {
       const r = ratingOf(settings);
-      const heat = settings.heat || (r === "general" ? "tease" : r === "sensitive" ? "flash" : "mixed");
+      const aiRating = settings.ratingFree ? "free" : r;
+      const heat = settings.heat || (r === "general" ? "tease" : "mixed");
       const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
       // 若池裡已有補牌，以「使用者自選的骨架牌」為推演基準（不會被上次補牌越滾越偏，方便一鍵換批）
       const hasAi = currentAiList().length > 0;
@@ -6960,7 +6962,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
         body: JSON.stringify({
           tags: queryTags,
           heat,
-          rating: r,
+          rating: aiRating,
           era,
           section,
           mode,
@@ -7280,7 +7282,8 @@ poolType = mountPoolType($("pool-type"), {
   queryGhost: async () => {
     if (!data || !lib || !lex) return { items: [], available: false };
     const r = ratingOf(settings);
-    const heat = settings.heat || (r === "general" ? "tease" : r === "sensitive" ? "flash" : "mixed");
+    const aiRating = settings.ratingFree ? "free" : r;
+    const heat = settings.heat || (r === "general" ? "tease" : "mixed");
     const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
     let savedStyle = "base";
     let savedMode = "balanced";
@@ -7299,7 +7302,7 @@ poolType = mountPoolType($("pool-type"), {
       body: JSON.stringify({
         tags: queryTags,
         heat,
-        rating: r,
+        rating: aiRating,
         era,
         section: "all",
         mode: savedMode,

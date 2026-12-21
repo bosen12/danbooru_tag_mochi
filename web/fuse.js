@@ -4965,7 +4965,8 @@ function wireChrome() {
       },
       query: async ({ section, mode, style, chain, seed, avoid, limit }) => {
         const r = ratingOf(settings);
-        const heat = settings.heat || (r === "general" ? "tease" : r === "sensitive" ? "flash" : "mixed");
+        const aiRating = settings.ratingFree ? "free" : r;
+        const heat = settings.heat || (r === "general" ? "tease" : "mixed");
         const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
         const hasAi = currentAiList().length > 0;
         const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t)) : [...bed.pins];
@@ -4978,7 +4979,7 @@ function wireChrome() {
           body: JSON.stringify({
             tags: curPins,
             heat,
-            rating: r,
+            rating: aiRating,
             era,
             section,
             mode,

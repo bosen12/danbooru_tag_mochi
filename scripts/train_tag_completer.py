@@ -248,7 +248,22 @@ def compute_era_log_priors(
     return out
 
 
-def build_mapping():
+_OOV_SKIP_TAGS = frozenset({
+    "highres", "absurdres", "incredibly_absurdres", "lowres", "bad_id", "bad_pixiv_id",
+    "commentary", "commentary_request", "commentary_typo", "english_commentary",
+    "translated", "translation_request", "check_translation", "partial_translation",
+    "monochrome", "greyscale", "comic", "4koma", "sketch", "oekaki", "pixel_art",
+    "bad_anatomy", "ai-generated", "animated", "webm", "video", "sound", "flash",
+    "watermark", "web_address", "signature", "dated", "text_focus", "english_text",
+    "japanese_text", "chinese_text", "korean_text", "speech_bubble", "original",
+    "official_art", "official_alternate_costume", "alternate_costume", "tagme",
+    "censored", "uncensored", "mosaic_censoring", "bar_censor", "blur_censor",
+    "character_name", "artist_name", "twitter_username", "patreon_username",
+    "pixiv_username", "copyright_name", "blurry", "blurry_background", "blurry_foreground",
+})
+
+
+def build_mapping(oov_top: int = 4000):
     t0 = time.monotonic()
     lex_raw = json.loads((ROOT / "web" / "lexicon.json").read_text(encoding="utf-8"))
     lex_items = lex_raw["tags"]
@@ -389,12 +404,48 @@ def build_mapping():
                 m_bits |= 1 << (eid - 1)
             tag_era_mask[idx] = m_bits if m_bits else 0x7F
 
+    # v5 詞庫外唯讀輸入詞（OOV input-only context）：收高頻角色、作品與額外視覺詞（絕不收禁詞、meta、artist、雜訊詞）
+    oov_tags: list[str] = []
+    oov_sec_list: list[int] = []
+    oov_of_vocab = np.full(len(names), -1, dtype=np.int32)
+    if oov_top > 0:
+        cand_vids = [
+            vid
+            for vid, (nm, cat, cnt) in enumerate(zip(names, cats, counts))
+            if col_of_vocab[vid] < 0
+            and not is_ban_vocab[vid]
+            and cat in ("character", "copyright", "general")
+            and int(cnt) >= 500
+            and nm not in _OOV_SKIP_TAGS
+            and not nm.startswith("bad_")
+        ]
+        cand_vids.sort(key=lambda vid: -int(counts[vid]))
+        for vid in cand_vids[:oov_top]:
+            oidx = len(oov_tags)
+            oov_of_vocab[vid] = oidx
+            oov_tags.append(names[vid].replace("_", " "))
+            oov_sec_list.append(0 if cats[vid] in ("character", "copyright") else 1)
+    oov_sec = np.asarray(oov_sec_list, dtype=np.int8)
+
     print(
         f"[map] Mapped {V:,}/{len(tags):,} lexicon tags (+{n_recovered} recovered, missing {len(final_missing)}), "
-        f"ban_vids={len(ban_vids):,} in {time.monotonic()-t0:.1f}s",
+        f"oov_input={len(oov_tags):,}, ban_vids={len(ban_vids):,} in {time.monotonic()-t0:.1f}s",
         flush=True,
     )
-    return mochi_tags, tag2idx, col_of_vocab, is_ban_vocab, tag_heat, tag_sec, tag_era, tag_era_mask, vocab_index
+    return (
+        mochi_tags,
+        tag2idx,
+        col_of_vocab,
+        is_ban_vocab,
+        tag_heat,
+        tag_sec,
+        tag_era,
+        tag_era_mask,
+        vocab_index,
+        oov_tags,
+        oov_of_vocab,
+        oov_sec,
+    )
 
 
 def load_full_csr(
@@ -404,6 +455,7 @@ def load_full_csr(
     tag_era,
     mochi_tags,
     vocab_index,
+    oov_of_vocab=None,
     *,
     min_image_id=4_000_000,
     classic_min_fav=50,
@@ -411,24 +463,34 @@ def load_full_csr(
     min_raw_tags=25,
     min_tags=12,
     max_tags=80,
+    max_oov_per_img=12,
 ):
-    """全向量化掃描 1,174 萬張圖，結合 post_meta.npz 與 lexicon era 建立高質感資料集。"""
+    """全向量化掃描 1,174 萬張圖，結合 post_meta.npz（含 has_meta / created_year）與 lexicon era 建立資料集。"""
     t0 = time.monotonic()
     image_ids = np.load(DATA_DIR / "image_ids.npy", mmap_mode="r", allow_pickle=False)
     offsets = np.load(DATA_DIR / "offsets.npy", mmap_mode="r", allow_pickle=False)
     tag_ids = np.load(DATA_DIR / "tag_ids.npy", mmap_mode="r", allow_pickle=False)
     n_total = len(offsets) - 1
     V = int(col_of_vocab.max()) + 1
+    use_oov = oov_of_vocab is not None and bool((oov_of_vocab >= 0).any())
 
-    has_meta = META_PATH.is_file()
-    if has_meta:
+    has_meta_file = META_PATH.is_file()
+    if has_meta_file:
         meta = np.load(META_PATH, allow_pickle=False)
         meta_favs = meta["fav_count"]
         meta_ratings = meta["rating"]
-        print(f"[meta] Loaded {META_PATH.name}: fav>=50 count={int((meta_favs>=50).sum()):,}", flush=True)
+        meta_has = meta["has_meta"].astype(np.bool_) if "has_meta" in meta else (meta_ratings >= 0)
+        meta_years = meta["created_year"].astype(np.int16) if "created_year" in meta else np.zeros(n_total, dtype=np.int16)
+        print(
+            f"[meta] Loaded {META_PATH.name}: matched={int(meta_has.sum()):,}/{n_total:,} ({100*meta_has.mean():.2f}%) | "
+            f"fav>=50 count={int((meta_favs>=50).sum()):,}",
+            flush=True,
+        )
     else:
         meta_favs = np.zeros(n_total, dtype=np.int32)
         meta_ratings = np.full(n_total, -1, dtype=np.int8)
+        meta_has = np.zeros(n_total, dtype=np.bool_)
+        meta_years = np.zeros(n_total, dtype=np.int16)
         print("[meta] post_meta.npz not found, using uniform weights", flush=True)
 
     n_vocab = len(col_of_vocab)
@@ -462,12 +524,17 @@ def load_full_csr(
 
     kept_tags_parts = []
     kept_lens_parts = []
+    kept_oov_parts = []
+    kept_oov_lens_parts = []
     kept_heats_parts = []
     kept_ratings_parts = []
     kept_favs_parts = []
+    kept_has_meta_parts = []
+    kept_years_parts = []
+    kept_img_ids_parts = []
     step = 1_000_000
 
-    start_idx = 0 if (has_meta and classic_min_fav > 0) else (int(np.searchsorted(image_ids, min_image_id)) if min_image_id > 0 else 0)
+    start_idx = 0 if (has_meta_file and classic_min_fav > 0) else (int(np.searchsorted(image_ids, min_image_id)) if min_image_id > 0 else 0)
 
     for s in range(start_idx, n_total, step):
         e = min(n_total, s + step)
@@ -480,8 +547,10 @@ def load_full_csr(
         blk_ids = np.asarray(image_ids[s:e])
         blk_favs = meta_favs[s:e]
         blk_rats = meta_ratings[s:e]
+        blk_has = meta_has[s:e]
+        blk_yrs = meta_years[s:e]
 
-        era_ok = (blk_ids >= min_image_id) | (blk_favs >= classic_min_fav)
+        era_ok = (blk_ids >= min_image_id) | (blk_has & (blk_favs >= classic_min_fav))
 
         ban_csum = np.empty(len(raw) + 1, dtype=np.int32)
         ban_csum[0] = 0
@@ -564,48 +633,146 @@ def load_full_csr(
         kept_heats_parts.append(heats[good_img])
         kept_ratings_parts.append(rats[good_img])
         kept_favs_parts.append(blk_favs[good_img].astype(np.int32))
+        kept_has_meta_parts.append(blk_has[good_img])
+        kept_years_parts.append(blk_yrs[good_img])
+        kept_img_ids_parts.append(blk_ids[good_img].astype(np.int64))
+
+        if use_oov:
+            oov_cols = oov_of_vocab[raw]
+            keep_oov = (oov_cols >= 0) & good_img[img_of_tok]
+            good_idx = np.flatnonzero(good_img)
+            if keep_oov.any():
+                oov_vals = oov_cols[keep_oov].astype(np.uint16)
+                oov_img_local = np.searchsorted(good_idx, img_of_tok[keep_oov])
+                oov_cnts = np.bincount(oov_img_local, minlength=len(good_idx))
+                if (oov_cnts > max_oov_per_img).any():
+                    oov_starts = np.cumsum(oov_cnts) - oov_cnts
+                    pos_o = np.arange(len(oov_vals), dtype=np.int64) - oov_starts[oov_img_local]
+                    km = pos_o < max_oov_per_img
+                    oov_vals = oov_vals[km]
+                    oov_cnts = np.minimum(oov_cnts, max_oov_per_img)
+                kept_oov_parts.append(oov_vals)
+                kept_oov_lens_parts.append(oov_cnts.astype(np.uint8))
+            else:
+                kept_oov_parts.append(np.empty(0, dtype=np.uint16))
+                kept_oov_lens_parts.append(np.zeros(len(good_idx), dtype=np.uint8))
 
     all_tags = np.concatenate(kept_tags_parts)
     all_lens = np.concatenate(kept_lens_parts)
     all_heats = np.concatenate(kept_heats_parts)
     all_ratings = np.concatenate(kept_ratings_parts)
     all_favs = np.concatenate(kept_favs_parts)
+    all_has_meta = np.concatenate(kept_has_meta_parts)
+    all_years = np.concatenate(kept_years_parts)
+    all_image_ids = np.concatenate(kept_img_ids_parts)
 
     n_use = len(all_lens)
     all_offs = np.zeros(n_use + 1, dtype=np.int64)
     np.cumsum(all_lens, out=all_offs[1:])
 
+    if use_oov:
+        all_oov_tags = np.concatenate(kept_oov_parts)
+        all_oov_lens = np.concatenate(kept_oov_lens_parts)
+        all_oov_offs = np.zeros(n_use + 1, dtype=np.int64)
+        np.cumsum(all_oov_lens, out=all_oov_offs[1:])
+    else:
+        all_oov_tags = np.empty(0, dtype=np.uint16)
+        all_oov_lens = np.zeros(n_use, dtype=np.uint8)
+        all_oov_offs = np.zeros(n_use + 1, dtype=np.int64)
+
     # 正向高純度時代標註 ＋ v4.5 留一法唯一錨點追蹤 ＋ 時代內原型平衡權重（見 era_policy.py）
     era_ev = build_era_evidence_arrays(mochi_tags, tag_era)
     all_eras, all_sole_anchor, all_arch_w = classify_training_eras_detailed(all_tags, all_lens, era_ev)
-
-    # 分級各自標準化的 fav_count 品質權重（保住 R-18 與 SFW 公平性，上限 2.8x，均值 1.0）
-    all_weights = np.ones(n_use, dtype=np.float32)
-    if has_meta:
-        for r_id in range(4):
-            mask_r = all_ratings == r_id
-            if not mask_r.any():
-                continue
-            f_r = all_favs[mask_r].astype(np.float64)
-            pos_f = f_r[f_r > 0]
-            med = float(np.median(pos_f)) if len(pos_f) else 15.0
-            med = max(5.0, med)
-            w_r = 0.8 + 0.55 * np.log1p(np.maximum(0.0, f_r) / med)
-            w_r = np.clip(w_r, 0.75, 2.8)
-            w_r /= w_r.mean()
-            all_weights[mask_r] = w_r.astype(np.float32)
 
     heat_dist = np.bincount(all_heats, minlength=3)
     rat_dist = np.bincount(all_ratings, minlength=4)
     era_dist = np.bincount(all_eras, minlength=7)
     n_sole = int((all_sole_anchor >= 0).sum())
     print(
-        f"[data] Prepared {n_use:,} HQ images ({len(all_tags):,} tokens, avg {len(all_tags)/n_use:.1f}/img) "
-        f"in {time.monotonic()-t0:.1f}s | fav>=50: {int((all_favs>=50).sum()):,} | "
+        f"[data] Prepared {n_use:,} HQ images ({len(all_tags):,} lex tokens, avg {len(all_tags)/n_use:.1f}/img; "
+        f"oov={len(all_oov_tags):,} avg {len(all_oov_tags)/n_use:.2f}/img) in {time.monotonic()-t0:.1f}s | "
+        f"has_meta={int(all_has_meta.sum()):,}/{n_use:,} ({100*all_has_meta.mean():.2f}%) | "
+        f"fav>=50: {int((all_has_meta & (all_favs>=50)).sum()):,} | "
         f"heats={heat_dist.tolist()} | ratings[g,s,q,e]={rat_dist.tolist()} | eras={era_dist.tolist()} | sole_anchor={n_sole:,}",
         flush=True,
     )
-    return all_offs, all_tags, all_lens, all_heats, all_ratings, all_eras, all_weights, all_favs, all_sole_anchor, all_arch_w
+    return (
+        all_offs,
+        all_tags,
+        all_lens,
+        all_oov_offs,
+        all_oov_tags,
+        all_oov_lens,
+        all_heats,
+        all_ratings,
+        all_eras,
+        all_favs,
+        all_has_meta,
+        all_years,
+        all_image_ids,
+        all_sole_anchor,
+        all_arch_w,
+    )
+
+
+def compute_train_only_weights_and_quals(
+    all_ratings: np.ndarray,
+    all_favs: np.ndarray,
+    all_has_meta: np.ndarray,
+    all_years: np.ndarray,
+    train_n: int,
+) -> tuple[np.ndarray, np.ndarray]:
+    """零洩漏：嚴格僅用 Train 切分估計收藏權重與「同分級×同年代百分位熱門桶（0..3 + 4=UNKNOWN）」。"""
+    n_use = len(all_ratings)
+    all_weights = np.ones(n_use, dtype=np.float32)
+    all_quals = np.full(n_use, 4, dtype=np.int8)  # 4 = UNKNOWN_QUAL
+
+    tr_mask = np.zeros(n_use, dtype=np.bool_)
+    tr_mask[:train_n] = True
+
+    # 1) 分級各自標準化的 fav_count 品質權重（僅用 Train+has_meta 算中位數與均值，未知 metadata 採中性 1.0）
+    for r_id in range(4):
+        fit_m = tr_mask & all_has_meta & (all_ratings == r_id)
+        if not fit_m.any():
+            continue
+        f_fit = all_favs[fit_m].astype(np.float64)
+        pos_f = f_fit[f_fit > 0]
+        med = max(5.0, float(np.median(pos_f)) if len(pos_f) else 15.0)
+        w_fit = np.clip(0.8 + 0.55 * np.log1p(np.maximum(0.0, f_fit) / med), 0.75, 2.8)
+        mean_w = float(w_fit.mean())
+        apply_m = all_has_meta & (all_ratings == r_id)
+        f_app = all_favs[apply_m].astype(np.float64)
+        w_app = np.clip(0.8 + 0.55 * np.log1p(np.maximum(0.0, f_app) / med), 0.75, 2.8) / mean_w
+        all_weights[apply_m] = w_app.astype(np.float32)
+
+    # 2) 同分級×同年代百分位熱門桶（50% / 85% / 97%）
+    def _year_bucket(yr_arr: np.ndarray) -> np.ndarray:
+        return np.where(
+            yr_arr <= 0, 0,
+            np.where(yr_arr < 2018, 1,
+            np.where(yr_arr < 2021, 2,
+            np.where(yr_arr < 2023, 3,
+            np.where(yr_arr < 2025, 4, 5))))
+        ).astype(np.int8)
+
+    yb = _year_bucket(all_years)
+    for r_id in range(4):
+        r_tr = tr_mask & all_has_meta & (all_ratings == r_id)
+        if not r_tr.any():
+            continue
+        q_global = np.percentile(all_favs[r_tr], [50.0, 85.0, 97.0])
+        for b_id in range(6):
+            cell_app = all_has_meta & (all_ratings == r_id) & (yb == b_id)
+            if not cell_app.any():
+                continue
+            cell_tr = r_tr & (yb == b_id)
+            qs = np.percentile(all_favs[cell_tr], [50.0, 85.0, 97.0]) if int(cell_tr.sum()) >= 200 else q_global
+            f_c = all_favs[cell_app]
+            all_quals[cell_app] = np.digitize(f_c, qs, right=False).astype(np.int8)
+
+    q_dist = np.bincount(all_quals[:train_n], minlength=5)
+    print(f"[meta/qual] Train-only quality buckets [p<50, 50-85, 85-97, >=97, UNK]: {q_dist.tolist()}", flush=True)
+    return all_weights, all_quals
 
 
 def quantize_row_int8(arr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -637,31 +804,68 @@ def main():
     ap.add_argument("--listwise-w", type=float, default=0.5, help="Weight of Multi-Positive Listwise CE vs BCE")
     ap.add_argument("--compat-w", type=float, default=2.0, help="Weight of Top-32 era-incompatibility penalty on specific eras (v4.5)")
     ap.add_argument("--sole-anchor-w", type=float, default=0.35, help="Leave-one-out reconstruction weight for sole historical anchors (v4.5)")
-    ap.add_argument("--asl-gamma-neg", type=float, default=0.0, help="0.0 = exact calibrated BCE (v4 default)")
+    ap.add_argument("--oov-top", type=int, default=4000, help="Number of read-only OOV input context tags (character/copyright/general, v5)")
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--asl-gamma-neg", type=float, default=0.0, help="0.0 = exact calibrated BCE (v4/v5 default)")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
     ap.add_argument("--save-ckpt", type=Path, default=None)
     ap.add_argument("--export-from-ckpt", type=Path, default=None, help="Skip training and quantize/calibrate/export from a saved .pt checkpoint")
+    ap.add_argument("--report", type=Path, default=None, help="Optional JSON benchmark report output path")
     args = ap.parse_args()
 
     import torch
     import torch.nn as nn
     import torch.nn.functional as F
 
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
     torch.backends.cuda.matmul.allow_tf32 = True
     torch.backends.cudnn.allow_tf32 = True
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'cpu'})", flush=True)
 
-    mochi_tags, tag2idx, col_of_vocab, is_ban_vocab, tag_heat, tag_sec, tag_era, tag_era_mask, vocab_index = build_mapping()
+    (
+        mochi_tags,
+        tag2idx,
+        col_of_vocab,
+        is_ban_vocab,
+        tag_heat,
+        tag_sec,
+        tag_era,
+        tag_era_mask,
+        vocab_index,
+        oov_tags,
+        oov_of_vocab,
+        oov_sec,
+    ) = build_mapping(oov_top=args.oov_top)
     V = len(mochi_tags)
+    O = len(oov_tags)
+    pad_id = V + O
 
-    all_offs, all_tags, all_lens, all_heats, all_ratings, all_eras, all_weights, all_favs, all_sole_anchor, all_arch_w = load_full_csr(
+    (
+        all_offs,
+        all_tags,
+        all_lens,
+        all_oov_offs,
+        all_oov_tags,
+        all_oov_lens,
+        all_heats,
+        all_ratings,
+        all_eras,
+        all_favs,
+        all_has_meta,
+        all_years,
+        all_image_ids,
+        all_sole_anchor,
+        all_arch_w,
+    ) = load_full_csr(
         col_of_vocab,
         is_ban_vocab,
         tag_heat,
         tag_era,
         mochi_tags,
         vocab_index,
+        oov_of_vocab=oov_of_vocab,
         min_image_id=args.min_id,
         classic_min_fav=args.classic_min_fav,
         min_raw_tags=args.min_raw_tags,
@@ -674,9 +878,18 @@ def main():
     train_n = n_use - cal_n - test_n
     cal_start = train_n
     test_start = train_n + cal_n
+    cal_meta_cov = float(all_has_meta[cal_start:test_start].mean())
+    test_meta_cov = float(all_has_meta[test_start:].mean())
     print(
-        f"[split] Train={train_n:,} | Cal={cal_n:,} (selection & int8 calibration) | Test={test_n:,} newest strict holdout",
+        f"[split] Train={train_n:,} (id {int(all_image_ids[0]):,}..{int(all_image_ids[train_n-1]):,}) | "
+        f"Cal={cal_n:,} (meta={100*cal_meta_cov:.1f}%) | "
+        f"Test={test_n:,} (id {int(all_image_ids[test_start]):,}..{int(all_image_ids[-1]):,}, meta={100*test_meta_cov:.1f}%)",
         flush=True,
+    )
+
+    # 先切分、再只用 Train 算收藏權重與同分級×同年代熱門桶（零洩漏）
+    all_weights, all_quals = compute_train_only_weights_and_quals(
+        all_ratings, all_favs, all_has_meta, all_years, train_n
     )
 
     # 只在 Train split 計算 weighted 與 unweighted prior（完全避免 cal/test 洩漏）
@@ -703,20 +916,24 @@ def main():
             s_arr = np.arange(V, dtype=np.int64)
         sec_pools_t.append(torch.from_numpy(s_arr.astype(np.int64)).to(device))
 
-    # 建置標準化考卷工具（同時給 Cal 與 Test 用）
+    # 建置標準化考卷工具（同時給 Cal 與 Test 用；固定 pad_id = V + O，加入 1-Anchor 單牌起手評測）
     def build_eval_pack(start_idx: int, count: int, seed: int):
         erng = np.random.default_rng(seed)
-        obs_50 = np.full((count, args.max_obs), V, dtype=np.int64)
+        obs_50 = np.full((count, args.max_obs), pad_id, dtype=np.int64)
         len_50 = np.zeros(count, dtype=np.int64)
         tgt_50 = np.zeros((count, V), dtype=np.bool_)
         omask_50 = np.zeros((count, V), dtype=np.bool_)
 
-        obs_sp = np.full((count, args.max_obs), V, dtype=np.int64)
+        obs_sp = np.full((count, args.max_obs), pad_id, dtype=np.int64)
         len_sp = np.zeros(count, dtype=np.int64)
         tgt_sp = np.zeros((count, V), dtype=np.bool_)
         omask_sp = np.zeros((count, V), dtype=np.bool_)
 
-        obs_env = np.full((count, args.max_obs), V, dtype=np.int64)
+        obs_1a = np.full((count, 1), pad_id, dtype=np.int64)
+        tgt_1a = np.zeros((count, V), dtype=np.bool_)
+        omask_1a = np.zeros((count, V), dtype=np.bool_)
+
+        obs_env = np.full((count, args.max_obs), pad_id, dtype=np.int64)
         len_env = np.zeros(count, dtype=np.int64)
         tgt_env = np.zeros((count, V), dtype=np.bool_)
         omask_env = np.zeros((count, V), dtype=np.bool_)
@@ -725,6 +942,7 @@ def main():
         heats = all_heats[start_idx : start_idx + count].astype(np.int64)
         rats = all_ratings[start_idx : start_idx + count].astype(np.int64)
         eras = all_eras[start_idx : start_idx + count].astype(np.int64)
+        quals = all_quals[start_idx : start_idx + count].astype(np.int64)
 
         for i in range(count):
             iid = start_idx + i
@@ -764,6 +982,15 @@ def main():
             tgt_sp[i, m_sp] = True
             omask_sp[i, o_sp] = True
 
+            # 2b) 1-Anchor 單張核心牌起手（優先挑 feature/clothing/pose/env）
+            non_q = [j for j in p2 if int(tag_sec[t[j]]) in (1, 2, 3, 4)]
+            one_idx = non_q[0] if non_q else p2[0]
+            o1 = int(t[one_idx])
+            m1 = np.array([t[j] for j in range(L) if j != one_idx], dtype=t.dtype)
+            obs_1a[i, 0] = o1
+            tgt_1a[i, m1] = True
+            omask_1a[i, o1] = True
+
             # 3) 整段 env 遮罩
             is_env = tag_sec[t] == 4
             if is_env.sum() >= 2 and (~is_env).sum() >= 4:
@@ -780,6 +1007,7 @@ def main():
             "heats": heats,
             "rats": rats,
             "eras": eras,
+            "quals": quals,
             "obs_50": obs_50,
             "len_50": len_50,
             "tgt_50": tgt_50,
@@ -788,6 +1016,9 @@ def main():
             "len_sp": len_sp,
             "tgt_sp": tgt_sp,
             "omask_sp": omask_sp,
+            "obs_1a": obs_1a,
+            "tgt_1a": tgt_1a,
+            "omask_1a": omask_1a,
             "obs_env": obs_env,
             "len_env": len_env,
             "tgt_env": tgt_env,
@@ -799,6 +1030,7 @@ def main():
     test_pack = build_eval_pack(test_start, test_n, seed=67890)
 
     tag_sec_t = torch.from_numpy(tag_sec.astype(np.int64)).to(device)
+    oov_sec_t = torch.from_numpy(oov_sec.astype(np.int64)).to(device)
     sec_idx_list = [torch.nonzero(tag_sec_t == s, as_tuple=True)[0] for s in range(6)]
     env_mask_np = tag_sec == 4
     rare_mask_np = raw_tag_prior < 0.002
@@ -829,29 +1061,33 @@ def main():
             gate, up = self.w12(h2).chunk(2, dim=-1)
             return x + F.dropout(self.w3(F.silu(gate) * up), p=self.drop, training=self.training)
 
-    class MultiQuerySetCompleterV4(nn.Module):
-        """v4.5 Multi-Query Section-Specialist Set-Transformer:
+    class MultiQuerySetCompleterV5(nn.Module):
+        """v5 Multi-Query Section-Specialist Set-Transformer:
         - 6 查詢槽位 [GLOBAL, SUBJECT, FEATURE, CLOTHING, POSE, ENV]
-        - 每花色可學條件閘門 q_cond_gate (6, 3) × [heat(3+UNK), rating(4+UNK), era(7)]
+        - 每花色可學條件閘門 q_cond_gate (6, 4) × [heat(3+UNK), rating(4+UNK), era(7), qual(4+UNK)]
+        - 詞庫外唯讀輸入詞 oov (V..V+O-1)，輸出頭嚴格鎖在詞庫 [:V]
         - 輸入角色：sec_emb (6+pad) + role_emb (0=anchor, 1=draft, 2=pad)
         """
 
-        def __init__(self, vocab_size: int, dim: int, heads: int, layers: int, ffn: int):
+        def __init__(self, vocab_size: int, oov_size: int, dim: int, heads: int, layers: int, ffn: int):
             super().__init__()
             self.vocab_size = vocab_size
+            self.oov_size = oov_size
+            self.pad_id = vocab_size + oov_size
             self.dim = dim
-            self.emb = nn.Embedding(vocab_size + 1, dim, padding_idx=vocab_size)
-            nn.init.normal_(self.emb.weight[:vocab_size], std=0.04)
+            self.emb = nn.Embedding(self.pad_id + 1, dim, padding_idx=self.pad_id)
+            nn.init.normal_(self.emb.weight[: self.pad_id], std=0.04)
             with torch.no_grad():
-                self.emb.weight[vocab_size].zero_()
+                self.emb.weight[self.pad_id].zero_()
             self.query_embs = nn.Parameter(torch.randn(1, 6, dim) * 0.04)
             self.heat_emb = nn.Embedding(4, dim)      # 0..2 + 3=UNKNOWN_HEAT
             self.rating_emb = nn.Embedding(5, dim)    # 0..3 + 4=UNKNOWN_RATING
             self.era_emb = nn.Embedding(7, dim)       # 0=mixed, 1..6=specific
-            self.q_cond_gate = nn.Parameter(torch.ones(6, 3))  # 6 queries x [heat, rating, era]
+            self.qual_emb = nn.Embedding(5, dim)      # 0..3 percentile + 4=UNKNOWN_QUAL
+            self.q_cond_gate = nn.Parameter(torch.ones(6, 4))  # 6 queries x [heat, rating, era, qual]
             self.sec_emb = nn.Embedding(7, dim, padding_idx=6)
             self.role_emb = nn.Embedding(3, dim, padding_idx=2)
-            for em in (self.heat_emb, self.rating_emb, self.era_emb):
+            for em in (self.heat_emb, self.rating_emb, self.era_emb, self.qual_emb):
                 nn.init.normal_(em.weight, std=0.04)
             nn.init.normal_(self.sec_emb.weight[:6], std=0.04)
             nn.init.normal_(self.role_emb.weight[:2], std=0.04)
@@ -861,7 +1097,7 @@ def main():
             self.blocks = nn.ModuleList([SetTransformerBlock(dim, heads, ffn) for _ in range(layers)])
             self.out_ln = nn.LayerNorm(dim)
             self.out_bias = nn.Parameter(torch.zeros(vocab_size))
-            self.register_buffer("tag_sec_pad", torch.cat([tag_sec_t, torch.tensor([6], device=device)]))
+            self.register_buffer("tag_sec_pad", torch.cat([tag_sec_t, oov_sec_t, torch.tensor([6], device=device)]))
 
         def forward(
             self,
@@ -869,20 +1105,24 @@ def main():
             heats: torch.Tensor,
             ratings: torch.Tensor,
             eras: torch.Tensor,
+            quals: torch.Tensor | None = None,
             roles: torch.Tensor | None = None,
         ):
             B, L = obs_pad.shape
-            valid = obs_pad != self.vocab_size
+            valid = obs_pad != self.pad_id
             tok_sec = self.tag_sec_pad[obs_pad]
             if roles is None:
                 roles = torch.where(valid, torch.zeros_like(obs_pad), torch.full_like(obs_pad, 2))
+            if quals is None:
+                quals = torch.full((B,), 4, dtype=torch.long, device=obs_pad.device)
             tok_e = self.emb(obs_pad) + self.sec_emb(tok_sec) + self.role_emb(roles)
 
-            g = self.q_cond_gate  # (6, 3)
+            g = self.q_cond_gate  # (6, 4)
             cond = (
                 self.heat_emb(heats)[:, None, :] * g[None, :, 0:1]
                 + self.rating_emb(ratings)[:, None, :] * g[None, :, 1:2]
                 + self.era_emb(eras)[:, None, :] * g[None, :, 2:3]
+                + self.qual_emb(quals)[:, None, :] * g[None, :, 3:4]
             )  # (B, 6, D)
             queries = self.query_embs.expand(B, 6, -1) + cond
             x = torch.cat([queries, tok_e], dim=1)
@@ -907,7 +1147,7 @@ def main():
                     logits[:, s_idx] = F.linear(sec_h[:, s, :], E_w[s_idx], self.out_bias[s_idx]).float()
             return logits
 
-    model = MultiQuerySetCompleterV4(V, args.dim, args.heads, args.layers, args.ffn).to(device)
+    model = MultiQuerySetCompleterV5(V, O, args.dim, args.heads, args.layers, args.ffn).to(device)
     with torch.no_grad():
         init_b = np.log(tag_prior / (1.0 - tag_prior)).astype(np.float32)
         model.out_bias.copy_(torch.from_numpy(init_b).to(device))
@@ -919,8 +1159,9 @@ def main():
 
     n_params = sum(p.numel() for p in model.parameters())
     print(
-        f"[model v4] Multi-Query Set-Transformer dim={args.dim}, heads={args.heads}, layers={args.layers}, ffn={args.ffn} "
-        f"| loss=BCE(gamma={args.asl_gamma_neg})+{args.listwise_w}*Listwise | Params={n_params:,} (~{n_params/1e6:.2f} MB int8)",
+        f"[model v5] Multi-Query Set-Transformer dim={args.dim}, heads={args.heads}, layers={args.layers}, ffn={args.ffn}, "
+        f"vocab={V:,}+oov={O:,} | loss=BCE(gamma={args.asl_gamma_neg})+{args.listwise_w}*Listwise+{args.compat_w}*Compat | "
+        f"Params={n_params:,} (~{n_params/1e6:.2f} MB int8)",
         flush=True,
     )
 
@@ -940,76 +1181,112 @@ def main():
 
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda)
 
-    def eval_full(logits_np, tgt_bool, omask_bool, sec_only_mask=None, row_mask=None, cal_s=None, cal_b=None):
-        z = logits_np
-        if cal_s is not None and cal_b is not None:
-            z = z * cal_s[None, :] + cal_b[None, :]
-        scores = z.copy()
-        scores[omask_bool] = -1e9
-        if sec_only_mask is not None:
-            scores[:, ~sec_only_mask] = -1e9
-        if row_mask is not None:
-            scores = scores[row_mask]
-            tgt_b = tgt_bool[row_mask]
-            om_b = omask_bool[row_mask]
-            z_sub = z[row_mask]
-        else:
-            tgt_b = tgt_bool
-            om_b = omask_bool
-            z_sub = z
+    def eval_full(logits_np, tgt_bool, omask_bool, sec_only_mask=None, row_mask=None, cal_s=None, cal_b=None, chunk_size: int = 1024):
+        """分塊（1,024 筆/塊）記憶體安全評估：數學結果與整塊完全等價，但峰值 RAM 從 ~5 GB 壓到 < 300 MB。"""
+        rows = np.flatnonzero(row_mask) if row_mask is not None else np.arange(logits_np.shape[0])
+        N_tot = len(rows)
+        if N_tot == 0:
+            return 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0
 
-        B = scores.shape[0]
-        tgt_f = tgt_b.astype(np.float32)
-        top20 = np.argpartition(-scores, 20, axis=1)[:, :20]
-        ridx = np.arange(B)[:, None]
-        ord20 = np.argsort(-scores[ridx, top20], axis=1)
-        top20 = top20[ridx, ord20]
-        hits = tgt_f[ridx, top20]
-        n_true = tgt_f.sum(axis=1)
-        r10 = float((hits[:, :10].sum(axis=1) / np.maximum(1.0, n_true)).mean())
-        r20 = float((hits[:, :20].sum(axis=1) / np.maximum(1.0, n_true)).mean())
         disc = 1.0 / np.log2(np.arange(2, 22, dtype=np.float64))
-        dcg = (hits * disc[None, :]).sum(axis=1)
         cum = np.cumsum(disc)
-        ki = np.minimum(20, n_true.astype(np.int32))
-        idcg = np.where(ki > 0, cum[np.maximum(0, ki - 1)], 1.0)
-        ndcg = float((dcg / idcg).mean())
+        r10_sum = 0.0
+        r20_sum = 0.0
+        ndcg_sum = 0.0
+        nll_sum = 0.0
+        brier_sum = 0.0
+        p_valid_sum = 0.0
+        tgt_sum = 0.0
+        rare_p_sum = 0.0
+        rare_tgt_sum = 0.0
+        rare_cnt = 0
 
-        # Calibration metrics (only when evaluating full vocab)
+        for s in range(0, N_tot, chunk_size):
+            r_idx = rows[s : s + chunk_size]
+            z_c = logits_np[r_idx].astype(np.float32, copy=True)
+            if cal_s is not None and cal_b is not None:
+                z_c *= cal_s[None, :]
+                z_c += cal_b[None, :]
+            tgt_b = tgt_bool[r_idx]
+            om_b = omask_bool[r_idx]
+            B_c = z_c.shape[0]
+            tgt_f = tgt_b.astype(np.float32)
+
+            if sec_only_mask is None:
+                p = 1.0 / (1.0 + np.exp(-np.clip(z_c, -20.0, 20.0)))
+                valid_b = ~om_b
+                valid_f = valid_b.astype(np.float32)
+                pc = np.clip(p, 1e-7, 1.0 - 1e-7)
+                nll_sum += float((-(tgt_f * np.log(pc) + (1.0 - tgt_f) * np.log(1.0 - pc)) * valid_f).sum())
+                brier_sum += float((((pc - tgt_f) ** 2) * valid_f).sum())
+                p_valid_sum += float((p * valid_f).sum())
+                tgt_sum += float(tgt_f.sum())
+                rm = rare_mask_np[None, :] & valid_b
+                if rm.any():
+                    rare_p_sum += float(p[rm].sum())
+                    rare_tgt_sum += float(tgt_f[rm].sum())
+                    rare_cnt += int(rm.sum())
+                del p, pc, valid_f, valid_b, rm
+
+            z_c[om_b] = -1e9
+            if sec_only_mask is not None:
+                z_c[:, ~sec_only_mask] = -1e9
+            top20 = np.argpartition(-z_c, 20, axis=1)[:, :20]
+            ridx = np.arange(B_c)[:, None]
+            ord20 = np.argsort(-z_c[ridx, top20], axis=1)
+            top20 = top20[ridx, ord20]
+            hits = tgt_f[ridx, top20]
+            n_true = tgt_f.sum(axis=1)
+            r10_sum += float((hits[:, :10].sum(axis=1) / np.maximum(1.0, n_true)).sum())
+            r20_sum += float((hits[:, :20].sum(axis=1) / np.maximum(1.0, n_true)).sum())
+            dcg = (hits * disc[None, :]).sum(axis=1)
+            ki = np.minimum(20, n_true.astype(np.int32))
+            idcg = np.where(ki > 0, cum[np.maximum(0, ki - 1)], 1.0)
+            ndcg_sum += float((dcg / idcg).sum())
+            del z_c, tgt_f
+
+        r10 = r10_sum / N_tot
+        r20 = r20_sum / N_tot
+        ndcg = ndcg_sum / N_tot
         if sec_only_mask is None:
-            p = 1.0 / (1.0 + np.exp(-np.clip(z_sub, -20.0, 20.0)))
-            valid_f = (~om_b).astype(np.float32)
-            pc = np.clip(p, 1e-7, 1.0 - 1e-7)
-            nll = float((-(tgt_f * np.log(pc) + (1.0 - tgt_f) * np.log(1.0 - pc)) * valid_f).sum(axis=1).mean())
-            brier = float((((pc - tgt_f) ** 2) * valid_f).sum(axis=1).mean())
-            mass_ratio = float((p * valid_f).sum() / max(1.0, float(tgt_f.sum())))
-            rm = rare_mask_np[None, :] & (~om_b)
-            rare_ratio = float(p[rm].mean() / max(1e-8, float(tgt_f[rm].mean()))) if rm.any() else 1.0
+            nll = nll_sum / N_tot
+            brier = brier_sum / N_tot
+            mass_ratio = p_valid_sum / max(1.0, tgt_sum)
+            rare_ratio = (rare_p_sum / max(1e-8, rare_tgt_sum)) if rare_cnt > 0 else 1.0
         else:
             nll, brier, mass_ratio, rare_ratio = 0.0, 0.0, 1.0, 1.0
         return r10, r20, ndcg, nll, brier, mass_ratio, rare_ratio
 
-    def run_pack(eval_mod, pack, force_mixed_era: bool = True, max_n: int | None = None):
+    def run_pack(eval_mod, pack, force_mixed_era: bool = True, max_n: int | None = None, include_1a: bool = False, use_real_qual: bool = False):
         eval_mod.eval()
         N = min(pack["n"], max_n) if max_n else pack["n"]
         h_t = torch.from_numpy(pack["heats"][:N]).to(device)
         r_t = torch.from_numpy(pack["rats"][:N]).to(device)
         e_t = torch.zeros(N, dtype=torch.long, device=device) if force_mixed_era else torch.from_numpy(pack["eras"][:N]).to(device)
+        q_t = torch.from_numpy(pack["quals"][:N]).to(device) if use_real_qual else torch.full((N,), 4, dtype=torch.long, device=device)
         o50_t = torch.from_numpy(pack["obs_50"][:N]).to(device)
         osp_t = torch.from_numpy(pack["obs_sp"][:N]).to(device)
         oenv_t = torch.from_numpy(pack["obs_env"][:N]).to(device)
+        o1a_t = torch.from_numpy(pack["obs_1a"][:N]).to(device) if include_1a else None
 
-        out50, outsp, outenv = [], [], []
+        out50, outsp, outenv, out1a = [], [], [], []
         with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
             for s in range(0, N, 1024):
                 e = min(N, s + 1024)
                 mx50 = max(1, int(pack["len_50"][s:e].max()))
-                out50.append(eval_mod(o50_t[s:e, :mx50], h_t[s:e], r_t[s:e], e_t[s:e]).float().cpu().numpy())
+                out50.append(eval_mod(o50_t[s:e, :mx50], h_t[s:e], r_t[s:e], e_t[s:e], q_t[s:e]).float().cpu().numpy())
                 mxsp = max(1, int(pack["len_sp"][s:e].max()))
-                outsp.append(eval_mod(osp_t[s:e, :mxsp], h_t[s:e], r_t[s:e], e_t[s:e]).float().cpu().numpy())
+                outsp.append(eval_mod(osp_t[s:e, :mxsp], h_t[s:e], r_t[s:e], e_t[s:e], q_t[s:e]).float().cpu().numpy())
                 mxenv = max(1, int(pack["len_env"][s:e].max()))
-                outenv.append(eval_mod(oenv_t[s:e, :mxenv], h_t[s:e], r_t[s:e], e_t[s:e]).float().cpu().numpy())
-        return np.concatenate(out50, axis=0), np.concatenate(outsp, axis=0), np.concatenate(outenv, axis=0)
+                outenv.append(eval_mod(oenv_t[s:e, :mxenv], h_t[s:e], r_t[s:e], e_t[s:e], q_t[s:e]).float().cpu().numpy())
+                if include_1a and o1a_t is not None:
+                    out1a.append(eval_mod(o1a_t[s:e], h_t[s:e], r_t[s:e], e_t[s:e], q_t[s:e]).float().cpu().numpy())
+        res50 = np.concatenate(out50, axis=0)
+        ressp = np.concatenate(outsp, axis=0)
+        resenv = np.concatenate(outenv, axis=0)
+        if include_1a:
+            return res50, ressp, resenv, np.concatenate(out1a, axis=0)
+        return res50, ressp, resenv
 
     def eval_era_violation(eval_mod, pack):
         """分別評測 modern 與五大歷史時代的 Macro Violation@20（不再被 97% 現代圖淹沒）。"""
@@ -1022,11 +1299,12 @@ def main():
         h_t = torch.from_numpy(pack["heats"][sub]).to(device)
         r_t = torch.from_numpy(pack["rats"][sub]).to(device)
         e_t = torch.from_numpy(pack["eras"][sub]).to(device)
+        q_t = torch.full((len(sub),), 4, dtype=torch.long, device=device)
         outs = []
         with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
             for s in range(0, len(sub), 1024):
                 e = min(len(sub), s + 1024)
-                outs.append(eval_mod(o_t[s:e], h_t[s:e], r_t[s:e], e_t[s:e]).float().cpu().numpy())
+                outs.append(eval_mod(o_t[s:e], h_t[s:e], r_t[s:e], e_t[s:e], q_t[s:e]).float().cpu().numpy())
         z = np.concatenate(outs, axis=0)
         z[pack["omask_sp"][sub]] = -1e9
         top20 = np.argpartition(-z, 20, axis=1)[:, :20]
@@ -1045,10 +1323,12 @@ def main():
         era_compat_np[eid] = (tag_era_mask & (1 << (eid - 1))) > 0
     era_compat_t = torch.from_numpy(era_compat_np).to(device)
 
-    rng = np.random.default_rng(42)
+    rng = np.random.default_rng(args.seed)
     blk_img_starts = np.arange(n_blks, dtype=np.int64) * blk_sz
     blk_tok_starts = all_offs[blk_img_starts]
     blk_tok_ends = all_offs[blk_img_starts + blk_sz]
+    blk_oov_starts = all_oov_offs[blk_img_starts]
+    blk_oov_ends = all_oov_offs[blk_img_starts + blk_sz]
 
     t_train0 = time.monotonic()
     global_step = 0
@@ -1070,6 +1350,7 @@ def main():
             heat_chunks = [all_heats[b * blk_sz : (b + 1) * blk_sz] for b in chosen_blks]
             rat_chunks = [all_ratings[b * blk_sz : (b + 1) * blk_sz] for b in chosen_blks]
             era_chunks = [all_eras[b * blk_sz : (b + 1) * blk_sz] for b in chosen_blks]
+            qual_chunks = [all_quals[b * blk_sz : (b + 1) * blk_sz] for b in chosen_blks]
             w_chunks = [all_weights[b * blk_sz : (b + 1) * blk_sz] for b in chosen_blks]
             sole_chunks = [all_sole_anchor[b * blk_sz : (b + 1) * blk_sz] for b in chosen_blks]
             arch_chunks = [all_arch_w[b * blk_sz : (b + 1) * blk_sz] for b in chosen_blks]
@@ -1079,6 +1360,7 @@ def main():
             heats_np = np.concatenate(heat_chunks).astype(np.int64)
             rats_np = np.concatenate(rat_chunks).astype(np.int64)
             eras_raw_np = np.concatenate(era_chunks).astype(np.int64)
+            quals_np = np.concatenate(qual_chunks).astype(np.int64)
             w_np = np.concatenate(w_chunks).astype(np.float32)
             sole_np = np.concatenate(sole_chunks).astype(np.int64)
             arch_w_np = np.concatenate(arch_chunks).astype(np.float32)
@@ -1091,67 +1373,78 @@ def main():
             is_unk = eras_raw_np == 0
             is_mod = eras_raw_np == 1
             is_hist = eras_raw_np >= 2
-            # unknown -> 100% mixed (權重 0.65)
             imp_w_np[is_unk] = 0.65
-            # modern -> 65% mixed (權重 1.00), 35% modern (權重 1.00)
             mod_spec = is_mod & (u_era >= 0.65)
             era_in_np[mod_spec] = 1
-            # historical -> 30% mixed (權重 0.65/0.30=2.167 保住全站分布), 70% specific (2.0x * 原型平衡權重)
             hist_spec = is_hist & (u_era >= 0.30)
             era_in_np[hist_spec] = eras_raw_np[hist_spec]
             imp_w_np[is_hist & (~hist_spec)] = 0.65 / 0.30
             imp_w_np[hist_spec] = 2.0 * arch_w_np[hist_spec]
             w_final_np = w_np * imp_w_np
 
-            # v4.5 Condition Dropout：訓練時隨機把 heat/rating 換成獨立 UNKNOWN 嵌入（3 / 4），
-            # 讓歷史時代服飾／場景能在所有尺度圖上共享學習，徹底告別推論期雙重前向混算！
+            # v5 Condition Dropout：heat / rating / qual 獨立隨機遮蔽為 UNKNOWN（3 / 4 / 4）
             drop_p = np.where(hist_spec, 0.30, 0.15)
             heats_in_np = np.where(rng.random(B) < drop_p, 3, heats_np)
             rats_in_np = np.where(rng.random(B) < drop_p, 4, rats_np)
+            quals_in_np = np.where(rng.random(B) < 0.35, 4, quals_np)
 
             toks_t = torch.from_numpy(flat_toks_np.astype(np.int64)).to(device, non_blocking=True)
             lens_t = torch.from_numpy(lens_np).to(device, non_blocking=True)
             heats_t = torch.from_numpy(heats_in_np).to(device, non_blocking=True)
             rats_t = torch.from_numpy(rats_in_np).to(device, non_blocking=True)
             eras_t = torch.from_numpy(era_in_np).to(device, non_blocking=True)
+            quals_t = torch.from_numpy(quals_in_np).to(device, non_blocking=True)
             sole_t = torch.from_numpy(sole_np).to(device, non_blocking=True)
             w_t = torch.from_numpy(w_final_np).to(device, non_blocking=True)
 
+            N_tok = toks_t.shape[0]
             row_ids = torch.repeat_interleave(torch.arange(B, device=device), lens_t)
+            row_starts = torch.cumsum(lens_t, dim=0) - lens_t
             tok_secs = tag_sec_t[toks_t]
 
             # 建立完整真實標籤矩陣 gt_mat (B, V)
             gt_mat = torch.zeros((B, V), dtype=torch.bool, device=device)
             gt_mat[row_ids, toks_t] = True
 
-            # 三段真實遮罩課程：30% 稀疏 1~5 牌起手 / 40% 隨機遮罩 / 30% 整段花色全遮
+            # v5 三段精確遮罩課程：
+            # - 10% 單張核心牌 (k=1) + 25% 稀疏 2~5 張起手（向量化無放回，0% 意外抽空，跨花色保證互異）
+            # - 35% 一般隨機遮罩 (20%..92%) + 1.5% 刻意空池
+            # - 30% 整段花色全遮 (1~2 個核心花色)
             reg_u = torch.rand(B, device=device)
-            is_sparse = reg_u < 0.30
+            is_one = reg_u < 0.10
+            is_sparse = reg_u < 0.35
             is_sec_reg = reg_u >= 0.70
 
-            # 每個 token 產生隨機排序鍵：稀疏分支中 1/3 優先跨花色抽樣
-            tok_rand = torch.rand(toks_t.shape[0], device=device)
-            cross_sec = is_sparse & (torch.rand(B, device=device) < 0.34)
-            # 對每個 (row, sec) 給第一個命中的 token 加優先權（-1.0），達成向量化跨花色起手
-            if cross_sec.any():
-                # 簡易向量化：按隨機鍵排序即可，跨花色以小偏移打散同花色群聚
-                sec_jitter = (tok_secs.to(torch.float32) * 0.13 + torch.rand(toks_t.shape[0], device=device)) % 1.0
-                tok_rand = torch.where(cross_sec[row_ids], sec_jitter, tok_rand)
+            tok_rand = torch.rand(N_tok, device=device)
 
-            # 1) 隨機遮罩分支 (40%) + 1.5% 空池起手
+            # 1) 隨機遮罩分支 (35%) 與 2) 整段花色分支 (30%) + 1.5% 刻意空池
             mask_ratio = torch.empty(B, device=device).uniform_(0.20, 0.92)
-            # 2) 整段花色分支 (30%)：其餘花色做輕微隨機遮罩 0.10..0.40
             sec_base_mask = torch.empty(B, device=device).uniform_(0.10, 0.40)
             mask_ratio = torch.where(is_sec_reg, sec_base_mask, mask_ratio)
             empty_p = torch.rand(B, device=device) < 0.015
             mask_ratio = torch.where(empty_p, torch.ones_like(mask_ratio), mask_ratio)
             is_obs = tok_rand >= mask_ratio[row_ids]
 
-            # 3) 稀疏起手分支 (30%)：保留 k ~ UniformInt(1, 5) 張
+            # 3) 精確無放回稀疏起手分支（10% k=1 ＋ 25% k in 2..5，跨花色強制先各花色取一）
             if is_sparse.any():
-                k_sp = torch.randint(1, 6, (B,), device=device).to(torch.float32)
-                sp_thresh = (k_sp / lens_t.to(torch.float32).clamp(min=1.0)).clamp(max=0.9)
-                is_obs_sp = tok_rand < sp_thresh[row_ids]
+                k_sp = torch.where(is_one, torch.ones(B, dtype=torch.long, device=device), torch.randint(2, 6, (B,), device=device))
+                k_sp = torch.minimum(k_sp, (lens_t - 1).clamp(min=1))
+                tok_key = tok_rand.clone()
+                # k=1 時優先挑核心花色 (1..4) 而非畫質/subject
+                tok_key = torch.where(is_one[row_ids] & (tok_secs >= 1) & (tok_secs <= 4), tok_key - 1.5, tok_key)
+                cross_sec = is_sparse & (~is_one) & (torch.rand(B, device=device) < 0.60)
+                if cross_sec.any():
+                    rs_id = row_ids * 6 + tok_secs
+                    min_key = torch.full((B * 6,), 2.0, device=device)
+                    min_key.scatter_reduce_(0, rs_id, tok_rand, reduce="amin", include_self=True)
+                    is_first_sec = (tok_rand <= min_key[rs_id] + 1e-7) & (tok_secs != 5)
+                    tok_key = torch.where(cross_sec[row_ids] & is_first_sec, tok_key - 2.0, tok_key)
+                sort_score = row_ids.to(torch.float64) * 10.0 + tok_key.to(torch.float64)
+                order = torch.argsort(sort_score)
+                rank_sorted = torch.arange(N_tok, device=device) - row_starts[row_ids[order]]
+                tok_rank = torch.empty_like(rank_sorted)
+                tok_rank[order] = rank_sorted
+                is_obs_sp = tok_rank < k_sp[row_ids]
                 is_obs = torch.where(is_sparse[row_ids] & (~empty_p[row_ids]), is_obs_sp, is_obs)
 
             # 整段花色分支全遮 1~2 個核心花色 (1..4)
@@ -1174,38 +1467,63 @@ def main():
             obs_toks_k = obs_toks[keep_pos]
             pos_k = pos_in_row[keep_pos]
 
-            L_max = max(1, int(obs_counts.clamp(max=args.max_obs).max().item())) if obs_toks_k.numel() else 1
-            obs_pad = torch.full((B, L_max), V, dtype=torch.long, device=device)
-            obs_pad[obs_rows_k, pos_k] = obs_toks_k
+            # v5 唯讀詞庫外輸入詞注入（65% 機率注入最多 6 個 OOV 角色／作品／視覺詞，作為 role=0 anchor）
+            oov_counts_kept = torch.zeros(B, dtype=torch.long, device=device)
+            oov_rows_k = None
+            oov_toks_k = None
+            oov_pos_k = None
+            if O > 0:
+                oov_tok_chunks = [all_oov_tags[blk_oov_starts[b] : blk_oov_ends[b]] for b in chosen_blks]
+                oov_len_chunks = [all_oov_lens[b * blk_sz : (b + 1) * blk_sz] for b in chosen_blks]
+                oov_lens_np = np.concatenate(oov_len_chunks).astype(np.int64)
+                if oov_lens_np.any():
+                    flat_oov_np = np.concatenate(oov_tok_chunks).astype(np.int64) + V
+                    oov_lens_t = torch.from_numpy(oov_lens_np).to(device, non_blocking=True)
+                    oov_toks_t = torch.from_numpy(flat_oov_np).to(device, non_blocking=True)
+                    oov_row_ids = torch.repeat_interleave(torch.arange(B, device=device), oov_lens_t)
+                    oov_use_row = (torch.rand(B, device=device) < 0.65) & (oov_lens_t > 0) & (~empty_p)
+                    oov_starts = torch.cumsum(oov_lens_t, dim=0) - oov_lens_t
+                    oov_pos_raw = torch.arange(oov_toks_t.shape[0], device=device) - oov_starts[oov_row_ids]
+                    oov_keep = oov_use_row[oov_row_ids] & (oov_pos_raw < 6)
+                    if oov_keep.any():
+                        oov_rows_k = oov_row_ids[oov_keep]
+                        oov_toks_k = oov_toks_t[oov_keep]
+                        oov_pos_k = oov_pos_raw[oov_keep]
+                        oov_counts_kept = torch.bincount(oov_rows_k, minlength=B)
 
-            # Role Embedding (0=anchor, 1=draft, 2=pad) ＋ Corrupted Draft Training（Fix B）
+            tot_lens_row = oov_counts_kept + obs_counts.clamp(max=args.max_obs)
+            L_max = max(1, int(tot_lens_row.max().item()))
+            obs_pad = torch.full((B, L_max), pad_id, dtype=torch.long, device=device)
             obs_roles = torch.full((B, L_max), 2, dtype=torch.long, device=device)
-            obs_roles[obs_rows_k, pos_k] = 0
+            if oov_rows_k is not None:
+                obs_pad[oov_rows_k, oov_pos_k] = oov_toks_k
+                obs_roles[oov_rows_k, oov_pos_k] = 0
+
+            lex_pos_k = oov_counts_kept[obs_rows_k] + pos_k
+            obs_pad[obs_rows_k, lex_pos_k] = obs_toks_k
+            obs_roles[obs_rows_k, lex_pos_k] = 0
 
             do_corrupt = (torch.rand(B, device=device) < 0.25) & (obs_counts >= 6)
             if do_corrupt.any():
-                # 每筆要損壞的圖隨機留 1~4 張為 anchor (role=0)，其餘為 draft (role=1)
+                # 每筆要損壞的圖隨機留 1~4 張詞庫牌為 anchor (role=0)，其餘詞庫牌為 draft (role=1)；OOV 錨點不動
                 k_anc = torch.randint(1, 5, (B,), device=device)
                 is_draft_tok = do_corrupt[obs_rows_k] & (pos_k >= k_anc[obs_rows_k])
                 if is_draft_tok.any():
-                    obs_roles[obs_rows_k[is_draft_tok], pos_k[is_draft_tok]] = 1
-                    # 25% draft 槽位替換成高難度干擾詞（30% 均勻 / 40% 頻率加權 / 30% 同花色）
+                    obs_roles[obs_rows_k[is_draft_tok], lex_pos_k[is_draft_tok]] = 1
                     corrupt_mask = is_draft_tok & (torch.rand(obs_toks_k.shape[0], device=device) < 0.25)
                     c_idx = torch.nonzero(corrupt_mask, as_tuple=True)[0]
                     if c_idx.numel() > 0:
                         n_c = c_idx.numel()
                         c_rows = obs_rows_k[c_idx]
-                        c_pos = pos_k[c_idx]
+                        c_pos = lex_pos_k[c_idx]
                         c_orig_sec = tag_sec_t[obs_toks_k[c_idx]]
                         src_u = torch.rand(n_c, device=device)
 
                         decoys = torch.randint(0, V, (n_c,), device=device)
-                        # 40% 頻率加權干擾詞
                         m_freq = (src_u >= 0.30) & (src_u < 0.70)
                         if m_freq.any():
                             u_f = torch.rand(int(m_freq.sum().item()), device=device)
                             decoys[m_freq] = torch.searchsorted(freq_cdf_t, u_f).clamp(max=V - 1)
-                        # 30% 同花色干擾詞
                         m_sec = src_u >= 0.70
                         if m_sec.any():
                             for s_id in range(5):
@@ -1213,28 +1531,25 @@ def main():
                                 if ms.any():
                                     pool_s = sec_pools_t[s_id]
                                     decoys[ms] = pool_s[torch.randint(0, pool_s.numel(), (int(ms.sum().item()),), device=device)]
-                        # 確保 decoy 不在該圖 GT 裡（避免與原標籤衝突）
                         bad_d = gt_mat[c_rows, decoys]
                         if bad_d.any():
                             decoys[bad_d] = torch.randint(0, V, (int(bad_d.sum().item()),), device=device)
                             bad_d2 = gt_mat[c_rows, decoys]
-                            # 仍撞到就保留原 token 不替換
                             keep_d = ~bad_d2
                             obs_pad[c_rows[keep_d], c_pos[keep_d]] = decoys[keep_d]
                         else:
                             obs_pad[c_rows, c_pos] = decoys
 
-            # Fix B：一律由「最終 obs_pad」重建 obs_mat，並令 tgt_mat = gt_mat & ~obs_mat！
-            # 這樣：(1) 被替換掉的真實標籤自動回到 target；(2) decoy 自動被 obs_mat 遮住不進 loss；(3) 截斷安全！
+            # Fix B：由最終 obs_pad 中屬於詞庫（< V）的槽位重建 obs_mat，OOV（V..V+O-1）與 PAD（V+O）皆不進 obs_mat
             obs_mat = torch.zeros((B, V), dtype=torch.bool, device=device)
-            valid_final = obs_pad != V
-            v_r, v_c = torch.nonzero(valid_final, as_tuple=True)
+            valid_lex = obs_pad < V
+            v_r, v_c = torch.nonzero(valid_lex, as_tuple=True)
             obs_mat[v_r, obs_pad[v_r, v_c]] = True
             tgt_mat = gt_mat & (~obs_mat)
 
             opt.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=torch.bfloat16):
-                logits = model(obs_pad, heats_t, rats_t, eras_t, obs_roles)
+                logits = model(obs_pad, heats_t, rats_t, eras_t, quals_t, obs_roles)
 
             # 1. v4.5 相容性感知目標 ＋ Leave-One-Out 唯一錨點去偏權重
             compat_b = era_compat_t[eras_t]  # (B, V), mixed 行全 True
@@ -1304,13 +1619,14 @@ def main():
                 vram_gb = torch.cuda.max_memory_allocated(device) / (1024**3)
                 print(f"  [warmup check] step 50/{steps_per_epoch} | {time.monotonic()-ep_t0:.1f}s | peak VRAM={vram_gb:.2f} GB", flush=True)
 
-        # 每輪在 Cal 集的前 8,192 張監控進度（絕不偷看 Test 集）
+        # 每輪在 Cal 集的前 8,192 張監控進度（絕不偷看 Test 集），用完立即釋放避免 RAM 飆高
         c50, csp, cenv = run_pack(ema_model if ep >= 3 else model, cal_pack, force_mixed_era=True, max_n=8192)
         r10, r20, ndcg, nll, brier, mrat, _ = eval_full(c50, cal_pack["tgt_50"][:8192], cal_pack["omask_50"][:8192])
         sr10, sr20, sndcg, snll, _, smrat, srrat = eval_full(csp, cal_pack["tgt_sp"][:8192], cal_pack["omask_sp"][:8192])
         er10, _, endcg, _, _, _, _ = eval_full(
             cenv, cal_pack["tgt_env"][:8192], cal_pack["omask_env"][:8192], sec_only_mask=env_mask_np, row_mask=cal_pack["valid_env"][:8192]
         )
+        del c50, csp, cenv
         print(
             f"Epoch {ep}/{args.epochs} ({time.monotonic()-ep_t0:.1f}s) | loss={loss_sum/steps_per_epoch:.2f} | "
             f"50%-Mask: R@10={100*r10:.1f}% NDCG={100*ndcg:.1f}% NLL={nll:.1f} mass={mrat:.2f}x | "
@@ -1319,17 +1635,28 @@ def main():
             flush=True,
         )
 
-    print(f"\n[DONE TRAINING] Total GPU train time: {time.monotonic()-t_train0:.1f}s", flush=True)
+    train_secs = time.monotonic() - t_train0
+    print(f"\n[DONE TRAINING] Total GPU train time: {train_secs:.1f}s", flush=True)
 
-    # 在 Cal 集比較 raw vs EMA（綜合 50%-Mask 與 3-Anchor NDCG 與 NLL）
+    # 在 Cal 集依序比較 raw vs EMA（同時納入 50%-Mask 與 3-Anchor，且依序釋放省 RAM）
     c50_raw, csp_raw, _ = run_pack(model, cal_pack, force_mixed_era=True, max_n=8192)
-    c50_ema, csp_ema, _ = run_pack(ema_model, cal_pack, force_mixed_era=True, max_n=8192)
     _, _, ndcg_raw, nll_raw, _, _, _ = eval_full(c50_raw, cal_pack["tgt_50"][:8192], cal_pack["omask_50"][:8192])
+    _, _, sndcg_raw, snll_raw, _, _, _ = eval_full(csp_raw, cal_pack["tgt_sp"][:8192], cal_pack["omask_sp"][:8192])
+    del c50_raw, csp_raw
+
+    c50_ema, csp_ema, _ = run_pack(ema_model, cal_pack, force_mixed_era=True, max_n=8192)
     _, _, ndcg_ema, nll_ema, _, _, _ = eval_full(c50_ema, cal_pack["tgt_50"][:8192], cal_pack["omask_50"][:8192])
-    best_mod = ema_model if (nll_ema <= nll_raw + 0.3 and ndcg_ema >= ndcg_raw - 0.001) else model
+    _, _, sndcg_ema, snll_ema, _, _, _ = eval_full(csp_ema, cal_pack["tgt_sp"][:8192], cal_pack["omask_sp"][:8192])
+    del c50_ema, csp_ema
+
+    comb_ndcg_raw = 0.5 * (ndcg_raw + sndcg_raw)
+    comb_ndcg_ema = 0.5 * (ndcg_ema + sndcg_ema)
+    comb_nll_raw = 0.5 * (nll_raw + snll_raw)
+    comb_nll_ema = 0.5 * (nll_ema + snll_ema)
+    best_mod = ema_model if (comb_nll_ema <= comb_nll_raw + 0.35 and comb_ndcg_ema >= comb_ndcg_raw - 0.001) else model
     print(
-        f"[select on Cal] raw NDCG={100*ndcg_raw:.2f}% NLL={nll_raw:.2f} vs EMA NDCG={100*ndcg_ema:.2f}% NLL={nll_ema:.2f} "
-        f"-> using {'EMA' if best_mod is ema_model else 'raw'}",
+        f"[select on Cal] raw 50%/3Anc NDCG={100*ndcg_raw:.2f}%/{100*sndcg_raw:.2f}% NLL={nll_raw:.2f}/{snll_raw:.2f} vs "
+        f"EMA {100*ndcg_ema:.2f}%/{100*sndcg_ema:.2f}% NLL={nll_ema:.2f}/{snll_ema:.2f} -> using {'EMA' if best_mod is ema_model else 'raw'}",
         flush=True,
     )
 
@@ -1337,9 +1664,11 @@ def main():
         args.save_ckpt.parent.mkdir(parents=True, exist_ok=True)
         torch.save(
             {
-                "arch": "multi_query_transformer_v4",
+                "arch": "multi_query_transformer_v5",
                 "state_dict": best_mod.state_dict(),
                 "mochi_tags": mochi_tags,
+                "oov_tags": oov_tags,
+                "oov_sec": oov_sec,
                 "tag_prior": tag_prior,
                 "raw_tag_prior": raw_tag_prior,
                 "tag_sec": tag_sec,
@@ -1364,9 +1693,9 @@ def main():
         tau=1000.0,
     )
     sd = {k: v.detach().cpu().numpy() for k, v in best_mod.state_dict().items()}
-    print(f"[v4.5 gates] q_cond_gate (6 queries x [heat, rating, era]):\n{np.round(sd['q_cond_gate'], 3)}", flush=True)
+    print(f"[v5 gates] q_cond_gate (6 queries x [heat, rating, era, qual]):\n{np.round(sd['q_cond_gate'], 3)}", flush=True)
     out_dict = {
-        "version": np.int32(4),
+        "version": np.int32(5),
         "asl_gamma_neg": np.float32(args.asl_gamma_neg),
         "dim": np.int32(args.dim),
         "heads": np.int32(args.heads),
@@ -1378,7 +1707,8 @@ def main():
         "heat_emb": sd["heat_emb.weight"].astype(np.float16),       # (4, D)
         "rating_emb": sd["rating_emb.weight"].astype(np.float16),   # (5, D)
         "era_emb": sd["era_emb.weight"].astype(np.float16),         # (7, D)
-        "q_cond_gate": sd["q_cond_gate"].astype(np.float16),        # (6, 3)
+        "qual_emb": sd["qual_emb.weight"].astype(np.float16),       # (5, D)
+        "q_cond_gate": sd["q_cond_gate"].astype(np.float16),        # (6, 4)
         "sec_emb": sd["sec_emb.weight"][:6].astype(np.float16),     # (6, D)
         "role_emb": sd["role_emb.weight"][:2].astype(np.float16),   # (2, D)
         "out_ln_w": sd["out_ln.weight"].astype(np.float16),
@@ -1392,10 +1722,18 @@ def main():
     emb_q, emb_sc = quantize_row_int8(sd["emb.weight"][:V])
     out_dict["emb_q"] = emb_q
     out_dict["emb_scale"] = emb_sc
+    deq_emb = np.zeros((pad_id + 1, args.dim), dtype=np.float32)
+    deq_emb[:V] = emb_q.astype(np.float32) * emb_sc.astype(np.float32)
+    if O > 0:
+        oov_q, oov_sc = quantize_row_int8(sd["emb.weight"][V : V + O])
+        out_dict["oov_tags"] = np.asarray(oov_tags, dtype="U")
+        out_dict["oov_sec"] = oov_sec.astype(np.int8)
+        out_dict["oov_emb_q"] = oov_q
+        out_dict["oov_emb_s"] = oov_sc
+        deq_emb[V : V + O] = oov_q.astype(np.float32) * oov_sc.astype(np.float32)
     with torch.no_grad():
-        deq_emb = np.zeros((V + 1, args.dim), dtype=np.float32)
-        deq_emb[:V] = emb_q.astype(np.float32) * emb_sc.astype(np.float32)
         best_mod.emb.weight.copy_(torch.from_numpy(deq_emb).to(device))
+    del deq_emb
 
     for li in range(args.layers):
         out_dict[f"l{li}_ln1_w"] = sd[f"blocks.{li}.ln1.weight"].astype(np.float16)
@@ -1410,7 +1748,7 @@ def main():
                 mod = getattr(best_mod.blocks[li], wn)
                 mod.weight.copy_(torch.from_numpy(q.astype(np.float32) * sc.astype(np.float32)).to(device))
 
-    # 2) Post-Int8 雙檔位階層校準（Fix D：sparse 3-anchor 與 dense 50%-mask × 6 花色 × 6 頻率桶 = 144 參數）
+    # 2) Post-Int8 雙檔位階層校準（sparse 3-anchor 與 dense 50%-mask × 6 花色 × 6 頻率桶 = 144 參數）
     t_cal = time.monotonic()
     cal_50_z, cal_sp_z, _ = run_pack(best_mod, cal_pack, force_mixed_era=True)
     freq_bkt = make_freq_buckets(raw_tag_prior, n_buckets=6)
@@ -1418,13 +1756,12 @@ def main():
     group_t = torch.from_numpy(group_of_tag).to(device)
 
     def fit_regime_cal(z_np: np.ndarray, tgt_bool: np.ndarray, omask_bool: np.ndarray, label: str):
-        log_a = torch.zeros(36, dtype=torch.float32, device=device, requires_grad=True)  # exp(log_a) > 0 保證正斜率
+        log_a = torch.zeros(36, dtype=torch.float32, device=device, requires_grad=True)
         b_p = torch.zeros(36, dtype=torch.float32, device=device, requires_grad=True)
         c_opt = torch.optim.Adam([log_a, b_p], lr=0.05)
         N_c = z_np.shape[0]
         for _ in range(40):
             c_opt.zero_grad(set_to_none=True)
-            tot = 0.0
             for s in range(0, N_c, 2048):
                 e = min(N_c, s + 2048)
                 zt = torch.from_numpy(z_np[s:e]).to(device)
@@ -1436,7 +1773,6 @@ def main():
                 bce = F.binary_cross_entropy_with_logits(zc, yt, reduction="none") * vt
                 l_blk = bce.sum() / (N_c)
                 l_blk.backward()
-                tot += float(l_blk.item())
             reg = 0.02 * (log_a.pow(2).sum() + b_p.pow(2).sum())
             reg.backward()
             c_opt.step()
@@ -1449,7 +1785,9 @@ def main():
         return a_final.astype(np.float32), b_final.astype(np.float32)
 
     cal_s_dense, cal_b_dense = fit_regime_cal(cal_50_z, cal_pack["tgt_50"], cal_pack["omask_50"], "dense")
+    del cal_50_z
     cal_s_sparse, cal_b_sparse = fit_regime_cal(cal_sp_z, cal_pack["tgt_sp"], cal_pack["omask_sp"], "sparse")
+    del cal_sp_z
     print(f"[cal] Post-int8 hierarchical calibration finished in {time.monotonic()-t_cal:.1f}s", flush=True)
 
     out_dict["cal_scale_dense"] = cal_s_dense.astype(np.float16)
@@ -1457,8 +1795,8 @@ def main():
     out_dict["cal_scale_sparse"] = cal_s_sparse.astype(np.float16)
     out_dict["cal_bias_sparse"] = cal_b_sparse.astype(np.float16)
 
-    # 3) 嚴格未見 Test 集（8,192 最新圖）完整評測（校準前後對比 ＋ 時代穿幫率）
-    t50, tsp, tenv = run_pack(best_mod, test_pack, force_mixed_era=True)
+    # 3) 嚴格未見 Test 集（8,192 最新圖）完整評測（含 1-Anchor 單牌起手 ＋ 時代穿幫率）
+    t50, tsp, tenv, t1a = run_pack(best_mod, test_pack, force_mixed_era=True, include_1a=True)
     r10_0, r20_0, ndcg_0, nll_0, bri_0, mr_0, _ = eval_full(t50, test_pack["tgt_50"], test_pack["omask_50"])
     r10_c, r20_c, ndcg_c, nll_c, bri_c, mr_c, _ = eval_full(
         t50, test_pack["tgt_50"], test_pack["omask_50"], cal_s=cal_s_dense, cal_b=cal_b_dense
@@ -1467,15 +1805,19 @@ def main():
     sr10_c, sr20_c, sndcg_c, snll_c, sbri_c, smr_c, srr_c = eval_full(
         tsp, test_pack["tgt_sp"], test_pack["omask_sp"], cal_s=cal_s_sparse, cal_b=cal_b_sparse
     )
+    a1_r10, a1_r20, a1_ndcg, a1_nll, a1_bri, a1_mr, a1_rr = eval_full(
+        t1a, test_pack["tgt_1a"], test_pack["omask_1a"], cal_s=cal_s_sparse, cal_b=cal_b_sparse
+    )
     er10_c, _, endcg_c, _, _, _, _ = eval_full(
         tenv, test_pack["tgt_env"], test_pack["omask_env"], sec_only_mask=env_mask_np, row_mask=test_pack["valid_env"]
     )
+    del t50, tsp, tenv, t1a
     mod_viol, hist_viol = eval_era_violation(best_mod, test_pack)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(args.out, **out_dict)
     sz_mb = args.out.stat().st_size / (1024 * 1024)
-    print(f"\n[EXPORT v4.5] {args.out} ({sz_mb:.2f} MB) | Strict Unseen Test ({test_n:,} newest images):", flush=True)
+    print(f"\n[EXPORT v5] {args.out} ({sz_mb:.2f} MiB) | Strict Unseen Test ({test_n:,} newest images, meta={100*test_meta_cov:.1f}%):", flush=True)
     print(
         f"  50%-Mask (pre-cal -> post-cal): R@10={100*r10_c:.1f}% R@20={100*r20_c:.1f}% NDCG={100*ndcg_c:.1f}% | "
         f"NLL {nll_0:.2f}->{nll_c:.2f} | Brier {bri_0:.2f}->{bri_c:.2f} | mass {mr_0:.2f}x->{mr_c:.2f}x",
@@ -1487,10 +1829,50 @@ def main():
         flush=True,
     )
     print(
+        f"  1-Anchor (post-cal):            R@10={100*a1_r10:.1f}% R@20={100*a1_r20:.1f}% NDCG={100*a1_ndcg:.1f}% | "
+        f"NLL={a1_nll:.2f} | Brier={a1_bri:.2f} | mass={a1_mr:.2f}x | rare={a1_rr:.2f}x",
+        flush=True,
+    )
+    print(
         f"  Env-Only: R@10={100*er10_c:.1f}% NDCG={100*endcg_c:.1f}% | "
         f"Modern Viol@20={100*mod_viol:.2f}% | Historical Macro Viol@20={100*hist_viol:.2f}%",
         flush=True,
     )
+
+    if args.report:
+        args.report.parent.mkdir(parents=True, exist_ok=True)
+        rep = {
+            "version": 5,
+            "out": str(args.out),
+            "size_mib": round(sz_mb, 3),
+            "params": int(n_params),
+            "arch": {"dim": args.dim, "heads": args.heads, "layers": args.layers, "ffn": args.ffn, "vocab": V, "oov": O},
+            "data": {
+                "min_id": args.min_id,
+                "classic_min_fav": args.classic_min_fav,
+                "min_raw_tags": args.min_raw_tags,
+                "train_n": int(train_n),
+                "cal_n": int(cal_n),
+                "test_n": int(test_n),
+                "train_id_range": [int(all_image_ids[0]), int(all_image_ids[train_n - 1])],
+                "test_id_range": [int(all_image_ids[test_start]), int(all_image_ids[-1])],
+                "cal_meta_cov": round(cal_meta_cov, 4),
+                "test_meta_cov": round(test_meta_cov, 4),
+            },
+            "train_secs": round(train_secs, 1),
+            "seed": args.seed,
+            "q_cond_gate": np.round(sd["q_cond_gate"].astype(np.float64), 4).tolist(),
+            "test": {
+                "mask50": {"r10": r10_c, "r20": r20_c, "ndcg": ndcg_c, "nll": nll_c, "brier": bri_c, "mass": mr_c},
+                "anc3": {"r10": sr10_c, "r20": sr20_c, "ndcg": sndcg_c, "nll": snll_c, "brier": sbri_c, "mass": smr_c, "rare": srr_c},
+                "anc1": {"r10": a1_r10, "r20": a1_r20, "ndcg": a1_ndcg, "nll": a1_nll, "brier": a1_bri, "mass": a1_mr, "rare": a1_rr},
+                "env": {"r10": er10_c, "ndcg": endcg_c},
+                "modern_viol20": mod_viol,
+                "hist_macro_viol20": hist_viol,
+            },
+        }
+        args.report.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"[report] Wrote JSON benchmark report to {args.report}", flush=True)
 
 
 if __name__ == "__main__":

@@ -242,6 +242,83 @@ class TestTagCompleter(unittest.TestCase):
         for it in r_nude["items"]:
             self.assertNotIn(it["tag"].lower(), garments, f"Should not add garment onto explicit nude pool: {it['tag']}")
 
+    def test_v5_action_retention_and_parent_dedup(self):
+        # 1) Concrete object+action pairs must survive chain dedup (no collapse to bare "holding")
+        r_umb = tag_completer.complete(["rain", "night", "umbrella"], rating="general", mode="balanced", limit=12, chain=True)
+        umb_tags = [it["tag"].lower() for it in r_umb["items"]]
+        self.assertIn("holding umbrella", umb_tags[:4], f"Expected 'holding umbrella' near top: {umb_tags[:8]}")
+        self.assertNotIn("holding", umb_tags, f"Bare 'holding' should be suppressed once holding umbrella is picked: {umb_tags}")
+
+        r_lan = tag_completer.complete(["snow", "lantern", "hanfu"], rating="general", era="ancient_china", mode="balanced", limit=12, chain=True)
+        lan_tags = [it["tag"].lower() for it in r_lan["items"]]
+        self.assertIn("holding lantern", lan_tags[:4], f"Expected 'holding lantern' near top: {lan_tags[:8]}")
+        self.assertNotIn("holding", lan_tags, f"Bare 'holding' should be suppressed: {lan_tags}")
+
+        r_book = tag_completer.complete(["library", "book", "glasses"], rating="general", mode="balanced", limit=12, chain=True)
+        book_tags = [it["tag"].lower() for it in r_book["items"]]
+        self.assertIn("holding book", book_tags[:5], f"Expected 'holding book' near top: {book_tags[:8]}")
+        self.assertNotIn("holding", book_tags, f"Bare 'holding' should be suppressed: {book_tags}")
+
+        # 2) More-generic parent of an existing concrete seed must still be suppressed
+        r_chair = tag_completer.complete(["office chair", "desk"], rating="general", mode="balanced", limit=12, chain=True)
+        chair_tags = [it["tag"].lower() for it in r_chair["items"]]
+        self.assertNotIn("chair", chair_tags, f"Generic parent 'chair' should stay suppressed for 'office chair': {chair_tags}")
+
+    def test_v5_batch_forward_matches_single_forward(self):
+        import numpy as np
+
+        m = tag_completer._load_model(tag_completer.MODEL_PATH)
+        self.assertIsNotNone(m)
+        if m.get("version", 1) not in (4, 5):
+            return
+        t2i = m["tag2idx"]
+        s1 = [t2i[t] for t in ("1girl", "beach", "bikini") if t in t2i]
+        s2 = [t2i[t] for t in ("1girl", "rain", "umbrella") if t in t2i]
+        self.assertEqual(len(s1), len(s2))
+        z1 = tag_completer._forward_v4(m, s1, 0, 0, 0, len(s1))
+        z2 = tag_completer._forward_v4(m, s2, 0, 0, 0, len(s2))
+        zb = tag_completer._forward_v4_batch(m, [s1, s2], 0, 0, 0, len(s1))
+        self.assertEqual(zb.shape, (2, len(m["tags"])))
+        self.assertLess(float(np.max(np.abs(zb[0] - z1))), 1e-4)
+        self.assertLess(float(np.max(np.abs(zb[1] - z2))), 1e-4)
+
+    def test_v5_oov_and_quality_conditioning(self):
+        st = tag_completer.status()
+        self.assertTrue(st["available"])
+        if st["version"] < 5:
+            return
+        self.assertGreaterEqual(st["oovVocab"], 1000)
+        self.assertTrue(st["hasQualityCond"])
+        # OOV copyright/character anchor not in lexicon must steer predictions meaningfully
+        r_ba = tag_completer.complete(["blue archive"], rating="general", mode="balanced", limit=8, chain=True)
+        ba_tags = [it["tag"].lower() for it in r_ba["items"]]
+        self.assertIn("halo", ba_tags[:4], f"Expected OOV 'blue archive' to surface 'halo': {ba_tags}")
+        # Quality conditioning ('top' vs 'neutral') runs cleanly and stays fast
+        r_top = tag_completer.complete(["1girl", "night", "city"], rating="general", quality="top", mode="balanced", limit=10, chain=True)
+        self.assertEqual(len(r_top["items"]), 10)
+        self.assertLess(r_top["ms"], 500.0)
+        # Explicit + heat="mixed" uses UNKNOWN_HEAT instead of contradictory (explicit + flash),
+        # so 1girl + 1boy + large breasts is not trapped in groping/breast-grab spam.
+        r_exp = tag_completer.complete(
+            ["1girl", "1boy", "large breasts"], heat="mixed", rating="explicit", mode="balanced", limit=12, chain=True
+        )
+        exp_tags = [it["tag"].lower() for it in r_exp["items"]]
+        self.assertNotIn("groping", exp_tags[:6], f"Explicit+mixed should not force flash groping: {exp_tags}")
+        self.assertNotIn("grabbing another's breast", exp_tags[:6], f"Explicit+mixed should not force breast grab: {exp_tags}")
+        # rating="free" uses UNKNOWN_RATING: innocent cafe stays cafe, explicit sex stays explicit!
+        r_cafe = tag_completer.complete(
+            ["1girl", "1boy", "cafe"], heat="mixed", rating="free", mode="balanced", limit=10, chain=True
+        )
+        cafe_tags = [it["tag"].lower() for it in r_cafe["items"]]
+        self.assertNotIn("sex", cafe_tags[:6], f"Free rating on innocent cafe should not force R-18 sex: {cafe_tags}")
+        self.assertNotIn("penis", cafe_tags[:6], f"Free rating on innocent cafe should not force penis: {cafe_tags}")
+        # rating="sensitive" + heat="mixed" keeps hanfu clean without forcing see-through flash
+        r_sens = tag_completer.complete(
+            ["1girl", "hanfu"], heat="mixed", rating="sensitive", era="ancient_china", mode="balanced", limit=10, chain=True
+        )
+        sens_tags = [it["tag"].lower() for it in r_sens["items"]]
+        self.assertNotIn("see-through clothes", sens_tags[:5], f"Sensitive+mixed should not force flash see-through: {sens_tags}")
+
     def test_missing_model_graceful_fallback(self):
         res = tag_completer.complete(
             ["1girl"],

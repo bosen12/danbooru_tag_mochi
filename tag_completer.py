@@ -17,11 +17,17 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 import time
 from collections import Counter
 from pathlib import Path
 from typing import Any
+
+# 在匯入 numpy 前預設將 OpenBLAS/OMP 執行緒數限制在 4 以內，避免小型矩陣多核搶鎖造成 20× 減速。
+_DEFAULT_BLAS_THREADS = str(min(4, os.cpu_count() or 1))
+for _blas_var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
+    os.environ.setdefault(_blas_var, _DEFAULT_BLAS_THREADS)
 
 import hardban
 import era_policy
@@ -39,6 +45,7 @@ _SIM_CACHE: dict[str, Any] = {"path": None, "mtime": None, "data": None}
 
 _HEAT_TO_ID = {"tease": 0, "flash": 1, "sex": 2, "mixed": 1}
 _RATING_TO_ID = {"general": 0, "safe": 0, "sfw": 0, "sensitive": 1, "questionable": 2, "explicit": 3, "free": 3}
+_QUAL_TO_ID = {"low": 0, "normal": 1, "high": 2, "top": 3, "neutral": 4, "auto": 4, "unknown": 4}
 _ERA_TO_ID = {
     "mixed": 0,
     "any": 0,
@@ -66,7 +73,8 @@ _MODE_ALPHA = {"safe": 0.08, "balanced": 0.24, "context": 0.38}
 _MODE_FLOOR = {"safe": 0.004, "balanced": 0.003, "context": 0.002}
 _SEC_TO_ID = {"subject": 0, "feature": 1, "clothing": 2, "pose": 3, "env": 4, "quality": 5}
 _CORE_SECS = ("feature", "clothing", "pose", "env")
-_STOP_WORDS = frozenset({"a", "an", "the", "of", "in", "on", "at", "to", "with", "and", "or", "from", "by", "wearing", "holding"})
+# 不將 holding / wearing 視為停用詞：否則 holding umbrella 會退化成 umbrella，在連鎖去重中被誤殺成泛用 holding。
+_STOP_WORDS = frozenset({"a", "an", "the", "of", "in", "on", "at", "to", "with", "and", "or", "from", "by"})
 _GENERIC_SUBS = frozenset({"", "other", "extra", "misc", "acc", "body_f", "body_m", "sex", "tease"})
 
 
@@ -189,7 +197,7 @@ def _load_model(path: Path) -> dict[str, Any] | None:
         tag2idx = {_norm(t): i for i, t in enumerate(tags)}
         emb = (z["emb_q"].astype(np.float32) * z["emb_scale"].astype(np.float32)).copy()
 
-        if version in (2, 3, 4):
+        if version in (2, 3, 4, 5):
             n_layers = int(z["n_layers"])
             heads = int(z["heads"])
             ffn = int(z["ffn"])
@@ -225,22 +233,34 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                 "out_bias": z["out_bias"].astype(np.float32),
                 "log_prior": z["log_prior"].astype(np.float32),
             }
-            if version in (3, 4):
+            if version in (3, 4, 5):
                 tag_sec = z["tag_sec"].astype(np.int32)
                 sec_indices = [np.nonzero(tag_sec == s)[0] for s in range(6)]
                 model["query_embs"] = z["query_embs"].astype(np.float32)  # (6, D)
-                model["rating_emb"] = z["rating_emb"].astype(np.float32)  # (4, D)
+                model["rating_emb"] = z["rating_emb"].astype(np.float32)  # (4 or 5, D)
                 model["sec_emb"] = z["sec_emb"].astype(np.float32)        # (6, D)
                 model["tag_sec"] = tag_sec
                 model["sec_indices"] = sec_indices
                 model["emb_by_sec"] = [emb[idxs].copy() for idxs in sec_indices]
-                if version == 4:
+                if version in (4, 5):
                     model["era_emb"] = z["era_emb"].astype(np.float32)    # (7, D)
                     model["role_emb"] = z["role_emb"].astype(np.float32)  # (2, D)
                     if "q_cond_gate" in z:
-                        model["q_cond_gate"] = z["q_cond_gate"].astype(np.float32)  # (6, 3)
+                        model["q_cond_gate"] = z["q_cond_gate"].astype(np.float32)  # (6, 3) or (6, 4)
+                    if "qual_emb" in z:
+                        model["qual_emb"] = z["qual_emb"].astype(np.float32)  # (5, D)
                     if "era_log_prior" in z:
                         model["era_log_prior"] = z["era_log_prior"].astype(np.float32)  # (7, V)
+                    if "oov_tags" in z and "oov_emb_q" in z and "oov_emb_s" in z:
+                        oov_tags = [str(t) for t in z["oov_tags"].tolist()]
+                        if oov_tags:
+                            model["oov_tags"] = oov_tags
+                            model["oov2idx"] = {_norm(t): i for i, t in enumerate(oov_tags)}
+                            model["oov_emb"] = (z["oov_emb_q"].astype(np.float32) * z["oov_emb_s"].astype(np.float32)).copy()
+                            if "oov_sec" in z:
+                                model["oov_sec"] = z["oov_sec"].astype(np.int32)
+                            else:
+                                model["oov_sec"] = np.zeros(len(oov_tags), dtype=np.int32)
                     if "cal_scale_sparse" in z and "cal_scale_dense" in z:
                         model["cal_scale_sparse"] = z["cal_scale_sparse"].astype(np.float32)
                         model["cal_bias_sparse"] = z["cal_bias_sparse"].astype(np.float32)
@@ -344,6 +364,38 @@ def _run_transformer_layers(x, m: dict[str, Any]):
     return x
 
 
+def _run_transformer_layers_batch(x, m: dict[str, Any]):
+    """批次版 Transformer 前向（x shape = (B, S, D)），供單批次留一法草稿自檢使用。"""
+    import numpy as np
+
+    B, S, D = x.shape
+    H = m["heads"]
+    HD = D // H
+    inv_sqrt_hd = 1.0 / math.sqrt(HD)
+    ffn = m["ffn"]
+
+    for ln1_w, ln1_b, qkv_wT, proj_wT, ln2_w, ln2_b, w12_wT, w3_wT in m["layers"]:
+        h = _ln2d(x, ln1_w, ln1_b)
+        qkv = (h @ qkv_wT).reshape(B, S, 3, H, HD)
+        q = qkv[:, :, 0].transpose(0, 2, 1, 3)
+        k = qkv[:, :, 1].transpose(0, 2, 1, 3)
+        v = qkv[:, :, 2].transpose(0, 2, 1, 3)
+        att = np.matmul(q, k.transpose(0, 1, 3, 2)) * inv_sqrt_hd
+        att -= att.max(axis=-1, keepdims=True)
+        w = np.exp(att)
+        w /= w.sum(axis=-1, keepdims=True)
+        out = np.matmul(w, v).transpose(0, 2, 1, 3).reshape(B, S, D)
+        x = x + (out @ proj_wT)
+
+        h2 = _ln2d(x, ln2_w, ln2_b)
+        gu = h2 @ w12_wT
+        gate = gu[:, :, :ffn]
+        up = gu[:, :, ffn:]
+        silu_gate = gate / (1.0 + np.exp(-np.clip(gate, -20.0, 20.0)))
+        x = x + ((silu_gate * up) @ w3_wT)
+    return x
+
+
 def _forward_v2(m: dict[str, Any], in_idxs: list[int], req_heat: int):
     import numpy as np
 
@@ -389,6 +441,60 @@ def _forward_v3(m: dict[str, Any], in_idxs: list[int], req_heat: int, req_rating
     return logits
 
 
+def _v4_queries(
+    m: dict[str, Any],
+    req_heat: int,
+    req_rating: int,
+    req_era: int,
+    req_qual: int = 4,
+):
+    g = m.get("q_cond_gate")
+    qual_emb = m.get("qual_emb")
+    if g is not None:
+        cond = (
+            m["heat_emb"][req_heat][None, :] * g[:, 0:1]
+            + m["rating_emb"][req_rating][None, :] * g[:, 1:2]
+            + m["era_emb"][req_era][None, :] * g[:, 2:3]
+        )
+        if qual_emb is not None and g.shape[1] >= 4:
+            q_id = min(max(0, int(req_qual)), len(qual_emb) - 1)
+            cond = cond + qual_emb[q_id][None, :] * g[:, 3:4]
+        return m["query_embs"] + cond
+    cond = m["heat_emb"][req_heat] + m["rating_emb"][req_rating] + m["era_emb"][req_era]
+    if qual_emb is not None:
+        q_id = min(max(0, int(req_qual)), len(qual_emb) - 1)
+        cond = cond + qual_emb[q_id]
+    return m["query_embs"] + cond[None, :]
+
+
+def _v4_tokens_matrix(
+    m: dict[str, Any],
+    in_idxs: list[int],
+    n_anchors: int,
+    oov_idxs: list[int] | None = None,
+):
+    import numpy as np
+
+    parts = []
+    n_tok = 0
+    if oov_idxs and m.get("oov_emb") is not None:
+        oov_use = oov_idxs[:24]
+        oov_e = m["oov_emb"][oov_use] + m["sec_emb"][m["oov_sec"][oov_use]] + m["role_emb"][0][None, :]
+        parts.append(oov_e)
+        n_tok += len(oov_use)
+    if in_idxs:
+        cap_lex = max(0, 80 - n_tok)
+        use = in_idxs[:cap_lex]
+        if use:
+            n_lex = len(use)
+            roles = np.ones(n_lex, dtype=np.int32)
+            roles[: min(n_anchors, n_lex)] = 0
+            tok_e = m["emb"][use] + m["sec_emb"][m["tag_sec"][use]] + m["role_emb"][roles]
+            parts.append(tok_e)
+            n_tok += n_lex
+    return parts, n_tok
+
+
 def _forward_v4(
     m: dict[str, Any],
     in_idxs: list[int],
@@ -396,33 +502,18 @@ def _forward_v4(
     req_rating: int,
     req_era: int,
     n_anchors: int,
+    req_qual: int = 4,
+    oov_idxs: list[int] | None = None,
 ):
-    """v4 Multi-Query Section-Specialist Set-Transformer:
-    在 v3 基礎上加上 era_emb (7)、role_emb (0=anchor, 1=draft) 與雙檔位後量化階層校準。
+    """v4/v5 Multi-Query Section-Specialist Set-Transformer:
+    支援 era_emb (7)、role_emb (0=anchor, 1=draft)、花色條件閘門 q_cond_gate (6, 3/4)、
+    熱門條件 qual_emb (5)、唯讀詞庫外輸入 oov_emb，以及雙檔位後量化階層校準。
     """
     import numpy as np
 
-    if m.get("q_cond_gate") is not None:
-        g = m["q_cond_gate"]  # (6, 3): 6 queries × [heat, rating, era]
-        cond = (
-            m["heat_emb"][req_heat][None, :] * g[:, 0:1]
-            + m["rating_emb"][req_rating][None, :] * g[:, 1:2]
-            + m["era_emb"][req_era][None, :] * g[:, 2:3]
-        )
-        queries = m["query_embs"] + cond
-    else:
-        cond = m["heat_emb"][req_heat] + m["rating_emb"][req_rating] + m["era_emb"][req_era]
-        queries = m["query_embs"] + cond[None, :]
-    n_tok = 0
-    if in_idxs:
-        use = in_idxs[:80]
-        n_tok = len(use)
-        roles = np.ones(n_tok, dtype=np.int32)
-        roles[: min(n_anchors, n_tok)] = 0
-        tok_e = m["emb"][use] + m["sec_emb"][m["tag_sec"][use]] + m["role_emb"][roles]
-        x = np.concatenate([queries, tok_e], axis=0)
-    else:
-        x = queries
+    queries = _v4_queries(m, req_heat, req_rating, req_era, req_qual)
+    parts, n_tok = _v4_tokens_matrix(m, in_idxs, n_anchors, oov_idxs)
+    x = np.concatenate([queries, *parts], axis=0) if parts else queries
     x = _run_transformer_layers(x, m)
 
     q_global = x[0]
@@ -445,12 +536,58 @@ def _forward_v4(
     return logits
 
 
+def _forward_v4_batch(
+    m: dict[str, Any],
+    seq_idxs_list: list[list[int]],
+    req_heat: int,
+    req_rating: int,
+    req_era: int,
+    n_anchors: int,
+    req_qual: int = 4,
+    oov_idxs: list[int] | None = None,
+):
+    """等長批次前向（seq_idxs_list 各列等長），供單批次 Top-3 留一法草稿自檢。"""
+    import numpy as np
+
+    B = len(seq_idxs_list)
+    queries = _v4_queries(m, req_heat, req_rating, req_era, req_qual)
+    rows = []
+    n_tok = 0
+    for seq in seq_idxs_list:
+        parts, n_tok = _v4_tokens_matrix(m, seq, n_anchors, oov_idxs)
+        rows.append(np.concatenate([queries, *parts], axis=0) if parts else queries)
+    x = np.stack(rows, axis=0)  # (B, S, D)
+    x = _run_transformer_layers_batch(x, m)
+
+    q_global = x[:, 0, :]  # (B, D)
+    D = q_global.shape[1]
+    V = len(m["out_bias"])
+    logits = np.broadcast_to(m["out_bias"][None, :], (B, V)).copy()
+    for s in range(6):
+        idxs = m["sec_indices"][s]
+        if not len(idxs):
+            continue
+        raw_h = q_global if s == 5 else (q_global + x[:, s + 1, :])
+        sec_h = _ln2d(raw_h, m["out_ln_w"], m["out_ln_b"])  # (B, D)
+        logits[:, idxs] += sec_h @ m["emb_by_sec"][s].T
+
+    if "cal_scale_sparse" in m and "cal_scale_dense" in m:
+        t_reg = min(1.0, max(0.0, (n_tok - 3.0) / 12.0))
+        cs = m["cal_scale_sparse"] * (1.0 - t_reg) + m["cal_scale_dense"] * t_reg
+        cb = m["cal_bias_sparse"] * (1.0 - t_reg) + m["cal_bias_dense"] * t_reg
+        logits = logits * cs[None, :] + cb[None, :]
+    return logits
+
+
 def status(model_path: Path = MODEL_PATH, darkroom_path: Path = DARKROOM_MODEL_PATH) -> dict[str, Any]:
     m = _load_model(model_path)
     return {
         "available": m is not None,
         "version": int(m.get("version", 1)) if m else 0,
         "vocab": len(m["tags"]) if m else 0,
+        "oovVocab": len(m.get("oov_tags") or ()) if m else 0,
+        "layers": len(m.get("layers") or ()) if m else 0,
+        "hasQualityCond": bool(m and m.get("qual_emb") is not None),
         "hasDarkroom": darkroom_path.is_file(),
     }
 
@@ -461,6 +598,7 @@ def complete(
     heat: str = "tease",
     rating: str = "explicit",
     era: str = "mixed",
+    quality: str = "neutral",
     section: str = "all",
     mode: str = "balanced",
     limit: int = 12,
@@ -469,6 +607,7 @@ def complete(
     avoid: list[str] | None = None,
     style: str = "base",
     chain: bool = False,
+    refine: bool = True,
     seed: int = 0,
     temperature: float = 1.0,
     model_path: Path = MODEL_PATH,
@@ -508,6 +647,8 @@ def complete(
     used_mutex: set[str] = set()
     implied_set: set[str] = set()
     in_idxs: list[int] = []
+    oov_idxs: list[int] = []
+    oov2idx = m.get("oov2idx") or {}
     max_pool_heat = 0
     pool_sec_cnt: Counter[str] = Counter()
     pool_has_nude = False
@@ -520,9 +661,15 @@ def complete(
         return info["section"] == "clothing" and info["layer"] in ("garment", "underwear")
 
     for nt in norm_pool:
+        if nt in banned:
+            continue
         idx = tag2idx.get(nt)
         if idx is not None:
             in_idxs.append(idx)
+        else:
+            oidx = oov2idx.get(nt)
+            if oidx is not None:
+                oov_idxs.append(oidx)
         info = by_tag.get(nt)
         if info:
             if info["mutex"]:
@@ -539,23 +686,40 @@ def complete(
                 pool_has_garment = True
 
     rating_l = str(rating or "explicit").lower()
-    req_rating = _RATING_TO_ID.get(rating_l, 3)
-    if rating_l in ("general", "safe", "sfw"):
-        max_heat_allowed = 0
-    elif rating_l in ("sensitive", "questionable"):
-        max_heat_allowed = 1
-    else:
+    if rating_l in ("free", "any", "mixed"):
+        # 自由尺度（不限制分級）：允許全部尺度牌，並改用 UNKNOWN_RATING (4) 交給池中骨架牌自然決定，
+        # 避免把「一男一女在咖啡廳」等日常題硬逼成 100% R-18。
         max_heat_allowed = 2
+        req_rating = 4 if (m.get("rating_emb") is not None and m["rating_emb"].shape[0] >= 5) else 3
+    else:
+        req_rating = _RATING_TO_ID.get(rating_l, 3)
+        if rating_l in ("general", "safe", "sfw"):
+            max_heat_allowed = 0
+        elif rating_l in ("sensitive", "questionable"):
+            max_heat_allowed = 1
+        else:
+            max_heat_allowed = 2
 
     heat_l = str(heat or "tease").lower()
     req_heat = _HEAT_TO_ID.get(heat_l, 0)
     if heat_l == "mixed":
-        req_heat = min(max_heat_allowed, max(max_pool_heat, 1))
+        # v4.5/v5 具備獨立 UNKNOWN_HEAT (idx 3) 嵌入：
+        # 在 explicit / sensitive 混合尺度下不再硬轉成 heat=1 (flash)，
+        # 避免送出「rating=explicit + heat=flash（無 sex）」的矛盾條件而狂抽抓胸／亂摸；
+        # 改用 UNKNOWN_HEAT 交給 rating 與池中骨架牌自然決定（max_heat_allowed 護欄仍嚴格生效）。
+        if max_heat_allowed == 0:
+            req_heat = 0
+        elif m["heat_emb"].shape[0] >= 4:
+            req_heat = 3
+        else:
+            req_heat = min(max_heat_allowed, max(max_pool_heat, 2 if max_heat_allowed >= 2 else 1))
     else:
         req_heat = min(max_heat_allowed, req_heat)
 
     era_l = str(era or "mixed").lower()
     req_era = _ERA_TO_ID.get(era_l, 0)
+    qual_l = str(quality or "neutral").lower()
+    req_qual = _QUAL_TO_ID.get(qual_l, 4)
     n_anchors_init = len(in_idxs)
     tags_list = m["tags"]
 
@@ -593,8 +757,8 @@ def complete(
             dtype=np.bool_,
             count=len(tags_list),
         )
-        if m.get("version", 1) == 4 and req_heat > 0:
-            z_hist_clean = _calibrate_asl(_forward_v4(m, in_idxs, 0, 0, req_era, n_anchors_init))
+        if m.get("version", 1) in (4, 5) and req_heat > 0:
+            z_hist_clean = _calibrate_asl(_forward_v4(m, in_idxs, 0, 0, req_era, n_anchors_init, req_qual, oov_idxs))
 
     # v4.1 有界條件先驗：若有分時代平滑先驗（era_log_prior），在歷史時代用 0.45 全局 + 0.55 分時代平滑插值
     era_lp_table = m.get("era_log_prior")
@@ -613,8 +777,8 @@ def complete(
 
     def _run_logits(cur_idxs: list[int]):
         ver = m.get("version", 1)
-        if ver == 4:
-            z = _forward_v4(m, cur_idxs, req_heat, req_rating, req_era, n_anchors_init)
+        if ver in (4, 5):
+            z = _forward_v4(m, cur_idxs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs)
         elif ver == 3:
             z = _forward_v3(m, cur_idxs, req_heat, req_rating)
         elif ver == 2:
@@ -721,16 +885,22 @@ def complete(
         cur_has_garment = pool_has_garment
         chain_sec_cnt: Counter[str] = Counter()
         chain_sub_cnt: Counter[str] = Counter()
-        chain_words: list[set[str]] = [by_tag[t]["words"] for t in norm_pool if t in by_tag and by_tag[t]["words"]]
+        # (words, section, is_user_seed)：區分方向性與起手來源，避免壓掉具體動作與細節修飾
+        chain_words: list[tuple[set[str], str, bool]] = [
+            (by_tag[t]["words"], by_tag[t]["section"], True)
+            for t in norm_pool
+            if t in by_tag and by_tag[t]["words"]
+        ]
         chain_cos_pen: dict[str, float] = {}
         k_step = min(len(tags_list), 240)
         z_anchor = None
         draft_beta = 0.68 if rng is not None else 0.58
+        picked_records: list[tuple[int, dict[str, Any], str, float]] = []
 
         for step_i in range(cap):
             logits_cur = _run_logits(cur_idxs)
             if step_i == 0:
-                if in_idxs:
+                if in_idxs or oov_idxs:
                     z_anchor = logits_cur
                 logits = logits_cur
             elif z_anchor is not None:
@@ -739,7 +909,7 @@ def complete(
             else:
                 logits = logits_cur
             probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -20.0, 20.0)))
-            alpha = 0.05 if not cur_idxs else _MODE_ALPHA[mode_l]
+            alpha = 0.05 if (not cur_idxs and not oov_idxs) else _MODE_ALPHA[mode_l]
             scores = _score_probs(probs, alpha)
             scores = np.where(probs >= floor, scores, -1e9)
             if sec_mask is not None:
@@ -748,7 +918,7 @@ def complete(
             cand_idxs = np.argpartition(-scores, k_step - 1)[:k_step]
             cand_idxs = cand_idxs[np.argsort(-scores[cand_idxs])]
 
-            # 收集有效候選並套用「語意去重」與「跨花色均衡」調整分
+            # 收集有效候選並套用「方向性語意去重」與「跨花色均衡」調整分
             ranked: list[tuple[float, int, dict[str, Any], str, float]] = []
             for idx in cand_idxs:
                 raw_sc = float(scores[idx])
@@ -759,13 +929,20 @@ def complete(
                     continue
                 adj = raw_sc
 
-                # 1a. 父子詞 / 字根包含去重（例：已補 office chair → 壓掉 chair；已補 paper stack → 壓掉 paper）
+                # 1a. 方向性父子詞 / 字根去重：
+                #     - cw <= pw（候選更泛用：已有 office chair → 壓掉 chair；已有 holding umbrella → 壓掉 holding）扣 1.85
+                #     - pw <= cw（候選更具體：已有 umbrella → 補 holding umbrella / transparent umbrella）
+                #       跨花色或細化使用者起手牌不扣分；僅對 AI 同花色連補變體做溫和防重（-0.95）。
                 cw = info["words"]
                 if cw:
-                    for pw in chain_words:
-                        if cw <= pw or pw <= cw:
+                    for pw, prev_sec, prev_is_seed in chain_words:
+                        if cw <= pw:
                             adj -= 1.85
                             break
+                        if pw <= cw:
+                            if (not prev_is_seed) and info["section"] == prev_sec:
+                                adj -= 0.95
+                                break
 
                 # 1b. 同小分類（sub）連續出現降權
                 sub = info["sub"]
@@ -832,6 +1009,7 @@ def complete(
                 chosen = ranked[0]
 
             _adj, p_idx, info, nt, prob_val = chosen
+            picked_records.append((p_idx, info, nt, prob_val))
             items.append(
                 {
                     "tag": info["tag"],
@@ -856,17 +1034,115 @@ def complete(
             if info["sub"] and info["sub"] not in _GENERIC_SUBS:
                 chain_sub_cnt[info["sub"]] += 1
             if info["words"]:
-                chain_words.append(info["words"])
+                chain_words.append((info["words"], info["section"], False))
             nbrs = sim_map.get(nt)
             if nbrs:
                 for nb_tag, cos_v in nbrs.items():
                     pen = 1.35 * (cos_v - 0.42)
                     if pen > chain_cos_pen.get(nb_tag, 0.0):
                         chain_cos_pen[nb_tag] = pen
+
+        # v5 單批次 Top-3 留一法草稿自檢（僅針對第 3 步後的 AI 草稿牌，絕不動使用者起手牌或前 2 步定調骨幹）
+        if (
+            refine
+            and m.get("version", 1) in (4, 5)
+            and len(picked_records) >= 5
+            and len(cur_idxs) <= 80
+        ):
+            suspect_order = sorted(range(2, len(picked_records)), key=lambda i: picked_records[i][3])[:3]
+            loo_seqs = []
+            for pos in suspect_order:
+                rm_at = n_anchors_init + pos
+                loo_seqs.append(cur_idxs[:rm_at] + cur_idxs[rm_at + 1 :])
+            z_batch = _forward_v4_batch(
+                m, loo_seqs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs
+            )
+            if suppressed_mask is not None:
+                z_batch[:, suppressed_mask] = -1e9
+            if z_anchor is not None:
+                z_batch = z_anchor[None, :] + draft_beta * (z_batch - z_anchor[None, :])
+            p_batch = 1.0 / (1.0 + np.exp(-np.clip(z_batch, -20.0, 20.0)))
+            alpha_ref = _MODE_ALPHA[mode_l]
+
+            for bi, pos in enumerate(suspect_order):
+                old_idx, old_info, old_nt, _old_prob = picked_records[pos]
+                p_loo = float(p_batch[bi, old_idx])
+                if p_loo >= 0.012:
+                    continue
+                # 以「其餘所有牌」重建合法約束，只換成顯著更合理且通過全部護欄的候選
+                other_pool = set(pool_set)
+                other_excl = set(excl_set)
+                other_imp = set(implied_set)
+                other_mtx = set(used_mutex)
+                other_has_garment = pool_has_garment
+                other_words: list[tuple[set[str], str, bool]] = [
+                    (by_tag[t]["words"], by_tag[t]["section"], True)
+                    for t in norm_pool
+                    if t in by_tag and by_tag[t]["words"]
+                ]
+                for oj, (_oidx, oinfo, ont, _op) in enumerate(picked_records):
+                    if oj == pos:
+                        continue
+                    other_pool.add(ont)
+                    other_excl.add(ont)
+                    if oinfo["mutex"]:
+                        other_mtx.add(oinfo["mutex"])
+                    if _is_garment_clothing(oinfo):
+                        other_has_garment = True
+                    for imp in oinfo["implies"]:
+                        other_imp.add(imp)
+                    if oinfo["words"]:
+                        other_words.append((oinfo["words"], oinfo["section"], False))
+                other_excl.add(old_nt)
+
+                pb = p_batch[bi]
+                sc_b = _score_probs(pb, alpha_ref)
+                sc_b = np.where(pb >= max(floor, 0.10, p_loo * 6.0), sc_b, -1e9)
+                if sec_mask is not None:
+                    sc_b = np.where(sec_mask, sc_b, -1e9)
+                top_r = np.argpartition(-sc_b, min(len(sc_b) - 1, 96))[:96]
+                top_r = top_r[np.argsort(-sc_b[top_r])]
+                best_rep = None
+                for cidx in top_r:
+                    if sc_b[cidx] <= -1e8:
+                        break
+                    cinfo, cnt = _valid_info(
+                        tags_list[int(cidx)], other_pool, other_excl, other_imp, other_mtx, other_has_garment
+                    )
+                    if cinfo is None:
+                        continue
+                    adj_r = float(sc_b[cidx])
+                    cw_r = cinfo["words"]
+                    if cw_r:
+                        for pw, psec, pseed in other_words:
+                            if cw_r <= pw:
+                                adj_r -= 1.85
+                                break
+                            if pw <= cw_r and (not pseed) and cinfo["section"] == psec:
+                                adj_r -= 0.95
+                                break
+                    if avoid_set and cnt in avoid_set:
+                        adj_r -= 0.90
+                    cand_tuple = (adj_r, int(cidx), cinfo, cnt, float(pb[cidx]))
+                    if best_rep is None or cand_tuple[0] > best_rep[0]:
+                        best_rep = cand_tuple
+                if best_rep is not None:
+                    _radj, new_idx, new_info, new_nt, new_p = best_rep
+                    picked_records[pos] = (new_idx, new_info, new_nt, new_p)
+                    cur_idxs[n_anchors_init + pos] = new_idx
+                    items[pos] = {
+                        "tag": new_info["tag"],
+                        "zh": new_info["zh"],
+                        "section": new_info["section"],
+                        "group": new_info["group"],
+                        "prob": round(new_p, 4),
+                        "step": pos + 1,
+                        "refined": True,
+                    }
     else:
         logits = _run_logits(in_idxs)
         probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -20.0, 20.0)))
-        alpha = 0.05 if not in_idxs else _MODE_ALPHA[mode_l]
+        alpha = 0.05 if (not in_idxs and not oov_idxs) else _MODE_ALPHA[mode_l]
         scores = _score_probs(probs, alpha)
         scores = np.where(probs >= floor, scores, -1e9)
         if sec_mask is not None:
