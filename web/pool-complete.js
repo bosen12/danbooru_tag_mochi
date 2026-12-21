@@ -11,6 +11,10 @@ import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
 import { t, english } from "./i18n.js";
 
 export const AI_FILL_MAX = 50;
+// 保留原順序與批次邊界，讓後端分得出「曾出現」與「曾一起出現」。
+export function rememberAiScene(history, tags) {
+  return tags.length ? [tags.slice(0, 50), ...history.slice(0, 11)] : history;
+}
 const SHOW_LIMIT = 50;
 const WAIT_MS = 80;
 const STORE_KEY = "mochi.aiFill.v1";
@@ -221,6 +225,7 @@ export function openPoolComplete(
   let skipDirty = false;
   const initAv = Array.isArray(initialAvoid?.()) ? initialAvoid() : [];
   let recentAvoid = initAv.slice(0, state.chain ? AI_FILL_MAX : 40);
+  let sceneHistory = rememberAiScene([], recentAvoid);
   // 若池裡已經有一批補牌，重開時自動帶著上一批作避重，第一次就能看到全新候選準備「換成這批」
   let seed = initAv.length ? (((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1) : 0;
 
@@ -387,11 +392,14 @@ export function openPoolComplete(
       type: "button",
       title: t("保留池中現有的牌，以輕量抽樣換一套全新靈感劇本"),
       onclick: () => {
-        // 記住最近兩輪顯示過的牌（新到舊），下一輪主動避開同主軸、逼出截然不同的新情境！
+        if (box.dataset.loading) return;
+        // 記住最近三輪顯示過的牌（新到舊），下一輪主動避開同主軸、逼出截然不同的新情境！
+        // 只記兩輪的話，隔到第三輪很多牌又一起回來。
         // 連鎖推理一批超過 20 張時整批都記：以前只記前 20 張，後面的牌每批一直重複。
         const keep = state.chain ? Math.max(20, items.length) : 20;
         const prev = items.slice(0, keep).map((it) => it.tag);
-        recentAvoid = [...new Set([...prev, ...recentAvoid])].slice(0, keep * 2);
+        if (state.chain) sceneHistory = rememberAiScene(sceneHistory, prev);
+        recentAvoid = [...new Set([...prev, ...recentAvoid])].slice(0, state.chain ? Math.max(40, items.length * 3) : 40);
         seed = ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1;
         load(true);
       },
@@ -662,7 +670,7 @@ export function openPoolComplete(
     let res = null;
     try {
       const reqLimit = state.chain ? Math.max(12, Math.min(SHOW_LIMIT, state.max)) : Math.max(24, Math.min(SHOW_LIMIT, state.max));
-      res = await query({ section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], limit: reqLimit });
+      res = await query({ section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], limit: reqLimit });
     } catch {
       res = null;
     }
@@ -696,10 +704,15 @@ export function openPoolComplete(
     }
   }
 
-  function setSection(k) {
-    if (k === state.section) return;
+  function resetHistory() {
     seed = 0;
     recentAvoid = [];
+    sceneHistory = [];
+  }
+
+  function setSection(k) {
+    if (k === state.section) return;
+    resetHistory();
     state = { ...state, section: k };
     savePrefs(state);
     paintControls();
@@ -708,8 +721,7 @@ export function openPoolComplete(
 
   function setMode(k) {
     if (k === state.mode) return;
-    seed = 0;
-    recentAvoid = [];
+    resetHistory();
     state = { ...state, mode: k };
     savePrefs(state);
     paintControls();
@@ -717,8 +729,7 @@ export function openPoolComplete(
   }
 
   function toggleChain() {
-    seed = 0;
-    recentAvoid = [];
+    resetHistory();
     state = { ...state, chain: !state.chain };
     savePrefs(state);
     paintControls();
@@ -726,8 +737,7 @@ export function openPoolComplete(
   }
 
   function toggleQuality() {
-    seed = 0;
-    recentAvoid = [];
+    resetHistory();
     state = { ...state, quality: state.quality === "top" ? "neutral" : "top" };
     savePrefs(state);
     paintControls();
@@ -735,8 +745,7 @@ export function openPoolComplete(
   }
 
   function toggleStyle() {
-    seed = 0;
-    recentAvoid = [];
+    resetHistory();
     state = { ...state, style: state.style === "darkroom" ? "base" : "darkroom" };
     savePrefs(state);
     paintControls();

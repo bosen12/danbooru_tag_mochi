@@ -5646,7 +5646,7 @@ ROWS = [
         "bind": [],
         "implies": ["piano"],
         "layer": "normal",
-        "era": ["victorian"],
+        "era": ["modern", "victorian"],
         "needs": [],
         "sub": "obj_music",
     },

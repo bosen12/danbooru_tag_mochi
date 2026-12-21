@@ -30,6 +30,7 @@ import {
   shownHeatOfPrompt,
   maxShownHeat,
   heatSubsOf,
+  aiHeatOf,
 } from "./engine.js";
 import { drawWithSeed } from "./draw-with-seed.js";
 import { favChars, withFavChars, paintFavChar, paintFavChars, favZone, dropToFav, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty, favOnlyReason } from "./fav-chars.js";
@@ -4992,14 +4993,14 @@ function wireChrome() {
         const c = lib.byTag.get(it.tag);
         return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
       },
-      query: async ({ section, mode, style, quality, chain, seed, avoid, limit }) => {
+      query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, limit }) => {
         const r = ratingOf(settings);
         const aiRating = settings.ratingFree ? "free" : r;
-        const heat = settings.heat || (r === "general" ? "tease" : "mixed");
         const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
         const hasAi = currentAiList().length > 0;
         const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t)) : [...bed.pins];
         const curPins = basePins.filter((tag) => !isCustomTag(tag));
+        const aiHeat = aiHeatOf(lex, settings, curPins);
         const ctxTags = fuseAiContextTags(basePins);
         const pinSet = new Set(basePins);
         const skipSet = new Set(readAiSkip());
@@ -5008,7 +5009,7 @@ function wireChrome() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             tags: ctxTags.length ? [...new Set([...curPins, ...ctxTags])] : curPins,
-            heat,
+            heat: aiHeat.heat,
             rating: aiRating,
             era,
             section,
@@ -5021,9 +5022,10 @@ function wireChrome() {
             eraMix: !!settings.eraMix,
             seed: Number(seed) || 0,
             avoid: Array.isArray(avoid) ? avoid : [],
+            sceneHistory,
             reroll: Number(seed) > 0,
             limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
-            exclude: [...new Set([...bans, ...skipSet])],
+            exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude])],
           }),
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

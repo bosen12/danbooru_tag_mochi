@@ -8142,6 +8142,8 @@ class Handler(BaseHTTPRequestHandler):
                 companions=bool(payload.get("companions", True)),
                 era_mix=bool(payload.get("eraMix", False)),
                 reroll=bool(payload.get("reroll", False)),
+                scene_history=payload.get("sceneHistory") if isinstance(payload.get("sceneHistory"), list) else None,
+                focus_tags=payload.get("focusTags") if isinstance(payload.get("focusTags"), list) else None,
             )
             self._json(200, res)
             return

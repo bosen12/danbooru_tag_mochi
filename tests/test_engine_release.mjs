@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook } from '../web/engine.js';
+import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook, aiHeatOf, shownHeatOfItem, sanitizeSettings, SKELETON, ratingOf } from '../web/engine.js';
 import { genderCount } from '../web/rules/cast.js';
 const data = JSON.parse(readFileSync(resolve(import.meta.dirname, '../web/lexicon.json'), 'utf8'));
 const lex = indexLexicon(data);
@@ -11,6 +11,47 @@ const lex = indexLexicon(data);
   const look = (t) => bringsCharacterLook(lex, lex.byTag.get(t));
   for (const t of ['brown hair', 'blue eyes', 'long hair', 'twintails', 'cat ears']) assert.equal(look(t), true, `${t} is a character look`);
   for (const t of ['shirt', 'ocean', 'smile', 'sitting', 'fishing', 'hat']) assert.equal(look(t), false, `${t} is not a character look`);
+}
+// 靈感補牌要照使用者亮著的尺度格：熄掉的不補，沒意見和全年齡跟以前一樣。
+{
+  const ask = (off, { pose = 6, rating = 'explicit', pins = [], ...more } = {}) => {
+    const d = defaultSettings(data);
+    const others = (d.offGroups || []).filter(k => !/^pose:(activity|tease|flash|sex)$/.test(k));
+    const s = sanitizeSettings({ ...d, rating, heatCellsV: 1, counts: { ...d.counts, pose }, offGroups: [...others, 'pose:activity', ...off.map(c => 'pose:' + c)], ...more }, data);
+    const r = aiHeatOf(lex, s, pins);
+    // 分級不收的牌一定全擋；下面只看尺度另外擋了什麼。
+    const wall = data.tags.filter(it => ratingBlocked(it, ratingOf(s))).map(it => it.tag);
+    assert.ok(wall.every(t => r.exclude.includes(t)), `${rating}: the AI knows the rating wall`);
+    r.exclude = r.exclude.filter(t => !wall.includes(t));
+    // 整格都擋才算關掉；其他格裡只有熄掉的尺度才會出現的牌也擋，日常牌一張都不能擋。
+    const out = new Set(r.exclude);
+    const closed = ['flash', 'sex', 'tease'].filter(c => out.size && data.tags.every(it => shownHeatOfItem(it) !== c || out.has(it.tag) || wall.includes(it.tag)) && data.tags.some(it => shownHeatOfItem(it) === c && out.has(it.tag)));
+    for (const t of out) {
+      const it = lex.byTag.get(t);
+      assert.ok(closed.includes(shownHeatOfItem(it)) || !it.heat.includes('tease'), `${t} is an everyday card`);
+    }
+    return [r.heat, closed.join()];
+  };
+  assert.deepEqual(aiHeatOf(lex, defaultSettings(data)), { heat: 'mixed', exclude: [] }, 'Default heat keeps the old request');
+  assert.deepEqual(ask([]), ['mixed', '']);
+  assert.deepEqual(ask(['sex']), ['flash', 'sex']);
+  assert.deepEqual(ask(['sex', 'flash']), ['tease', 'flash,sex']);
+  assert.deepEqual(ask(['tease', 'flash']), ['sex', 'flash,tease']);
+  assert.deepEqual(ask(['flash']), ['mixed', 'flash']);
+  assert.deepEqual(ask(['sex'], { pose: 0 }), ['flash', 'sex'], 'Pose 0 keeps the cells that were switched off');
+  for (const off of [[], ['sex']]) assert.deepEqual(ask(off, { rating: 'sensitive' }), ['mixed', ''], 'Sensitive has no sex cards to switch off');
+  assert.deepEqual(ask(['flash'], { rating: 'sensitive' }), ['tease', 'flash']);
+  for (const off of [[], ['tease'], ['tease', 'flash', 'sex']]) assert.deepEqual(ask(off, { rating: 'general' }), ['tease', ''], 'All-ages requests never change');
+  assert.deepEqual(ask(['sex'], { rating: 'general', ratingFree: true }), ['flash', 'sex'], 'Unrestricted follows the cells');
+  const act = data.tags.find(it => it.mutex === 'sex_act').tag;
+  assert.deepEqual(ask(['sex'], { pins: [act] }), ['mixed', ''], 'A pinned card opens its own level');
+  // 選格：沒選尺度＝沒意見；選了只擋更高的。
+  const slots = SKELETON.pose.map(([g]) => g);
+  const pick = keep => { assert.ok(slots.includes(keep), keep); return ask([], { pose: 1, offGroups: slots.filter(c => c !== keep).map(c => 'pose:' + c) }); };
+  assert.deepEqual(pick(slots.find(c => !['activity', 'tease', 'flash', 'sex'].includes(c))), ['mixed', ''], 'Picking a basic slot is not switching heat off');
+  assert.deepEqual(pick('tease'), ['tease', 'flash,sex']);
+  assert.deepEqual(pick('flash'), ['flash', 'sex']);
+  assert.deepEqual(pick('sex'), ['sex', '']);
 }
 // The cast may include explicitly pinned people outside the selected gender;
 // automatic named characters must still respect the user's gender selection.

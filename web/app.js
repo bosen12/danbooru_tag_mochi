@@ -22,6 +22,7 @@ import {
   identityBans,
   isCharacter,
   bringsCharacterLook,
+  aiHeatOf,
   insertTriggerAfterCast,
   randomSeed,
   ERAS,
@@ -109,7 +110,7 @@ import { english, t, takeLanguageState, dateLocale } from "./i18n.js";
 import { danbooruLinks } from "./danbooru-link.js";
 import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated, tagMapButton } from "./related.js";
 import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
-import { openPoolComplete, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange } from "./pool-complete.js";
+import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange } from "./pool-complete.js";
 import { mountPoolType } from "./pool-type.js";
 import { pickStarters, refreshStarters } from "./starters.js";
 
@@ -177,6 +178,7 @@ if (ui.autoAiFillOrder !== "ai" && ui.autoAiFillOrder !== "engine") ui.autoAiFil
 let recentAutoAiAvoid = [];
 // 抽牌時自動補過的牌，新到舊（V6 換一批規則照這個順序決定扣多少分）。
 let recentAiFill = [];
+let recentAiScenes = [];
 // 存檔裡的花色不是現在有的（改版、壞掉）：回到「全部」，不然字盒整盒是空的。
 // 「自製」不在共用的 CARD_SUITS 裡（只有 web6 有）：字盒自己多一格（有自製牌才出現）。
 const MOCHI_SUITS = [...CARD_SUITS, "custom"];
@@ -4655,7 +4657,9 @@ async function drawBatchNow(gen, intent, epoch) {
   const pushBatchAvoid = (added, withCharacter = false) => {
     // 有角色時長相跟著角色走，不算重複：不然上一個角色黑髮，這個角色真正的黑髮就被避開。
     const seen = withCharacter ? added.filter((t) => !bringsCharacterLook(lex, lex.byTag.get(t))) : added;
-    recentAiFill = [...new Set([...seen, ...recentAiFill])].slice(0, Math.max(40, aiFillCount * 2));
+    // 記三批：只記兩批的話，隔到第三張很多牌又一起回來。
+    recentAiFill = [...new Set([...seen, ...recentAiFill])].slice(0, Math.max(40, aiFillCount * 3));
+    if (aiFillV6) recentAiScenes = rememberAiScene(recentAiScenes, added);
     const mains = [];
     const sides = [];
     for (const t of added) {
@@ -4684,7 +4688,7 @@ async function drawBatchNow(gen, intent, epoch) {
   const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed }) => {
     const rNow = ratingOf(intent.settings);
     const aiRatingNow = intent.settings.ratingFree ? "free" : rNow;
-    const heatNow = intent.settings.heat || (rNow === "general" ? "tease" : "mixed");
+    const aiHeat = aiHeatOf(lex, intent.settings, queryTags);
     const eraNow = eraOverride || (intent.settings.eraMix || !Array.isArray(intent.settings.eras) || intent.settings.eras.length !== 1 ? "mixed" : intent.settings.eras[0]);
     const avoidMainNow = [...new Set([...batchAiMain, ...recentAutoAiAvoid.filter(isMainAvoidTag)])].slice(0, 10);
     const avoidSideNow = [...new Set([...batchAiSide, ...recentAutoAiAvoid.filter((t) => !isMainAvoidTag(t))])].slice(0, 12);
@@ -4696,7 +4700,7 @@ async function drawBatchNow(gen, intent, epoch) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tags: fullQueryTags,
-          heat: heatNow,
+          heat: aiHeat.heat,
           rating: aiRatingNow,
           era: eraNow,
           section: "all",
@@ -4710,9 +4714,11 @@ async function drawBatchNow(gen, intent, epoch) {
           seed: aiSeed,
           temperature: 1.18,
           avoid: aiFillV6 ? recentAiFill : avoidNow,
+          sceneHistory: aiFillV6 ? recentAiScenes : [],
+          focusTags: aiFillOrder === "engine" ? [...intent.pool] : [],
           reroll: aiFillV6,
           limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
-          exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans])],
+          exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans, ...aiHeat.exclude])],
         }),
       });
       if (epoch !== drawEpoch || !resp.ok) return null;
@@ -7032,15 +7038,15 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       const c = lib.byTag.get(it.tag);
       return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
     },
-    query: async ({ section, mode, style, quality, chain, seed, avoid, limit }) => {
+    query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, limit }) => {
       const r = ratingOf(settings);
       const aiRating = settings.ratingFree ? "free" : r;
-      const heat = settings.heat || (r === "general" ? "tease" : "mixed");
       const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
       // 若池裡已有補牌，以「使用者自選的骨架牌」為推演基準（不會被上次補牌越滾越偏，方便一鍵換批）
       const hasAi = currentAiList().length > 0;
       const baseSet = hasAi ? new Set([...pool].filter((t) => !aiFilled.has(t))) : new Set(pool);
       const queryTags = [...baseSet].filter((tag) => !isCustomTag(tag));
+      const aiHeat = aiHeatOf(lex, settings, queryTags);
       const ctxTags = aiContextTags(baseSet, r);
       const skipSet = new Set(readAiSkip());
       const resp = await fetch("/api/complete", {
@@ -7048,7 +7054,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,
-          heat,
+          heat: aiHeat.heat,
           rating: aiRating,
           era,
           section,
@@ -7061,9 +7067,10 @@ $("pool-ai-fill")?.addEventListener("click", () => {
           eraMix: !!settings.eraMix,
           seed: Number(seed) || 0,
           avoid: Array.isArray(avoid) ? avoid : [],
+          sceneHistory,
           reroll: Number(seed) > 0,
           limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
-          exclude: [...new Set([...bans, ...skipSet])],
+          exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude])],
         }),
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -7378,7 +7385,6 @@ poolType = mountPoolType($("pool-type"), {
     if (!data || !lib || !lex) return { items: [], available: false };
     const r = ratingOf(settings);
     const aiRating = settings.ratingFree ? "free" : r;
-    const heat = settings.heat || (r === "general" ? "tease" : "mixed");
     const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
     let savedStyle = "base";
     let savedMode = "balanced";
@@ -7392,6 +7398,7 @@ poolType = mountPoolType($("pool-type"), {
       // ignore
     }
     const queryTags = [...pool].filter((tag) => !isCustomTag(tag));
+    const aiHeat = aiHeatOf(lex, settings, queryTags);
     const ctxTags = aiContextTags(pool, r);
     const skipSet = new Set(readAiSkip());
     const resp = await fetch("/api/complete", {
@@ -7399,7 +7406,7 @@ poolType = mountPoolType($("pool-type"), {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,
-        heat,
+        heat: aiHeat.heat,
         rating: aiRating,
         era,
         section: "all",
@@ -7411,7 +7418,7 @@ poolType = mountPoolType($("pool-type"), {
         companions: settings.pinCompanions !== false,
         eraMix: !!settings.eraMix,
         limit: 12,
-        exclude: [...new Set([...bans, ...skipSet])],
+        exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude])],
       }),
     });
     if (!resp.ok) return { items: [], available: false };

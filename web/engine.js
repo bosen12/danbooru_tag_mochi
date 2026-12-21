@@ -10551,6 +10551,45 @@ export function heatCellsEffective(settings) {
   return posePickFree(settings) ? heatCellsLit(settings) : skeletonLit(settings, "pose").map((k) => POSE_HEAT_CELL.get(k)).filter(Boolean);
 }
 
+/** 這個分級不收的牌。以前 AI 不知道，挑了再被網頁丟掉，後面的牌還照著它補。詞庫不會變，算一次就好。 */
+const ratingWalls = new WeakMap();
+function ratingWallOf(lex, rating) {
+  if (rating === "explicit") return [];
+  let walls = ratingWalls.get(lex);
+  if (!walls) ratingWalls.set(lex, (walls = {}));
+  return (walls[rating] ??= lex.data.tags.filter((it) => ratingBlocked(it, rating)).map((it) => it.tag));
+}
+
+/**
+ * 靈感補牌（AI）要照的分級和尺度。回傳 { heat, exclude }：heat＝送給模型的方向，exclude＝這次不准補的牌。
+ * 自由補（和姿勢 0）：熄掉的尺度一張都不補。選格（姿勢 1～4）：沒選到不等於不要，只擋比選到的更高的；
+ * 一格尺度都沒選就是沒意見。池裡自己放的姿勢牌那一級照樣可以補。
+ * 全亮、沒意見、全年齡：方向跟沒有尺度格以前送的一樣（mixed／tease），只擋分級不收的牌。
+ */
+export function aiHeatOf(lex, settings, pins = []) {
+  const rating = ratingOf(settings);
+  const wall = ratingWallOf(lex, rating);
+  if (rating === "general") return { heat: "tease", exclude: wall };
+  // 敏感分級的性愛格點得亮，但一張牌都不會有：不算進來，熄掉它才不會改到結果。
+  const cells = rating === "sensitive" ? ["tease", "flash"] : ["tease", "flash", "sex"];
+  const free = posePickFree(settings) || !(Number(settings?.counts?.pose) > 0);
+  const picked = free ? heatCellsLit(settings) : heatCellsEffective(settings);
+  const on = new Set(cells.filter((c) => picked.includes(c)));
+  if ((!free && !on.size) || on.size === cells.length) return { heat: "mixed", exclude: wall };
+  const teaseSubs = heatSubsOf(settings, "tease");
+  for (const t of pins) {
+    const cell = shownHeatOfItem(lex.byTag.get(t), teaseSubs);
+    if (cells.includes(cell)) on.add(cell);
+  }
+  const top = Math.max(-1, ...[...on].map((c) => cells.indexOf(c)));
+  const off = new Set(cells.filter((c, i) => !on.has(c) && (free || i > top)));
+  const heat = on.size === cells.length || (on.has("sex") && on.size > 1) ? "mixed" : ["sex", "flash"].find((c) => on.has(c)) || "tease";
+  // 尺度也看不在姿勢段的牌（特徵、服裝）：只在熄掉的尺度才會出現的，一起擋。
+  const exclude = off.size ? lex.data.tags.filter((it) => off.has(shownHeatOfItem(it, teaseSubs))
+    || (it.heat?.length && it.heat.every((h) => off.has(h)) && !it.heat.includes("tease"))).map((it) => it.tag) : [];
+  return { heat, exclude: [...new Set([...wall, ...exclude])] };
+}
+
 /**
  * 調「每段抽幾個」：照 stepSkeleton，姿勢段另外顧尺度格（墨池、疊印台、手機共用，2026-12-01 GPT Sol 第二輪審查：
  * 手機以前自己算，姿勢 1 選了活動、調到 6 再回 1，活動就不見了）。進出自由補時尺度格的亮暗不動；

@@ -611,6 +611,172 @@ process.stdout.write(JSON.stringify({
             res = tag_completer.complete(starters, heat="tease", rating="general", chain=True, limit=16, seed=9, avoid=["smile"], reroll=True, **kw)
             self.assertGreaterEqual(len(res["items"]), 8, (starters, kw))
 
+    def test_v65_scene_memory_counts_combinations_and_expires(self):
+        import reroll_policy
+
+        by_tag = tag_completer._load_lex_meta()["by_tag"]
+        history = [["black hair", "forest", "from above", "forest"], ["beach", "wide shot"]]
+        history += [[] for _ in range(10)] + [["shrine"]]
+        pol = reroll_policy.RerollPolicy([], ["forest", "from above"], by_tag, lambda _: (), history)
+        self.assertEqual(pol.last_second, "forest")
+        self.assertEqual(pol.frequency["forest"], 1)
+        self.assertNotIn("shrine", pol.frequency)
+        self.assertNotIn("black hair", pol.frequency)
+        score = lambda t: pol.adjustment(t, by_tag[t], 3, 0.0)
+        before = score("from above")
+        self.assertEqual(before, score("wide shot"))
+        pol.record("forest", by_tag["forest"])
+        self.assertLess(score("from above"), score("wide shot"))
+        self.assertEqual(before, score("wide shot"))
+
+    def test_v65_protects_explicit_intent(self):
+        import reroll_policy
+
+        by_tag = tag_completer._load_lex_meta()["by_tag"]
+        def policy(*pool):
+            return reroll_policy.RerollPolicy(list(pool), ["tree"], by_tag, lambda _: ())
+
+        bike = policy("1girl", "riding bicycle")
+        for a, b in (("riding bicycle", "running"), ("swimming", "walking"),
+                     ("solo", "couple"), ("white background", "road")):
+            self.assertTrue(bike.conflicts(a, {b}))
+            self.assertTrue(bike.conflicts(b, {a}))
+        self.assertFalse(bike.conflicts("walking", {"2girls", "riding bicycle"}))
+        self.assertTrue(bike.conflicts("1boy", {"1girl", "solo"}))
+        self.assertTrue(bike.conflicts("solo", {"1girl", "1other"}))
+        self.assertFalse(bike.conflicts("1boy", {"solo"}))
+        creature = "pokemon (creature)"
+        self.assertTrue(bike.blocked(creature, by_tag[creature]))
+        self.assertFalse(policy("riding pokemon").blocked(creature, by_tag[creature]))
+        self.assertFalse(policy("playing instrument").blocked("instrument", by_tag["instrument"]))
+        for t in ("instrument", "playing instrument"):
+            self.assertTrue(policy("playing piano").blocked(t, by_tag[t]))
+
+    def test_v65_rating_and_mode_isolation(self):
+        import reroll_policy
+
+        by_tag = tag_completer._load_lex_meta()["by_tag"]
+        recent = ["forest", "1girl", "black hair"]
+        avoid = recent + ["beach"]
+
+        def policy(rating, mode, heat="mixed"):
+            return reroll_policy.RerollPolicy(
+                ["1girl", "mature female", "office"], avoid, by_tag, lambda _: (), [recent],
+                rating=rating, mode=mode, heat=heat,
+            )
+
+        def penalty(p, tag):
+            return p.repeat_penalty(tag, by_tag[tag], 0.0)
+
+        normal = policy("general", "balanced")
+        for rating in ("general", "safe", "sfw"):
+            for mode in ("safe", "balanced", "context"):
+                p = policy(rating, mode)
+                self.assertFalse(p.cast_only)
+                self.assertEqual(penalty(p, "forest"), reroll_policy.REPEAT_PENALTY)
+        for rating in ("sensitive", "explicit", "free", "questionable", "any", "mixed"):
+            penalties = []
+            for mode in ("safe", "balanced", "context"):
+                p = policy(rating, mode)
+                self.assertIn("mature female", p.cast_only)
+                self.assertNotIn("office", p.cast_only)
+                self.assertGreater(penalty(p, "black hair"), penalty(normal, "black hair"))
+                self.assertEqual(penalty(p, "beach"), penalty(normal, "beach"))
+                self.assertEqual(penalty(p, "1girl"), 0.0)
+                self.assertTrue(p.conflicts("hug from behind", {"solo"}))
+                self.assertTrue(p.conflicts("solo", {"hug from behind"}))
+                self.assertFalse(p.conflicts("hug from behind", {"couple"}))
+                penalties.append(penalty(p, "forest"))
+            self.assertGreater(penalties[0], penalties[1])
+            self.assertGreater(penalties[1], penalties[2])
+
+        act, info = next((t, v) for t, v in by_tag.items() if v["mutex"] == "sex_act")
+        for rating in ("general", "sensitive", "explicit", "free"):
+            def score(heat):
+                return policy(rating, "context", heat).adjustment(act, info, 3, 0.0)
+            if rating == "explicit":
+                self.assertGreater(score("sex"), score("mixed"))
+            else:
+                self.assertEqual(score("sex"), score("mixed"))
+
+    def test_v65_rating_rerolls(self):
+        pool = ["1girl", "mature female", "solo", "balcony", "night"]
+        meta = tag_completer._load_lex_meta()["by_tag"]
+        for rating, cap in (("sensitive", 1), ("explicit", 2), ("free", 2)):
+            opts = dict(chain=True, limit=25, rating=rating, heat="mixed", mode="context")
+            def draw(**extra):
+                return [it["tag"] for it in tag_completer.complete(pool, **opts, **extra)["items"]]
+            initial = draw(reroll=True)
+            self.assertEqual(initial, draw(reroll=False))
+            opts.update(avoid=initial, seed=84392, scene_history=[initial], reroll=True)
+            batch = draw()
+            self.assertEqual(len(set(batch)), 25)
+            self.assertEqual(batch, draw())
+            self.assertTrue(all(meta[t]["heat_lv"] <= cap and not meta[t]["needs_company"] for t in batch))
+
+    def test_v65_long_chain_replay_and_isolation(self):
+        history = [["forest", "wide shot"], ["shrine", "from above"]]
+        opts = dict(mode="context", rating="general", chain=True, seed=704, avoid=history[0],
+                    reroll=True, limit=50, exclude=["smile"], scene_history=history)
+        def run(**changes):
+            result = tag_completer.complete(["1girl", "solo", "playing piano"], **{**opts, **changes})
+            return [i["tag"] for i in result["items"]]
+
+        first = run()
+        self.assertEqual(len(set(first)), 50)
+        self.assertTrue({"instrument", "playing instrument", "smile", "couple", "guitar"}.isdisjoint(first))
+        run(scene_history=[["cat", None, {}], None, "invalid"])
+        self.assertEqual(first, run())
+        for changes in (dict(seed=0), dict(avoid=[]), dict(chain=False), dict(reroll=False)):
+            self.assertEqual(run(**changes), run(scene_history=None, **changes))
+
+    def test_v65_piano_survives_modern_era_and_refinement(self):
+        for era in ("modern", "mixed", "victorian"):
+            opts = dict(mode="context", rating="general", chain=True, limit=30, reroll=True, era=era)
+            pool = ["1girl", "playing piano"]
+            initial = [it["tag"] for it in tag_completer.complete(pool, **opts)["items"]]
+            opts.update(seed=377472379, avoid=initial, scene_history=[initial])
+            result = tag_completer.complete(pool, **opts)
+            instruments = {"piano", "grand piano"}
+            self.assertTrue(instruments.intersection(it["tag"] for it in result["items"]), era)
+            excluded = tag_completer.complete(pool, exclude=sorted(instruments), **opts)
+            self.assertTrue(instruments.isdisjoint(it["tag"] for it in excluded["items"]))
+
+    def test_v65_engine_focus_only_uses_current_pins(self):
+        def run(focus):
+            result = tag_completer.complete(
+                ["1girl", "fishing", "red dress", "long hair", "forest"], focus_tags=focus,
+                seed=9001, mode="context", rating="general", limit=25, avoid=["smile", "day"],
+                chain=True, reroll=True, exclude=["tree"],
+            )
+            return [it["tag"] for it in result["items"]]
+
+        baseline = run(None)
+        self.assertEqual(baseline, run(["1girl", "guitar"]))
+        focused = run(["fishing"])
+        self.assertNotEqual(baseline, focused)
+        self.assertNotIn("tree", focused)
+        self.assertEqual(focused, run(["fishing", "guitar", "fishing"]))
+
+    def test_v65_engine_first_opens_with_the_users_theme(self):
+        import reroll_policy
+
+        by_tag = tag_completer._load_lex_meta()["by_tag"]
+        implies = lambda t: tag_completer._imply_chain(tag_completer._load_lex_meta(), t)
+        pool = ["1girl", "fishing", "maid", "maid headdress", "long hair"]
+        pol = reroll_policy.RerollPolicy(pool, ["tree"], by_tag, implies)
+        self.assertTrue(pol.related("maid apron", by_tag["maid apron"]))
+        pol = reroll_policy.RerollPolicy(pool, ["tree"], by_tag, implies)
+        pol.focus = ["fishing"]
+        self.assertFalse(pol.related("maid apron", by_tag["maid apron"]))
+        self.assertTrue(pol.related("fishing rod", by_tag["fishing rod"]))
+        # 引擎剛好抽到吉他：第一張仍要補煮飯的牌，不是另一把樂器。
+        for seed in range(1, 5):
+            res = tag_completer.complete(["1girl", "cooking", "school uniform", "guitar", "black hair"], focus_tags=["1girl", "cooking"],
+                                         seed=seed, mode="context", rating="general", limit=12, avoid=["smile", "day"], chain=True, reroll=True)
+            first = res["items"][0]["tag"]
+            self.assertNotEqual(by_tag[first]["sub"], "obj_music", (seed, first))
+
     def test_missing_model_graceful_fallback(self):
         res = tag_completer.complete(
             ["1girl"],

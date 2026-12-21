@@ -55,8 +55,13 @@ function harness() {
     joinTriggerParts: (parts) => parts.filter(Boolean).join(", "),
     // Hires／修臉（hires.js）：這裡沒有在跑的。
     hiresBusy: () => false, faceBusy: () => false,
+    aiHeatOf: () => ({ heat: "mixed", exclude: [] }),
   };
   vm.createContext(ctx);
+  // Read the same history helper as the page, without loading its DOM dependencies.
+  const panel = readFileSync(new URL("pool-complete.js", existsSync(source) ? source : new URL("../web/app.js", import.meta.url)), "utf8");
+  const helper = panel.match(/export (function rememberAiScene\([^]*?\n})/);
+  if (helper) vm.runInContext(helper[1], ctx);
   const syncStart = text.indexOf("function syncWallEmpty(");
   vm.runInContext(text.slice(syncStart, text.indexOf("\n}", syncStart) + 2), ctx);
   vm.runInContext(declarations + text.slice(begin, end) + "\nthis.drawBatch = drawBatch", ctx);
@@ -83,6 +88,86 @@ test("large batches yield to the next painted frame instead of blocking the whol
   assert(h.records.length < 12, "all draws ran synchronously before returning");
   await h.drain(); await pending;
   assert.equal(h.records.length, 12);
+});
+
+test("Smart Fill keeps 12 ordered batches separate from look-filtered avoid and sends the original pins", async () => {
+  const h = harness();
+  const queries = [];
+  const card = t => ({ tag: t, section: "env" });
+  Object.assign(h.ctx, {
+    recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [],
+    readAiSkip: () => [], ratingOf: () => "general", ratingBlocked: () => false,
+    lib: { byTag: { has: () => true, get: t => ({ item: card(t) }) } },
+    lex: { byTag: { get: card } }, SECTION_ORDER: ["env"],
+    isCharacter: item => item.tag === "character", bringsCharacterLook: (_, item) => item.tag === "black hair",
+    drawWithSeed: () => ({ positive: "draw", sections: { env: ["pinned", "character"] } }),
+    applyPin: (_, pins, banned, tag) => ({ pinned: new Set([...pins, tag]), userBanned: banned }),
+    pinOpts: () => ({}), maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {},
+    fetch: async (_, req) => {
+      queries.push(JSON.parse(req.body));
+      const items = ["black hair", "forest", "camera" + queries.length].map(card);
+      return { ok: true, json: async () => ({ items }) };
+    },
+  });
+  Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillOrder: "engine", autoAiFillN: 30 });
+  h.ctx.settings.samePerson = false;
+  await h.ctx.drawBatch(false, { n: 1 });
+  await h.ctx.drawBatch(false, { n: 13 });
+  assert.equal(queries.length, 14);
+  assert.deepEqual(queries[0].sceneHistory, []);
+  const last = queries.at(-1);
+  assert.deepEqual(last.focusTags, ["pinned"]);
+  assert(!last.avoid.includes("black hair"));
+  assert.equal(last.sceneHistory.length, 12);
+  assert.deepEqual(last.sceneHistory[0], ["black hair", "forest", "camera13"]);
+  assert.deepEqual(last.sceneHistory.at(-1), ["black hair", "forest", "camera2"]);
+});
+
+test("Smart Fill avoids the last three batches, newest first", async () => {
+  const h = harness();
+  const queries = [];
+  const card = t => ({ tag: t, section: "env" });
+  Object.assign(h.ctx, {
+    recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [], readAiSkip: () => [], ratingOf: () => "general", ratingBlocked: () => false,
+    lib: { byTag: { has: () => true, get: t => ({ item: card(t) }) } }, lex: { byTag: { get: card } }, SECTION_ORDER: ["env"],
+    isCharacter: () => false, bringsCharacterLook: () => false, maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {},
+    applyPin: (_, pins, banned, tag) => ({ pinned: new Set([...pins, tag]), userBanned: banned }), pinOpts: () => ({}),
+    drawWithSeed: () => ({ positive: "draw" }),
+    fetch: async (_, req) => {
+      queries.push(JSON.parse(req.body));
+      return { ok: true, json: async () => ({ items: Array.from({ length: 30 }, (_, i) => card(`${queries.length}-${i}`)) }) };
+    },
+  });
+  Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillOrder: "ai", autoAiFillN: 30 });
+  h.ctx.settings.samePerson = false;
+  await h.ctx.drawBatch(false, { n: 6 });
+  const { avoid } = queries.at(-1);
+  assert.equal(avoid.length, 90);
+  assert.deepEqual([avoid[0], avoid[30], avoid[60]], ["5-0", "4-0", "3-0"]);
+});
+
+test("Smart Fill sends the lit heat and never asks for cards of a dark one", async () => {
+  const h = harness();
+  const queries = [], asked = [];
+  Object.assign(h.ctx, {
+    recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [], readAiSkip: () => ["skipped"], ratingOf: () => "explicit",
+    aiHeatOf: (_, settings, pins) => { asked.push([settings.offGroups, [...pins]]); return { heat: "tease", exclude: ["too hot"] }; },
+    lib: { byTag: { has: () => false, get: () => undefined } }, lex: { byTag: { get: () => undefined } }, SECTION_ORDER: ["env"],
+    isCharacter: () => false, bringsCharacterLook: () => false, maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {},
+    fetch: async (_, req) => { queries.push(JSON.parse(req.body)); return { ok: true, json: async () => ({ items: [] }) }; },
+  });
+  Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillOrder: "ai", autoAiFillN: 30 });
+  Object.assign(h.ctx.settings, { samePerson: false, offGroups: ["pose:sex"] });
+  await h.ctx.drawBatch(false, { n: 1 });
+  assert.equal(JSON.stringify(asked), JSON.stringify([[["pose:sex"], ["pinned"]]]));
+  assert.equal(queries[0].heat, "tease");
+  assert.deepEqual(queries[0].exclude, ["blocked", "skipped", "too hot"]);
+  // 面板、字盒提示和疊印台走各自的請求，不能漏接。
+  for (const [name, n] of [["app.js", 3], ["fuse.js", 1]]) {
+    const url = new URL("../web6/" + name, import.meta.url);
+    const text = readFileSync(existsSync(url) ? url : new URL("../web/" + name, import.meta.url), "utf8");
+    for (const part of ["fetch(\"/api/complete\"", "heat: aiHeat.heat,", "...aiHeat.exclude"]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
+  }
 });
 
 test("a yielded batch freezes its intent, model fields and pinned identity", async () => {

@@ -245,6 +245,7 @@ def _load_lex_meta(lex_path: Path = LEXICON_PATH) -> dict[str, Any]:
             "zh": it.get("zh", ""),
             "section": sec_s,
             "group": grp_s,
+            "series": it.get("series", ""),
             "layer": str(it.get("layer") or ""),
             "sub": it.get("sub") or grp_s or "",
             "mutex": mutex_s,
@@ -256,6 +257,7 @@ def _load_lex_meta(lex_path: Path = LEXICON_PATH) -> dict[str, Any]:
             "eras": eras_fs,
             "era_specific": era_specific,
             "is_person": _compute_is_person(t, sec_s, grp_s, gate_s, needs_l),
+            "needs_company": not {"pair", "group", "crowd", "five", "2male", "2female"}.isdisjoint(needs_l),
             "heat_lv": h_lv,
             "words": _content_words(t),
         }
@@ -928,6 +930,8 @@ def complete(
     companions: bool = True,
     era_mix: bool = False,
     reroll: bool = False,
+    scene_history: list[list[str]] | None = None,
+    focus_tags: list[str] | None = None,
     model_path: Path = MODEL_PATH,
     darkroom_path: Path = DARKROOM_MODEL_PATH,
     lex_path: Path = LEXICON_PATH,
@@ -935,7 +939,8 @@ def complete(
     """根據目前池中標籤，以純 NumPy 前向推論回傳最合拍的補牌建議。
     - chain=True：連鎖推理 ＋ 語意去重（父子詞/同小類/高 cosine 降權）＋ 跨花色均衡。
     - seed > 0：啟用輕量溫度抽樣（「換一批 ↻」），每次裂變出不同且連貫的新劇本。
-    - reroll=True：chain 且 seed > 0、有 avoid（新到舊）時，改用 V6 換一批規則（reroll_policy.py）。
+    - reroll=True：chain 且 seed > 0、有 avoid（新到舊）時使用 V6.5。
+      scene_history 保留最近 12 批的牌序，focus_tags 標示引擎抽牌前使用者指定的主題。
     """
     import numpy as np
 
@@ -1187,6 +1192,8 @@ def complete(
     rng = np.random.default_rng(seed_i) if seed_i > 0 else None
     temp_mul = max(0.3, min(2.0, float(temperature or 1.0)))
 
+    policy = None
+
     def _valid_info(
         raw_tag: str,
         cur_pool: set[str],
@@ -1251,9 +1258,13 @@ def complete(
         added_tags = next_pool - cur_pool
         if not added_tags.isdisjoint(banned):
             return None, nt, None
+        if policy is not None and (policy.blocked(nt, info) or policy.conflicts(nt, cur_pool)):
+            return None, nt, None
         for comp in added_tags:
             if comp == nt:
                 continue
+            if policy is not None and policy.conflicts(comp, next_pool - {comp}):
+                return None, nt, None
             if comp in user_excl_only:
                 return None, nt, None
             cinfo = by_tag.get(comp)
@@ -1285,13 +1296,38 @@ def complete(
         chain_cos_pen: dict[str, float] = {}
         k_step = min(len(tags_list), 240)
         z_anchor = None
-        policy = None
         p_starters = p_empty = None
+        theme_scores = None
+        focus_bonus = None
+        p_opening = None
         if reroll and rng is not None and avoid_set:
             avoid_order = [t for t in dict.fromkeys(_norm(t) for t in avoid or []) if t in avoid_set]
-            policy = reroll_policy.RerollPolicy(norm_pool, avoid_order, by_tag, lambda t: _imply_chain(meta, t))
+            policy = reroll_policy.RerollPolicy(
+                norm_pool, avoid_order, by_tag, lambda t: _imply_chain(meta, t), scene_history,
+                rating=rating_l, mode=mode_l, heat=heat_l,
+            )
             if policy.starters and in_idxs:
                 p_empty = 1.0 / (1.0 + np.exp(-np.clip(_run_logits([]), -20.0, 20.0)))
+                # 引擎先：另算使用者自選牌的關聯度，避免隨機抽到的角色與服裝蓋掉主題。
+                # 僅取本次池內已知的牌，維持原本的禁牌、角色與分級約束。
+                focus = {_norm(t) for t in (focus_tags or []) if isinstance(t, str)} & init_lex_pool
+                if any(not reroll_policy.is_headcount(t, by_tag[t]) for t in focus):
+                    ids = [i for i in in_idxs if _norm(tags_list[i]) in focus]
+                    if ids and len(ids) < len(in_idxs):
+                        p_focus = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
+                        focus_bonus = np.clip(np.log((p_focus + 0.015) / (p_empty + 0.015)), 0.0, 2.5)
+                        # 前兩張只跟自選牌比有沒有關，不然容易被隨機抽到的角色、衣服帶走。
+                        # 其他分級各自調過，維持原樣。
+                        if not policy.recent:
+                            p_opening = p_focus
+                            policy.focus = [t for t in policy.starters if t in focus]
+                # 扣除單靠人物就能預測的高頻特徵，凸顯場景與動作。保留部分空池基準，
+                # 避免把合理的人物關係全部抵消。自選牌的 focus_bonus 仍用空池計算。
+                if policy.cast_only:
+                    cast_ids = [i for i in in_idxs if _norm(tags_list[i]) in policy.cast_only]
+                    if cast_ids and len(cast_ids) < len(in_idxs):
+                        p_cast = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(cast_ids), -20.0, 20.0)))
+                        p_empty = 0.25 * p_empty + 0.75 * p_cast
         draft_beta = 0.68 if rng is not None else 0.58
         picked_records: list[tuple[int, dict[str, Any], str, float]] = []
 
@@ -1307,8 +1343,13 @@ def complete(
             else:
                 logits = logits_cur
             probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -20.0, 20.0)))
+            if step_i == 0 and p_empty is not None:
+                p_starters = probs
+                theme_scores = np.clip(np.log((probs + 0.015) / (p_empty + 0.015)), -1.5, 2.0)
             alpha = 0.05 if (not cur_idxs and not oov_idxs) else _MODE_ALPHA[mode_l]
             scores = _score_probs(probs, alpha)
+            if focus_bonus is not None:
+                scores += (0.85 if step_i < 3 else 0.40) * focus_bonus
             scores = np.where(probs >= floor, scores, -1e9)
             if sec_mask is not None:
                 scores = np.where(sec_mask, scores, -1e9)
@@ -1324,8 +1365,6 @@ def complete(
                     break
                 info, nt, next_pool = _valid_info(tags_list[int(idx)], cur_pool, cur_excl, cur_imp, cur_has_garment)
                 if info is None or next_pool is None:
-                    continue
-                if policy is not None and policy.blocked(nt, info):
                     continue
                 adj = raw_sc
 
@@ -1387,6 +1426,12 @@ def complete(
                                 adj -= 1.85
                                 break
 
+                if policy is not None:
+                    adj += policy.adjustment(nt, info, step_i, float(theme_scores[idx]) if theme_scores is not None else 0.0)
+                    # 「彈鋼琴」仍需要實體鋼琴。開場之後抵銷泛稱與避重扣分，
+                    # 已有 grand piano（implies piano）時則沿用上方的排除規則。
+                    if step_i >= 2 and nt in policy.instruments:
+                        adj = max(adj, raw_sc + 1.0)
                 ranked.append((adj, int(idx), info, nt, float(probs[idx]), next_pool))
                 if len(ranked) >= 48:
                     break
@@ -1402,9 +1447,10 @@ def complete(
             #    - 第 7 步起（細節收斂）：Top-3 低溫鎖定，確保整組 15~50 張牌內部高度連貫。
             opening: list = []
             if p_empty is not None and step_i < 2:
-                if p_starters is None:
-                    p_starters = probs
-                opening = policy.opening(step_i, ranked, picked_records[0][2] if picked_records else None, p_starters, p_empty)
+                opening = policy.opening(
+                    step_i, ranked, picked_records[0][2] if picked_records else None,
+                    p_starters if p_opening is None else p_opening, p_empty,
+                )
             if rng is not None and len(ranked) > 1:
                 if opening:
                     pool_cands = opening
@@ -1432,6 +1478,8 @@ def complete(
                 chosen = ranked[0]
 
             _adj, p_idx, info, nt, prob_val, next_pool = chosen
+            if policy is not None:
+                policy.record(nt, info)
             picked_records.append((p_idx, info, nt, prob_val))
             items.append(
                 {
@@ -1511,6 +1559,11 @@ def complete(
             best_swap = None  # (gain, pos, new_idx, new_info, new_nt, new_p)
             for bi, pos in enumerate(suspect_order):
                 old_idx, old_info, old_nt, _old_prob = picked_records[pos]
+                # 自檢會把 playing piano 中的 piano 判成泛稱，不能讓它又被換掉。
+                if policy is not None and policy.instruments and (
+                    old_nt in policy.instruments or not policy.instruments.isdisjoint(old_info["implies"])
+                ):
+                    continue
                 p_loo = float(p_batch[bi, old_idx])
                 is_gen_dup = _is_redundant_generic(pos)
                 if (not is_gen_dup) and p_loo >= 0.012:
@@ -1568,8 +1621,6 @@ def complete(
                         tags_list[int(cidx)], other_pool, other_excl, other_imp, other_has_garment
                     )
                     if cinfo is None:
-                        continue
-                    if policy is not None and policy.blocked(cnt, cinfo):
                         continue
                     adj_r = float(sc_b[cidx])
                     cw_r = cinfo["words"]
