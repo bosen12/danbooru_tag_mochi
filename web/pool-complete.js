@@ -220,7 +220,7 @@ export function openPoolComplete(
   let skipEditing = false;
   let skipDirty = false;
   const initAv = Array.isArray(initialAvoid?.()) ? initialAvoid() : [];
-  let recentAvoid = initAv.slice(0, 40);
+  let recentAvoid = initAv.slice(0, state.chain ? AI_FILL_MAX : 40);
   // 若池裡已經有一批補牌，重開時自動帶著上一批作避重，第一次就能看到全新候選準備「換成這批」
   let seed = initAv.length ? (((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1) : 0;
 
@@ -387,9 +387,11 @@ export function openPoolComplete(
       type: "button",
       title: t("保留池中現有的牌，以輕量抽樣換一套全新靈感劇本"),
       onclick: () => {
-        // 記住最近兩輪顯示過的牌（最多 40 張），下一輪主動避開同主軸、逼出截然不同的新情境！
-        const prev = items.slice(0, 20).map((it) => it.tag);
-        recentAvoid = [...new Set([...prev, ...recentAvoid])].slice(0, 40);
+        // 記住最近兩輪顯示過的牌（新到舊），下一輪主動避開同主軸、逼出截然不同的新情境！
+        // 連鎖推理一批超過 20 張時整批都記：以前只記前 20 張，後面的牌每批一直重複。
+        const keep = state.chain ? Math.max(20, items.length) : 20;
+        const prev = items.slice(0, keep).map((it) => it.tag);
+        recentAvoid = [...new Set([...prev, ...recentAvoid])].slice(0, keep * 2);
         seed = ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1;
         load(true);
       },
