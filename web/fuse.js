@@ -151,6 +151,8 @@ let caseShown = 0;
 let caseSearchTimer = 0;
 // 下一次畫字盒要不要把牌依序發進來（換花色、換小分類才要）。
 let dealCase = false;
+// 解析池／從圖帶來的詞庫外線索（角色、作品、細節詞）：只給 v5 靈感補牌作輸入參考，清版時自動清掉。
+let fuseParseContext = [];
 let lastPointer = "mouse";
 const sfx = createSfx();
 // 聲音引擎第一次建立要 40ms 左右：以前落在第一次放牌那一下（整段 123ms 的長任務）。
@@ -274,13 +276,17 @@ async function boot() {
   // 墨池帶牌過來的話照舊換成那一版。
   const back = S.loadTab(S.TAB_FUSE);
   const handoff = S.takeFuse();
-  if (back && !handoff) bed = sanitizeBed(back.bed, (tag) => lib.byTag.has(tag) && !bans.has(tag));
+  if (back && !handoff) {
+    bed = sanitizeBed(back.bed, (tag) => lib.byTag.has(tag) && !bans.has(tag));
+    fuseParseContext = Array.isArray(back.parseContext) ? back.parseContext.filter((t) => typeof t === "string" && t.trim()).slice(0, 24) : [];
+  }
   if (handoff) {
     bed = transferredBed(handoff.tags, handoff.weights, lib, lex, settings, bans);
+    fuseParseContext = Array.isArray(handoff.context) ? handoff.context.slice(0, 24) : [];
   }
   seeds = back && !handoff && Array.isArray(back.seeds) && back.seeds.length === TRIALS ? back.seeds : freshSeeds();
   picked = back && !handoff && Number.isInteger(back.picked) ? back.picked : 0;
-  addEventListener("pagehide", () => S.saveTab(S.TAB_FUSE, { bed, seeds, picked }));
+  addEventListener("pagehide", () => S.saveTab(S.TAB_FUSE, { bed, seeds, picked, ...(fuseParseContext.length ? { parseContext: fuseParseContext } : {}) }));
   const languageState = takeLanguageState();
   if (languageState) {
     bed = sanitizeBed(languageState.bed, (tag) => lib.byTag.has(tag));
@@ -894,6 +900,27 @@ function bedExtras() {
     .join(", ");
 }
 
+/** 給 v5 靈感補牌作輸入參考的詞庫外線索：解析池／從圖帶來的詞庫外詞＋卡池上自製牌的詞庫外字。絕不送出硬禁詞。 */
+function fuseAiContextTags(basePins = bed.pins) {
+  const hard = new Set([...HARD_BANNED, ...(data?.characterBan || [])].map((x) => String(x).toLowerCase().replace(/_/g, " ")));
+  const out = [];
+  const seen = new Set();
+  const push = (raw) => {
+    const clean = String(raw || "").trim();
+    if (!clean) return;
+    const norm = clean.toLowerCase().replace(/_/g, " ");
+    if (hard.has(norm) || seen.has(norm)) return;
+    seen.add(norm);
+    out.push(clean);
+  };
+  for (const ct of fuseParseContext) push(ct);
+  for (const c of placedCustoms().map(customOf)) {
+    if (!c || !c.extra?.length || !c.members?.some((m) => basePins.includes(m.tag))) continue;
+    for (const x of c.extra) push(x?.text);
+  }
+  return out.slice(0, 24);
+}
+
 function placeCustom(tag, sourceEl) {
   const c = customOf(tag);
   if (!c) return;
@@ -1095,6 +1122,7 @@ function clearBed() {
   const toCase = snaps.filter((s) => !hand?.has(s.node.dataset.tag));
   // 托盤那幾格在重畫的同一刻就先藏著（等影子落地才亮）。
   for (const s of toHand) hand.arriveAt(s.node.dataset.tag, 2400);
+  fuseParseContext = [];
   commit(emptyBed(), "清版", []);
   // 清版：其他的牌先掃成一疊（它們自己的中心），整疊一起收回字盒；字盒裡看得到的那幾張依序輕輕收下。
   // 偏好卡牌同時一張一張飛回手上（托盤開著回那一格，收著收進標籤）。
@@ -2440,6 +2468,7 @@ function applyDeck(deck, btn = null, { fresh = true, kind = "牌組", label = `�
     if (btn) refuse(btn);
     return toast(`${label}的牌在${RATING_LABEL[settings.rating]}都出不了`);
   }
+  if (fresh && kind !== "從圖") fuseParseContext = [];
   startWith({ name: deck.name, tags: ok }, btn, { fresh, kind });
   // 牌組、貼上的提示詞帶來的份量：放上去之後一起蓋上（撤回會連份量一起退回）。
   const dw = deck.weights || {};
@@ -3778,7 +3807,7 @@ function showPos() {
 function sendToPool(e) {
   e.preventDefault();
   reviewTransfer("pool", bed.pins, bed.weights || {}, zh, () => {
-    if (!bed.pins.length || !S.handOffPool(bed.pins, "fuse", bed.weights || {})) return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
+    if (!bed.pins.length || !S.handOffPool(bed.pins, "fuse", bed.weights || {}, null, fuseParseContext)) return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
     location.href = "./";
   });
 }
@@ -4963,7 +4992,7 @@ function wireChrome() {
         const c = lib.byTag.get(it.tag);
         return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
       },
-      query: async ({ section, mode, style, chain, seed, avoid, limit }) => {
+      query: async ({ section, mode, style, quality, chain, seed, avoid, limit }) => {
         const r = ratingOf(settings);
         const aiRating = settings.ratingFree ? "free" : r;
         const heat = settings.heat || (r === "general" ? "tease" : "mixed");
@@ -4971,20 +5000,25 @@ function wireChrome() {
         const hasAi = currentAiList().length > 0;
         const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t)) : [...bed.pins];
         const curPins = basePins.filter((tag) => !isCustomTag(tag));
+        const ctxTags = fuseAiContextTags(basePins);
         const pinSet = new Set(basePins);
         const skipSet = new Set(readAiSkip());
         const resp = await fetch("/api/complete", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            tags: curPins,
+            tags: ctxTags.length ? [...new Set([...curPins, ...ctxTags])] : curPins,
             heat,
             rating: aiRating,
             era,
             section,
             mode,
             style,
+            quality: quality === "top" ? "top" : "neutral",
             chain: !!chain,
+            keepMutex: settings.pinMutex === false,
+            companions: settings.pinCompanions !== false,
+            eraMix: !!settings.eraMix,
             seed: Number(seed) || 0,
             avoid: Array.isArray(avoid) ? avoid : [],
             limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
@@ -5006,6 +5040,9 @@ function wireChrome() {
         return {
           available: json.available !== false,
           hasDarkroom: !!json.hasDarkroom,
+          hasQualityCond: !!json.hasQualityCond,
+          oovUsed: Number(json.oovUsed) || 0,
+          oovTags: Array.isArray(json.oovTags) ? json.oovTags : [],
           ms: Number(json.ms) || 0,
           poolCount: curPins.length,
           items: safeItems,
@@ -5078,7 +5115,11 @@ function wireChrome() {
     card: (t) => lib.byTag.get(t),
     assets: () => assets,
     off: (t) => (!rankOk(cardOf(t)) ? `${RATING_LABEL[settings.rating]}出不了` : bans.has(t) ? "在廢字簍" : null),
-    apply: (tags, { replace }) => applyDeck({ name: "從圖認出的牌", tags }, null, { fresh: replace, kind: "從圖", label: "從圖認出的牌" }),
+    apply: (tags, { replace, context = [] }) => {
+      const cleanCtx = Array.isArray(context) ? context.filter((x) => typeof x === "string" && x.trim()) : [];
+      fuseParseContext = replace ? [...new Set(cleanCtx)].slice(0, 24) : [...new Set([...fuseParseContext, ...cleanCtx])].slice(0, 24);
+      applyDeck({ name: "從圖認出的牌", tags }, null, { fresh: replace, kind: "從圖", label: "從圖認出的牌" });
+    },
     ready: () => !!(data && lib && assets),
   });
   // 牌組讀到了：版還是空的就重畫，「你的牌組」才出現在起手式上面。

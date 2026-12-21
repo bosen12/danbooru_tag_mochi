@@ -2768,6 +2768,8 @@ ComfyUI 網址缺少主機名稱。|The ComfyUI address is missing a host name.
 保留上次的補牌，再額外疊加這批進去|Keep previous smart-filled cards and add these on top
 只替換上次靈感補進來的牌，完整保留你原本自選的牌（可復原）|Replace only previous smart-filled cards while keeping your own picks (undoable)
 暗房風味|Darkroom flavor
+熱門氛圍|Popular vibe
+偏向高人氣構圖、光影與氛圍詞（套用 v5 頂尖 3% 質感條件）|Favor popular composition, lighting, and atmosphere tags (v5 top-3% quality conditioning)
 連鎖推理|Chained
 逐張接龍推演：每補一張就放回池裡再推下一張，補多張更連貫不互撞|Step-by-step chaining: each added card feeds back into the next prediction for coherent multi-card fills
 風格|Style

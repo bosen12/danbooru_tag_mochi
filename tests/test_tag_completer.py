@@ -290,7 +290,10 @@ class TestTagCompleter(unittest.TestCase):
         self.assertGreaterEqual(st["oovVocab"], 1000)
         self.assertTrue(st["hasQualityCond"])
         # OOV copyright/character anchor not in lexicon must steer predictions meaningfully
-        r_ba = tag_completer.complete(["blue archive"], rating="general", mode="balanced", limit=8, chain=True)
+        r_ba = tag_completer.complete(["blue archive", "blue_archive"], rating="general", mode="balanced", limit=8, chain=True)
+        self.assertTrue(r_ba["hasQualityCond"])
+        self.assertEqual(r_ba["oovUsed"], 1)
+        self.assertEqual(r_ba["oovTags"], ["blue archive"])
         ba_tags = [it["tag"].lower() for it in r_ba["items"]]
         self.assertIn("halo", ba_tags[:4], f"Expected OOV 'blue archive' to surface 'halo': {ba_tags}")
         # Quality conditioning ('top' vs 'neutral') runs cleanly and stays fast
@@ -318,6 +321,233 @@ class TestTagCompleter(unittest.TestCase):
         )
         sens_tags = [it["tag"].lower() for it in r_sens["items"]]
         self.assertNotIn("see-through clothes", sens_tags[:5], f"Sensitive+mixed should not force flash see-through: {sens_tags}")
+
+    def test_v55_oov_priority_and_cap(self):
+        m = tag_completer._load_model(tag_completer.MODEL_PATH)
+        self.assertIsNotNone(m)
+        if m.get("version", 1) < 5 or not m.get("oov_tags"):
+            return
+        sample_oov = list(m["oov_tags"][:12])
+        # 1) Small formal pool + 12 OOV tags -> matched=12, fed capped to 8
+        r_cap = tag_completer.complete(["1girl", "night", *sample_oov], rating="general", limit=6, chain=False)
+        self.assertEqual(r_cap["oovMatched"], 12)
+        self.assertEqual(r_cap["oovUsed"], 8)
+        self.assertEqual(len(r_cap["oovTags"]), 8)
+
+        # 2) Long formal pool (76 formal tags) + 12 OOV tags -> ALL 76 formal tags preserved, OOV gets only remaining 4 slots
+        formal_76 = list(range(76))
+        oov_12 = list(range(12))
+        parts, n_tok = tag_completer._v4_tokens_matrix(m, formal_76, n_anchors=76, oov_idxs=oov_12)
+        self.assertEqual(n_tok, 80)
+        self.assertEqual(parts[0].shape[0], 76, "Formal anchor tags must never be truncated by OOV tokens")
+        self.assertEqual(parts[1].shape[0], 4, "OOV tokens must take only the remaining budget after formal tags")
+
+    def test_v55_no_humans_and_companion_rules(self):
+        meta = tag_completer._load_lex_meta()
+        by_tag = meta["by_tag"]
+        # 1) User pinned 'no humans' -> zero person-dependent tags suggested
+        r_nh = tag_completer.complete(["no humans", "forest"], rating="general", mode="balanced", limit=16, chain=True, era_mix=True)
+        for it in r_nh["items"]:
+            info = by_tag[it["tag"].lower()]
+            self.assertFalse(info["is_person"], f"no humans pool suggested person tag: {it['tag']}")
+        # 2) Piano with companions=True implies indoors -> never suggests outdoors
+        r_piano = tag_completer.complete(["piano"], rating="general", heat="tease", mode="balanced", limit=16, chain=True, seed=303, companions=True, era_mix=True)
+        piano_tags = [it["tag"].lower() for it in r_piano["items"]]
+        self.assertNotIn("outdoors", piano_tags, f"piano (implies indoors) must not suggest outdoors: {piano_tags}")
+        # 3) Main-slot avoid keeps rotating themes cleanly across consecutive rerolls (no single-slot monopoly)
+        avoid_win: list[str] = []
+        paizuri_hits = 0
+        for sd in range(100, 110):
+            r_rot = tag_completer.complete(
+                ["1girl", "1boy", "huge breasts"],
+                heat="mixed",
+                rating="explicit",
+                mode="balanced",
+                limit=15,
+                chain=True,
+                seed=sd,
+                temperature=1.18,
+                avoid=avoid_win,
+            )
+            tags_r = [it["tag"].lower() for it in r_rot["items"]]
+            if any("paizuri" in t for t in tags_r):
+                paizuri_hits += 1
+            mains_r = [t for t in tags_r if by_tag.get(t, {}).get("mutex") in tag_completer._MAIN_AVOID_MUTEX]
+            avoid_win = list(dict.fromkeys([*mains_r, *tags_r[:8], *avoid_win]))[:24]
+        self.assertLessEqual(paizuri_hits, 5, f"Expected main-slot avoid to prevent paizuri monopoly (got {paizuri_hits}/10)")
+
+    def test_v55_cross_language_js_parity_and_replay(self):
+        import json
+        import shutil
+        import subprocess
+
+        node_bin = shutil.which("node")
+        engine_js = ROOT / "web" / "engine.js"
+        if not node_bin or not engine_js.is_file():
+            self.skipTest("node or web/engine.js unavailable")
+
+        meta = tag_completer._load_lex_meta()
+        by_tag = meta["by_tag"]
+
+        # Part A: Generate 60 batches (12 prompts x 5 seeds x 16 tags = 960 candidates) + 6 rule-mode stress cases
+        replay_prompts = [
+            (["rain", "night", "umbrella"], "mixed", True, "general", "tease", False, True),
+            (["library", "book", "glasses"], "mixed", True, "general", "tease", False, True),
+            (["beach", "sunset", "ocean"], "mixed", True, "general", "tease", False, True),
+            (["coffee", "cafe", "window"], "mixed", True, "general", "tease", False, True),
+            (["forest"], "mixed", True, "general", "tease", False, True),
+            (["piano"], "mixed", True, "general", "tease", False, True),
+            (["snow"], "mixed", True, "general", "tease", False, True),
+            (["cityscape"], "mixed", True, "general", "tease", False, True),
+            (["guitar"], "mixed", True, "general", "tease", False, True),
+            (["blue archive"], "mixed", True, "general", "tease", False, True),
+            (["snow", "lantern", "hanfu"], "ancient_china", False, "general", "tease", False, True),
+            (["train station", "rain"], "modern", False, "general", "tease", False, True),
+        ]
+        seeds = [0, 101, 202, 303, 404]
+        batches = []
+        for pool_in, era_v, era_mix_v, rating_v, heat_v, keep_mtx_v, comp_v in replay_prompts:
+            avoid_prev: list[str] = []
+            for sd in seeds:
+                res = tag_completer.complete(
+                    pool_in,
+                    rating=rating_v,
+                    heat=heat_v,
+                    era=era_v,
+                    mode="balanced",
+                    limit=16,
+                    chain=True,
+                    refine=True,
+                    seed=sd,
+                    avoid=avoid_prev,
+                    keep_mutex=keep_mtx_v,
+                    companions=comp_v,
+                    era_mix=era_mix_v,
+                )
+                cands = [it["tag"] for it in res["items"]]
+                avoid_prev = cands[:16]
+                batches.append({
+                    "pool": pool_in,
+                    "cands": cands,
+                    "opts": {"eraMix": era_mix_v, "keepMutex": keep_mtx_v, "companions": comp_v},
+                    "seed": sd,
+                })
+
+        extra_cases = [
+            (["no humans", "forest"], "mixed", True, "general", "tease", False, True, 0),
+            (["1girl", "1boy", "large breasts"], "mixed", True, "explicit", "mixed", False, True, 0),
+            (["1girl", "hanfu"], "ancient_china", False, "sensitive", "mixed", False, True, 101),
+            (["piano"], "mixed", True, "general", "tease", False, False, 303),
+            (["1girl", "long hair"], "mixed", True, "general", "tease", True, True, 202),
+        ]
+        for pool_in, era_v, era_mix_v, rating_v, heat_v, keep_mtx_v, comp_v, sd in extra_cases:
+            res = tag_completer.complete(
+                pool_in,
+                rating=rating_v,
+                heat=heat_v,
+                era=era_v,
+                mode="balanced",
+                limit=16,
+                chain=True,
+                refine=True,
+                seed=sd,
+                keep_mutex=keep_mtx_v,
+                companions=comp_v,
+                era_mix=era_mix_v,
+            )
+            batches.append({
+                "pool": pool_in,
+                "cands": [it["tag"] for it in res["items"]],
+                "opts": {"eraMix": era_mix_v, "keepMutex": keep_mtx_v, "companions": comp_v},
+                "seed": sd,
+            })
+
+        py_person = {t: info["is_person"] for t, info in by_tag.items()}
+        py_siblings = {t: sorted(tag_completer._mutex_siblings(meta, t)) for t in by_tag}
+
+        js_script = r"""
+import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const input = JSON.parse(readFileSync(0, "utf8"));
+const eng = await import(pathToFileURL(input.enginePath).href);
+const raw = JSON.parse(readFileSync(input.lexPath, "utf8"));
+const lex = eng.indexLexicon(raw);
+
+const personDiffs = [];
+const sibDiffs = [];
+for (const item of raw.tags) {
+  const norm = item.tag.trim().toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ");
+  const jsP = eng.isPersonTag(lex, item.tag);
+  if (input.pyPerson[norm] !== jsP) {
+    personDiffs.push({ tag: item.tag, py: input.pyPerson[norm], js: jsP });
+  }
+  const jsSibs = eng.mutexSiblings(lex, item.tag)
+    .map((s) => s.trim().toLowerCase().replace(/_/g, " ").replace(/\s+/g, " "))
+    .sort();
+  const pySibs = input.pySiblings[norm] || [];
+  if (jsSibs.length !== pySibs.length || jsSibs.some((v, i) => v !== pySibs[i])) {
+    sibDiffs.push({ tag: item.tag, pyLen: pySibs.length, jsLen: jsSibs.length });
+  }
+}
+
+let totalCands = 0;
+const evictions = [];
+for (const b of input.batches) {
+  let pinned = new Set();
+  let banned = new Set();
+  for (const t of b.pool) {
+    if (!lex.byTag.has(t)) continue;
+    ({ pinned, userBanned: banned } = eng.applyPin(lex, pinned, banned, t, b.opts));
+  }
+  for (let i = 0; i < b.cands.length; i++) {
+    const c = b.cands[i];
+    totalCands++;
+    if (!lex.byTag.has(c)) {
+      evictions.push({ pool: b.pool, seed: b.seed, step: i + 1, cand: c, reason: "not_in_lex" });
+      continue;
+    }
+    const prev = [...pinned];
+    const next = eng.applyPin(lex, pinned, banned, c, b.opts);
+    const lost = prev.filter((x) => !next.pinned.has(x));
+    if (lost.length) {
+      evictions.push({ pool: b.pool, seed: b.seed, step: i + 1, cand: c, lost, opts: b.opts });
+    } else {
+      pinned = next.pinned;
+      banned = next.userBanned;
+    }
+  }
+}
+
+process.stdout.write(JSON.stringify({
+  checkedTags: raw.tags.length,
+  personDiffs: personDiffs.slice(0, 10),
+  sibDiffs: sibDiffs.slice(0, 10),
+  totalCands,
+  evictionCount: evictions.length,
+  evictions: evictions.slice(0, 10),
+}));
+"""
+        payload = {
+            "enginePath": str(engine_js),
+            "lexPath": str(tag_completer.LEXICON_PATH),
+            "pyPerson": py_person,
+            "pySiblings": py_siblings,
+            "batches": batches,
+        }
+        proc = subprocess.run(
+            [node_bin, "--input-type=module", "-e", js_script],
+            input=json.dumps(payload),
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        rep = json.loads(proc.stdout)
+        self.assertGreater(rep["checkedTags"], 5000)
+        self.assertEqual(rep["personDiffs"], [], f"isPersonTag mismatch between Python and engine.js: {rep['personDiffs']}")
+        self.assertEqual(rep["sibDiffs"], [], f"mutexSiblings mismatch between Python and engine.js: {rep['sibDiffs']}")
+        self.assertGreaterEqual(rep["totalCands"], 900)
+        self.assertEqual(rep["evictionCount"], 0, f"JS applyPin evictions detected: {rep['evictions']}")
 
     def test_missing_model_graceful_fallback(self):
         res = tag_completer.complete(

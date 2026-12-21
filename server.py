@@ -8138,6 +8138,9 @@ class Handler(BaseHTTPRequestHandler):
                 chain=bool(payload.get("chain", False)),
                 seed=int(payload.get("seed") or 0),
                 temperature=float(payload.get("temperature") or 1.0),
+                keep_mutex=bool(payload.get("keepMutex", False)),
+                companions=bool(payload.get("companions", True)),
+                era_mix=bool(payload.get("eraMix", False)),
             )
             self._json(200, res)
             return

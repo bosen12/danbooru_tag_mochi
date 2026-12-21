@@ -142,6 +142,8 @@ let handoffMerged = false;
 let handoffReplaced = null;
 // 作品冊、日誌按「照這張再印」帶來的配方（store.js 的 recipeOf）：時代、種子開機時套好，底模、LoRA 問一聲（greetRecipe）。
 let handoffRecipe = null;
+// 解析池／從圖帶來的詞庫外線索（角色、作品、細節詞）：只給 v5 靈感補牌作輸入參考，清空合成池時自動清掉。
+let parseContext = [];
 // 空池抽一次，普通重畫保留；放牌後重設，清空時再抽。
 let starterPick = null;
 // 合成池裡每張牌的份量（weights.js）：只記調過的（不是 1.0 的）。
@@ -236,11 +238,14 @@ async function boot() {
   const before = S.loadTab(S.TAB_POOL);
   orderedPins = !!before?.orderedPins && (!handoff.length || S.handoffFrom === "book");
   const kept = before && Array.isArray(before.tags) ? before.tags.filter((t) => lib.byTag.has(t) || isCustomTag(t)) : [];
+  const keptCtx = before && Array.isArray(before.parseContext) ? before.parseContext.filter((t) => typeof t === "string" && t.trim()).slice(0, 24) : [];
+  const handoffCtx = Array.isArray(S.handoffContext) ? S.handoffContext : [];
   if (handoff.length && S.handoffFrom === "book" && kept.length) {
     let pinned = new Set(kept);
     let banned = new Set(S.loadBans().filter((t) => lib.byTag.has(t)));
     for (const t of handoff) ({ pinned, userBanned: banned } = applyPin(lex, pinned, banned, t, pinOpts()));
     pool = pinned;
+    parseContext = [...new Set([...keptCtx, ...handoffCtx])].slice(0, 24);
     handoffMerged = true;
     // 廢字簍等真的點進來才寫回去：背後預開的這一頁沒被點開的話（例如在卡冊又按一次「＋」收回、或根本沒回墨池），
     // 不能先把共用的廢字簍改掉（2026-11-20 第五輪 Opus：卡冊按「＋」約 1.5 秒後，廢字簍裡那張就永久不見了）。
@@ -256,9 +261,11 @@ async function boot() {
     // 疊印台、作品冊帶來的是一整組：換掉原本那一池，但記著，提示上給「復原」拿回來。
     if (kept.length && kept.some((t) => !handoff.includes(t))) handoffReplaced = { orderedPins: !!before?.orderedPins, tags: kept, weights: { ...(before?.weights || {}) } };
     pool = new Set(handoff);
+    parseContext = [...handoffCtx];
     weights = new Map(Object.entries(S.handoffWeights).filter(([t, w]) => pool.has(t) && w !== 1));
   } else {
     pool = new Set(kept);
+    parseContext = keptCtx;
     weights = new Map(Object.entries(before?.weights || {}).filter(([t, w]) => pool.has(t) && w !== 1));
   }
   // 卡冊送來、偏好卡牌、上次留著的自製牌：裡面的牌補釘上（交接只帶自製牌本身那個名字）。
@@ -295,7 +302,7 @@ async function boot() {
     if (settings !== prev) whenActive(() => saveSettings(prev));
     if (handoffRecipe.seed != null) useSeed(handoffRecipe.seed);
   }
-  addEventListener("pagehide", () => S.saveTab(S.TAB_POOL, { orderedPins, tags: [...pool], weights: Object.fromEntries(weights) }));
+  addEventListener("pagehide", () => S.saveTab(S.TAB_POOL, { orderedPins, tags: [...pool], weights: Object.fromEntries(weights), ...(parseContext.length ? { parseContext } : {}) }));
   const languageState = takeLanguageState();
   if (languageState) {
     orderedPins = !!languageState.orderedPins;
@@ -1825,6 +1832,33 @@ function poolExtras(r = ratingOf(settings)) {
   return parts.join(", ");
 }
 
+/** 給 v5 靈感補牌作輸入參考的詞庫外線索：圖片解析帶來的角色／作品、自製牌詞庫外字、打字自由詞。絕不送出硬禁詞。 */
+function aiContextTags(baseSet = pool, r = ratingOf(settings)) {
+  const hard = new Set([...HARD_BANNED, ...(data?.characterBan || [])].map((x) => String(x).toLowerCase().replace(/_/g, " ")));
+  const out = [];
+  const seen = new Set();
+  const push = (raw) => {
+    const clean = String(raw || "").trim();
+    if (!clean) return;
+    const norm = clean.toLowerCase().replace(/_/g, " ");
+    if (hard.has(norm) || seen.has(norm)) return;
+    seen.add(norm);
+    out.push(clean);
+  };
+  for (const ct of parseContext) push(ct);
+  if (poolFreeEnabled && freeTerms.length) {
+    for (const ft of freeTerms) push(ft);
+  }
+  for (const t of baseSet || []) {
+    if (!isCustomTag(t)) continue;
+    const card = lib?.byTag?.get(t);
+    if (!card || ratingBlocked(card.item, r)) continue;
+    const c = customOf(t);
+    for (const x of c?.extra || []) push(x?.text);
+  }
+  return out.slice(0, 24);
+}
+
 /** 池子裡的一格自製牌：右下角標裡面有幾張；裡面有牌跟別的牌相剋時，整格標相剋。 */
 function customSlot(t, owner, clashing, fresh) {
   const card = lib.byTag.get(t);
@@ -2215,6 +2249,7 @@ function commitPins(fresh) {
   }
   // 不在合成池裡的牌不留份量（拿出去、被擠掉的；擠掉的另外記在 parkedWeights）。
   for (const t of [...weights.keys()]) if (!pool.has(t)) weights.delete(t);
+  if (!pool.size && parseContext.length) parseContext = [];
   S.saveBans(bans);
   hand?.update();
   // 說明只講「剛剛那一步」：再動一次池子，舊的換下說明就收掉。
@@ -4508,6 +4543,7 @@ function drawBatch(gen, { auto = false, n = null } = {}) {
     groups: cachedGroups() ? structuredClone(cachedGroups()) : null,
     fixedSeed,
     autoAiFill: ui.autoAiFill ? { on: true, count: ui.autoAiFillN, order: ui.autoAiFillOrder } : null,
+    aiContext: typeof aiContextTags === "function" ? aiContextTags(pool, ratingOf(settings)) : [],
     shot: {
       width: settings.width, height: settings.height, rating: settings.rating,
       loras: structuredClone(currentLorasPayload()), ckpt: currentCkpt(), workflowId: currentWorkflowId(),
@@ -4590,34 +4626,49 @@ async function drawBatchNow(gen, intent, epoch) {
   const aiFillOrder = intent.autoAiFill?.order === "engine" ? "engine" : "ai";
   let aiPrefMode = "balanced";
   let aiPrefStyle = "base";
+  let aiPrefQuality = "neutral";
   if (aiFillEnabled) {
     try {
       const pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
       if (["safe", "balanced", "context"].includes(pref.mode)) aiPrefMode = pref.mode;
       if (pref.style === "darkroom") aiPrefStyle = "darkroom";
+      if (pref.quality === "top") aiPrefQuality = "top";
     } catch {}
   }
   const aiSkipSet = aiFillEnabled ? new Set(readAiSkip()) : null;
   const batchAiAvoid = [];
+  const mainAvoidMutex = new Set(["sex_act", "place", "onepiece", "top", "activity", "body_pose", "job"]);
+  const pushBatchAvoid = (added) => {
+    const mains = added.filter((t) => mainAvoidMutex.has(lib?.byTag?.get?.(t)?.item?.mutex || ""));
+    const lead = [...new Set([...mains, ...added.slice(0, 8)])].slice(0, 12);
+    batchAiAvoid.unshift(...lead);
+    if (batchAiAvoid.length > 32) batchAiAvoid.length = 32;
+    recentAutoAiAvoid = [...new Set([...lead, ...recentAutoAiAvoid])].slice(0, 24);
+  };
   const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed }) => {
     const rNow = ratingOf(intent.settings);
     const aiRatingNow = intent.settings.ratingFree ? "free" : rNow;
     const heatNow = intent.settings.heat || (rNow === "general" ? "tease" : "mixed");
     const eraNow = eraOverride || (intent.settings.eraMix || !Array.isArray(intent.settings.eras) || intent.settings.eras.length !== 1 ? "mixed" : intent.settings.eras[0]);
-    const avoidNow = [...new Set([...batchAiAvoid, ...recentAutoAiAvoid])].slice(0, 40);
+    const avoidNow = [...new Set([...batchAiAvoid, ...recentAutoAiAvoid])].slice(0, 24);
+    const fullQueryTags = intent.aiContext?.length ? [...new Set([...queryTags, ...intent.aiContext])] : queryTags;
     try {
       const resp = await fetch("/api/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tags: queryTags,
+          tags: fullQueryTags,
           heat: heatNow,
           rating: aiRatingNow,
           era: eraNow,
           section: "all",
           mode: aiPrefMode,
           style: aiPrefStyle,
+          quality: aiPrefQuality,
           chain: true,
+          keepMutex: intent.settings.pinMutex === false,
+          companions: intent.settings.pinCompanions !== false,
+          eraMix: !!intent.settings.eraMix,
           seed: aiSeed,
           temperature: 1.18,
           avoid: avoidNow,
@@ -4669,9 +4720,7 @@ async function drawBatchNow(gen, intent, epoch) {
           if (addedThisShot.length >= aiFillCount) break;
         }
         if (addedThisShot.length) {
-          const lead = addedThisShot.slice(0, 8);
-          batchAiAvoid.unshift(...lead);
-          recentAutoAiAvoid = [...new Set([...lead, ...recentAutoAiAvoid])].slice(0, 36);
+          pushBatchAvoid(addedThisShot);
         }
       }
     }
@@ -4737,9 +4786,7 @@ async function drawBatchNow(gen, intent, epoch) {
           }
           drawn.positive = orderedPos.join(", ");
           drawn.shownHeat = maxShownHeat(drawn.shownHeat ?? null, shownHeatOfPrompt(lex, addedThisShot.join(", "), heatSubsOf(drawSettings, "tease")));
-          const lead = addedThisShot.slice(0, 8);
-          batchAiAvoid.unshift(...lead);
-          recentAutoAiAvoid = [...new Set([...lead, ...recentAutoAiAvoid])].slice(0, 36);
+          pushBatchAvoid(addedThisShot);
         }
       }
     }
@@ -6946,7 +6993,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       const c = lib.byTag.get(it.tag);
       return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
     },
-    query: async ({ section, mode, style, chain, seed, avoid, limit }) => {
+    query: async ({ section, mode, style, quality, chain, seed, avoid, limit }) => {
       const r = ratingOf(settings);
       const aiRating = settings.ratingFree ? "free" : r;
       const heat = settings.heat || (r === "general" ? "tease" : "mixed");
@@ -6955,19 +7002,24 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       const hasAi = currentAiList().length > 0;
       const baseSet = hasAi ? new Set([...pool].filter((t) => !aiFilled.has(t))) : new Set(pool);
       const queryTags = [...baseSet].filter((tag) => !isCustomTag(tag));
+      const ctxTags = aiContextTags(baseSet, r);
       const skipSet = new Set(readAiSkip());
       const resp = await fetch("/api/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tags: queryTags,
+          tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,
           heat,
           rating: aiRating,
           era,
           section,
           mode,
           style,
+          quality: quality === "top" ? "top" : "neutral",
           chain: !!chain,
+          keepMutex: settings.pinMutex === false,
+          companions: settings.pinCompanions !== false,
+          eraMix: !!settings.eraMix,
           seed: Number(seed) || 0,
           avoid: Array.isArray(avoid) ? avoid : [],
           limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
@@ -6990,6 +7042,9 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       return {
         available: json.available !== false,
         hasDarkroom: !!json.hasDarkroom,
+        hasQualityCond: !!json.hasQualityCond,
+        oovUsed: Number(json.oovUsed) || 0,
+        oovTags: Array.isArray(json.oovTags) ? json.oovTags : [],
         ms: Number(json.ms) || 0,
         poolCount: queryTags.length,
         items: safeItems,
@@ -7083,7 +7138,7 @@ mountQuickParse({
   card: (t) => lib.byTag.get(t),
   assets: () => assets,
   off: (t) => (ratingBlocked(lib.byTag.get(t).item, ratingOf(settings)) ? `${RATING_LABEL[settings.rating]}用不了` : bans.has(t) ? "在廢字簍" : null),
-  apply: (tags, { replace }) => applyCards(tags, { replace, label: "從圖認出的牌" }),
+  apply: (tags, { replace, context = [] }) => applyCards(tags, { replace, label: "從圖認出的牌", context }),
   ready: () => !!(data && lib && assets),
   blocked: () => pickerOpen,
 });
@@ -7092,7 +7147,7 @@ $("pool-to-fuse").addEventListener("click", (e) => {
   e.preventDefault();
   const amounts = Object.fromEntries(weights);
   reviewFuseTransfer(pool, amounts, lib, data, lex, zh, () => {
-    if (!pool.size || !S.handOffFuse(pool, amounts)) return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
+    if (!pool.size || !S.handOffFuse(pool, amounts, "", parseContext)) return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
     location.href = "fuse.html";
   });
 });
@@ -7287,27 +7342,34 @@ poolType = mountPoolType($("pool-type"), {
     const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
     let savedStyle = "base";
     let savedMode = "balanced";
+    let savedQuality = "neutral";
     try {
       const pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
       if (pref.style === "darkroom") savedStyle = "darkroom";
       if (["safe", "balanced", "context"].includes(pref.mode)) savedMode = pref.mode;
+      if (pref.quality === "top") savedQuality = "top";
     } catch {
       // ignore
     }
     const queryTags = [...pool].filter((tag) => !isCustomTag(tag));
+    const ctxTags = aiContextTags(pool, r);
     const skipSet = new Set(readAiSkip());
     const resp = await fetch("/api/complete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        tags: queryTags,
+        tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,
         heat,
         rating: aiRating,
         era,
         section: "all",
         mode: savedMode,
         style: savedStyle,
+        quality: savedQuality,
         chain: true,
+        keepMutex: settings.pinMutex === false,
+        companions: settings.pinCompanions !== false,
+        eraMix: !!settings.eraMix,
         limit: 12,
         exclude: [...new Set([...bans, ...skipSet])],
       }),
@@ -7343,8 +7405,8 @@ const applyDeck = (deck) => applyCards(deck.tags, { replace: true, label: `牌�
  * 照放牌的規矩一張張釘上去（同一格、時代不合的互相讓，帶上該帶的），跟手放的結果一樣；
  * 新來的牌從上面輕輕落定。五秒內可以復原成原本的合成池。
  */
-function applyCards(tags, { replace = true, label = "", weights: w = {}, markAi = false } = {}) {
-  const before = { orderedPins, pool: [...pool], bans: [...bans], weights: new Map(weights), ai: [...aiFilled] };
+function applyCards(tags, { replace = true, label = "", weights: w = {}, markAi = false, context = null } = {}) {
+  const before = { orderedPins, pool: [...pool], bans: [...bans], weights: new Map(weights), ai: [...aiFilled], parseContext: [...parseContext] };
   let pinned = replace ? new Set() : new Set(pool);
   let banned = new Set(bans);
   const customs = [];
@@ -7373,6 +7435,12 @@ function applyCards(tags, { replace = true, label = "", weights: w = {}, markAi 
   }
   pool = pinned;
   bans = banned;
+  if (Array.isArray(context)) {
+    const cleanCtx = context.filter((x) => typeof x === "string" && x.trim());
+    parseContext = replace ? [...new Set(cleanCtx)].slice(0, 24) : [...new Set([...parseContext, ...cleanCtx])].slice(0, 24);
+  } else if (replace) {
+    parseContext = [];
+  }
   if (markAi) {
     const beforeSet = new Set(before.pool);
     for (const t of pool) if (replace || !beforeSet.has(t)) aiFilled.add(t);
@@ -7403,6 +7471,7 @@ function applyCards(tags, { replace = true, label = "", weights: w = {}, markAi 
       pool = new Set(before.pool.filter((t) => lib.byTag.has(t)));
       bans = new Set(before.bans);
       weights = before.weights;
+      parseContext = [...before.parseContext];
       aiFilled.clear();
       for (const t of before.ai) if (pool.has(t)) aiFilled.add(t);
       saveAiFilled();
@@ -7417,6 +7486,7 @@ $("pool-clear").addEventListener("click", () => {
   const beforeWeights = new Map(weights);
   const beforeOrder = orderedPins;
   const beforeAi = [...aiFilled];
+  const beforeParseCtx = [...parseContext];
   if (!before.length && !beforeFree.length) return;
   const isType = poolMode === "type";
   // 一張接一張收回字盒（從最後放的那張開始），五秒內可以反悔；打字模式靜音瞬間清空、無飛牌。
@@ -7428,6 +7498,7 @@ $("pool-clear").addEventListener("click", () => {
   pool = new Set();
   freeTerms = [];
   saveFreeTerms();
+  parseContext = [];
   aiFilled.clear();
   saveAiFilled();
   commitPins();
@@ -7451,6 +7522,7 @@ $("pool-clear").addEventListener("click", () => {
         pool = new Set(restore);
         freeTerms = [...beforeFree];
         saveFreeTerms();
+        parseContext = [...beforeParseCtx];
         weights = new Map([...beforeWeights].filter(([t]) => pool.has(t)));
         aiFilled.clear();
         for (const t of beforeAi) if (pool.has(t)) aiFilled.add(t);
@@ -7473,6 +7545,7 @@ $("pool-clear").addEventListener("click", () => {
       pool = new Set(restore);
       freeTerms = [...beforeFree];
       saveFreeTerms();
+      parseContext = [...beforeParseCtx];
       weights = new Map([...beforeWeights].filter(([t]) => pool.has(t)));
       aiFilled.clear();
       for (const t of beforeAi) if (pool.has(t)) aiFilled.add(t);

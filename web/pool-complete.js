@@ -153,11 +153,12 @@ function readPrefs() {
         mode: MODES.some(([k]) => k === raw.mode) ? raw.mode : "balanced",
         max: Math.max(1, Math.min(AI_FILL_MAX, Number(raw.max) || 3)),
         style: raw.style === "darkroom" ? "darkroom" : "base",
+        quality: raw.quality === "top" ? "top" : "neutral",
         chain: raw.chain !== false,
       };
     }
   } catch {}
-  return { section: "all", mode: "balanced", max: 3, style: "base", chain: true };
+  return { section: "all", mode: "balanced", max: 3, style: "base", quality: "neutral", chain: true };
 }
 
 function savePrefs(p) {
@@ -211,7 +212,7 @@ export function openPoolComplete(
 
   let state = readPrefs();
   let items = [];
-  let meta = { available: true, hasDarkroom: false, ms: 0, poolCount: 0, aiCount: 0 };
+  let meta = { available: true, hasDarkroom: false, hasQualityCond: false, oovUsed: 0, oovTags: [], ms: 0, poolCount: 0, aiCount: 0 };
   let seq = 0;
   let shown = false;
   let stepReloadTimer = null;
@@ -328,6 +329,18 @@ export function openPoolComplete(
     },
     t("連鎖推理")
   );
+  const qualBtn = el(
+    "button",
+    {
+      class: "rf-seg pressable aif-style-btn",
+      type: "button",
+      hidden: true,
+      "aria-pressed": state.quality === "top" ? "true" : "false",
+      title: t("偏向高人氣構圖、光影與氛圍詞（套用 v5 頂尖 3% 質感條件）"),
+      onclick: () => toggleQuality(),
+    },
+    t("熱門氛圍")
+  );
   const darkroomBtn = el(
     "button",
     {
@@ -410,7 +423,7 @@ export function openPoolComplete(
     el("div", { class: "rf-head aif-head" }, el("div", { class: "aif-head-row" }, el("b", {}, t("靈感補牌")), skipBtn), sub),
     skipDrawer,
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("花色")), el("div", { class: "rf-segs aif-segs", role: "group" }, secBtns)),
-    el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("風格")), el("div", { class: "rf-segs aif-segs", role: "group" }, ...modeBtns, chainBtn, darkroomBtn)),
+    el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("風格")), el("div", { class: "rf-segs aif-segs", role: "group" }, ...modeBtns, chainBtn, qualBtn, darkroomBtn)),
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("批次")), el("div", { class: "rf-stepper" }, minus, maxOut, plus), unit),
     list,
     note,
@@ -521,6 +534,8 @@ export function openPoolComplete(
     secBtns.forEach((b, i) => b.setAttribute("aria-pressed", SECTIONS[i][0] === state.section ? "true" : "false"));
     modeBtns.forEach((b, i) => b.setAttribute("aria-pressed", MODES[i][0] === state.mode ? "true" : "false"));
     chainBtn.setAttribute("aria-pressed", state.chain ? "true" : "false");
+    qualBtn.hidden = !meta.hasQualityCond;
+    qualBtn.setAttribute("aria-pressed", state.quality === "top" ? "true" : "false");
     darkroomBtn.hidden = !meta.hasDarkroom;
     darkroomBtn.setAttribute("aria-pressed", state.style === "darkroom" ? "true" : "false");
     maxOut.textContent = String(state.max);
@@ -539,19 +554,25 @@ export function openPoolComplete(
       return;
     }
     const msTxt = meta.ms > 0 ? `${meta.ms.toFixed(1)}ms` : "";
+    const oovTxt = meta.oovUsed > 0 ? (english ? ` + ${meta.oovUsed} clues` : ` ＋ ${meta.oovUsed} 隱藏線索`) : "";
+    sub.title = meta.oovTags?.length
+      ? english
+        ? `Active OOV clues: ${meta.oovTags.join(", ")}`
+        : `已啟用的詞庫外線索：${meta.oovTags.join("、")}`
+      : "";
     const aiNow = Number(getAiCount?.()) || 0;
     if (aiNow > 0) {
       sub.textContent = english
-        ? meta.poolCount > 0
-          ? `From your ${meta.poolCount} picks${msTxt ? ` · ${msTxt}` : ""} · ${aiNow} filled`
+        ? meta.poolCount > 0 || meta.oovUsed > 0
+          ? `From your ${meta.poolCount} picks${oovTxt}${msTxt ? ` · ${msTxt}` : ""} · ${aiNow} filled`
           : `Starter picks${msTxt ? ` · ${msTxt}` : ""} · ${aiNow} filled`
-        : meta.poolCount > 0
-          ? `依自選 ${meta.poolCount} 張推演${msTxt ? ` · ${msTxt}` : ""} · 已有 ${aiNow} 張補牌`
+        : meta.poolCount > 0 || meta.oovUsed > 0
+          ? `依自選 ${meta.poolCount} 張${oovTxt}推演${msTxt ? ` · ${msTxt}` : ""} · 已有 ${aiNow} 張補牌`
           : `依目前熱度推演${msTxt ? ` · ${msTxt}` : ""} · 已有 ${aiNow} 張補牌`;
-    } else if (meta.poolCount > 0) {
+    } else if (meta.poolCount > 0 || meta.oovUsed > 0) {
       sub.textContent = english
-        ? `Based on ${meta.poolCount} pool cards${msTxt ? ` · ${msTxt}` : ""} · click any chip to add`
-        : `看池中 ${meta.poolCount} 張牌推演${msTxt ? ` · ${msTxt}` : ""} · 點單張立刻補入`;
+        ? `Based on ${meta.poolCount} pool cards${oovTxt}${msTxt ? ` · ${msTxt}` : ""} · click any chip to add`
+        : `看池中 ${meta.poolCount} 張牌${oovTxt}推演${msTxt ? ` · ${msTxt}` : ""} · 點單張立刻補入`;
     } else {
       sub.textContent = english
         ? `Starter picks for current heat${msTxt ? ` · ${msTxt}` : ""}`
@@ -639,7 +660,7 @@ export function openPoolComplete(
     let res = null;
     try {
       const reqLimit = state.chain ? Math.max(12, Math.min(SHOW_LIMIT, state.max)) : Math.max(24, Math.min(SHOW_LIMIT, state.max));
-      res = await query({ section: state.section, mode: state.mode, style: state.style, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], limit: reqLimit });
+      res = await query({ section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], limit: reqLimit });
     } catch {
       res = null;
     }
@@ -649,12 +670,15 @@ export function openPoolComplete(
       meta = {
         available: res.available !== false,
         hasDarkroom: !!res.hasDarkroom,
+        hasQualityCond: !!res.hasQualityCond,
+        oovUsed: Number(res.oovUsed) || 0,
+        oovTags: Array.isArray(res.oovTags) ? res.oovTags : [],
         ms: Number(res.ms) || 0,
         poolCount: Number(res.poolCount) || 0,
       };
       items = Array.isArray(res.items) ? res.items : [];
     } else {
-      meta = { available: false, hasDarkroom: false, ms: 0, poolCount: 0 };
+      meta = { available: false, hasDarkroom: false, hasQualityCond: false, oovUsed: 0, oovTags: [], ms: 0, poolCount: 0 };
       items = [];
     }
     paintControls();
@@ -694,6 +718,15 @@ export function openPoolComplete(
     seed = 0;
     recentAvoid = [];
     state = { ...state, chain: !state.chain };
+    savePrefs(state);
+    paintControls();
+    load(true);
+  }
+
+  function toggleQuality() {
+    seed = 0;
+    recentAvoid = [];
+    state = { ...state, quality: state.quality === "top" ? "neutral" : "top" };
     savePrefs(state);
     paintControls();
     load(true);

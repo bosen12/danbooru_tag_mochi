@@ -904,7 +904,11 @@ function send(where, btn) {
 }
 
 function finishSend(where, btn, list, tags) {
-  const ok = where === "pool" ? S.handOffPool(tags, "parse") : S.handOffFuse(tags, {}, "parse");
+  const ctx = (parsed?.unknown || [])
+    .map((u) => (typeof u === "string" ? u : u?.raw))
+    .filter((t) => typeof t === "string" && t.trim())
+    .slice(0, 24);
+  const ok = where === "pool" ? S.handOffPool(tags, "parse", {}, null, ctx) : S.handOffFuse(tags, {}, "parse", ctx);
   if (!ok) {
     refuse(btn);
     return toast("無法交接選牌，請檢查瀏覽器儲存空間。");

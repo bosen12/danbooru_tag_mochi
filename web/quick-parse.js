@@ -510,8 +510,11 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       stopAuto();
       const tags = picked();
       if (!tags.length) return refuse(replace ? replaceBtn : addBtn);
+      const context = Array.isArray(parsed?.unknown)
+        ? parsed.unknown.filter((x) => typeof x === "string" && x.trim()).slice(0, 24)
+        : [];
       sheet.close();
-      setTimeout(() => apply(tags, { replace }), DUR.short);
+      setTimeout(() => apply(tags, { replace, context }), DUR.short);
     }
     addBtn.addEventListener("click", () => go(false));
     replaceBtn.addEventListener("click", () => go(true));

@@ -18,9 +18,10 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 import threading
 import time
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +59,8 @@ _ERA_TO_ID = {
     "victorian": 6,
 }
 _BODY_GARMENT_MUTEX = frozenset({"onepiece", "top", "bottom"})
+# 換一批／連抽避重時需全程維持強避重的「主軸槽位」（避免主菜在第 3 步起又捲土重來），配菜維持輕量避重：
+_MAIN_AVOID_MUTEX = frozenset({"sex_act", "place", "onepiece", "top", "activity", "body_pose", "job"})
 _SCENE_GROUPS = frozenset({"place", "time", "weather", "light", "sky", "background", "inout"})
 _SCENE_SUB_PREFIXES = ("pl_", "time", "weather", "light", "sky", "background", "inout")
 
@@ -76,6 +79,117 @@ _CORE_SECS = ("feature", "clothing", "pose", "env")
 # 不將 holding / wearing 視為停用詞：否則 holding umbrella 會退化成 umbrella，在連鎖去重中被誤殺成泛用 holding。
 _STOP_WORDS = frozenset({"a", "an", "the", "of", "in", "on", "at", "to", "with", "and", "or", "from", "by"})
 _GENERIC_SUBS = frozenset({"", "other", "extra", "misc", "acc", "body_f", "body_m", "sex", "tease"})
+_MAX_MODEL_TOKENS = 80
+_MAX_OOV_FED = 8
+
+# 與 web/engine.js 完全對齊的規則集合（由跨語言測試逐詞比對 100% 鎖死一致）：
+_SCENERY_CAMERA = frozenset({"wide shot", "very wide shot", "from above", "from below", "dutch angle", "fisheye"})
+_PERSON_ENV = frozenset({"crowd", "people", "silhouette", "audience", "crowded"})
+_BOTH_IO = frozenset({
+    "onsen", "bath", "dojo", "pool", "castle", "shrine", "temple", "church",
+    "palace", "mansion", "ruins", "greenhouse", "ryokan", "courtyard",
+    "cafe", "bar (place)", "restaurant", "izakaya", "tavern",
+})
+_LEAN_POSE = frozenset({"leaning forward", "leaning back", "leaning to the side", "leaning on object"})
+_ARM_POSE = frozenset({
+    "arms up", "arms behind back", "arm held back", "arms behind head", "crossed arms",
+    "heart hands", "v", "reaching towards viewer", "hands on own hips", "hand on own hip",
+    "hands on own breasts", "hand in pocket", "index fingers together", "beckoning",
+    "arm up", "hand up", "hands up", "outstretched arms", "arm behind head",
+    "arm support", "arms at sides", "hands in pockets",
+})
+_LEG_EXTRA = frozenset({"crossed legs", "legs up", "m legs", "leg lift"})
+_HAIR_TEXTURE = frozenset({"straight hair", "wavy hair", "curly hair"})
+_PENIS_SIZE = frozenset({"small penis", "large penis", "huge penis"})
+_TESTICLE_SIZE = frozenset({"small testicles", "large testicles", "huge testicles"})
+_BOTH_ARMS = frozenset({
+    "arms up", "hands up", "outstretched arms", "arms behind back", "arm held back",
+    "arms behind head", "crossed arms", "heart hands", "hands on own hips",
+    "hands on own breasts", "index fingers together", "paizuri gesture", "spread cleavage",
+    "breast hold", "arms under breasts", "v arms", "double v", "w arms", "arms at sides",
+    "hands in pockets", "own hands together", "interlocked fingers", "dual wielding",
+    "aiming", "tying hair", "shrugging", "hugging book", "hugging viewer", "firing",
+})
+_HAND_GESTURE = frozenset({
+    "finger to mouth", "hand on own hip", "hand on own chest", "adjusting hair",
+    "adjusting clothes", "clothes tug", "paizuri gesture", "breast hold",
+    "hands on own breasts", "pointing at viewer", "ojou-sama pose", "grabbing own breast",
+    "holding hands", "recording", "spread cleavage", "breasts squeezed together",
+    "clothes pull", "panty pull", "bra pull", "wedgie", "salute", "outstretched hand",
+    "hand on own cheek", "hand on own chin", "thumbs up", "finger gun", "ok sign",
+    "covering own eyes", "finger heart", "hand on own face", "hand in own hair",
+    "hand on own thigh", "hand on own knee", "hand on own neck", "holding own wrist",
+    "paw pose", "shushing", "adjusting eyewear", "adjusting gloves", "holding weapon",
+    "holding sword", "holding gun", "holding knife", "holding staff", "pointing",
+    "index finger raised", "reaching", "waving", "punching", "hand on another's shoulder",
+    "hand on another's face", "hand on another's cheek", "feeding", "between fingers",
+    "clenched hand", "holding cup", "holding phone", "holding umbrella", "holding fan",
+    "pointing forward", "arm on knee", "hand on table", "finger to another's mouth",
+    "holding bow (music)", "holding cake", "holding mirror", "holding photo",
+    "holding scroll", "holding shirt", "holding fish", "holding flute", "holding shovel",
+    "holding lipstick tube", "leaf umbrella", "biting own finger",
+    "covering another's eyes", "holding another's horns",
+})
+_BAG_SLOT = frozenset({"bag", "handbag", "shoulder bag", "pouch", "suitcase"})
+_NECKWEAR_RE = re.compile(r"\b(necktie|bowtie)\b")
+
+
+def _compute_extra_mutex(tag_norm: str, mutex: str, mutex_extra: list[str]) -> tuple[str, ...]:
+    groups: list[str] = []
+    if mutex:
+        groups.append(mutex)
+    for g in mutex_extra:
+        if g and g not in groups:
+            groups.append(g)
+    if tag_norm in _LEAN_POSE:
+        groups.append("lean")
+    if tag_norm in _ARM_POSE:
+        groups.append("arms")
+    if tag_norm in _BOTH_ARMS:
+        groups.append("both_arms")
+    if tag_norm in _LEG_EXTRA:
+        groups.append("legs")
+    if tag_norm in _HAIR_TEXTURE:
+        groups.append("hair_texture")
+    if tag_norm in _PENIS_SIZE:
+        groups.append("penis_size")
+    if tag_norm in _TESTICLE_SIZE:
+        groups.append("testicle_size")
+    if tag_norm in _HAND_GESTURE and tag_norm != "holding hands":
+        groups.append("hand_g")
+    if tag_norm in ("navel", "covered navel"):
+        groups.append("navel")
+    if tag_norm in ("pale skin", "dark skin", "very dark skin", "black skin"):
+        groups.append("skin_tone")
+    if tag_norm in ("nipples", "covered nipples"):
+        groups.append("nipple_show")
+    if _NECKWEAR_RE.search(tag_norm):
+        groups.append("neckwear")
+    if mutex in ("held_prop", "sport_prop"):
+        groups.append("held")
+    if tag_norm in _BAG_SLOT and "bag" not in groups:
+        groups.append("bag")
+    if tag_norm == "coke-bottle glasses" and "eyewear" not in groups:
+        groups.append("eyewear")
+    if tag_norm in ("pasties", "nipple tassels") and "chest_cover" not in groups:
+        groups.append("chest_cover")
+    return tuple(groups)
+
+
+def _compute_is_person(tag_norm: str, section: str, group: str, gate: str, needs: list[Any]) -> bool:
+    if tag_norm in ("no humans", "scenery"):
+        return False
+    if section in ("subject", "feature", "clothing"):
+        return True
+    if section == "pose":
+        return tag_norm not in _SCENERY_CAMERA
+    if section == "env":
+        if tag_norm in _PERSON_ENV or group == "furniture":
+            return True
+        if gate and gate != "any":
+            return True
+        return bool(needs)
+    return False
 
 
 def _norm(tag: str) -> str:
@@ -98,6 +212,7 @@ def _load_lex_meta(lex_path: Path = LEXICON_PATH) -> dict[str, Any]:
             return _LEX_CACHE["data"]
     raw = json.loads(lex_path.read_text(encoding="utf-8"))
     by_tag: dict[str, dict[str, Any]] = {}
+    mutex_of: dict[str, list[str]] = {}
     for it in raw.get("tags") or []:
         t = _norm(it.get("tag", ""))
         if not t:
@@ -112,28 +227,223 @@ def _load_lex_meta(lex_path: Path = LEXICON_PATH) -> dict[str, Any]:
         raw_eras = it.get("era") or ["any"]
         if isinstance(raw_eras, str):
             raw_eras = [raw_eras]
+        eras_fs = frozenset(str(e).lower() for e in raw_eras if e) or frozenset({"any"})
+        era_specific = None if "any" in eras_fs else eras_fs
+        mutex_s = str(it.get("mutex") or "")
+        mx_extra = [str(g) for g in (it.get("mutexExtra") or []) if g]
+        mx_groups = _compute_extra_mutex(t, mutex_s, mx_extra)
+        implies_l = [_norm(x) for x in (it.get("implies") or []) if x]
+        bind_l = [_norm(x) for x in (it.get("bind") or []) if x]
+        kin_fs = frozenset(_norm(x) for x in (it.get("kin") or []) if x)
+        sec_s = str(it.get("section") or "")
+        grp_s = str(it.get("group") or "")
+        gate_s = str(it.get("gate") or "")
+        needs_l = it.get("needs") or []
         by_tag[t] = {
             "tag": it["tag"],
             "zh": it.get("zh", ""),
-            "section": it.get("section", ""),
-            "group": it.get("group", ""),
+            "section": sec_s,
+            "group": grp_s,
             "layer": str(it.get("layer") or ""),
-            "sub": it.get("sub") or it.get("group") or "",
-            "mutex": it.get("mutex") or "",
-            "implies": [_norm(x) for x in (it.get("implies") or []) if x],
-            "eras": frozenset(str(e).lower() for e in raw_eras if e) or frozenset({"any"}),
+            "sub": it.get("sub") or grp_s or "",
+            "mutex": mutex_s,
+            "mx_groups": mx_groups,
+            "implies": implies_l,
+            "bind": bind_l,
+            "rel": frozenset(implies_l) | frozenset(bind_l),
+            "kin": kin_fs,
+            "eras": eras_fs,
+            "era_specific": era_specific,
+            "is_person": _compute_is_person(t, sec_s, grp_s, gate_s, needs_l),
             "heat_lv": h_lv,
             "words": _content_words(t),
         }
+        for g in mx_groups:
+            mutex_of.setdefault(g, []).append(t)
     hb = set(hardban.load_hard_ban())
     for cb in raw.get("characterBan") or []:
         hb.add(_norm(cb))
-    meta = {"by_tag": by_tag, "banned": frozenset(hb)}
+    meta = {
+        "by_tag": by_tag,
+        "banned": frozenset(hb),
+        "mutex_of": mutex_of,
+        "imply_chain": {},
+        "siblings": {},
+    }
     with _LOCK:
         _LEX_CACHE["path"] = key
         _LEX_CACHE["mtime"] = mtime
         _LEX_CACHE["data"] = meta
     return meta
+
+
+def _parent_child(by_tag: dict[str, dict[str, Any]], a: str, b: str) -> bool:
+    ia = by_tag.get(a)
+    if ia and b in ia["rel"]:
+        return True
+    ib = by_tag.get(b)
+    return bool(ib and a in ib["rel"])
+
+
+def _pin_compatible(by_tag: dict[str, dict[str, Any]], a: str, b: str) -> bool:
+    if _parent_child(by_tag, a, b):
+        return True
+    ia = by_tag.get(a)
+    if ia and b in ia["kin"]:
+        return True
+    ib = by_tag.get(b)
+    return bool(ib and a in ib["kin"])
+
+
+def _imply_chain(meta: dict[str, Any], tag: str) -> tuple[str, ...]:
+    cache = meta["imply_chain"]
+    hit = cache.get(tag)
+    if hit is not None:
+        return hit
+    by_tag = meta["by_tag"]
+    out: list[str] = []
+    seen: set[str] = set()
+    q: deque[str] = deque([tag])
+    while q:
+        cur = q.popleft()
+        info = by_tag.get(cur)
+        if not info:
+            continue
+        for d in (*info["implies"], *info["bind"]):
+            if d == tag or d in seen:
+                continue
+            seen.add(d)
+            out.append(d)
+            q.append(d)
+    res = tuple(out)
+    cache[tag] = res
+    return res
+
+
+def _same_chain(meta: dict[str, Any], a: str, b: str) -> bool:
+    return (b in _imply_chain(meta, a)) or (a in _imply_chain(meta, b))
+
+
+def _mutex_siblings(meta: dict[str, Any], tag: str) -> frozenset[str]:
+    cache = meta["siblings"]
+    hit = cache.get(tag)
+    if hit is not None:
+        return hit
+    by_tag = meta["by_tag"]
+    info = by_tag.get(tag)
+    if not info or not info["mx_groups"]:
+        res = frozenset()
+        cache[tag] = res
+        return res
+    related = info["rel"]
+    mutex_of = meta["mutex_of"]
+    out: set[str] = set()
+    for g in info["mx_groups"]:
+        for t in mutex_of.get(g) or ():
+            if t == tag or t in related or _pin_compatible(by_tag, tag, t):
+                continue
+            out.add(t)
+    res = frozenset(out)
+    cache[tag] = res
+    return res
+
+
+def _era_compatible(by_tag: dict[str, dict[str, Any]], a: str, b: str) -> bool:
+    ia = by_tag.get(a)
+    ib = by_tag.get(b)
+    ea = ia["era_specific"] if ia else None
+    eb = ib["era_specific"] if ib else None
+    if ea is None or eb is None:
+        return True
+    return not ea.isdisjoint(eb)
+
+
+def _keep_place_side(tag: str, dep: str, cur_pool: set[str]) -> bool:
+    if dep == "indoors":
+        other = "outdoors"
+    elif dep == "outdoors":
+        other = "indoors"
+    else:
+        return False
+    return tag in _BOTH_IO and other in cur_pool
+
+
+def _yields_to_pinned_kin(meta: dict[str, Any], root: str, dep: str, pins: set[str]) -> bool:
+    by_tag = meta["by_tag"]
+    chain = _imply_chain(meta, root)
+    for sib in _mutex_siblings(meta, dep):
+        if sib == root or sib in chain or sib not in pins:
+            continue
+        if _pin_compatible(by_tag, root, sib):
+            return True
+        if dep in _imply_chain(meta, sib):
+            return True
+    return False
+
+
+def _sim_apply_pin(
+    meta: dict[str, Any],
+    pinned: set[str],
+    tag: str,
+    *,
+    keep_mutex: bool = False,
+    companions: bool = True,
+    era_mix: bool = False,
+) -> set[str]:
+    """與 web/engine.js applyPin() 逐行對齊的純 Python 模擬，用於提前排除會擠掉已有牌的候選。"""
+    by_tag = meta["by_tag"]
+    next_pin = set(pinned)
+    if tag == "no humans":
+        for t in list(next_pin):
+            ti = by_tag.get(t)
+            if ti and ti["is_person"]:
+                next_pin.discard(t)
+    elif "no humans" in next_pin:
+        ti = by_tag.get(tag)
+        if ti and ti["is_person"]:
+            next_pin.discard("no humans")
+
+    if not keep_mutex:
+        sibs = _mutex_siblings(meta, tag)
+        if sibs:
+            for sib in list(next_pin & sibs):
+                if not _same_chain(meta, tag, sib):
+                    next_pin.discard(sib)
+
+    if not era_mix:
+        for other in list(next_pin):
+            if other != tag and not _era_compatible(by_tag, tag, other):
+                next_pin.discard(other)
+
+    next_pin.add(tag)
+    info = by_tag.get(tag) if companions else None
+    if info:
+        for b in info["bind"]:
+            next_pin.add(b)
+        chain = _imply_chain(meta, tag)
+        chain_set = set(chain)
+        root_mx = info["mutex"]
+        for dep in chain:
+            if _keep_place_side(tag, dep, next_pin):
+                continue
+            dep_info = by_tag.get(dep)
+            if (
+                dep_info
+                and root_mx
+                and dep_info["mutex"] == root_mx
+                and not _parent_child(by_tag, tag, dep)
+            ):
+                continue
+            if not keep_mutex and _yields_to_pinned_kin(meta, tag, dep, next_pin):
+                continue
+            next_pin.add(dep)
+            if not keep_mutex:
+                dep_sibs = _mutex_siblings(meta, dep)
+                if dep_sibs:
+                    for sib in list(next_pin & dep_sibs):
+                        if sib != tag and sib not in chain_set and not _same_chain(meta, dep, sib):
+                            next_pin.discard(sib)
+    return next_pin
 
 
 def _load_high_cos(links_path: Path = TAG_LINKS_PATH) -> dict[str, dict[str, float]]:
@@ -477,14 +787,10 @@ def _v4_tokens_matrix(
 
     parts = []
     n_tok = 0
-    if oov_idxs and m.get("oov_emb") is not None:
-        oov_use = oov_idxs[:24]
-        oov_e = m["oov_emb"][oov_use] + m["sec_emb"][m["oov_sec"][oov_use]] + m["role_emb"][0][None, :]
-        parts.append(oov_e)
-        n_tok += len(oov_use)
+    # v5.5：永遠優先保留正式起手牌與草稿位置（上限 80），OOV 唯讀線索排在剩餘空位並對齊訓練上限（<= 8），
+    # 避免長池或高密度解析線索把後段使用者自選牌截斷。
     if in_idxs:
-        cap_lex = max(0, 80 - n_tok)
-        use = in_idxs[:cap_lex]
+        use = in_idxs[:_MAX_MODEL_TOKENS]
         if use:
             n_lex = len(use)
             roles = np.ones(n_lex, dtype=np.int32)
@@ -492,6 +798,13 @@ def _v4_tokens_matrix(
             tok_e = m["emb"][use] + m["sec_emb"][m["tag_sec"][use]] + m["role_emb"][roles]
             parts.append(tok_e)
             n_tok += n_lex
+    if oov_idxs and m.get("oov_emb") is not None:
+        cap_oov = min(_MAX_OOV_FED, max(0, _MAX_MODEL_TOKENS - n_tok))
+        oov_use = oov_idxs[:cap_oov]
+        if oov_use:
+            oov_e = m["oov_emb"][oov_use] + m["sec_emb"][m["oov_sec"][oov_use]] + m["role_emb"][0][None, :]
+            parts.append(oov_e)
+            n_tok += len(oov_use)
     return parts, n_tok
 
 
@@ -610,6 +923,9 @@ def complete(
     refine: bool = True,
     seed: int = 0,
     temperature: float = 1.0,
+    keep_mutex: bool = False,
+    companions: bool = True,
+    era_mix: bool = False,
     model_path: Path = MODEL_PATH,
     darkroom_path: Path = DARKROOM_MODEL_PATH,
     lex_path: Path = LEXICON_PATH,
@@ -628,6 +944,10 @@ def complete(
             "ok": True,
             "available": False,
             "hasDarkroom": darkroom_path.is_file(),
+            "hasQualityCond": False,
+            "oovUsed": 0,
+            "oovMatched": 0,
+            "oovTags": [],
             "style": "base",
             "chain": bool(chain),
             "ms": 0.0,
@@ -641,13 +961,21 @@ def complete(
 
     norm_pool = [_norm(t) for t in (pool_tags or []) if _norm(t)]
     pool_set = set(norm_pool)
-    excl_set = {_norm(t) for t in (exclude or []) if _norm(t)} | pool_set | banned
+    user_excl_only = ({_norm(t) for t in (exclude or []) if _norm(t)} - pool_set) | banned
+    excl_set = user_excl_only | pool_set
     avoid_set = {_norm(t) for t in (avoid or []) if _norm(t)} - pool_set
+    avoid_main_words: list[tuple[set[str], str]] = []
+    for at in avoid_set:
+        ai = by_tag.get(at)
+        if ai and ai["mutex"] in _MAIN_AVOID_MUTEX and ai["words"]:
+            avoid_main_words.append((ai["words"], ai["mutex"]))
 
-    used_mutex: set[str] = set()
+    init_lex_pool: set[str] = set()
     implied_set: set[str] = set()
     in_idxs: list[int] = []
+    seen_in: set[int] = set()
     oov_idxs: list[int] = []
+    seen_oov: set[int] = set()
     oov2idx = m.get("oov2idx") or {}
     max_pool_heat = 0
     pool_sec_cnt: Counter[str] = Counter()
@@ -665,15 +993,17 @@ def complete(
             continue
         idx = tag2idx.get(nt)
         if idx is not None:
-            in_idxs.append(idx)
+            if idx not in seen_in:
+                seen_in.add(idx)
+                in_idxs.append(idx)
         else:
             oidx = oov2idx.get(nt)
-            if oidx is not None:
+            if oidx is not None and oidx not in seen_oov and len(oov_idxs) < 24:
+                seen_oov.add(oidx)
                 oov_idxs.append(oidx)
         info = by_tag.get(nt)
         if info:
-            if info["mutex"]:
-                used_mutex.add(info["mutex"])
+            init_lex_pool.add(nt)
             for imp in info["implies"]:
                 implied_set.add(imp)
             if info["heat_lv"] > max_pool_heat:
@@ -684,6 +1014,40 @@ def complete(
                 pool_has_nude = True
             elif _is_garment_clothing(info):
                 pool_has_garment = True
+
+    # v5.5：以與 engine.js applyPin() 相同的附帶展開初始化詞庫池，絕不移除使用者原本的牌，
+    # 即使起手池同時含兩張同格牌（如 cafe + window），各自不與池衝突的附帶（indoors）仍會正確展開。
+    if companions and init_lex_pool:
+        for nt in list(init_lex_pool):
+            info = by_tag.get(nt)
+            if not info:
+                continue
+            cand_comps: list[str] = list(info["bind"])
+            root_mx = info["mutex"]
+            for dep in _imply_chain(meta, nt):
+                if _keep_place_side(nt, dep, init_lex_pool):
+                    continue
+                dep_info = by_tag.get(dep)
+                if dep_info and root_mx and dep_info["mutex"] == root_mx and not _parent_child(by_tag, nt, dep):
+                    continue
+                if not keep_mutex and _yields_to_pinned_kin(meta, nt, dep, init_lex_pool):
+                    continue
+                cand_comps.append(dep)
+            for comp in cand_comps:
+                if comp in init_lex_pool or comp in banned:
+                    continue
+                sim_c = _sim_apply_pin(meta, init_lex_pool, comp, keep_mutex=keep_mutex, companions=False, era_mix=era_mix)
+                if init_lex_pool.issubset(sim_c):
+                    init_lex_pool.add(comp)
+                    ci = by_tag.get(comp)
+                    if ci:
+                        for imp in ci["implies"]:
+                            implied_set.add(imp)
+                        if _is_nude_clothing(ci):
+                            pool_has_nude = True
+                        elif _is_garment_clothing(ci):
+                            pool_has_garment = True
+        excl_set = excl_set | init_lex_pool
 
     rating_l = str(rating or "explicit").lower()
     if rating_l in ("free", "any", "mixed"):
@@ -825,24 +1189,23 @@ def complete(
         cur_pool: set[str],
         cur_excl: set[str],
         cur_imp: set[str],
-        cur_mtx: set[str],
         cur_has_garment: bool = False,
     ):
         nt = _norm(raw_tag)
         if nt in cur_excl or nt in cur_imp:
-            return None, nt
+            return None, nt, None
         info = by_tag.get(nt)
         if not info:
-            return None, nt
+            return None, nt, None
         if info["section"] == "quality":
-            return None, nt
+            return None, nt, None
         if not include_characters and info["group"] == "character":
-            return None, nt
+            return None, nt, None
         if info["heat_lv"] > max_heat_allowed:
-            return None, nt
+            return None, nt, None
         if req_era > 0:
             if era_l not in info["eras"] and "any" not in info["eras"]:
-                return None, nt
+                return None, nt, None
             # 對齊 web/engine.js eraOk()：歷史時代不讓未指定時代（any）的全身／上下身主衣（例如動漫制服）混入。
             if (
                 req_era >= 2
@@ -852,36 +1215,61 @@ def complete(
                 and info["layer"] == "garment"
                 and info["mutex"] in _BODY_GARMENT_MUTEX
             ):
-                return None, nt
+                return None, nt, None
         if nt in suppressed_motifs:
-            return None, nt
-        if info["mutex"] and info["mutex"] in cur_mtx:
-            return None, nt
+            return None, nt, None
         if sec_filter != "all" and info["section"] != sec_filter:
-            return None, nt
+            return None, nt, None
         # 方案 A（對齊 Mochi engine.js 衣著層級保護）：
         # 1. 除非使用者主動把全裸（clothing:skin）放進池中，否則不主動幫人脫光；且只要有衣物就絕不補全裸。
         # 2. 若使用者主動放了全裸且沒穿衣物，則不把成套衣物（garment/underwear）穿回去（保留飾品與姿勢）。
         if _is_nude_clothing(info) and (not pool_has_nude or cur_has_garment):
-            return None, nt
+            return None, nt, None
         if _is_garment_clothing(info) and pool_has_nude and not pool_has_garment:
-            return None, nt
+            return None, nt, None
         if nt == "solo" and ("1boy" in cur_pool or "multiple girls" in cur_pool or "multiple boys" in cur_pool or "2girls" in cur_pool):
-            return None, nt
+            return None, nt, None
         has_f = bool(cur_pool & {"1girl", "2girls", "3girls", "multiple girls"})
         has_m = bool(cur_pool & {"1boy", "2boys", "3boys", "multiple boys"})
         if has_f and has_m and nt in ("same-sex bathing", "yuri", "yaoi", "girls kissing", "boys kissing"):
-            return None, nt
-        return info, nt
+            return None, nt, None
+        # v5.5：提前以與 web/engine.js applyPin() 完全一致的規則模擬加入此牌，
+        # 只要會擠掉任何已有牌（含 no humans ↔ 人物、extraMutex、附帶 bind/implies 衝突、時代衝突）立即拒絕。
+        next_pool = _sim_apply_pin(
+            meta,
+            cur_pool,
+            nt,
+            keep_mutex=keep_mutex,
+            companions=companions,
+            era_mix=era_mix,
+        )
+        if not cur_pool.issubset(next_pool):
+            return None, nt, None
+        added_tags = next_pool - cur_pool
+        if not added_tags.isdisjoint(banned):
+            return None, nt, None
+        for comp in added_tags:
+            if comp == nt:
+                continue
+            if comp in user_excl_only:
+                return None, nt, None
+            cinfo = by_tag.get(comp)
+            if cinfo:
+                if cinfo["heat_lv"] > max_heat_allowed:
+                    return None, nt, None
+                if _is_nude_clothing(cinfo) and (not pool_has_nude or cur_has_garment):
+                    return None, nt, None
+                if _is_garment_clothing(cinfo) and pool_has_nude and not pool_has_garment:
+                    return None, nt, None
+        return info, nt, next_pool
 
     if chain:
         cap = max(1, min(50, int(limit or 12)))
         sim_map = _load_high_cos()
         cur_idxs = list(in_idxs)
-        cur_pool = set(pool_set)
+        cur_pool = set(init_lex_pool)
         cur_excl = set(excl_set)
         cur_imp = set(implied_set)
-        cur_mtx = set(used_mutex)
         cur_has_garment = pool_has_garment
         chain_sec_cnt: Counter[str] = Counter()
         chain_sub_cnt: Counter[str] = Counter()
@@ -919,13 +1307,13 @@ def complete(
             cand_idxs = cand_idxs[np.argsort(-scores[cand_idxs])]
 
             # 收集有效候選並套用「方向性語意去重」與「跨花色均衡」調整分
-            ranked: list[tuple[float, int, dict[str, Any], str, float]] = []
+            ranked: list[tuple[float, int, dict[str, Any], str, float, set[str]]] = []
             for idx in cand_idxs:
                 raw_sc = float(scores[idx])
                 if raw_sc <= -1e8:
                     break
-                info, nt = _valid_info(tags_list[int(idx)], cur_pool, cur_excl, cur_imp, cur_mtx, cur_has_garment)
-                if info is None:
+                info, nt, next_pool = _valid_info(tags_list[int(idx)], cur_pool, cur_excl, cur_imp, cur_has_garment)
+                if info is None or next_pool is None:
                     continue
                 adj = raw_sc
 
@@ -964,16 +1352,27 @@ def complete(
                                 adj += 0.35
                         adj -= 0.18 * chain_sec_cnt[sec]
 
-                # 1e. 換一批防重（avoid_set）：前幾步強力避開上一批出現過的主軸，逼模型開出全新劇本分支！
-                if avoid_set and nt in avoid_set:
-                    if step_i < 2:
-                        adj -= 1.80
-                    elif step_i < 5:
-                        adj -= 1.05
-                    else:
-                        adj -= 0.45
+                # 1e. 換一批／連抽避重（avoid_set）：
+                #     - 主軸槽（體位玩法／場地／主衣／活動／主姿勢）：全程維持強扣分並連帶壓同字根變體（如 paizuri → straddling paizuri），
+                #       避免前兩步避開後第 3 步又被單一高分主菜劫持；仍為軟扣分，滑動窗口輪替一圈後可自然回歸。
+                #     - 一般配菜詞：維持原本分段輕量避重，不破壞畫面連貫感。
+                if avoid_set:
+                    if nt in avoid_set:
+                        if info["mutex"] in _MAIN_AVOID_MUTEX:
+                            adj -= 2.45
+                        elif step_i < 2:
+                            adj -= 1.80
+                        elif step_i < 5:
+                            adj -= 1.05
+                        else:
+                            adj -= 0.45
+                    elif avoid_main_words and info["mutex"] in _MAIN_AVOID_MUTEX and cw:
+                        for aw, amx in avoid_main_words:
+                            if info["mutex"] == amx and aw <= cw:
+                                adj -= 1.85
+                                break
 
-                ranked.append((adj, int(idx), info, nt, float(probs[idx])))
+                ranked.append((adj, int(idx), info, nt, float(probs[idx]), next_pool))
                 if len(ranked) >= 48:
                     break
 
@@ -1008,7 +1407,7 @@ def complete(
             else:
                 chosen = ranked[0]
 
-            _adj, p_idx, info, nt, prob_val = chosen
+            _adj, p_idx, info, nt, prob_val, next_pool = chosen
             picked_records.append((p_idx, info, nt, prob_val))
             items.append(
                 {
@@ -1020,15 +1419,17 @@ def complete(
                     "step": step_i + 1,
                 }
             )
+            added_now = next_pool - cur_pool
             cur_idxs.append(p_idx)
-            cur_pool.add(nt)
-            cur_excl.add(nt)
-            if info["mutex"]:
-                cur_mtx.add(info["mutex"])
-            if _is_garment_clothing(info):
-                cur_has_garment = True
-            for imp in info["implies"]:
-                cur_imp.add(imp)
+            cur_pool = next_pool
+            cur_excl |= added_now
+            for at in added_now:
+                ai = by_tag.get(at)
+                if ai:
+                    if _is_garment_clothing(ai):
+                        cur_has_garment = True
+                    for imp in ai["implies"]:
+                        cur_imp.add(imp)
             if info["section"]:
                 chain_sec_cnt[info["section"]] += 1
             if info["sub"] and info["sub"] not in _GENERIC_SUBS:
@@ -1042,14 +1443,33 @@ def complete(
                     if pen > chain_cos_pen.get(nb_tag, 0.0):
                         chain_cos_pen[nb_tag] = pen
 
-        # v5 單批次 Top-3 留一法草稿自檢（僅針對第 3 步後的 AI 草稿牌，絕不動使用者起手牌或前 2 步定調骨幹）
+        # v5.5 單批次 Top-3 留一法草稿自檢（僅針對第 3 步後的 AI 草稿牌，絕不動使用者起手牌或前 2 步定調骨幹）：
+        # 1. 優先檢查「與同組其他牌構成泛稱重疊（cw <= pw）」的草稿，再依原始機率由低到高補滿 3 張；
+        # 2. 以完整 _sim_apply_pin 重建剩餘池約束（附帶牌保底不丟）；
+        # 3. 每輪最多套用 1 筆最高增益的語意替換，避免根據舊草稿同時換多張造成二次衝突。
         if (
             refine
             and m.get("version", 1) in (4, 5)
             and len(picked_records) >= 5
-            and len(cur_idxs) <= 80
+            and len(cur_idxs) <= _MAX_MODEL_TOKENS
         ):
-            suspect_order = sorted(range(2, len(picked_records)), key=lambda i: picked_records[i][3])[:3]
+            def _is_redundant_generic(pos_i: int) -> bool:
+                cw = picked_records[pos_i][1]["words"]
+                if not cw:
+                    return False
+                for t in init_lex_pool:
+                    ti = by_tag.get(t)
+                    if ti and ti["words"] and cw <= ti["words"]:
+                        return True
+                for oj, (_oidx, oinfo, _ont, _op) in enumerate(picked_records):
+                    if oj != pos_i and oinfo["words"] and cw <= oinfo["words"]:
+                        return True
+                return False
+
+            suspect_order = sorted(
+                range(2, len(picked_records)),
+                key=lambda i: (0 if _is_redundant_generic(i) else 1, picked_records[i][3]),
+            )[:3]
             loo_seqs = []
             for pos in suspect_order:
                 rm_at = n_anchors_init + pos
@@ -1064,16 +1484,19 @@ def complete(
             p_batch = 1.0 / (1.0 + np.exp(-np.clip(z_batch, -20.0, 20.0)))
             alpha_ref = _MODE_ALPHA[mode_l]
 
+            best_swap = None  # (gain, pos, new_idx, new_info, new_nt, new_p)
             for bi, pos in enumerate(suspect_order):
                 old_idx, old_info, old_nt, _old_prob = picked_records[pos]
                 p_loo = float(p_batch[bi, old_idx])
-                if p_loo >= 0.012:
+                is_gen_dup = _is_redundant_generic(pos)
+                if (not is_gen_dup) and p_loo >= 0.012:
                     continue
-                # 以「其餘所有牌」重建合法約束，只換成顯著更合理且通過全部護欄的候選
-                other_pool = set(pool_set)
+                if is_gen_dup and p_loo >= 0.12:
+                    continue
+                # 以「其餘所有牌」重建完整 applyPin 合法約束（含共享附帶牌），只換成顯著更合理且通過全部護欄的候選
+                other_pool = set(init_lex_pool)
                 other_excl = set(excl_set)
                 other_imp = set(implied_set)
-                other_mtx = set(used_mutex)
                 other_has_garment = pool_has_garment
                 other_words: list[tuple[set[str], str, bool]] = [
                     (by_tag[t]["words"], by_tag[t]["section"], True)
@@ -1083,21 +1506,32 @@ def complete(
                 for oj, (_oidx, oinfo, ont, _op) in enumerate(picked_records):
                     if oj == pos:
                         continue
-                    other_pool.add(ont)
-                    other_excl.add(ont)
-                    if oinfo["mutex"]:
-                        other_mtx.add(oinfo["mutex"])
-                    if _is_garment_clothing(oinfo):
-                        other_has_garment = True
-                    for imp in oinfo["implies"]:
-                        other_imp.add(imp)
+                    sim_o = _sim_apply_pin(
+                        meta,
+                        other_pool,
+                        ont,
+                        keep_mutex=keep_mutex,
+                        companions=companions,
+                        era_mix=era_mix,
+                    )
+                    added_o = sim_o - other_pool
+                    other_pool = sim_o
+                    other_excl |= added_o
+                    for at in added_o:
+                        ai = by_tag.get(at)
+                        if ai:
+                            if _is_garment_clothing(ai):
+                                other_has_garment = True
+                            for imp in ai["implies"]:
+                                other_imp.add(imp)
                     if oinfo["words"]:
                         other_words.append((oinfo["words"], oinfo["section"], False))
                 other_excl.add(old_nt)
 
                 pb = p_batch[bi]
                 sc_b = _score_probs(pb, alpha_ref)
-                sc_b = np.where(pb >= max(floor, 0.10, p_loo * 6.0), sc_b, -1e9)
+                min_rep_p = max(floor, 0.10, p_loo * (3.0 if is_gen_dup else 6.0))
+                sc_b = np.where(pb >= min_rep_p, sc_b, -1e9)
                 if sec_mask is not None:
                     sc_b = np.where(sec_mask, sc_b, -1e9)
                 top_r = np.argpartition(-sc_b, min(len(sc_b) - 1, 96))[:96]
@@ -1106,8 +1540,8 @@ def complete(
                 for cidx in top_r:
                     if sc_b[cidx] <= -1e8:
                         break
-                    cinfo, cnt = _valid_info(
-                        tags_list[int(cidx)], other_pool, other_excl, other_imp, other_mtx, other_has_garment
+                    cinfo, cnt, _cnext = _valid_info(
+                        tags_list[int(cidx)], other_pool, other_excl, other_imp, other_has_garment
                     )
                     if cinfo is None:
                         continue
@@ -1121,24 +1555,36 @@ def complete(
                             if pw <= cw_r and (not pseed) and cinfo["section"] == psec:
                                 adj_r -= 0.95
                                 break
-                    if avoid_set and cnt in avoid_set:
-                        adj_r -= 0.90
+                    if avoid_set:
+                        if cnt in avoid_set:
+                            adj_r -= 2.45 if cinfo["mutex"] in _MAIN_AVOID_MUTEX else 0.90
+                        elif avoid_main_words and cinfo["mutex"] in _MAIN_AVOID_MUTEX and cw_r:
+                            for aw, amx in avoid_main_words:
+                                if cinfo["mutex"] == amx and aw <= cw_r:
+                                    adj_r -= 1.85
+                                    break
                     cand_tuple = (adj_r, int(cidx), cinfo, cnt, float(pb[cidx]))
                     if best_rep is None or cand_tuple[0] > best_rep[0]:
                         best_rep = cand_tuple
                 if best_rep is not None:
                     _radj, new_idx, new_info, new_nt, new_p = best_rep
-                    picked_records[pos] = (new_idx, new_info, new_nt, new_p)
-                    cur_idxs[n_anchors_init + pos] = new_idx
-                    items[pos] = {
-                        "tag": new_info["tag"],
-                        "zh": new_info["zh"],
-                        "section": new_info["section"],
-                        "group": new_info["group"],
-                        "prob": round(new_p, 4),
-                        "step": pos + 1,
-                        "refined": True,
-                    }
+                    gain = (new_p / max(p_loo, 1e-4)) * (1.5 if is_gen_dup else 1.0)
+                    if best_swap is None or gain > best_swap[0]:
+                        best_swap = (gain, pos, new_idx, new_info, new_nt, new_p)
+
+            if best_swap is not None:
+                _gain, pos, new_idx, new_info, new_nt, new_p = best_swap
+                picked_records[pos] = (new_idx, new_info, new_nt, new_p)
+                cur_idxs[n_anchors_init + pos] = new_idx
+                items[pos] = {
+                    "tag": new_info["tag"],
+                    "zh": new_info["zh"],
+                    "section": new_info["section"],
+                    "group": new_info["group"],
+                    "prob": round(new_p, 4),
+                    "step": pos + 1,
+                    "refined": True,
+                }
     else:
         logits = _run_logits(in_idxs)
         probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -20.0, 20.0)))
@@ -1166,7 +1612,7 @@ def complete(
         for idx in cand_idxs:
             if scores[idx] <= -1e8:
                 break
-            info, _nt = _valid_info(tags_list[int(idx)], pool_set, excl_set, implied_set, used_mutex, pool_has_garment)
+            info, _nt, _next_p = _valid_info(tags_list[int(idx)], init_lex_pool, excl_set, implied_set, pool_has_garment)
             if info is None:
                 continue
             items.append(
@@ -1182,11 +1628,19 @@ def complete(
                 break
 
     elapsed_ms = (time.monotonic() - t0) * 1000.0
+    oov_names = m.get("oov_tags")
+    cap_oov_init = min(_MAX_OOV_FED, max(0, _MAX_MODEL_TOKENS - min(len(in_idxs), _MAX_MODEL_TOKENS)))
+    oov_fed = oov_idxs[:cap_oov_init]
+    oov_matched = [str(oov_names[i]) for i in oov_fed] if (oov_names is not None and oov_fed) else []
     return {
         "ok": True,
         "available": True,
         "version": int(m.get("version", 1)),
         "hasDarkroom": darkroom_path.is_file(),
+        "hasQualityCond": bool(m.get("qual_emb") is not None),
+        "oovUsed": len(oov_fed),
+        "oovMatched": len(oov_idxs),
+        "oovTags": oov_matched,
         "style": "darkroom" if (style == "darkroom" and darkroom_path.is_file()) else "base",
         "chain": bool(chain),
         "ms": round(elapsed_ms, 2),
