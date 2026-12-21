@@ -7045,6 +7045,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
           eraMix: !!settings.eraMix,
           seed: Number(seed) || 0,
           avoid: Array.isArray(avoid) ? avoid : [],
+          reroll: Number(seed) > 0,
           limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
           exclude: [...new Set([...bans, ...skipSet])],
         }),

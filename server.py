@@ -8141,6 +8141,7 @@ class Handler(BaseHTTPRequestHandler):
                 keep_mutex=bool(payload.get("keepMutex", False)),
                 companions=bool(payload.get("companions", True)),
                 era_mix=bool(payload.get("eraMix", False)),
+                reroll=bool(payload.get("reroll", False)),
             )
             self._json(200, res)
             return

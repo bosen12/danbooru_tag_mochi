@@ -549,6 +549,68 @@ process.stdout.write(JSON.stringify({
         self.assertGreaterEqual(rep["totalCands"], 900)
         self.assertEqual(rep["evictionCount"], 0, f"JS applyPin evictions detected: {rep['evictions']}")
 
+    def _rerolls(self, starters, reroll, seeds=(101, 202, 303, 404, 505), **kw):
+        opts = dict(heat="tease", rating="general", chain=True, limit=16, **kw)
+        last = [it["tag"] for it in tag_completer.complete(starters, **opts)["items"]][:12]
+        avoid: list[str] = []
+        out = []
+        for seed in seeds:
+            avoid = list(dict.fromkeys([*last, *avoid]))[:40]
+            last = [it["tag"] for it in tag_completer.complete(starters, seed=seed, avoid=avoid, reroll=reroll, **opts)["items"]][:12]
+            out.append(last)
+        return out
+
+    def test_v6_reroll_repeats_less_than_v55(self):
+        """「換一批」：相鄰兩批的重複（不算人數牌）要明顯比 v5.5 少。"""
+        import reroll_policy
+
+        by_tag = tag_completer._load_lex_meta()["by_tag"]
+
+        def repeats(batches):
+            seen = [{t for t in b[:10] if not reroll_policy.is_headcount(t, by_tag[t])} for b in batches]
+            return sum(len(a & b) for a, b in zip(seen, seen[1:]))
+
+        old = new = 0
+        for starters in (["fishing"], ["shrine"], ["1girl", "school uniform", "classroom"], ["holding umbrella"]):
+            old += repeats(self._rerolls(starters, False))
+            new += repeats(self._rerolls(starters, True))
+        self.assertLess(new, old * 0.75, f"V6 reroll should repeat less (v5.5={old}, V6={new})")
+
+    def test_v6_reroll_keeps_theme_without_restating_it(self):
+        for batch in self._rerolls(["riding bicycle"], True):
+            self.assertNotEqual(batch[0], "bicycle", "第 1 張不該只是重講起手牌")
+        # 黑髮＋貓 → 黑貓不是重講（字要全落在同一張起手牌裡才算）
+        import reroll_policy
+
+        meta = tag_completer._load_lex_meta()
+        by_tag = meta["by_tag"]
+        pol = reroll_policy.RerollPolicy(["black hair", "cat"], [], by_tag, lambda t: tag_completer._imply_chain(meta, t))
+        self.assertFalse(pol.restates("black cat", by_tag["black cat"]))
+
+    def test_v6_reroll_blocks_rival_instruments_and_lettering(self):
+        for batch in self._rerolls(["playing piano"], True, seeds=(101, 202, 303, 404, 505, 606, 707, 808)):
+            self.assertTrue({"guitar", "violin", "drum", "artist name", "signature"}.isdisjoint(batch), batch)
+
+    def test_v6_reroll_is_opt_in(self):
+        """首批、平行模式、沒帶 reroll 的呼叫（自動連抽）都不受影響。"""
+        tags = lambda r: [it["tag"] for it in r["items"]]  # noqa: E731
+        base = dict(heat="tease", rating="general", limit=16)
+        run = tag_completer.complete
+        self.assertEqual(tags(run(["beach"], chain=True, **base)), tags(run(["beach"], chain=True, reroll=True, **base)))
+        av = dict(seed=7, avoid=["sand", "ocean", "1girl"])
+        self.assertEqual(tags(run(["beach"], **base, **av)), tags(run(["beach"], reroll=True, **base, **av)))
+
+    def test_v6_reroll_edge_inputs(self):
+        for starters, kw in (
+            ([], {}),
+            (["not a real card"], {}),
+            (["1girl"], {"section": "clothing"}),
+            (["1girl"], {"section": "env"}),
+            (["blue archive"], {}),
+        ):
+            res = tag_completer.complete(starters, heat="tease", rating="general", chain=True, limit=16, seed=9, avoid=["smile"], reroll=True, **kw)
+            self.assertGreaterEqual(len(res["items"]), 8, (starters, kw))
+
     def test_missing_model_graceful_fallback(self):
         res = tag_completer.complete(
             ["1girl"],

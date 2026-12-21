@@ -32,6 +32,7 @@ for _blas_var in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", 
 
 import hardban
 import era_policy
+import reroll_policy
 
 ROOT = Path(__file__).resolve().parent
 MODEL_PATH = ROOT / "web" / "tag_completer.npz"
@@ -926,6 +927,7 @@ def complete(
     keep_mutex: bool = False,
     companions: bool = True,
     era_mix: bool = False,
+    reroll: bool = False,
     model_path: Path = MODEL_PATH,
     darkroom_path: Path = DARKROOM_MODEL_PATH,
     lex_path: Path = LEXICON_PATH,
@@ -933,6 +935,7 @@ def complete(
     """根據目前池中標籤，以純 NumPy 前向推論回傳最合拍的補牌建議。
     - chain=True：連鎖推理 ＋ 語意去重（父子詞/同小類/高 cosine 降權）＋ 跨花色均衡。
     - seed > 0：啟用輕量溫度抽樣（「換一批 ↻」），每次裂變出不同且連貫的新劇本。
+    - reroll=True：chain 且 seed > 0、有 avoid（新到舊）時，改用 V6 換一批規則（reroll_policy.py）。
     """
     import numpy as np
 
@@ -1282,6 +1285,13 @@ def complete(
         chain_cos_pen: dict[str, float] = {}
         k_step = min(len(tags_list), 240)
         z_anchor = None
+        policy = None
+        p_starters = p_empty = None
+        if reroll and rng is not None and avoid_set:
+            avoid_order = [t for t in dict.fromkeys(_norm(t) for t in avoid or []) if t in avoid_set]
+            policy = reroll_policy.RerollPolicy(norm_pool, avoid_order, by_tag, lambda t: _imply_chain(meta, t))
+            if policy.starters and in_idxs:
+                p_empty = 1.0 / (1.0 + np.exp(-np.clip(_run_logits([]), -20.0, 20.0)))
         draft_beta = 0.68 if rng is not None else 0.58
         picked_records: list[tuple[int, dict[str, Any], str, float]] = []
 
@@ -1314,6 +1324,8 @@ def complete(
                     break
                 info, nt, next_pool = _valid_info(tags_list[int(idx)], cur_pool, cur_excl, cur_imp, cur_has_garment)
                 if info is None or next_pool is None:
+                    continue
+                if policy is not None and policy.blocked(nt, info):
                     continue
                 adj = raw_sc
 
@@ -1359,13 +1371,16 @@ def complete(
                 if avoid_set:
                     if nt in avoid_set:
                         if info["mutex"] in _MAIN_AVOID_MUTEX:
-                            adj -= 2.45
+                            rep = 2.45
                         elif step_i < 2:
-                            adj -= 1.80
+                            rep = 1.80
                         elif step_i < 5:
-                            adj -= 1.05
+                            rep = 1.05
                         else:
-                            adj -= 0.45
+                            rep = 0.45
+                        if policy is not None and step_i >= 2:
+                            rep = policy.repeat_penalty(nt, info, rep)
+                        adj -= rep
                     elif avoid_main_words and info["mutex"] in _MAIN_AVOID_MUTEX and cw:
                         for aw, amx in avoid_main_words:
                             if info["mutex"] == amx and aw <= cw:
@@ -1385,8 +1400,17 @@ def complete(
             #    - 第 1~2 步（開局定調）：在合理機率（p >= 0.025）前 16 名中寬鬆抽樣，裂變截然不同的主題場景；
             #    - 第 3~6 步（鋪陳展開）：收窄至 Top-6 順著新主軸發展；
             #    - 第 7 步起（細節收斂）：Top-3 低溫鎖定，確保整組 15~50 張牌內部高度連貫。
+            opening: list = []
+            if p_empty is not None and step_i < 2:
+                if p_starters is None:
+                    p_starters = probs
+                opening = policy.opening(step_i, ranked, picked_records[0][2] if picked_records else None, p_starters, p_empty)
             if rng is not None and len(ranked) > 1:
-                if step_i < 2:
+                if opening:
+                    pool_cands = opening
+                    top_k = len(pool_cands)
+                    temp = 1.05 * temp_mul
+                elif step_i < 2:
                     pool_cands = [r for r in ranked if r[4] >= 0.012] or ranked
                     top_k = min(24 if temp_mul > 1.05 else 16, len(pool_cands))
                     temp = 1.05 * temp_mul
@@ -1545,6 +1569,8 @@ def complete(
                     )
                     if cinfo is None:
                         continue
+                    if policy is not None and policy.blocked(cnt, cinfo):
+                        continue
                     adj_r = float(sc_b[cidx])
                     cw_r = cinfo["words"]
                     if cw_r:
@@ -1557,7 +1583,8 @@ def complete(
                                 break
                     if avoid_set:
                         if cnt in avoid_set:
-                            adj_r -= 2.45 if cinfo["mutex"] in _MAIN_AVOID_MUTEX else 0.90
+                            rep = 2.45 if cinfo["mutex"] in _MAIN_AVOID_MUTEX else 0.90
+                            adj_r -= policy.repeat_penalty(cnt, cinfo, rep) if policy is not None else rep
                         elif avoid_main_words and cinfo["mutex"] in _MAIN_AVOID_MUTEX and cw_r:
                             for aw, amx in avoid_main_words:
                                 if cinfo["mutex"] == amx and aw <= cw_r:
