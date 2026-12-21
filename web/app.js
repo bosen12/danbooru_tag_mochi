@@ -4636,21 +4636,44 @@ async function drawBatchNow(gen, intent, epoch) {
     } catch {}
   }
   const aiSkipSet = aiFillEnabled ? new Set(readAiSkip()) : null;
-  const batchAiAvoid = [];
   const mainAvoidMutex = new Set(["sex_act", "place", "onepiece", "top", "activity", "body_pose", "job"]);
+  const isMainAvoidTag = (t) => mainAvoidMutex.has(lib?.byTag?.get?.(t)?.item?.mutex || "");
+  const batchAiMain = [];
+  const batchAiSide = [];
   const pushBatchAvoid = (added) => {
-    const mains = added.filter((t) => mainAvoidMutex.has(lib?.byTag?.get?.(t)?.item?.mutex || ""));
-    const lead = [...new Set([...mains, ...added.slice(0, 8)])].slice(0, 12);
-    batchAiAvoid.unshift(...lead);
-    if (batchAiAvoid.length > 32) batchAiAvoid.length = 32;
-    recentAutoAiAvoid = [...new Set([...lead, ...recentAutoAiAvoid])].slice(0, 24);
+    const mains = [];
+    const sides = [];
+    for (const t of added) {
+      if (isMainAvoidTag(t)) mains.push(t);
+      else if (sides.length < 8) sides.push(t);
+    }
+    if (mains.length) {
+      batchAiMain.unshift(...mains);
+      const uniqM = [...new Set(batchAiMain)].slice(0, 10);
+      batchAiMain.length = 0;
+      batchAiMain.push(...uniqM);
+    }
+    if (sides.length) {
+      batchAiSide.unshift(...sides);
+      const uniqS = [...new Set(batchAiSide)].slice(0, 12);
+      batchAiSide.length = 0;
+      batchAiSide.push(...uniqS);
+    }
+    const prevMain = recentAutoAiAvoid.filter(isMainAvoidTag);
+    const prevSide = recentAutoAiAvoid.filter((t) => !isMainAvoidTag(t));
+    recentAutoAiAvoid = [
+      ...[...new Set([...mains, ...prevMain])].slice(0, 10),
+      ...[...new Set([...sides, ...prevSide])].slice(0, 12),
+    ];
   };
   const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed }) => {
     const rNow = ratingOf(intent.settings);
     const aiRatingNow = intent.settings.ratingFree ? "free" : rNow;
     const heatNow = intent.settings.heat || (rNow === "general" ? "tease" : "mixed");
     const eraNow = eraOverride || (intent.settings.eraMix || !Array.isArray(intent.settings.eras) || intent.settings.eras.length !== 1 ? "mixed" : intent.settings.eras[0]);
-    const avoidNow = [...new Set([...batchAiAvoid, ...recentAutoAiAvoid])].slice(0, 24);
+    const avoidMainNow = [...new Set([...batchAiMain, ...recentAutoAiAvoid.filter(isMainAvoidTag)])].slice(0, 10);
+    const avoidSideNow = [...new Set([...batchAiSide, ...recentAutoAiAvoid.filter((t) => !isMainAvoidTag(t))])].slice(0, 12);
+    const avoidNow = [...avoidMainNow, ...avoidSideNow];
     const fullQueryTags = intent.aiContext?.length ? [...new Set([...queryTags, ...intent.aiContext])] : queryTags;
     try {
       const resp = await fetch("/api/complete", {
