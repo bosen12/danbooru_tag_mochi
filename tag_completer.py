@@ -908,6 +908,40 @@ def status(model_path: Path = MODEL_PATH, darkroom_path: Path = DARKROOM_MODEL_P
     }
 
 
+def complete_level(pool_tags: list[str], need: list[str] | None = None, **kw) -> dict[str, Any]:
+    """跟 complete() 一樣，但保證補進一張 need 裡的牌（使用者選定的尺度），放在最前面。
+
+    模型收到尺度後，那一級的牌加起來的機率確實會變高，但分散在一兩百張牌上（走光最高的一張只有 10%），
+    一張一張比永遠輸給微笑、看向觀眾，連抽時一半以上的圖一張都沒有（2026-12-22 實測 30 張只有 16 張）。
+    所以先照模型的機率從那一級抽一張當主題，再把它當成池裡的牌，讓整張圖圍著它補。
+    沒給 need、只補別的花色、或一張都放不進去時，就是原本的 complete()。
+    """
+    want = {_norm(t) for t in need or [] if isinstance(t, str)}
+    if not want or str(kw.get("section") or "all").lower() not in ("all", "pose") or want & {_norm(t) for t in pool_tags or []}:
+        return complete(pool_tags, **kw)
+    limit = max(1, int(kw.get("limit") or 12))
+    # 性愛牌的機率很集中，V7 也專門調過主動作：照原本的補，真的漏了才走下面。
+    if str(kw.get("heat") or "").lower() == "sex":
+        res = complete(pool_tags, **kw)
+        hit = next((i for i, it in enumerate(res["items"]) if _norm(it["tag"]) in want), None)
+        if hit is not None:
+            res["items"].insert(0, res["items"].pop(hit))  # 網頁只拿前幾張，別被切掉
+            return res
+    first = complete(pool_tags, **{**kw, "only": want, "plan_log": None})
+    if not first["items"]:
+        return complete(pool_tags, **kw)
+    head = first["items"][0]
+    if limit == 1:
+        return first
+    res = complete([*(pool_tags or []), head["tag"]], **{**kw, "limit": limit - 1})
+    res["items"] = [head, *res["items"]]
+    for step, item in enumerate(res["items"], 1):
+        if "step" in item:
+            item["step"] = step
+    res["ms"] = round(res["ms"] + first["ms"], 2)
+    return res
+
+
 def complete(
     pool_tags: list[str],
     *,
@@ -932,6 +966,7 @@ def complete(
     reroll: bool = False,
     scene_history: list[list[str]] | None = None,
     focus_tags: list[str] | None = None,
+    only: set[str] | None = None,
     plan: "scene_plan.Config | None" = None,
     plan_log: dict | None = None,
     model_path: Path = MODEL_PATH,
@@ -945,6 +980,7 @@ def complete(
       scene_history 保留最近 12 批的牌序，focus_tags 標示引擎抽牌前使用者指定的主題。
     - plan=scene_plan.Config()：chain 時改用 V7（先比較幾種整體畫面再補牌）；None 就是 V6.5。
       只影響排序，能不能補仍由 _valid_info 決定。plan_log 給測試看選了哪個構想。
+    - only：只從這些牌裡照模型的機率抽一張（seed 0 取最高的），給 complete_level() 用。
     """
     import numpy as np
     import scene_plan  # 它一載入就要 numpy；放這裡，沒裝 numpy 時伺服器照樣開得起來
@@ -1289,7 +1325,26 @@ def complete(
                     return None, nt, None
         return info, nt, next_pool
 
-    if chain:
+    if only is not None:
+        # 剛出過的打折，不要連著幾張同一個主題；比最可能的那張低太多的不抽，免得冒出不搭的冷門牌。
+        probs = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(in_idxs), -20.0, 20.0)))
+        picks = []
+        for idx, raw in enumerate(m["tags"]):
+            if _norm(raw) in only:
+                info, nt, _next_p = _valid_info(raw, init_lex_pool, excl_set, implied_set, pool_has_garment)
+                if info is not None:
+                    picks.append((float(probs[idx]), info, nt))
+        if picks:
+            top = max(p for p, _i, _n in picks)
+            picks = [x for x in picks if x[0] >= top * 0.05]
+            if rng is None:
+                best = max(picks, key=lambda x: x[0])
+            else:
+                w = np.array([p * (0.15 if nt in avoid_set else 1.0) for p, _i, nt in picks], dtype=np.float64)
+                best = picks[int(rng.choice(len(picks), p=w / w.sum()))]
+            items.append({"tag": best[1]["tag"], "zh": best[1]["zh"], "section": best[1]["section"],
+                          "group": best[1]["group"], "prob": round(best[0], 4), **({"step": 1} if chain else {})})
+    elif chain:
         cap = max(1, min(50, int(limit or 12)))
         sim_map = _load_high_cos()
         cur_idxs = list(in_idxs)
@@ -1864,7 +1919,7 @@ def complete(
             if len(items) >= cap:
                 break
 
-    if plan is not None and chain and forced and len(items) > len(forced):
+    if only is None and plan is not None and chain and forced and len(items) > len(forced):
         items.insert(0, items.pop(len(forced)))  # 主題牌排最前面
     elapsed_ms = (time.monotonic() - t0) * 1000.0
     oov_names = m.get("oov_tags")

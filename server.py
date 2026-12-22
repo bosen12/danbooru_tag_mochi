@@ -8133,8 +8133,9 @@ class Handler(BaseHTTPRequestHandler):
                 import scene_plan  # 用到才載入，它需要 numpy
 
                 v7 = {"plan": scene_plan.Config()}
-            res = tag_completer.complete(
+            res = tag_completer.complete_level(
                 tags,
+                payload.get("need") if isinstance(payload.get("need"), list) else None,
                 heat=str(payload.get("heat") or "mixed"),
                 rating=str(payload.get("rating") or "explicit"),
                 era=str(payload.get("era") or "mixed"),

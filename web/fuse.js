@@ -5050,6 +5050,7 @@ function wireChrome() {
           body: JSON.stringify({
             tags: ctxTags.length ? [...new Set([...curPins, ...ctxTags])] : curPins,
             heat: aiHeat.heat,
+            need: aiHeat.need,
             rating: aiRating,
             era,
             section,

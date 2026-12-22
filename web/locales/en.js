@@ -54,10 +54,10 @@ const copy = String.raw`
 種類仍受分級、尺度與場景限制；沒有相容牌時留空。|Rating, content level and scene still apply; kinds with no compatible card stay empty.
 種類仍受分級與場景限制；沒有相容牌時留空。|Rating and scene rules apply. Slots with no compatible card stay empty.
 每張從亮著的尺度挑一個。|Each draw picks one enabled content level.
-隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度。挑到活動就是日常，不補其他三種。|Random: each Smart Fill picks one lit level. Activity means an everyday picture without the other three.
+隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度，一定會補到。挑到活動就是日常，不補其他三種。|Random: each Smart Fill picks one lit level and always adds a card from it. Activity means an everyday picture without the other three.
 活動＝日常。只亮這格，AI補牌就不補其他三種尺度|Activity means everyday. With only this lit, Smart Fill adds none of the other three levels
 尺度隨機|Random content level
-姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add.
+姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。只亮一格，每張都會補到那一格。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add. With one lit, every image gets that level.
 沒亮任何尺度：只補身體、表情、鏡頭、視線。|No content levels are enabled. Only body pose, expression, camera and gaze are added.
 全年齡不會有走光／性愛。開啟「不限制」即可選用。|General excludes exposure and sex. Turn on No limit to enable these slots.
 誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。|Suggestive draws only suggestive situations by default. Tick other sub-categories under Sub-categories per content level (Ink Pool: pose group panel; Fuse Bed: bottom of Rules).

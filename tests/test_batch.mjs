@@ -181,7 +181,7 @@ test("Smart Fill sends the lit heat and never asks for cards of a dark one", asy
   const queries = [], asked = [];
   Object.assign(h.ctx, {
     recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [], readAiSkip: () => ["skipped"], ratingOf: () => "explicit",
-    aiHeatOf: (_, settings, pins, roll) => { assert(roll > 0, "each shot rolls its own level"); asked.push([settings.offGroups, [...pins]]); return { heat: "tease", exclude: ["too hot"] }; },
+    aiHeatOf: (_, settings, pins, roll) => { assert(roll > 0, "each shot rolls its own level"); asked.push([settings.offGroups, [...pins]]); return { heat: "tease", exclude: ["too hot"], need: ["must have"] }; },
     lib: { byTag: { has: () => false, get: () => undefined } }, lex: { byTag: { get: () => undefined } }, SECTION_ORDER: ["env"],
     isCharacter: () => false, bringsCharacterLook: () => false, maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {},
     fetch: async (_, req) => { queries.push(JSON.parse(req.body)); return { ok: true, json: async () => ({ items: [] }) }; },
@@ -191,12 +191,13 @@ test("Smart Fill sends the lit heat and never asks for cards of a dark one", asy
   await h.ctx.drawBatch(false, { n: 1 });
   assert.equal(JSON.stringify(asked), JSON.stringify([[["pose:sex"], ["pinned"]]]));
   assert.equal(queries[0].heat, "tease");
+  assert.deepEqual(queries[0].need, ["must have"]);
   assert.deepEqual(queries[0].exclude, ["blocked", "skipped", "too hot"]);
   // 面板、字盒提示和疊印台走各自的請求，不能漏接。
   for (const [name, n] of [["app.js", 3], ["fuse.js", 1]]) {
     const url = new URL("../web6/" + name, import.meta.url);
     const text = readFileSync(existsSync(url) ? url : new URL("../web/" + name, import.meta.url), "utf8");
-    for (const part of ["fetch(\"/api/complete\"", "heat: aiHeat.heat,", "...aiHeat.exclude"]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
+    for (const part of ["fetch(\"/api/complete\"", "heat: aiHeat.heat,", "need: aiHeat.need,", "...aiHeat.exclude"]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
   }
 });
 

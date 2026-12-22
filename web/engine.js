@@ -10569,6 +10569,9 @@ function ratingWallOf(lex, rating) {
  * 一格尺度都沒選就照進選格之前的亮暗（poseHeatFreeOff）。池裡自己放的姿勢牌那一級照樣可以補。
  * 隨機（settings.aiHeatRandom，只在姿勢 0）：給了 roll（這張的種子）就從亮著的格子挑一個當這張的尺度，更高的不補；
  * 挑到活動＝日常，三種尺度都不補。
+ * 姿勢 0 而且尺度只有一種答案（只亮一格，或隨機挑到的那格）：多回傳 need＝那一級的牌，伺服器保證補進一張
+ * （tag_completer.py 的 complete_level）；活動沒亮的話連活動牌也不補。池裡已經有那一級以上的牌就不用保證。
+ * 以前只有「往那邊偏」：只亮走光連抽，一半的圖一張走光牌都沒有，還會補到劃掉的活動（2026-12-22 專案主）。
  * 全亮、沒意見、全年齡：方向跟沒有尺度格以前送的一樣（mixed／tease），只擋分級不收的牌。
  */
 export function aiHeatOf(lex, settings, pins = [], roll = 0) {
@@ -10580,14 +10583,18 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   let free = posePickFree(settings) || !(Number(settings?.counts?.pose) > 0);
   let picked = free ? heatCellsLit(settings) : heatCellsEffective(settings);
   let one = null;
+  let level = null;
   if (!free && !picked.some((c) => cells.includes(c))) {
     const off = Array.isArray(settings?.poseHeatFreeOff) ? settings.poseHeatFreeOff : [];
     picked = cells.filter((c) => !off.includes(`pose:${c}`));
     free = true;
   }
-  if (roll && settings?.aiHeatRandom && !(Number(settings?.counts?.pose) > 0)) {
-    const lit = ["activity", ...cells].filter((c) => picked.includes(c));
-    const level = lit[Math.floor(mulberry32((Number(roll) ^ 0x5b8d21) >>> 0)() * lit.length)];
+  const noPose = !(Number(settings?.counts?.pose) > 0);
+  const lit = ["activity", ...cells].filter((c) => picked.includes(c));
+  const quiet = noPose && !lit.includes("activity");
+  if (noPose && lit.length === 1) level = lit[0];
+  if (roll && settings?.aiHeatRandom && noPose) {
+    level = lit[Math.floor(mulberry32((Number(roll) ^ 0x5b8d21) >>> 0)() * lit.length)];
     picked = lit.slice(0, lit.indexOf(level) + 1);
     if (level) one = level;
   }
@@ -10601,10 +10608,19 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   const top = Math.max(-1, ...[...on].map((c) => cells.indexOf(c)));
   const off = new Set(cells.filter((c, i) => !on.has(c) && (free || i > top)));
   const heat = !one && (on.size === cells.length || (on.has("sex") && on.size > 1)) ? "mixed" : ["sex", "flash"].find((c) => on.has(c)) || "tease";
+  if (level && quiet) off.add("activity");
   // 尺度也看不在姿勢段的牌（特徵、服裝）：只在熄掉的尺度才會出現的，一起擋。
-  const exclude = off.size ? lex.data.tags.filter((it) => off.has(shownHeatOfItem(it, teaseSubs))
+  // 活動＝日常：抓胸、抓臀、性器這些放在特徵段，看不出尺度，也一起擋。
+  const daily = level === "activity" && !on.size;
+  const exclude = off.size ? lex.data.tags.filter((it) => off.has(shownHeatOfItem(it, teaseSubs)) || (daily && (it.sub === "bf_touch" || it.group === "sex"))
     || (it.heat?.length && it.heat.every((h) => off.has(h)) && !it.heat.includes("tease"))).map((it) => it.tag) : [];
-  return { heat, exclude: [...new Set([...wall, ...exclude])] };
+  const out = { heat, exclude: [...new Set([...wall, ...exclude])] };
+  const rank = (c) => SHOWN_HEAT_ORDER.indexOf(c);
+  if (level && !pins.some((t) => rank(shownHeatOfItem(lex.byTag.get(t), teaseSubs)) >= rank(level))) {
+    const shut = new Set(out.exclude);
+    out.need = lex.data.tags.filter((it) => shownHeatOfItem(it, teaseSubs) === level && !shut.has(it.tag)).map((it) => it.tag);
+  }
+  return out;
 }
 
 /**

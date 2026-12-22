@@ -4701,6 +4701,7 @@ async function drawBatchNow(gen, intent, epoch) {
         body: JSON.stringify({
           tags: fullQueryTags,
           heat: aiHeat.heat,
+          need: aiHeat.need,
           rating: aiRatingNow,
           era: eraNow,
           section: "all",
@@ -7057,6 +7058,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
         body: JSON.stringify({
           tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,
           heat: aiHeat.heat,
+          need: aiHeat.need,
           rating: aiRating,
           era,
           section,
@@ -7409,6 +7411,7 @@ poolType = mountPoolType($("pool-type"), {
       body: JSON.stringify({
         tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,
         heat: aiHeat.heat,
+        need: aiHeat.need,
         rating: aiRating,
         era,
         section: "all",

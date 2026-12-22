@@ -71,6 +71,22 @@ const lex = indexLexicon(data);
     assert.equal(aiHeatOf(lex, make([]), []).heat, 'mixed', 'No seed, no random');
     assert.equal(aiHeatOf(lex, make([], 6), [], 7).heat, 'mixed', 'The switch only works at pose 0');
     assert.equal(sanitizeSettings(d, data).aiHeatRandom, false);
+    // 只亮一格：告訴伺服器一定要補那一格的牌（need），劃掉的活動也不補。
+    const cells = ['activity', 'tease', 'flash', 'sex'];
+    const only = c => cells.filter(x => x !== c);
+    const levelOf = t => shownHeatOfItem(lex.byTag.get(t));
+    for (const c of cells) for (const roll of [0, 7]) for (const random of [true, false]) {
+      const r = aiHeatOf(lex, { ...make(only(c)), aiHeatRandom: random }, [], roll);
+      const shut = new Set(r.exclude);
+      assert.ok(r.need.length > 50 && r.need.every(t => levelOf(t) === c && !shut.has(t)), `${c}: every image gets this level`);
+      assert.ok(data.tags.every(it => !cells.includes(levelOf(it.tag)) || levelOf(it.tag) === c || shut.has(it.tag)), `${c}: no other level`);
+    }
+    assert.ok(aiHeatOf(lex, make(only('activity')), [], 7).exclude.includes("grabbing another's breast"), 'Everyday has no groping');
+    assert.ok(!aiHeatOf(lex, make(only('flash')), [], 7).exclude.includes("grabbing another's breast"));
+    const flashCard = data.tags.find(it => levelOf(it.tag) === 'flash').tag;
+    assert.equal(aiHeatOf(lex, make(only('flash')), [flashCard], 7).need, undefined, 'A pinned card already gives the level');
+    assert.equal(aiHeatOf(lex, make(['activity']), []).need, undefined, 'Several lit levels stay a free choice');
+    assert.equal(aiHeatOf(lex, make(only('flash'), 6), [], 7).need, undefined, 'Pose above 0 leaves the level to the engine');
   }
   assert.deepEqual(pick('flash'), ['flash', 'sex']);
   assert.deepEqual(pick('sex'), ['sex', '']);

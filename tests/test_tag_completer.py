@@ -865,6 +865,28 @@ class TestSmartFillV7(unittest.TestCase):
             self.fill(["1girl", "fishing", *extra], limit, focus_tags=["1girl", "fishing"] if extra else None, plan_log=log)
             self.assertEqual(len(log.get("chosen", [])), planned, (extra, limit))
 
+    def test_chosen_level_is_always_there(self):
+        """只亮走光時每張都要有走光牌；沒指定時跟原本一模一樣。"""
+        want = [t for t, i in self.by_tag.items() if i["section"] == "pose" and i["group"] == "flash"]
+        base = dict(heat="flash", rating="explicit", chain=True, temperature=1.18, reroll=True, limit=12, plan=self.sp.Config())
+        first, past = set(), []
+        for seed in range(1, 13):
+            pins = ["1girl"] if seed % 2 else []
+            items = tag_completer.complete_level(pins, want, seed=seed, avoid=past, **base)["items"]
+            got = [tag_completer._norm(i["tag"]) for i in items]
+            self.assertIn(got[0], want)
+            self.assertEqual((len(got), len(set(got))), (12, 12))
+            self.assertEqual([i["step"] for i in items], list(range(1, 13)))
+            first.add(got[0])
+            past = got + past[:24]
+        self.assertGreaterEqual(len(first), 5, first)
+        plain = tag_completer.complete(["1girl"], seed=5, **base)["items"]
+        for need in (None, [], ["1girl", *want]):
+            self.assertEqual(tag_completer.complete_level(["1girl"], need, seed=5, **base)["items"], plain)
+        self.assertEqual(tag_completer.complete_level(["1girl"], ["not a tag"], seed=5, **base)["items"], plain)
+        # 使用者擋掉的牌，就算在名單裡也不補。
+        self.assertNotIn(tag_completer._norm(want[0]), [tag_completer._norm(i["tag"]) for i in tag_completer.complete_level([], want[:1], seed=3, exclude=want[:1], **base)["items"]])
+
     def test_every_rating_and_mode_has_its_own_profile(self):
         self.assertEqual(set(self.sp.PROFILES), {"general", "sensitive", "explicit", "free"})
         for modes in self.sp.PROFILES.values():
