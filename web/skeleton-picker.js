@@ -27,6 +27,8 @@ const NO_HEAT_NOTE = "沒亮任何尺度：只補身體、表情、鏡頭、視�
 const RATING_NOTE = "全年齡不會有走光／性愛。開啟「不限制」即可選用。";
 const ZERO_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。只亮一格，每張都會補到那一格。";
 const ZERO_RANDOM_NOTE = "隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度，一定會補到。挑到活動就是日常，不補其他三種。";
+// 姿勢 0 又是全年齡：以前整排收掉，看起來像功能不見了。改成照樣顯示、變灰，寫原因。
+const ZERO_LOCKED_NOTE = "全年齡時，AI補牌不看尺度，所以不能選。打開分級左邊的「不限」，或把分級調高就能選。";
 const TEASE_NOTE = "誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。";
 
 const freePose = (settings) => Number(settings.counts?.pose) >= skeletonCap("pose");
@@ -56,7 +58,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
   const recent = {};
   const rows = {};
 
-  // 姿勢 0：引擎不抽，但AI補牌照這幾格補，所以尺度照樣能選。全年齡補牌不看尺度，不顯示。
+  // 姿勢 0：引擎不抽，但AI補牌照這幾格補，所以尺度照樣能選。全年齡補牌不看尺度：四格變灰、寫原因。
   const zeroPose = () => !(Number(settings().counts?.pose) > 0);
   const litOf = (section) => section === "pose" && zeroPose()
     ? heatCellsLit(settings()).map((cell) => `pose:${cell}`)
@@ -65,9 +67,9 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
     : skeletonLit(settings(), section);
   const blocked = (key) => POSE_HEAT.has(key) && heatCellBlocked(settings(), POSE_HEAT.get(key));
   const count = (section) => Number(settings().counts?.[section]) || 0;
+  const zeroLocked = () => zeroPose() && blocked("pose:flash");
   const open = (section) => section === "pose"
-    ? count(section) > 0 || !blocked("pose:flash")
-    : count(section) > 0 && count(section) < skeletonCap(section);
+    || count(section) > 0 && count(section) < skeletonCap(section);
 
   const randomOf = (section) => skelRandomOn(settings(), section);
   const noteOf = (section) => {
@@ -129,13 +131,15 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
     if (section === "pose") {
       row.querySelector(".skel-pose-basic").inert = free;
       row.querySelector(".skel-pose-basic").hidden = zero;
-      heatRand.hidden = !zero;
+      const locked = zeroLocked();
+      heatRand.hidden = !zero || locked;
       heatRand.setAttribute("aria-checked", settings().aiHeatRandom ? "true" : "false");
       const anyHeat = lit.some((key) => POSE_HEAT.has(key) && !blocked(key));
       const heatNote = row.querySelector(".skel-heat-note");
-      heatNote.textContent = t(zero ? (settings().aiHeatRandom ? ZERO_RANDOM_NOTE : ZERO_NOTE) : anyHeat ? (free ? FREE_HEAT_NOTE : "") : NO_HEAT_NOTE);
-      heatNote.hidden = anyHeat && !free;
-      row.querySelector(".skel-rating-note").hidden = ![...POSE_HEAT.keys()].some(blocked);
+      heatNote.textContent = t(locked ? ZERO_LOCKED_NOTE : zero ? (settings().aiHeatRandom ? ZERO_RANDOM_NOTE : ZERO_NOTE) : anyHeat ? (free ? FREE_HEAT_NOTE : "") : NO_HEAT_NOTE);
+      heatNote.hidden = !locked && anyHeat && !free;
+      row.querySelector(".skel-tease-note").hidden = locked;
+      row.querySelector(".skel-rating-note").hidden = locked || ![...POSE_HEAT.keys()].some(blocked);
     }
     const grouped = groupKeys?.(section) || new Set();
     for (const btn of row.querySelectorAll(".skel-chip")) {
@@ -143,10 +147,12 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
       const cell = POSE_HEAT.get(key);
       const on = lit.includes(key);
       const before = btn.getAttribute("aria-pressed") === "true";
-      btn.disabled = blocked(key);
+      const shut = !!cell && zeroLocked();
+      btn.disabled = shut || blocked(key);
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       const inGroup = !btn.disabled && grouped.has(key);
-      const title = btn.disabled ? RATING_NOTE
+      const title = shut ? ZERO_LOCKED_NOTE
+        : btn.disabled ? RATING_NOTE
         : zero && cell === "activity" ? "活動＝日常。只亮這格，AI補牌就不補其他三種尺度"
         : zero ? on ? `AI補牌可以補「${zh}」（點一下關掉）` : `AI補牌不補「${zh}」（點一下打開）`
         : free && !cell ? "自由補抽時由引擎補基本姿勢格。"
@@ -252,7 +258,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
         chipRow(HEAT_CELLS.map((cell) => chips.find((btn) => btn.dataset.key === `pose:${cell}`))),
         el("span", { class: "skel-note skel-heat-note", "aria-live": "polite" }),
         el("span", { class: "skel-note skel-rating-note", "aria-live": "polite" }, RATING_NOTE),
-        el("span", { class: "skel-note" }, TEASE_NOTE))
+        el("span", { class: "skel-note skel-tease-note" }, TEASE_NOTE))
     ] : [
       name, rand, chipRow(chips.slice(0, COMMON[section])),
       el("details", { class: "skel-more" }, el("summary", { class: "pressable" }, "更多種類"), chipRow(chips.slice(COMMON[section])))
