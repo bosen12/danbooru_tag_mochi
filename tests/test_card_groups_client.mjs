@@ -124,7 +124,7 @@ const context = {
   groupChips: () => [], groupSlotKey: () => "slot", history: { replaceState() {} }, location: {},
 };
 const source = readFileSync(new URL("../" + W + "/book-groups.js", import.meta.url), "utf8")
-  .replace(/^import .*;\r?$/gm, "").replace("export function mountBookGroups", "function mountBookGroups");
+  .replace(/^import .*;\r?$/gm, "").replace(/^export (?=function|const)/gm, "");
 vm.runInNewContext(source + "\nglobalThis.mount = mountBookGroups;", context);
 let gridRenders = 0;
 const book = context.mount({ lib: { cards, byTag: new Map(cards.map(c => [c.tag, c])) }, assets: { art: () => null }, visible: () => true, onChange() { gridRenders++; }, toMochi: () => navigations++ });

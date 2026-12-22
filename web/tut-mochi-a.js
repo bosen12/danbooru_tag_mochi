@@ -91,7 +91,7 @@ export function makePen(cur, start, t0 = 0) {
   };
 }
 
-export function buildMochiScene(ctx) {
+export async function buildMochiScene(ctx) {
   const { world, hud, text, step, keycaps, gact, SCENES } = ctx;
   const S = makeScene("mochi", { world, hud, tint: [0.62, 0.1, 200] });
   SCENES.mochi = S;
@@ -482,7 +482,7 @@ export function buildMochiScene(ctx) {
   }
 
   // 收尾：註冊每一格要畫的東西。
-  const camMore = buildMochiPartB({ S, m, lib, pool, search, cur, fx, sim, post, pen, ctx, text, step, keycaps, gact, pinCard, clickAt });
+  const camMore = await buildMochiPartB({ S, m, lib, pool, search, cur, fx, sim, post, pen, ctx, text, step, keycaps, gact, pinCard, clickAt });
   pool.finalize();
   pool.build();
   post.forEach((f) => f());

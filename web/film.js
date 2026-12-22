@@ -1987,7 +1987,7 @@ async function boot() {
   );
   const typed = ["1girl", "long hair", "red hair", "kimono", "standing", "cherry blossoms", "sunset"];
   const pins = ["red hair", "kimono"];
-  const draws = idata.cleanDraws(ENG, lex, settings, pins, 3, 1);
+  const draws = await idata.paced(idata.cleanDrawSteps(ENG, lex, settings, pins, 3, 1));
   const pool = pickArt(idata.MOCHI_POOL, 5);
   const wallExtra = pickArt(
     ["smile", "standing", "school uniform", "night", "city lights", "rain", "umbrella", "glasses", "hoodie", "ponytail", "twintails", "blue eyes", "dress", "beach", "snow", "sitting", "library", "cafe", "sparkle", "lantern", "starry sky", "bicycle", "braid", "long hair", "hat", "forest", "river", "street", "window", "cloud", "flower", "short hair", "sky"],

@@ -274,14 +274,19 @@ async function boot() {
   const artManifest = await fetch("intro-art/manifest.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   const art = Object.fromEntries(["mochi", "fuseA", "fuseB", "fuseC"].map((k) => [k, artManifest[k] ? `intro-art/${artManifest[k].file}?v=${artManifest[k].seed}` : env.assets.art("cherry blossoms")]));
   const ENG = { drawOne, mulberry32, applyPin, emptyBed, placeCard };
-  const prints = idata.filmPrints(ENG, env.lex, env.settings);
+  const prints = await idata.paced(idata.filmPrintSteps(ENG, env.lex, env.settings));
   const shared = { art, prints, ENG, idata, data };
 
   const ctx = { world, hud: hudEl, gact, gcues, text: { ...text, say: queueSay }, step: queueStep, keycaps: (keys, o) => keycaps(hudEl, gact, keys, o), cut, shared, SCENES };
+  // 一幕一幕搭，中間讓瀏覽器喘口氣：以前一口氣搭完，整頁卡住兩秒多、按什麼都沒反應。
   buildOpen(ctx);
-  buildMochiScene(ctx);
-  buildFuseScene(ctx);
+  await idata.breathe();
+  await buildMochiScene(ctx);
+  await idata.breathe();
+  await buildFuseScene(ctx);
+  await idata.breathe();
   buildOutro(ctx);
+  await idata.breathe();
   flushCaptions();
   buildRail();
 

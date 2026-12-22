@@ -41,7 +41,7 @@ const PRINT_BTN = { x: RCX, y: 243 };
 const ROPE_Y = -364;
 const ropeX = (i) => -690 + i * 60;
 
-export function buildFuseScene(ctx) {
+export async function buildFuseScene(ctx) {
   const { world, hud, text, step, keycaps, SCENES, shared } = ctx;
   const S = makeScene("fuse", { world, hud, tint: [0.62, 0.11, 25] });
   SCENES.fuse = S;
@@ -272,11 +272,27 @@ export function buildFuseScene(ctx) {
   /* ---------- 影子：引擎照現在的版、四個種子抽出來補的牌（真的引擎） ---------- */
   const settings = env.settings;
   const trialCache = new Map();
+  const drawCache = new Map();
+  const drawnFor = (pins, seed) => {
+    const key = pins.join("|") + "#" + seed;
+    if (!drawCache.has(key)) drawCache.set(key, idata.drawAt(ENG, env.lex, settings, pins, seed));
+    return drawCache.get(key);
+  };
+  /** t 這一刻要用的四張先抽好，一張一張來（下面 ghostState 直接拿）：不會一次卡住。 */
+  const warmAt = async (t) => {
+    const pins = pinsAt(t).pins;
+    if (!pins.length) return;
+    for (const seed of SEEDS[last(seedEv, t)]) {
+      if (drawCache.has(pins.join("|") + "#" + seed)) continue;
+      drawnFor(pins, seed);
+      await idata.breathe();
+    }
+  };
   const trialsFor = (pins, set) => {
     const key = pins.join("|") + "#" + set;
     if (!trialCache.has(key)) {
       const list = SEEDS[set].map((seed) => {
-        const d = idata.drawAt(ENG, env.lex, settings, pins, seed);
+        const d = drawnFor(pins, seed);
         const extra = d.tags.filter((t) => !pins.includes(t) && hasCard(t));
         const got = (t) => d.tags.includes(t);
         return { seed, tags: d.tags, extra, got };
@@ -317,8 +333,9 @@ export function buildFuseScene(ctx) {
     }
     return ghostEls.get(tag);
   };
-  const buildGhosts = () => {
+  const buildGhosts = async () => {
     for (const t of changeTimes()) {
+      await warmAt(t + 0.01);
       const st = ghostState(t + 0.01);
       for (const list of st.byRow.values()) list.slice(0, GCAP).forEach(ghostEl);
     }
@@ -517,6 +534,7 @@ export function buildFuseScene(ctx) {
     // 收下一張影子：滑鼠停上去 → 選單 → 收下這張
     const tHover = b(82, 3);
     const tAdopt = b(83, 3);
+    await warmAt(tHover);
     const st = ghostState(tHover);
     const rowPick = ["wear", "pose", "look", "style", "scene"].find((r) => st.byRow.get(r)?.length);
     const gTag = st.byRow.get(rowPick)[0];
@@ -968,7 +986,7 @@ export function buildFuseScene(ctx) {
 
   /* ---------- 收尾：先把所有會用到的元素建好 ---------- */
   for (const tag of new Set(spans.map((s) => s.tag))) elOf(tag);
-  buildGhosts();
+  await buildGhosts();
   postList.forEach((f) => f());
 
   /* ---------- 鏡頭 ---------- */

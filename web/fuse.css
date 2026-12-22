@@ -2753,6 +2753,31 @@ body.fuse {
   animation: case-jump-nudge var(--dur-breath) var(--ease-in-out) var(--dur-long) 2;
 }
 
+/* 手機：托盤收成膠囊時靠左，跟右下角的付印並排；放中間的話英文版的付印會蓋掉膠囊右半邊。 */
+@media (max-width: 40rem) {
+  .fav-hand[data-open="false"]:not([data-hidden="true"]) {
+    left: calc(8px + env(safe-area-inset-left));
+    translate: 0 0;
+  }
+  html[lang="en"] .fav-hand[data-open="false"] .fav-tab {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 24rem) {
+  html[lang="en"] .fav-hand[data-open="false"] .fav-chev {
+    display: none;
+  }
+}
+
+/* 手機：左邊是起手組的圖和牌名、試印的字母，「字盒 ↓」浮在那裡剛好壓住。改疊在右下角付印的上面，那一側多半是空的。 */
+@media (max-width: 40rem) {
+  .case-jump {
+    left: auto;
+    right: calc(var(--space-md) + env(safe-area-inset-right));
+    bottom: calc(var(--space-md) + 48px + var(--space-xs) + env(safe-area-inset-bottom));
+  }
+}
+
 @keyframes case-jump-in {
   from {
     opacity: 0;
@@ -3139,6 +3164,24 @@ body.fuse {
 /* 多了「從圖」變五顆按鈕：432 以下放不下，「偏好卡牌」只留圖示和張數（按鈕的 title 照舊說明）。
  * 以前沒收的話「卡池」兩個字被按鈕蓋掉一半。 */
 @media (max-width: 27rem) {
+  /* 六顆按鈕加標題一排還是擠：390 寬時「偏好卡牌」蓋掉「卡池」的「池」。標題和說明一行、按鈕自己一行，
+   * 一樣是兩行、不會變高；多出「清掉補牌」「重做」時折到下一行，不擠標題。 */
+  .plate-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-2xs);
+  }
+  .plate-sub {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .plate-acts {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+  .plate-acts .quiet-btn {
+    min-height: 36px;
+  }
   .plate-acts .hand-btn > span {
     position: absolute;
     width: 1px;

@@ -418,6 +418,8 @@ export function sizeCards(grid) {
     const w = c ? parseFloat(getComputedStyle(c).width) || 0 : 0;
     if (!w || w === last) return;
     last = w;
+    // 卡冊換牌面大小時已經先算好寫上（book.js 的 sizeCells）：差不到 0.05px 就不再寫，省一次整片重算。
+    if (grid.dataset.sized === "" && Math.abs((parseFloat(grid.style.getPropertyValue("--card-cq")) || 0) * 100 - w) < 0.05) return;
     grid.style.setProperty("--card-cq", `${w / 100}px`);
     grid.dataset.sized = "";
     try {
@@ -569,6 +571,12 @@ function artImg(sources, mini) {
   // 不要啪一下蓋上去。等的時候牌面有一道掃光（card.css 的 .card-art:has(> img:not([data-ready]))）。
   // 本來就在快取裡的（60ms 內就到）直接出現 —— 不能一律先藏起來等 load，那會讓每次重畫都閃一格空白。
   const born = performance.now();
+  // 藏起來了沒：art-hold 等完 --dur-short 真的開始的那一格，瀏覽器會發 animationstart。
+  // 以前圖到了才用 getAnimations() 去問，每問一次整頁樣式就重算一次：教學頁一口氣三百多張，光這裡卡 1.6 秒。
+  let held = false;
+  i.addEventListener("animationstart", (e) => {
+    if (e.animationName === "art-hold") held = true;
+  });
   i.addEventListener(
     "load",
     () => {
@@ -576,11 +584,7 @@ function artImg(sources, mini) {
       // 以前晚到 60ms 就顯影：60～220ms 到的那些還沒藏，瀏覽器已經把整張圖畫出一格，
       // 這裡又從透明重演一次，牌面先閃一下才淡入（2026-12-03 實測卡冊每次開頁都有）。
       // 要在標 data-ready 之前看（標了 art-hold 就拿掉了）。
-      const held = () => {
-        const hold = i.getAnimations?.().find((a) => a.animationName === "art-hold");
-        return !!hold && hold.currentTime != null && hold.currentTime >= DUR.short;
-      };
-      const develop = !i._quiet && i.isConnected && performance.now() - born > 60 && !reducedMotion() && held();
+      const develop = !i._quiet && i.isConnected && performance.now() - born > 60 && !reducedMotion() && held;
       // quietArt 已經標過的不再寫一次：同樣的值也會讓整格重算樣式（.card-art:has(> img:not([data-ready]))）。
       if (!i.dataset.ready) i.dataset.ready = "1";
       // 還沒接上畫面就到了的（卡冊閒下來先抓的圖）：接上時已經是好的，不必顯影。

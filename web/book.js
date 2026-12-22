@@ -50,7 +50,8 @@ import { favChars, paintFavChar, favZone, dropToFav, flyToFav, heartIcon, paintH
 import * as S from "./store.js";
 import { USAGE_KEY, loadUsage, seedUsage, fetchUsage, tagsOfPositive } from "./usage.js";
 import { weightsOfPositive } from "./weights.js";
-import { mountBookGroups } from "./book-groups.js";
+import { mountBookGroups, knowsShelf } from "./book-groups.js";
+import { loadGroups } from "./card-groups.js";
 
 // 背後預先開好的這一頁（prerender.js）：點進去之前這個房間讀的存檔被別頁改過，就重新整理。
 guardPrerender("book");
@@ -265,6 +266,8 @@ async function boot() {
   let datesLate = false;
   // 自製牌（custom-cards.js）跟詞庫一起抓。
   const customP = loadCustom();
+  // 群組也一起抓：以前牌都畫好了才去要，書架晚一步插進來，第一次開卡冊整片牌往下掉 270px。
+  const groupsP = loadGroups();
   try {
     const [lexicon, manifest] = await Promise.all([
       fetch(document.querySelector('link[rel="preload"][href^="lexicon.json"]')?.href || "lexicon.json").then((r) => r.json()),
@@ -303,6 +306,9 @@ async function boot() {
       first = Promise.resolve(null); // 已經是正本了，下面不用再問一次
     }
   }
+
+  // 這台沒記過書架的樣子（第一次開）：等群組回來再一起畫；伺服器慢就不等了，照舊晚一步補上。
+  if (!knowsShelf()) await Promise.race([groupsP, new Promise((r) => setTimeout(r, 1200))]);
 
   watchMast();
   buildHand();
@@ -1702,7 +1708,11 @@ function sizeCells(grid) {
     padY = parseFloat(cs.paddingTop) || 0;
     // 往下取到 0.01px：四捨五入多出一點點，最後一欄就會被擠到下一排。
     const cell = `${Math.floor(((w - gap * (cols - 1)) / cols) * 100) / 100}px`;
-    if (grid.style.getPropertyValue("--book-cell-w") !== cell) grid.style.setProperty("--book-cell-w", cell);
+    if (grid.style.getPropertyValue("--book-cell-w") !== cell) {
+      grid.style.setProperty("--book-cell-w", cell);
+      // 牌跟格子一樣寬：字級用的牌寬一起換，不等 ResizeObserver 再讓整片重算一次（cards.js 的 sizeCards）。
+      if (grid.dataset.sized === "") grid.style.setProperty("--card-cq", `${parseFloat(cell) / 100}px`);
+    }
     // 欄數、格寬變了：格高跟著變。拿畫面上的格子（已經是新寬度）直接重量，捲回剛才那張，再重接這一段。
     // 以前先清掉 rowH 重畫：中間那一下網格只剩前幾排，頁面變短、捲動位置被瀏覽器夾掉，畫面一片空白。
     if (!live.length) {
@@ -3055,6 +3065,7 @@ function achNow() {
 
 function openAch() {
   sfx.open?.();
+  delete $("book-ach").dataset.fresh;
   const [f, list] = achNow();
   openWall(f, list);
 }
@@ -3066,7 +3077,7 @@ function renderAch({ announceNew = false } = {}) {
   const b = $("book-ach");
   b.textContent = `成就 ${done} / ${list.length}`;
   b.setAttribute("aria-label", `成就牆：解鎖 ${done} / ${list.length} 項，還有每個花色的收集進度`);
-  if (announceNew) announce(list, openAch);
+  if (announceNew) announce(list, openAch, { button: b });
 }
 
 /** 詳情裡的戰績：出圖日誌裡用了這張牌的、印好的圖，收藏幾張、撤下幾張。 */

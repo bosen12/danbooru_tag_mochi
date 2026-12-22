@@ -1,6 +1,6 @@
 /**
  * 墨池的教學（二）：規則、抽牌與生圖、成品牆、偏好卡牌與廢字簍。一在 tut-mochi-a.js。
- * 抽到什麼牌是真的引擎抽的（cleanDraws 用池裡現在的牌當釘選、挑乾淨的種子）；
+ * 抽到什麼牌是真的引擎抽的（cleanDrawSteps 用池裡現在的牌當釘選、挑乾淨的種子）；
  * 哪張牌放進池會擠掉誰，照 sim.pin（真的 applyPin）。成品圖是 ComfyUI 畫的那幾張（換色相當不同的張）。
  */
 import { EZ, seg, lerp, spring, mk, put, setHTML, esc, env, box, label, cardEl, suitOf, zhOf, hasCard, K, arc, pressScale } from "./tut-kit.js";
@@ -32,7 +32,7 @@ function timeline(init) {
   };
 }
 
-export function buildMochiPartB(P) {
+export async function buildMochiPartB(P) {
   const { S, m, lib, pool, search, cur, fx, sim, post, pen, text, step, keycaps, pinCard, clickAt, ctx } = P;
   const { shared } = ctx;
   const wall = buildWall(m);
@@ -173,8 +173,8 @@ export function buildMochiPartB(P) {
   const hueAt = (i) => [0, 0, 0, 0, 14, -12, 22, -22, 8][i % 9];
   const edoSettings = { ...env.settings, eras: ["edo"] };
   const pinsNow = () => sim.list();
-  const makeDraws = (n, from) => {
-    const d = shared.idata.cleanDraws(shared.ENG, env.lex, edoSettings, pinsNow(), n, from);
+  const makeDraws = async (n, from) => {
+    const d = await shared.idata.paced(shared.idata.cleanDrawSteps(shared.ENG, env.lex, edoSettings, pinsNow(), n, from));
     if (!d.length) throw new Error("抽不到乾淨的種子");
     return Array.from({ length: n }, (_, i) => d[i % d.length]);
   };
@@ -202,7 +202,7 @@ export function buildMochiPartB(P) {
     S.cue({ t: at(37, 0.4), kind: "whoosh", gain: 0.06, dur: 0.9 });
 
     // 只抽牌（P）→ 草稿：一把扇子 → 送去印這張
-    const draws = makeDraws(8, 1);
+    const draws = await makeDraws(8, 1);
     const tP = at(37, 3);
     clickM(tP, m.ui.pPos, { dur: 0.9 });
     press(m.ui.pBtn, tP);
@@ -246,7 +246,7 @@ export function buildMochiPartB(P) {
   }
   {
     // 無限抽：一張接一張，按停
-    const draws = makeDraws(8, 40);
+    const draws = await makeDraws(8, 40);
     const tInf = at(43, 0);
     clickM(tInf, m.ui.infiniteBtn, { dur: 0.8 });
     press(m.ui.infinite, tInf);
@@ -282,7 +282,7 @@ export function buildMochiPartB(P) {
     S.cue({ t: tFix, kind: "click", gain: 0.14 });
     step(4, "*同一個人*、*固定種子*：換場景不換人", "Same person, fixed seed — new scenes, same face", at(46, 0), at(48, 0));
     tipAt(m, "換場景，人不變", "", 0, 60, tSame + 0.3, at(47, 2), { up: true });
-    const draws = makeDraws(3, 90);
+    const draws = await makeDraws(3, 90);
     const tG2 = at(47, 1);
     keycaps([{ label: "G", t: tG2, tag: "抽並生圖" }]);
     clickM(tG2, m.ui.gPos, { dur: 0.9 });

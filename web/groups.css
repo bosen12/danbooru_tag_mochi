@@ -843,6 +843,10 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
   .bsh-sub {
     min-height: 34px;
   }
+  .bs-fold {
+    min-height: 36px;
+    padding-inline: 14px;
+  }
 }
 
 /* 墨池群組面板：每組有哪些小分類、勾了的組加起來管幾格 */

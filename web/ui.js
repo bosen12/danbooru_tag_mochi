@@ -729,12 +729,37 @@ function watchKeyboard() {
 watchKeyboard();
 
 /**
+ * 浮動小面板（.rf-pop）內容變了：從舊高度平順變過去。長高後會超出畫面就一起往回讓
+ * （以前只變高不讓位，手機上 AI補牌的「補入」整顆掉到畫面外）；比畫面還高由 CSS 捲。
+ */
+export function growPop(box, from) {
+  if (!box.isConnected) return;
+  box._grow?.cancel();
+  const to = box.offsetHeight;
+  const side = box.style.top && box.style.top !== "auto" ? "top" : "bottom";
+  const at = parseFloat(box.style[side]) || 8;
+  const next = Math.max(8, Math.min(at, innerHeight - 8 - to));
+  if (next !== at) box.style[side] = `${Math.round(next)}px`;
+  const dy = Math.round((at - next) * (side === "top" ? 1 : -1));
+  if (reducedMotion() || (Math.abs(to - from) < 2 && !dy)) return;
+  box._grow = box.animate(
+    [
+      { height: `${from}px`, transform: `translateY(${dy}px)`, overflow: "hidden" },
+      { height: `${to}px`, transform: "none", overflow: "hidden" },
+    ],
+    { duration: DUR.short + 60, easing: css(CURVE.travel) }
+  );
+}
+
+/**
  * 連線錯誤講人話：瀏覽器的「Failed to fetch」這類換成「連不到主機…」，其他的照原樣。
  * 收藏、存牌組、讀詞庫這些地方共用（以前直接把 err.message 貼在提示上）。
  */
 export function friendlyError(err) {
   const msg = String(err && err.message ? err.message : err || "");
   if (/failed to fetch|load failed|networkerror|network request failed/i.test(msg)) return "連不到主機：網路斷了，或伺服器沒開";
+  // 伺服器轉述的連線錯誤（<urlopen error [WinError 10061] …>）：連不上的一律是 ComfyUI。
+  if (/urlopen error/i.test(msg)) return "連不到 ComfyUI";
   return msg;
 }
 export const isNetError = (err) => friendlyError(err) !== String(err && err.message ? err.message : err || "");

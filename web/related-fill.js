@@ -9,7 +9,7 @@
  *   onBring(items, from) → 放進合成池；from 是每張預覽小籤的位置（牌從那裡飛進池子）
  * 關掉：Esc、點外面、捲動、視窗變大小、按了帶入。
  */
-import { el } from "./ui.js";
+import { el, growPop } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
 import { relatedDots, relatedValue } from "./related.js";
 import { t, english } from "./i18n.js";
@@ -94,13 +94,7 @@ export function openRelatedFill(anchor, { name = "", dots = 2, max = 3, pick, on
     }
   };
   // 面板高度變了（清單讀回來、最多幾張改了）：從舊高度平順變過去，不一格跳。
-  const resize = (from) => {
-    if (reducedMotion() || !box.isConnected) return;
-    const to = box.offsetHeight;
-    if (Math.abs(to - from) < 2) return;
-    box._grow?.cancel();
-    box._grow = box.animate([{ height: `${from}px`, overflow: "hidden" }, { height: `${to}px`, overflow: "hidden" }], { duration: DUR.short + 60, easing: css(CURVE.travel) });
-  };
+  const resize = (from) => growPop(box, from);
 
   function paintControls() {
     dotBtns.forEach((b, i) => b.setAttribute("aria-pressed", i + 1 === state.dots ? "true" : "false"));

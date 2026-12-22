@@ -14,11 +14,34 @@ export const MOCHI_POOL = ["1girl", "red hair", "kimono", "cherry blossoms", "su
 /** 疊印台那段照順序放上版的牌。 */
 export const FUSE_ORDER = ["1girl", "red hair", "long hair", "kimono", "standing", "cherry blossoms", "sunset"];
 
+// 抽一張要幾十毫秒，連抽二十幾張會讓整頁卡住（教學頁開啟時 1.6 秒，慢手機十幾秒）。
+// 所以寫成一步一步的（function*，抽一張停一下）：finish 一口氣做完（node 腳本用），paced 每一步讓瀏覽器喘口氣（網頁用）。抽出來的一樣。
+function finish(steps) {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** 讓瀏覽器先畫一格、先回應按鍵。 */
+export const breathe = () => new Promise((r) => setTimeout(r, 0));
+
+export async function paced(steps) {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    await breathe();
+  }
+}
+
 /** 從 from 開始往後找 count 個乾淨的種子，回傳 [{ seed, positive, tags }]。 */
-export function cleanDraws(eng, lex, settings, pins, count, from = 1) {
+export const cleanDraws = (...args) => finish(cleanDrawSteps(...args));
+
+export function* cleanDrawSteps(eng, lex, settings, pins, count, from = 1) {
   const out = [];
   for (let seed = from; out.length < count && seed < 5000; seed++) {
     const positive = eng.drawOne(lex, settings, new Set(pins), new Set(), eng.mulberry32(seed), seed).positive;
+    yield;
     const tags = positive.split(",").map((s) => s.trim()).filter(Boolean);
     if (!tags.includes("1girl")) continue;
     if (tags.some((t) => DRAW_BAD.test(t))) continue;
@@ -49,10 +72,17 @@ export function drawAt(eng, lex, settings, pins, seed) {
 }
 
 /** 影片裡出現的成品：墨池一張、疊印台試印 A（付印）、B、C（晾在繩上），D 只有影子。 */
-export function filmPrints(eng, lex, settings) {
+export const filmPrints = (...args) => finish(filmPrintSteps(...args));
+
+export function* filmPrintSteps(eng, lex, settings) {
   const mochi = drawAt(eng, lex, settings, MOCHI_POOL, PICKED.mochi);
+  yield;
   const { bed } = fuseBed(eng, lex);
-  const trials = PICKED.fuse.map((seed) => drawAt(eng, lex, settings, bed.pins, seed));
+  const trials = [];
+  for (const seed of PICKED.fuse) {
+    trials.push(drawAt(eng, lex, settings, bed.pins, seed));
+    yield;
+  }
   return {
     mochi: { ...mochi, pins: MOCHI_POOL },
     fuseA: { ...trials[0], pins: bed.pins },

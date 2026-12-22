@@ -155,6 +155,12 @@
 /* 一排一排折行（flex-wrap），不用 CSS grid：捲下去格子越補越多，grid 每有一格切換 content-visibility
  * 就整片重排，捲到三千格時電腦每格 26～43ms、手機最慢 0.66 秒。格寬照 grid 的 auto-fill 算法
  * （最小 --book-min、平分剩下的寬）由 book.js 的 sizeCells 量好放進 --book-cell-w。 */
+/* 不往下傳：只有 book.js 的 sizeCells 讀格子自己的這個值。會往下傳的話，換牌面大小時整片牌先白算一次樣式。 */
+@property --book-min {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 104px;
+}
 .book-grid {
   --book-min: 104px;
   /* 捲動時頭尾的格子一直換：不要讓瀏覽器拿它們當捲動錨點（會跟著跳）。 */
@@ -1094,9 +1100,15 @@ body[data-hand-edit="true"] #book-grid .card[data-in-hand="true"] {
     flex-basis: 100%;
     min-height: 68px;
   }
+  /* 400 以下「只看用過的」塞不進花色第二排、自己掉到第三排：多留那一排。 */
+  @media (max-width: 25rem) {
+    html:not([lang="en"]) #book-suits:empty {
+      min-height: 104px;
+    }
+  }
   #book-sort:empty {
     flex-basis: 100%;
-    min-height: 76px;
+    min-height: 70px;
   }
   html[lang="en"] #book-sort:empty {
     min-height: 108px;
@@ -1350,7 +1362,7 @@ body[data-hand-edit="true"] #book-grid .card[data-in-hand="true"] {
 .ach[data-level="0"] .ach-medal {
   border: 1px dashed var(--color-rule);
   box-shadow: none;
-  opacity: 0.6;
+  color: var(--color-muted);
 }
 .ach-body {
   display: grid;
@@ -1384,6 +1396,36 @@ body[data-hand-edit="true"] #book-grid .card[data-in-hand="true"] {
 }
 .ach-progress .ach-bar i {
   background: var(--color-good);
+}
+/* 新解鎖幾項：鈕角一顆朱色的「+N」（achievements.js 的 announce），打開成就牆就收掉。不佔位子，旁邊的字不會動。 */
+.book-ach[data-fresh] {
+  position: relative;
+}
+.book-ach[data-fresh]::after {
+  content: attr(data-fresh);
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--color-accent-2);
+  color: var(--color-accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  pointer-events: none;
+  animation: ach-fresh-in var(--dur-medium) var(--ease-settle);
+}
+@keyframes ach-fresh-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-ach[data-fresh]::after {
+    animation: none;
+  }
 }
 
 /* ---------- 用它做過的圖（從出圖日誌） ----------
@@ -1817,6 +1859,17 @@ html[data-booting][data-boot-shelf] #book-shelf[hidden] {
   visibility: hidden;
   box-sizing: border-box;
   height: var(--boot-shelf-h);
+}
+
+/* 第一次開、不知道書架多高：工具列和空的牌格先不露出來，等書架一起出現，不會先露在上面再被推下去。
+   讀得慢（1.5 秒還沒好）就照舊露出「正在讀詞庫」。 */
+html[data-booting][data-boot-first] :is(#book-tools, #book-grid) {
+  animation: boot-first-hold 1.5s step-end;
+}
+@keyframes boot-first-hold {
+  from {
+    visibility: hidden;
+  }
 }
 
 /* 桌機卡冊：標題與空書架共用一行，搜尋與牌面大小跟著分類列。 */

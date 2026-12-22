@@ -1515,6 +1515,13 @@ body[data-hand-edit="true"] :is(#case-grid, #lib-grid) .card[data-in-hand="true"
   .fav-gnote {
     display: none;
   }
+  /* 一行放不下時，「牌組」「貼上」一起到第二行靠左，不要一顆留上面、一顆掉下來。 */
+  .fav-tool {
+    order: 1;
+  }
+  .fav-tool + .fav-tool {
+    margin-right: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1523,6 +1530,33 @@ body[data-hand-edit="true"] :is(#case-grid, #lib-grid) .card[data-in-hand="true"
   .fav-chev,
   .fav-x {
     transition: none;
+  }
+}
+
+/* 手指按的：托盤標頭這幾顆以前 26～30px 高，不好點。放大到 36px；群組那一排上下各留 4px，摸得到的範圍 44px。 */
+@media (pointer: coarse) {
+  .fav-hand :is(.fav-tab, .fav-pick, .fav-tool, .fav-gchip, .fav-gadd, .fav-gnew) {
+    min-height: 36px;
+  }
+  .fav-gchip,
+  .fav-gadd {
+    position: relative;
+    padding-inline: 12px;
+  }
+  .fav-gsort {
+    position: relative;
+    width: 36px;
+    height: 36px;
+  }
+  .fav-groups {
+    padding-block: 4px;
+  }
+  .fav-gchip::after,
+  .fav-gadd::after,
+  .fav-gsort::after {
+    content: "";
+    position: absolute;
+    inset: -5px -2px;
   }
 }
 

@@ -6,7 +6,7 @@
  *   1. 點任一張候選小籤：該張立刻飛進合成池，面板隨即以「最新池中牌」1.5ms 重算下一批建議（連續點超順手）。
  *   2. 按底部「補入 N 張」：一次將前 N 張互不衝突的候選牌依序飛進合成池，附「復原」提示。
  */
-import { el } from "./ui.js";
+import { el, growPop } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
 import { t, english } from "./i18n.js";
 
@@ -459,16 +459,7 @@ export function openPoolComplete(
     }
   };
 
-  const resize = (from) => {
-    if (reducedMotion() || !box.isConnected) return;
-    const to = box.offsetHeight;
-    if (Math.abs(to - from) < 2) return;
-    box._grow?.cancel();
-    box._grow = box.animate(
-      [{ height: `${from}px`, overflow: "hidden" }, { height: `${to}px`, overflow: "hidden" }],
-      { duration: DUR.short + 60, easing: css(CURVE.travel) }
-    );
-  };
+  const resize = (from) => growPop(box, from);
 
   function paintSkip(listNow = readAiSkip()) {
     const n = listNow.length;
@@ -513,7 +504,6 @@ export function openPoolComplete(
     if (!silent) onSkipEditChange?.(next);
     if (shown) {
       resize(from);
-      place();
     }
     if (!next && skipDirty && !silent && open?.box === box) {
       skipDirty = false;
@@ -530,7 +520,6 @@ export function openPoolComplete(
     skipDirty = true;
     if (shown) {
       resize(from);
-      place();
     }
     clearTimeout(skipReloadTimer);
     skipReloadTimer = setTimeout(() => {

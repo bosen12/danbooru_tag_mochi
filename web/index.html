@@ -2,6 +2,8 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="utf-8" />
+    <!-- 要在下面的開頁程式前面：手機上還沒讀到這行時視窗寬度是 980，記下的頂欄、書架高度對不起來，就沒有先留位子。 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- 開頁守門：這一頁要載一百多支檔，少一支模組就整頁沒反應（app.js 一行都沒跑，ui.js 的 bootFailed 也叫不到）。
          要在所有 src 前面、寫在頁面裡（另外放一支檔，那支也可能掉）。五個房間各一份，內容要一樣（test_web6_collection_interactions_browser.mjs 會比）。 -->
     <script>
@@ -302,7 +304,6 @@
     <script type="speculationrules">
       { "prerender": [{ "where": { "selector_matches": ".page-switch a:not([aria-current])" }, "eagerness": "moderate" }] }
     </script>
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0f1217" />
     <title>墨池 · 抽牌生圖</title>
     <meta name="description" content="排字匣的卡牌版：把字拖進合成池，引擎抽牌補齊，每張圖底下攤開用了哪些牌。" />

@@ -114,8 +114,10 @@ function writeSeen(v) {
 /**
  * 跟上次比：新解鎖（或升級）的跳提示。第一次（這個瀏覽器沒記錄）只記下來、說一句總數。
  * 統計還沒到（日誌那幾項 known=false）的先不比，免得日誌一到又全部重跳。
+ * button：卡冊標題旁的「成就」鈕。它就在畫面上時，在鈕角標一顆「+N」就好；以前跳提示浮在畫面底下五秒，
+ * 剛好蓋住花色籤和「清除篩選」，按不到。鈕捲出畫面了才跳提示。
  */
-export function announce(list, open) {
+export function announce(list, open, { button = null } = {}) {
   const seen = readSeen();
   const now = Date.now();
   const next = { ...(seen || {}) };
@@ -129,14 +131,24 @@ export function announce(list, open) {
     }
   }
   writeSeen(next);
-  const action = { label: "看成就", run: open };
+  const say = (text, count) => {
+    const r = button?.getBoundingClientRect();
+    if (!r?.width || r.top < 0 || r.bottom > innerHeight) return toast(text, { action: { label: "看成就", run: open } });
+    // 連著兩批（先說總數、日誌到了又解鎖幾項）：加起來。
+    button.dataset.fresh = `+${count + (parseInt(button.dataset.fresh, 10) || 0)}`;
+    const note = el("span", { class: "sr-only", role: "status" });
+    button.after(note);
+    // 先放進頁面、下一刻才寫字：報讀軟體才會唸。
+    setTimeout(() => (note.textContent = text), 100);
+    setTimeout(() => note.remove(), 5000);
+  };
   if (!seen) {
     const n = list.filter((a) => a.level > 0).length;
-    if (n) toast(`成就牆開張：已經解鎖 ${n} 項`, { action });
+    if (n) say(`成就牆開張：已經解鎖 ${n} 項`, n);
     return;
   }
-  if (fresh.length === 1) toast(`解鎖成就：${fresh[0].name}（${tierName(fresh[0], fresh[0].level)}）`, { action });
-  else if (fresh.length > 1) toast(`解鎖了 ${fresh.length} 項成就`, { action });
+  if (fresh.length === 1) say(`解鎖成就：${fresh[0].name}（${tierName(fresh[0], fresh[0].level)}）`, 1);
+  else if (fresh.length > 1) say(`解鎖了 ${fresh.length} 項成就`, fresh.length);
 }
 
 export function unlockedAt(id) {

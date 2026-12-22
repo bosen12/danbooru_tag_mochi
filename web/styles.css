@@ -848,6 +848,29 @@ body #wf-pick-btn.has {
   background: var(--color-accent);
 }
 
+/* 手指按的：燈號只有 19px 高，上下多摸得到 10px（用負的外距抵回來，版面不動）；種子的「隨機／固定」30 → 36px。 */
+@media (pointer: coarse) {
+  .ping[role="button"] {
+    padding-block: 10px;
+    margin-block: -10px;
+  }
+  .seed-ctl :is(.seed-ctl-mode button, .seed-ctl-dice, .seed-ctl-input),
+  .skel-row :is(.skel-chip, .skel-rand) {
+    min-height: 36px;
+  }
+  .aif-pop .aif-skip-btn {
+    min-width: 36px;
+    height: 36px;
+  }
+  /* 文字連結：字的大小不變，上下多摸得到一截。 */
+  .community-url,
+  .community-gh a,
+  .community-about {
+    padding-block: 8px;
+    margin-block: -8px;
+  }
+}
+
 /* 2026-11-18：燈號一律寫「Comfy」＋綠點／紅叉；完整狀態（已連、未連、連不到主機）在滑鼠提示和讀屏。 */
 .ping {
   gap: 5px;
@@ -4991,6 +5014,9 @@ body[data-dragging="true"] .library[data-over="true"] {
   position: fixed;
   z-index: 90;
   width: min(19rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   gap: var(--space-xs);
   padding: var(--space-sm) var(--space-md) var(--space-md);
@@ -5158,9 +5184,16 @@ body[data-dragging="true"] .library[data-over="true"] {
   font-size: var(--text-xs);
 }
 
+/* 面板比畫面高、要捲的時候，按鈕這排留在底部。 */
 .rf-foot {
+  position: sticky;
+  bottom: calc(var(--space-md) * -1); /* 黏住的界線是內距裡面，往下補回來 */
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
+  margin-bottom: calc(var(--space-md) * -1);
+  padding-block: var(--space-2xs) var(--space-md);
+  background: var(--color-paper-2);
 }
 
 .rf-go:disabled {

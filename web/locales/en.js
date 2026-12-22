@@ -59,6 +59,7 @@ const copy = String.raw`
 尺度隨機|Random content level
 姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。只亮一格，每張都會補到那一格。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add. With one lit, every image gets that level.
 沒亮任何尺度：只補身體、表情、鏡頭、視線。|No content levels are enabled. Only body pose, expression, camera and gaze are added.
+全年齡時，AI補牌不看尺度，所以不能選。打開分級左邊的「不限」，或把分級調高就能選。|In General, Smart Fill ignores content levels, so these are off. Turn on No limit next to the rating, or raise the rating, to choose.
 全年齡不會有走光／性愛。開啟「不限制」即可選用。|General excludes exposure and sex. Turn on No limit to enable these slots.
 誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。|Suggestive draws only suggestive situations by default. Tick other sub-categories under Sub-categories per content level (Ink Pool: pose group panel; Fuse Bed: bottom of Rules).
 尺度格的小分類|Sub-categories per content level
@@ -3483,6 +3484,7 @@ ComfyUI 連不上 {0}：先開 ComfyUI；位址不對就點頂欄的 Comfy 燈�
 找不到這個資料夾：{0}|Folder not found: {0!}
 偏好路徑 {0} 底下沒有 LoRA Manager 認得的 LoRA|LoRA Manager knows no LoRA in the preferred folder {0!}
 LoRA：清單來自 ComfyUI（{0} 個）。想要預覽圖和觸發詞：在 ComfyUI 裝 LoRA Manager（裝完重開 ComfyUI），或在 LoRA 面板的「偏好路徑」選你的 LoRA 資料夾。|LoRA: list from ComfyUI ({0!}). For preview images and trigger words, install ComfyUI LoRA Manager (restart ComfyUI after installing it) or choose your LoRA folder under Preferred folder.
+LoRA：沒設定偏好路徑，也連不到 ComfyUI|LoRA: no preferred folder set, and ComfyUI could not be reached
 LoRA：沒設定偏好路徑，改問 ComfyUI 也失敗了：{0}|LoRA: no preferred folder set, and ComfyUI could not be reached: {0!}
 「{0}」跟「{1}」同時成立不了，引擎會擠掉其中一個|“{0}” and “{1}” cannot both apply. The engine drops one.
 「{0}」跟「{1}」同時成立不了，引擎會摘掉其中一個{2}|“{0}” and “{1}” cannot both apply. The engine removes one.{2}

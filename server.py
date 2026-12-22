@@ -1787,7 +1787,8 @@ def parse_options() -> dict:
     try:
         comfy_models = tagger_models(fresh=True)
     except Exception as exc:
-        comfy_err = str(exc)[:200]
+        # 連線失敗只說「連不到」；HTTP 錯誤碼那類才把原文帶上。
+        comfy_err = "" if isinstance(exc, OSError) and not hasattr(exc, "code") else str(exc)[:200]
     models: list[str] = []
     if px["available"]:
         models.append(pixai_tagger.MODEL_ID)
@@ -1797,7 +1798,7 @@ def parse_options() -> dict:
     if not models and comfy_err is not None:
         return {
             "ok": False,
-            "error": f"連不到 ComfyUI：{comfy_err}",
+            "error": f"連不到 ComfyUI：{comfy_err}" if comfy_err else "連不到 ComfyUI",
             "code": "comfy_down",
             "defaults": image_parse.DEFAULTS,
             "sure": image_parse.SURE,

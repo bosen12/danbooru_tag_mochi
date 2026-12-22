@@ -426,7 +426,10 @@ def build_lora_list() -> dict:
         except Exception as exc:
             data = {
                 "items": [], "counts": {}, "folders": [],
-                "error": f"沒設定偏好路徑，改問 ComfyUI 也失敗了：{exc}",
+                # 沒開 ComfyUI 是最常見的情況：講人話，不要貼 <urlopen error [WinError 10061] …>。
+                "error": "沒設定偏好路徑，也連不到 ComfyUI"
+                if isinstance(exc, OSError) and not hasattr(exc, "code")
+                else f"沒設定偏好路徑，改問 ComfyUI 也失敗了：{exc}",
             }
         with _lock:
             _cache["data"] = data

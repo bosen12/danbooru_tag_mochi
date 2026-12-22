@@ -71,6 +71,7 @@
   font-size: var(--text-2xs);
 }
 .hs-clear {
+  min-height: 24px;
   margin-left: auto;
   border: 0;
   background: transparent;
@@ -135,8 +136,8 @@
   background: color-mix(in oklch, var(--hs-ink) 14%, transparent);
 }
 /* 只勾了幾種：沒勾的退淡 */
-.hs-row[data-whole="false"] .hs-chip[aria-pressed="false"] { opacity: 0.55; }
-.hs-row[data-whole="false"] .hs-chip[aria-pressed="false"]:hover { opacity: 0.85; }
+.hs-row[data-whole="false"] .hs-chip[aria-pressed="false"] { opacity: 0.75; }
+.hs-row[data-whole="false"] .hs-chip[aria-pressed="false"]:hover { opacity: 0.95; }
 .hs-tick {
   display: inline-grid;
   width: 14px;
@@ -170,7 +171,8 @@
 .hs-chip-n {
   padding: 0 5px;
   border-radius: 999px;
-  background: color-mix(in oklch, var(--hs-ink) 35%, var(--color-paper-3));
+  background: color-mix(in oklch, var(--hs-ink) 14%, var(--color-paper-3));
+  color: var(--color-ink-2);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   font-weight: 500;
@@ -271,8 +273,9 @@
 }
 .hs-spread { padding-top: 2px; }
 @media (pointer: coarse) {
-  .hs-step-btn { width: 34px; height: 32px; }
-  .hs-auto { min-height: 32px; }
+  .hs-step-btn { width: 36px; height: 36px; }
+  .hs-auto { min-height: 36px; }
+  .hs-clear { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hs-range, .hs-step, .hs-step-btn, .hs-auto { transition: none; }

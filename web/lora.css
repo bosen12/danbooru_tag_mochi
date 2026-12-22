@@ -363,9 +363,14 @@
 .lm-cat-n,
 .lm-subcat-n {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 11px;
   opacity: 0.75;
   font-variant-numeric: tabular-nums;
+}
+@media (pointer: coarse) {
+  .lm-sort select {
+    min-height: 36px;
+  }
 }
 .lm-subcats {
   display: flex;
@@ -547,7 +552,7 @@
   vertical-align: 0.08em;
 }
 .lora-row .rf {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--faint);
   font-family: var(--mono);
   display: block;
@@ -746,7 +751,7 @@
 }
 .lm-slot-tab-label {
   font-family: var(--mono);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--faint);
   letter-spacing: 0.4px;
 }
