@@ -12,7 +12,7 @@ const lex = indexLexicon(data);
   for (const t of ['brown hair', 'blue eyes', 'long hair', 'twintails', 'cat ears']) assert.equal(look(t), true, `${t} is a character look`);
   for (const t of ['shirt', 'ocean', 'smile', 'sitting', 'fishing', 'hat']) assert.equal(look(t), false, `${t} is not a character look`);
 }
-// 靈感補牌要照使用者亮著的尺度格：熄掉的不補，沒意見和全年齡跟以前一樣。
+// AI補牌要照使用者亮著的尺度格：熄掉的不補，沒意見和全年齡跟以前一樣。
 {
   const ask = (off, { pose = 6, rating = 'explicit', pins = [], ...more } = {}) => {
     const d = defaultSettings(data);

@@ -1811,6 +1811,14 @@ html[data-mast="peek"] .book-mini {
   }
 }
 
+/* 開機中、書架還沒畫：照上次的高度留位子（book.html 開頭讀 mochi.book.shelfSize.v1），牌才不會被晚到的書架往下推。 */
+html[data-booting][data-boot-shelf] #book-shelf[hidden] {
+  display: block !important;
+  visibility: hidden;
+  box-sizing: border-box;
+  height: var(--boot-shelf-h);
+}
+
 /* 桌機卡冊：標題與空書架共用一行，搜尋與牌面大小跟著分類列。 */
 .book-desk, #book-review { display: none; }
 @media (min-width: 64rem) {

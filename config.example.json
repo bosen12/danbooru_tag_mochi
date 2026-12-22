@@ -35,7 +35,7 @@
     "streamIdleMs": 90000
   },
   "smartFill": {
-    "_comment": "靈感補牌的挑牌規則：v7（預設）或 v6.5（舊規則）。改完重開伺服器。",
+    "_comment": "AI補牌的挑牌規則：v7（預設）或 v6.5（舊規則）。改完重開伺服器。",
     "version": "v7"
   },
   "output": {

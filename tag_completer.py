@@ -1,4 +1,4 @@
-"""墨池本機「靈感補牌」推論引擎（純 NumPy，免 PyTorch / 免 GPU）。
+"""墨池本機「AI補牌」推論引擎（純 NumPy，免 PyTorch / 免 GPU）。
 
 支援三代模型格式（自動依 version 切換）：
 - v3：Multi-Query Section-Specialist Set-Transformer（6 個花色專屬查詢向量 ＋ 4 層 Self-Attention / SwiGLU）

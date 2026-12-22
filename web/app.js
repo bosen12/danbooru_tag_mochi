@@ -145,7 +145,7 @@ let handoffMerged = false;
 let handoffReplaced = null;
 // 作品冊、日誌按「照這張再印」帶來的配方（store.js 的 recipeOf）：時代、種子開機時套好，底模、LoRA 問一聲（greetRecipe）。
 let handoffRecipe = null;
-// 解析池／從圖帶來的詞庫外線索（角色、作品、細節詞）：只給 v5 靈感補牌作輸入參考，清空合成池時自動清掉。
+// 解析池／從圖帶來的詞庫外線索（角色、作品、細節詞）：只給 v5 AI補牌作輸入參考，清空合成池時自動清掉。
 let parseContext = [];
 // 空池抽一次，普通重畫保留；放牌後重設，清空時再抽。
 let starterPick = null;
@@ -1838,7 +1838,7 @@ function poolExtras(r = ratingOf(settings)) {
   return parts.join(", ");
 }
 
-/** 給 v5 靈感補牌作輸入參考的詞庫外線索：圖片解析帶來的角色／作品、自製牌詞庫外字、打字自由詞。絕不送出硬禁詞。 */
+/** 給 v5 AI補牌作輸入參考的詞庫外線索：圖片解析帶來的角色／作品、自製牌詞庫外字、打字自由詞。絕不送出硬禁詞。 */
 function aiContextTags(baseSet = pool, r = ratingOf(settings)) {
   const hard = new Set([...HARD_BANNED, ...(data?.characterBan || [])].map((x) => String(x).toLowerCase().replace(/_/g, " ")));
   const out = [];
@@ -2642,7 +2642,7 @@ $("pin-copy").addEventListener("click", async (event) => {
   }
 });
 
-// 靈感補牌層（aiFilled）：記住哪些牌是由「靈感補牌」補進來的，方便一眼辨識、單張點「靈」保留成自選、或一鍵退回原本自選的骨架牌。
+// AI補牌層（aiFilled）：記住哪些牌是由「AI補牌」補進來的，方便一眼辨識、單張點「AI」保留成自選、或一鍵退回原本自選的骨架牌。
 const AI_FILL_STORE = "mochi.aiFilled.pool.v1";
 const POOL_MODE_STORE = "mochi.poolMode.v1";
 const POOL_FREE_STORE = "mochi.poolFree.v1";
@@ -2774,8 +2774,8 @@ function syncAiFillClearBtn(totalCount) {
         ? `Remove ${n} smart-filled cards and return to your ${keep} picks`
         : `Remove ${n} smart-filled cards`
       : keep
-        ? `只移除靈感補進來的 ${n} 張，保留你原本自選的 ${keep} 張`
-        : `移除靈感補進來的 ${n} 張`;
+        ? `只移除AI補進來的 ${n} 張，保留你原本自選的 ${keep} 張`
+        : `移除AI補進來的 ${n} 張`;
   }
 }
 
@@ -2959,14 +2959,14 @@ function renderPool(fresh) {
               {
                 class: "pool-ai-tag pressable",
                 type: "button",
-                title: tr("靈感補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它"),
+                title: tr("AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它"),
                 "aria-label": tr("保留為自選"),
                 onclick: (e) => {
                   e.stopPropagation();
                   promoteAiCard(t);
                 },
               },
-              english ? "AI" : "靈"
+              "AI"
             )
           : null,
         // 英文版直接寫 tag：中文名有一百五十組是好幾張共用，翻回去只認得第一張（china dress 寫成 qipao）。
@@ -3626,7 +3626,7 @@ function loopMaxPicker() {
   return sel;
 }
 
-/** 抽牌列「靈感補牌」開著時的精簡狀態字：讓使用者一眼確認現在會走純 AI 或哪一種順序。 */
+/** 抽牌列「AI補牌」開著時的精簡狀態字：讓使用者一眼確認現在會走純 AI 或哪一種順序。 */
 function autoAiFillHintText() {
   if (!ui.autoAiFill) return "";
   const allZero = ["feature", "clothing", "pose", "env"].every((k) => !(Number(settings.counts?.[k]) > 0));
@@ -3642,7 +3642,7 @@ function syncAutoAiFillHint() {
   if (txt && hint.textContent !== txt) hint.textContent = txt;
 }
 
-/** 抽牌列「靈感補牌」開著時，旁邊滑出的統一膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]（記在 ui）。 */
+/** 抽牌列「AI補牌」開著時，旁邊滑出的統一膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]（記在 ui）。 */
 function autoAiFillBar() {
   const aiBtn = el(
     "button",
@@ -3678,7 +3678,7 @@ function autoAiFillBar() {
   };
   const sel = el(
     "select",
-    { class: "auto-aif-n", "aria-label": "每張自動靈感補牌張數", title: "每次抽牌與生圖時，為每張圖隨機補入的靈感牌張數" },
+    { class: "auto-aif-n", "aria-label": "每張自動AI補牌張數", title: "每次抽牌與生圖時，為每張圖隨機補入的 AI 牌張數" },
     ...AUTO_AI_FILL_CHOICES.map((v) => el("option", { value: String(v) }, `補 ${v} 張`))
   );
   sel.value = String(ui.autoAiFillN);
@@ -3703,7 +3703,7 @@ function autoAiFillBar() {
   const wrap = el(
     "span",
     { class: "auto-aif-bar" },
-    el("span", { class: "auto-aif-order", role: "group", "aria-label": "靈感補牌順序" }, aiBtn, engBtn),
+    el("span", { class: "auto-aif-order", role: "group", "aria-label": "AI補牌順序" }, aiBtn, engBtn),
     selWrap
   );
   wrap.hidden = !ui.autoAiFill;
@@ -3859,13 +3859,13 @@ function renderGoBar() {
       el("button", { class: "btn btn-primary", type: "button", onclick: () => drawBatch(true), title: "抽並生圖（G）" }, "抽並生圖", el("span", { class: "count" }, goCount(n)))
     ),
     el("span", { class: "go-break", "aria-hidden": "true" }),
-    // 第 2 排（輔助列）：左邊生圖種子，右邊自動靈感補牌，完全不擠動第 1 排「抽並生圖」位置。
+    // 第 2 排（輔助列）：左邊生圖種子，右邊自動AI補牌，完全不擠動第 1 排「抽並生圖」位置。
     seedNode || (seedNode = mountSeedControl(null, { compact: true, fixedNote: "固定：每張都用這顆種子（一次多張、無限抽也一樣）。抽牌照樣每張隨機" })),
     el("span", { class: "go-sep", "aria-hidden": "true" }),
     el(
       "span",
       { class: "auto-aif-group" },
-      switchBox("靈感補牌", ui.autoAiFill, (v) => {
+      switchBox("AI補牌", ui.autoAiFill, (v) => {
         ui.autoAiFill = v;
         saveUi();
         const grp = $("go-bar").querySelector(".auto-aif-group");
@@ -3878,7 +3878,7 @@ function renderGoBar() {
         }
         syncAutoAiFillHint();
         renderGoStatus();
-      }, "抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的靈感牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒"),
+      }, "抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒"),
       autoAiFillBar(),
       el("span", { class: "auto-aif-hint", hidden: !ui.autoAiFill }, autoAiFillHintText())
     ),
@@ -7015,7 +7015,7 @@ onAiSkipChange(() => {
   updatePickerFoot();
 });
 
-// 靈感補牌（pool-complete.js）：本地小模型看目前池子推演最合拍的補牌（零延遲、免顯卡）。
+// AI補牌（pool-complete.js）：本地小模型看目前池子推演最合拍的補牌（零延遲、免顯卡）。
 $("pool-ai-fill")?.addEventListener("click", () => {
   if (!data || !lib || !lex) return;
   const anchor = $("pool-ai-fill");
@@ -7119,7 +7119,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
         added.push(it.tag);
       }
       if (added.length) {
-        applyCards(added, { replace: false, label: "靈感補牌", markAi: true });
+        applyCards(added, { replace: false, label: "AI補牌", markAi: true });
       }
     },
     onReplace: (items) => {

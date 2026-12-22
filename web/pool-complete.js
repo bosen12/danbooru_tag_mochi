@@ -252,7 +252,7 @@ export function openPoolComplete(
       type: "button",
       "aria-pressed": "false",
       "aria-label": t("補牌跳過清單"),
-      title: t("補牌跳過清單：點開後可從字盒大量連點加入不算與跳過的卡牌（只影響靈感補牌，不進廢字簍）"),
+      title: t("補牌跳過清單：點開後可從字盒大量連點加入不算與跳過的卡牌（只影響AI補牌，不進廢字簍）"),
       onclick: () => setSkipEditing(!skipEditing),
     },
     skipIcon,
@@ -291,7 +291,7 @@ export function openPoolComplete(
       el("span", { class: "aif-skip-title" }, t("不算／跳過"), " ", skipTitleCount),
       el("span", { class: "aif-skip-acts" }, skipClearBtn, skipDoneBtn)
     ),
-    el("p", { class: "aif-skip-hint" }, t("點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響靈感補牌）")),
+    el("p", { class: "aif-skip-hint" }, t("點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）")),
     skipChips,
     skipEmpty
   );
@@ -429,8 +429,8 @@ export function openPoolComplete(
 
   const box = el(
     "div",
-    { class: "rf-pop aif-pop edge-lit", role: "dialog", "aria-label": t("靈感補牌") },
-    el("div", { class: "rf-head aif-head" }, el("div", { class: "aif-head-row" }, el("b", {}, t("靈感補牌")), skipBtn), sub),
+    { class: "rf-pop aif-pop edge-lit", role: "dialog", "aria-label": t("AI補牌") },
+    el("div", { class: "rf-head aif-head" }, el("div", { class: "aif-head-row" }, el("b", {}, t("AI補牌")), skipBtn), sub),
     skipDrawer,
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("花色")), el("div", { class: "rf-segs aif-segs", role: "group" }, secBtns)),
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("風格")), el("div", { class: "rf-segs aif-segs", role: "group" }, ...modeBtns, chainBtn, qualBtn, darkroomBtn)),
@@ -590,8 +590,8 @@ export function openPoolComplete(
     }
   }
 
-  function paintList(animate) {
-    const from = shown ? box.offsetHeight : 0;
+  /** from：重畫之前面板多高。呼叫的人先動過面板（多了「品質」「暗房」那一排）就由他在動之前先量好傳進來。 */
+  function paintList(animate, from = shown ? box.offsetHeight : 0) {
     paintSub();
     if (box.dataset.loading && !items.length) {
       list.replaceChildren(...Array.from({ length: Math.max(4, state.max) }, () => el("span", { class: "rf-chip rf-chip-ghost", "aria-hidden": "true" })));
@@ -639,7 +639,7 @@ export function openPoolComplete(
     appendBtn.disabled = !batchCount;
     go.disabled = !batchCount;
     go.title = hasReplace
-      ? t("只替換上次靈感補進來的牌，完整保留你原本自選的牌（可復原）")
+      ? t("只替換上次AI補進來的牌，完整保留你原本自選的牌（可復原）")
       : t("一口氣直接補入全部，不逐張飛牌不掉幀，可復原");
     go.textContent = batchCount
       ? hasReplace
@@ -691,8 +691,10 @@ export function openPoolComplete(
       meta = { available: false, hasDarkroom: false, hasQualityCond: false, oovUsed: 0, oovTags: [], ms: 0, poolCount: 0 };
       items = [];
     }
+    // 要在 paintControls 之前量：它會多顯示一排（品質、暗房），之後才量的話，那 36px 一格就跳上去，後面才開始慢慢長。
+    const from = shown ? box.offsetHeight : 0;
     paintControls();
-    paintList(animate);
+    paintList(animate, from);
   }
 
   function pickOne(it, btnEl) {

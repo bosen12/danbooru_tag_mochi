@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""訓練墨池本機「靈感補牌」v4 終極校準大腦（Multi-Query Section-Specialist Set-Transformer → web/tag_completer.npz）。
+"""訓練墨池本機「AI補牌」v4 終極校準大腦（Multi-Query Section-Specialist Set-Transformer → web/tag_completer.npz）。
 
 v4 核心升級（雙 AI 審查定案，相較 v3）：
 1. 根治機率膨脹（標準 BCE + 0.5 × Multi-Positive Listwise CE，停用 detached ASL）：

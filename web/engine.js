@@ -10393,7 +10393,7 @@ export function defaultSettings(data) {
     eras: d.eras ? [...d.eras] : [...ERAS],
     eraMix: false,
     ratingFree: false,
-    // 姿勢 0 時尺度那排的「隨機」：靈感補牌每張（每換一批）從亮著的尺度挑一個。
+    // 姿勢 0 時尺度那排的「隨機」：AI補牌每張（每換一批）從亮著的尺度挑一個。
     aiHeatRandom: false,
     samePerson: false,
     // 放牌的兩個開關（2026-10-25，墨池合成池、疊印台）：
@@ -10564,7 +10564,7 @@ function ratingWallOf(lex, rating) {
 }
 
 /**
- * 靈感補牌（AI）要照的分級和尺度。回傳 { heat, exclude }：heat＝送給模型的方向，exclude＝這次不准補的牌。
+ * AI補牌（AI）要照的分級和尺度。回傳 { heat, exclude }：heat＝送給模型的方向，exclude＝這次不准補的牌。
  * 自由補（和姿勢 0）：熄掉的尺度一張都不補。選格（姿勢 1～4）：沒選到不等於不要，只擋比選到的更高的；
  * 一格尺度都沒選就照進選格之前的亮暗（poseHeatFreeOff）。池裡自己放的姿勢牌那一級照樣可以補。
  * 隨機（settings.aiHeatRandom，只在姿勢 0）：給了 roll（這張的種子）就從亮著的格子挑一個當這張的尺度，更高的不補；

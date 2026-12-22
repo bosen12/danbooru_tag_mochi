@@ -152,7 +152,7 @@ let caseShown = 0;
 let caseSearchTimer = 0;
 // 下一次畫字盒要不要把牌依序發進來（換花色、換小分類才要）。
 let dealCase = false;
-// 解析池／從圖帶來的詞庫外線索（角色、作品、細節詞）：只給 v5 靈感補牌作輸入參考，清版時自動清掉。
+// 解析池／從圖帶來的詞庫外線索（角色、作品、細節詞）：只給 v5 AI補牌作輸入參考，清版時自動清掉。
 let fuseParseContext = [];
 let lastPointer = "mouse";
 const sfx = createSfx();
@@ -901,7 +901,7 @@ function bedExtras() {
     .join(", ");
 }
 
-/** 給 v5 靈感補牌作輸入參考的詞庫外線索：解析池／從圖帶來的詞庫外詞＋卡池上自製牌的詞庫外字。絕不送出硬禁詞。 */
+/** 給 v5 AI補牌作輸入參考的詞庫外線索：解析池／從圖帶來的詞庫外詞＋卡池上自製牌的詞庫外字。絕不送出硬禁詞。 */
 function fuseAiContextTags(basePins = bed.pins) {
   const hard = new Set([...HARD_BANNED, ...(data?.characterBan || [])].map((x) => String(x).toLowerCase().replace(/_/g, " ")));
   const out = [];
@@ -2155,7 +2155,11 @@ function planPool(t, empty) {
   let w;
   if (wide) {
     // 展開的那一列不算進去：點開「+N」不該讓整池的牌一起縮小，那一列多出來的就捲。
-    const H = $("plate-scroll").clientHeight;
+    // 偏好卡牌托盤開著時，捲動區底下墊了托盤的高度（fuse.css 的 .plate-scroll::after）：要先扣掉。
+    // 以前沒扣，每次重畫都先放大到「看起來放得下」，下一格核對（validateFit）才縮回來，
+    // 換一批、換分級時整池的牌就大、小、大、小跳兩次（2026-12-22）。
+    const tray = parseFloat(document.documentElement.style.getPropertyValue("--fav-h")) || 0;
+    const H = $("plate-scroll").clientHeight - tray;
     w = FIT_MIN;
     for (let c = FIT_MAX; c >= FIT_MIN; c -= 2) {
       if (sim(c, false).total <= H) {
@@ -2250,6 +2254,38 @@ let fitTimer = 0;
 function scheduleFit() {
   clearTimeout(fitTimer);
   fitTimer = setTimeout(refitPool, 60);
+}
+
+// 偏好卡牌托盤打開、收起（hand.js 的 onRoom，--fav-h 已經寫好）：卡池看得到的高度變了，牌連大小一起滑過去。
+// 以前收放時牌不動，等下一次重畫（換一批、放牌）才突然放大或縮小（1080p 上 96 ↔ 130px）。
+function fitToTray() {
+  if (!bed.pins.length || !wideLayout.matches) return;
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => {
+    const box = $("registers");
+    const parts = () => [...box.querySelectorAll(".plate-card, .ghost-card, .reg-head")];
+    const keyOf = (n) => n.dataset.tag || "head:" + n.closest(".register")?.dataset.suit;
+    const before = reduced() ? null : new Map(parts().map((n) => [keyOf(n), n.getBoundingClientRect()]));
+    const w = poolFit.w;
+    refitPool();
+    if (!before || poolFit.w === w) return;
+    const moves = parts().map((n) => [n, before.get(keyOf(n))]).filter((m) => m[1]);
+    // 先全部量完再動，不要量一張排一次版。重畫時已經加上去的滑動先收掉，不然量到半路上的位置。
+    for (const [n] of moves) for (const a of n.getAnimations()) if (!(a instanceof CSSTransition) && !(a instanceof CSSAnimation)) a.cancel();
+    const rects = moves.map(([n]) => n.getBoundingClientRect());
+    moves.forEach(([n, a], i) => {
+      const b = rects[i];
+      if (!b.width) return;
+      const k = n.dataset.tag ? a.width / b.width : 1;
+      n.animate(
+        [
+          { transformOrigin: "0 0", transform: `translate(${(a.left - b.left).toFixed(1)}px, ${(a.top - b.top).toFixed(1)}px) scale(${k.toFixed(4)})` },
+          { transformOrigin: "0 0", transform: "none" },
+        ],
+        { duration: DUR.medium, easing: css(CURVE.out) }
+      );
+    });
+  }, 16);
 }
 
 /** 視窗（或卡池那一欄）大小變了：影子張數變了就重排，只是牌寬變了就只改寬度、重畫記號。 */
@@ -2680,7 +2716,7 @@ function refreshWeight(tag) {
   renderPrintBar();
 }
 
-// 靈感補牌層（疊印台）：記錄哪些牌由「靈感補牌」放入，可單張點「靈」保留為自選，或一鍵清掉補牌／換成新一批。
+// AI補牌層（疊印台）：記錄哪些牌由「AI補牌」放入，可單張點「AI」保留為自選，或一鍵清掉補牌／換成新一批。
 const AI_FILL_FUSE_STORE = "mochi.aiFilled.fuse.v1";
 const aiFilledFuse = new Set(
   (() => {
@@ -2722,8 +2758,8 @@ function syncAiClearFuseBtn() {
         ? `Remove ${n} smart-filled cards and return to your ${keep} picks`
         : `Remove ${n} smart-filled cards`
       : keep
-        ? `只移除靈感補進來的 ${n} 張，保留你原本自選的 ${keep} 張`
-        : `移除靈感補進來的 ${n} 張`;
+        ? `只移除AI補進來的 ${n} 張，保留你原本自選的 ${keep} 張`
+        : `移除AI補進來的 ${n} 張`;
   }
 }
 
@@ -2757,14 +2793,14 @@ function paintPlateAiBadge(node, tag) {
         {
           class: "pool-ai-tag pressable",
           type: "button",
-          title: translate("靈感補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它"),
+          title: translate("AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它"),
           "aria-label": translate("保留為自選"),
           onclick: (e) => {
             e.stopPropagation();
             promoteAiCardFuse(tag);
           },
         },
-        english ? "AI" : "靈"
+        "AI"
       )
     );
   } else if (!isAi && existing) {
@@ -3037,6 +3073,8 @@ function drawRelations(events = []) {
         n.classList.remove("is-clashing");
         void n.offsetWidth;
         n.classList.add("is-clashing");
+        // 抖完就收掉（跟墨池一樣）：版上的牌節點會重用，標記留著的話每次換一批都再抖一次。
+        setTimeout(() => n.classList.remove("is-clashing"), 460);
       }
       if (events.length) setTimeout(() => sfx.clash(), 120);
       plateNotice = { kind: "clash", text: `相剋：「${zh(r.a)}」跟「${zh(r.b)}」同時成立不了，引擎會擠掉其中一個` };
@@ -4889,6 +4927,7 @@ function buildHand() {
     // 出牌：從托盤上那張的位置飛上版。
     onPlay: (t) => place(t, hand.nodeOf(t)),
     onChange: syncHand,
+    onRoom: fitToTray,
     onRemoved: (t, undo) => toast(`「${zh(t)}」拿出偏好卡牌`, { action: { label: "復原", run: undo } }),
     decorate: (node, t) => drag.attach(node, { tag: t, from: "hand" }),
     // 照花色分段；群組選單的牌名。「看詳情」跟長按一樣開放大卡（疊印台沒有詳情視窗）。
@@ -5076,7 +5115,7 @@ function wireChrome() {
         if (added.length) {
           for (const t of sim) if (!beforePins.has(t)) aiFilledFuse.add(t);
           saveAiFilledFuse();
-          applyDeck({ name: "靈感補牌", tags: added }, null, { fresh: false, kind: "補牌", label: `靈感補牌 ${added.length} 張` });
+          applyDeck({ name: "AI補牌", tags: added }, null, { fresh: false, kind: "補牌", label: `AI補牌 ${added.length} 張` });
         }
       },
       onReplace: (items) => {
@@ -5098,10 +5137,10 @@ function wireChrome() {
         aiFilledFuse.clear();
         for (const t of sim) if (!anchorSet.has(t)) aiFilledFuse.add(t);
         saveAiFilledFuse();
-        applyDeck({ name: "靈感補牌", tags: [...anchors, ...added], weights: aw }, null, {
+        applyDeck({ name: "AI補牌", tags: [...anchors, ...added], weights: aw }, null, {
           fresh: true,
           kind: "補牌",
-          label: `靈感補牌 ${added.length} 張`,
+          label: `AI補牌 ${added.length} 張`,
         });
       },
     });

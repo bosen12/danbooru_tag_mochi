@@ -808,6 +808,20 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   loadGroups().then(() => {
     if (cachedGroups() === null) renderShelf();
   });
+  // 記下書架多高，下次開頁先留好位子（book.html 開頭讀）。離開時再記一次：中途可能收起、展開過。
+  // 空書架在電腦上跟標題共用一行，不佔高度，不用留；找牌時書架先藏起來（高 0），照舊留著上次的。
+  const rememberShelf = () => {
+    const h = Math.round(shelf.getBoundingClientRect().height);
+    const empty = shelf.dataset.emptyLine === "true";
+    if (!h && !empty) return;
+    try {
+      localStorage.setItem("mochi.book.shelfSize.v1", JSON.stringify({ w: innerWidth, lang: document.documentElement.lang, h: empty ? 0 : h }));
+    } catch {
+      /* 無痕模式：下次照舊等它畫好 */
+    }
+  };
+  setTimeout(rememberShelf, 1500);
+  addEventListener("pagehide", rememberShelf);
 
   return {
     active,

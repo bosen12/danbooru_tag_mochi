@@ -54,10 +54,10 @@ const copy = String.raw`
 種類仍受分級、尺度與場景限制；沒有相容牌時留空。|Rating, content level and scene still apply; kinds with no compatible card stay empty.
 種類仍受分級與場景限制；沒有相容牌時留空。|Rating and scene rules apply. Slots with no compatible card stay empty.
 每張從亮著的尺度挑一個。|Each draw picks one enabled content level.
-隨機：靈感補牌每張（每換一批）從亮著的挑一個當尺度。挑到活動就是日常，不補其他三種。|Random: each Smart Fill picks one lit level. Activity means an everyday picture without the other three.
-活動＝日常。只亮這格，靈感補牌就不補其他三種尺度|Activity means everyday. With only this lit, Smart Fill adds none of the other three levels
+隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度。挑到活動就是日常，不補其他三種。|Random: each Smart Fill picks one lit level. Activity means an everyday picture without the other three.
+活動＝日常。只亮這格，AI補牌就不補其他三種尺度|Activity means everyday. With only this lit, Smart Fill adds none of the other three levels
 尺度隨機|Random content level
-姿勢是 0：引擎不抽尺度姿勢，這裡只決定靈感補牌可以補到哪些尺度。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add.
+姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add.
 沒亮任何尺度：只補身體、表情、鏡頭、視線。|No content levels are enabled. Only body pose, expression, camera and gaze are added.
 全年齡不會有走光／性愛。開啟「不限制」即可選用。|General excludes exposure and sex. Turn on No limit to enable these slots.
 誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。|Suggestive draws only suggestive situations by default. Tick other sub-categories under Sub-categories per content level (Ink Pool: pose group panel; Fuse Bed: bottom of Rules).
@@ -2744,7 +2744,7 @@ ComfyUI 網址不是有效的 http(s) 位址。|The ComfyUI address is not a val
 ComfyUI 網址不能帶帳號密碼。|The ComfyUI address cannot include a username or password.
 ComfyUI 網址只接受 http 或 https。|The ComfyUI address must use http or https.
 ComfyUI 網址缺少主機名稱。|The ComfyUI address is missing a host name.
-靈感補牌|Smart fill
+AI補牌|Smart fill
 本地小模型看目前池中的牌，自動推薦最合拍的補牌（零延遲，免連網）|Local mini-model suggests the best matching cards for your pool (instant, offline)
 本地小模型看目前卡池的牌，自動推薦最合拍的補牌（零延遲，免連網）|Local mini-model suggests the best matching cards for your plate (instant, offline)
 正在推演…|Thinking…
@@ -2765,12 +2765,12 @@ ComfyUI 網址缺少主機名稱。|The ComfyUI address is missing a host name.
 一口氣直接補入全部，不逐張飛牌不掉幀，可復原|Add all selected cards at once in a single frame (undoable)
 保留池中現有的牌，以輕量抽樣換一套全新靈感劇本|Keep your current pool and roll a fresh, coherent set of ideas
 清掉補牌|Clear fills
-只移除靈感補進來的牌，保留原本自選的牌|Remove smart-filled cards and keep your own picks
-靈感補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它|Smart-filled card: click to keep as your own pick so clearing or swapping keeps it
+只移除AI補進來的牌，保留原本自選的牌|Remove smart-filled cards and keep your own picks
+AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除它|Smart-filled card: click to keep as your own pick so clearing or swapping keeps it
 保留為自選|Keep as your pick
 再疊加|Add more
 保留上次的補牌，再額外疊加這批進去|Keep previous smart-filled cards and add these on top
-只替換上次靈感補進來的牌，完整保留你原本自選的牌（可復原）|Replace only previous smart-filled cards while keeping your own picks (undoable)
+只替換上次AI補進來的牌，完整保留你原本自選的牌（可復原）|Replace only previous smart-filled cards while keeping your own picks (undoable)
 暗房風味|Darkroom flavor
 熱門氛圍|Popular vibe
 偏向高人氣構圖、光影與氛圍詞（套用 v5 頂尖 3% 質感條件）|Favor popular composition, lighting, and atmosphere tags (v5 top-3% quality conditioning)
@@ -2786,21 +2786,21 @@ ComfyUI 網址缺少主機名稱。|The ComfyUI address is missing a host name.
 補入|Add
 沒有可以補入的|Nothing to add
 補牌跳過清單|Smart fill skip list
-補牌跳過清單：點開後可從字盒大量連點加入不算與跳過的卡牌（只影響靈感補牌，不進廢字簍）|Smart fill skip list: click cards in the library to bulk-add excluded cards (Smart fill only; does not affect Blocked cards)
+補牌跳過清單：點開後可從字盒大量連點加入不算與跳過的卡牌（只影響AI補牌，不進廢字簍）|Smart fill skip list: click cards in the library to bulk-add excluded cards (Smart fill only; does not affect Blocked cards)
 不算／跳過|Skipped cards
-點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響靈感補牌）|Click cards in the library to bulk-skip them; click again to remove (Smart fill only)
+點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）|Click cards in the library to bulk-skip them; click again to remove (Smart fill only)
 還沒加入跳過的牌。直接點左邊字盒的牌即可連續加入。|No skipped cards yet. Click cards in the library to add them continuously.
 全部清空|Clear all
-抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的靈感牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒|When drawing or generating, pair with local AI to randomly fill coherent cards per image (pool stays untouched), choosing AI-first or Engine-first
-靈感補牌順序|Smart fill order
+抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒|When drawing or generating, pair with local AI to randomly fill coherent cards per image (pool stays untouched), choosing AI-first or Engine-first
+AI補牌順序|Smart fill order
 AI先|AI first
 引擎先|Engine first
 AI先 → 引擎|AI → Engine
 引擎先 → AI|Engine → AI
 AI 靈感優先：先由本地 AI 依合成池補出連貫劇本，再由規則引擎補齊剩餘張數|AI first: local AI builds a coherent scene from your pool first, then the rule engine fills remaining slots
 規則引擎優先：先由引擎依規則隨機開牌，再交給本地 AI 依結果自動圓場補細節|Engine first: rule engine draws cards first, then local AI builds matching details around the result
-每張自動靈感補牌張數|Auto smart-fill card count per image
-每次抽牌與生圖時，為每張圖隨機補入的靈感牌張數|Number of smart-filled cards randomly added to each drawn image
+每張自動AI補牌張數|Auto smart-fill card count per image
+每次抽牌與生圖時，為每張圖隨機補入的 AI 牌張數|Number of smart-filled cards randomly added to each drawn image
 找不到本機補牌模型，改由規則引擎照常抽牌|Local fill model not found; continuing with the rule engine
 本機內建 ONNX（免開 ComfyUI，支援 3 萬詞與 2026 新角色；首次解析會自動下載）。推薦門檻：最低信心 0.20～0.35、角色 0.35～0.65。|Built-in local ONNX (works without ComfyUI, 30k tags & 2026 characters; auto-downloads on first use). Recommended: min confidence 0.20–0.35, character 0.35–0.65.
 預先下載模型|Download model
@@ -2847,7 +2847,7 @@ AI 靈感優先：先由本地 AI 依合成池補出連貫劇本，再由規則�
 詞庫未收錄（目前不會送進提示詞，可開啟「自由詞」）|Not in lexicon (excluded from prompt; enable Free text to include)
 改開自由詞|Enable free text
 移除|Remove
-本地靈感模型推薦|Suggested by local smart-fill model
+本地 AI 模型推薦|Suggested by local smart-fill model
 詞庫未收錄 — 按 Enter 或 , 以自由詞保留並送進提示詞|Not in lexicon — press Enter or , to keep as free text
 詞庫未收錄 — 按 Enter 或 , 記為待修正（不送出圖），或開啟上方「自由詞」|Not in lexicon — press Enter or , to flag for review (excluded), or enable Free text above
 一次補入這批推薦（等同 Ctrl+Tab）|Add this whole batch of suggestions (same as Ctrl+Tab)
@@ -2858,7 +2858,7 @@ LoRA 請從「選 LoRA」面板套用|Apply LoRAs from the LoRA picker panel
 目前分級會擋掉這張牌|Blocked by current rating
 雙擊改字 · 滾輪調份量|Double-click to edit · scroll to adjust weight
 點左右移游標 · 雙擊改字 · 滾輪調份量|Click left/right to move cursor · double-click to edit · scroll to adjust weight
-靈感補入的牌：點一下保留為自選|Smart-filled card: click to keep as your own pick
+AI補入的牌：點一下保留為自選|Smart-filled card: click to keep as your own pick
 自由詞：出圖時會一起送進提示詞（點一下可查看相近詞庫標籤）|Free text: included in generated prompts (click for similar lexicon tags)
 未收錄於詞庫（未送出圖）：點一下查看相近修正建議，或開啟上方「自由詞」|Not in lexicon (not sent): click for typo suggestions or enable Free text above
 `;
@@ -3350,8 +3350,8 @@ Comfy 靜默超過 {0} 秒，這張放棄|ComfyUI did not respond for {0} second
 隨機至少要留一格候選|Random needs at least one slot to pick from
 隨機開著：每張從亮著的格子裡隨機挑（點一下關掉）|Random is on: each image picks from the lit slots (click to turn off)
 打開隨機：可以亮好幾格，每張從裡面隨機挑|Turn on Random: light several slots and each image picks from them
-靈感補牌可以補「{0}」（點一下關掉）|Smart Fill may add “{0}” (click to turn off)
-靈感補牌不補「{0}」（點一下打開）|Smart Fill skips “{0}” (click to turn on)
+AI補牌可以補「{0}」（點一下關掉）|Smart Fill may add “{0}” (click to turn off)
+AI補牌不補「{0}」（點一下打開）|Smart Fill skips “{0}” (click to turn on)
 「{0}」在隨機候選裡（點一下拿出）|“{0}” is a random candidate (click to remove)
 把「{0}」加進隨機候選|Add “{0}” to the random candidates
 隨機：亮著 {0} 種，多點亮幾種，每張就從裡面挑 {1} 種|Random: {0} types lit. Light more and each image picks {1} of them.
@@ -3880,8 +3880,8 @@ Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engin
 符合的只有 {0} 張|Only {0} match
 帶入 {0} 張|Add {0}
 帶入 {0} 張相關牌|Added {0} related cards
-靈感補入 {0} 張牌|Smart fill added {0} cards
-靈感補牌 {0} 張|Smart fill ({0})
+AI補入 {0} 張牌|Smart fill added {0} cards
+AI補牌 {0} 張|Smart fill ({0})
 最多 {0} 張|Up to {0} cards
 相關度：一格（{0}）|Relatedness: one dot ({0})
 相關度：兩格（{0}）|Relatedness: two dots ({0})

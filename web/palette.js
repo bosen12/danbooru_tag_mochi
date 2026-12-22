@@ -116,9 +116,9 @@ function buildEntries() {
   }
   if (visibleEl("#pool-ai-fill, #ai-fill-btn")) {
     out.push({
-      label: t("靈感補牌"),
+      label: t("AI補牌"),
       hint: t("動作"),
-      hay: `smart fill ai complete suggest 靈感 補牌 推薦 ${t("靈感補牌")}`.toLowerCase(),
+      hay: `smart fill ai complete suggest 靈感 補牌 推薦 ${t("AI補牌")}`.toLowerCase(),
       run: () => clickIf("#pool-ai-fill") || clickIf("#ai-fill-btn"),
     });
   }

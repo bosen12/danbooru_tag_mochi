@@ -136,7 +136,7 @@ export function mountPoolType(host, opts) {
     autocapitalize: "off",
     spellcheck: "false",
     "aria-label": t("直接輸入 Danbooru 標籤，按逗號或 Enter 確認，按 Tab 自動補滿"),
-    placeholder: english ? "Type a tag (or press Tab to auto-fill)…" : "直接打字輸入標籤（空著按 Tab 靈感自動補滿）…",
+    placeholder: english ? "Type a tag (or press Tab to auto-fill)…" : "直接打字輸入標籤（空著按 Tab 讓 AI 補滿）…",
   });
   const inputWrap = el("span", { class: "pt-input-wrap" }, mirrorEl, input);
 
@@ -443,7 +443,31 @@ export function mountPoolType(host, opts) {
     input.focus({ preventScroll: true });
   }
 
+  // 建議列晚一拍才到（等本機模型）：出現時從 0 長出來，收起時慢慢收，不要把底下的規則、抽牌鈕一格推走（電腦 36px、手機近 100px）。
+  let stripMove = null;
   function paintGhostAndMirror() {
+    const shown = !ghostStrip.hidden;
+    const was = shown ? ghostStrip.offsetHeight : 0;
+    paintGhost();
+    inputWrap.classList.toggle("has-ghost", !!mirrorGhost.textContent);
+    const now = !ghostStrip.hidden;
+    if (now === shown || reducedMotion() || !wrap.isConnected) return;
+    stripMove?.cancel();
+    const gap = parseFloat(getComputedStyle(wrap).rowGap) || 0;
+    const timing = { duration: DUR.short, easing: css(CURVE.out) };
+    if (now) {
+      const h = ghostStrip.offsetHeight;
+      stripMove = ghostStrip.animate(
+        [
+          { height: "0px", paddingBlock: "0px", marginTop: `${-gap}px`, opacity: 0, overflow: "hidden" },
+          { height: `${h}px`, marginTop: "0px", opacity: 1, overflow: "hidden" },
+        ],
+        timing
+      );
+    } else stripMove = wrap.animate([{ marginBottom: `${was + gap}px` }, { marginBottom: "0px" }], timing);
+  }
+
+  function paintGhost() {
     const val = input.value;
     const isMid = inputWrap.classList.contains("is-mid");
     mirrorTyped.textContent = val || "\u200b";
@@ -481,7 +505,7 @@ export function mountPoolType(host, opts) {
       const avail = ghostItems.filter((x) => !inPool.has(x.tag)).slice(0, 6);
       if (avail.length) {
         ghostStrip.replaceChildren(
-          el("span", { class: "pt-ghost-label" }, english ? "Tab fill:" : "Tab 靈感："),
+          el("span", { class: "pt-ghost-label" }, english ? "Tab fill:" : "Tab AI："),
           ...avail.map((x) => {
             const isCur = x.tag === g.tag;
             const z = !english && L ? L.zh(x.tag) : "";
@@ -564,7 +588,7 @@ export function mountPoolType(host, opts) {
         el("span", { class: "pt-dot", style: `background:${SEC_DOT[it.section] || SEC_DOT.quality}` }),
         el("span", { class: "pt-menu-tag" }, it.tag),
         !english && it.zh && it.zh !== it.tag ? el("span", { class: "pt-menu-zh" }, it.zh) : null,
-        it.ai ? el("span", { class: "pt-menu-ai", title: t("本地靈感模型推薦") }, "✦") : null
+        it.ai ? el("span", { class: "pt-menu-ai", title: t("本地 AI 模型推薦") }, "✦") : null
       )
     );
 
@@ -664,7 +688,7 @@ export function mountPoolType(host, opts) {
     );
     if (n > 0) {
       if (wasMid) moveCaret(pos + n);
-      showInlineStatus(english ? `Auto-filled ${n} tags` : `已靈感自動補滿 ${n} 張`);
+      showInlineStatus(english ? `Auto-filled ${n} tags` : `AI 已補滿 ${n} 張`);
       scheduleGhostFetch(true);
     }
     input.focus({ preventScroll: true });
@@ -1024,13 +1048,13 @@ export function mountPoolType(host, opts) {
               {
                 class: "pt-ai-badge pressable",
                 type: "button",
-                title: t("靈感補入的牌：點一下保留為自選"),
+                title: t("AI補入的牌：點一下保留為自選"),
                 onclick: (e) => {
                   e.stopPropagation();
                   onPromoteAi(tag);
                 },
               },
-              english ? "AI" : "靈"
+              "AI"
             )
           : null,
         el("span", { class: "pt-chip-text" }, tag),

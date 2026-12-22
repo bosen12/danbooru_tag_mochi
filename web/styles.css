@@ -2928,7 +2928,7 @@ body #wf-pick-btn.has {
 
 /* 桌機雙排穩定佈局：
  *   第 1 排（主力列）：張數、無限抽、同一個人 ── 只抽牌、抽並生圖（永遠鎖在右上固定位置不跳動）
- *   第 2 排（輔助列）：生圖種子 ｜ 自動靈感補牌開關＋膠囊（自然填滿種子右邊空白、不增加總高度） */
+ *   第 2 排（輔助列）：生圖種子 ｜ 自動AI補牌開關＋膠囊（自然填滿種子右邊空白、不增加總高度） */
 .go-bar > .spacer,
 .go-bar > .btn,
 .go-bar > .go-actions {
@@ -3181,7 +3181,7 @@ html[data-go-float] .wall-busy {
   .go-bar > .seed-ctl {
     order: 5;
   }
-  /* 無限抽的「印幾張停」與靈感補牌組：自己一整行，緊接在開關下面。 */
+  /* 無限抽的「印幾張停」與AI補牌組：自己一整行，緊接在開關下面。 */
   .go-bar > .loop-max,
   .go-bar > .auto-aif-group {
     grid-column: 1 / -1;
@@ -4273,6 +4273,9 @@ html[data-go-float] .wall-busy {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* 捲軸的位置先留好（藏在面板右邊的留白裡）：捲軸一出一收，牌才不會忽寬忽窄、面板跟著變高。 */
+  scrollbar-gutter: stable;
+  margin-right: calc(-1 * var(--space-xs));
   padding: 4px 2px;
 }
 
@@ -4323,6 +4326,8 @@ html[data-go-float] .wall-busy {
     grid-auto-columns: 52px;
     overflow-x: auto;
     overflow-y: hidden;
+    scrollbar-gutter: auto;
+    margin-right: 0;
   }
 }
 
@@ -5294,7 +5299,7 @@ body[data-dragging="true"] .library[data-over="true"] {
   line-height: 1;
 }
 
-/* 靈感補牌「跳過選取模式」：字盒亮起虛線框，連點牌即可大量加入或取消跳過清單 */
+/* AI補牌「跳過選取模式」：字盒亮起虛線框，連點牌即可大量加入或取消跳過清單 */
 body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) {
   outline: 2px dashed color-mix(in oklch, var(--color-accent) 72%, transparent);
   outline-offset: 4px;
@@ -5406,7 +5411,7 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   color: var(--color-accent-text);
 }
 
-/* 抽牌列「靈感補牌」展開膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]，沿用全站墨色分段語法與自訂極細箭頭 */
+/* 抽牌列「AI補牌」展開膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]，沿用全站墨色分段語法與自訂極細箭頭 */
 .auto-aif-bar {
   display: inline-flex;
   align-items: center;
@@ -5509,7 +5514,7 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   display: none;
 }
 
-/* 靈感補入的牌：卡面左上角極輕盈的「靈」微標，點一下升級保留為自選骨架牌 */
+/* AI補入的牌：卡面左上角極輕盈的「AI」微標，點一下升級保留為自選骨架牌 */
 .pool-slot.is-ai-fill > .card,
 .plate-card.is-ai-fill {
   outline: 1px dashed color-mix(in oklch, var(--color-accent-text) 48%, transparent);
@@ -11787,7 +11792,9 @@ html:is([data-motion="light"], [data-motion="minimal"], [data-motion="off"]) .mo
   font-family: var(--font-sans, inherit);
   font-size: 0.82rem;
 }
-.pt-input-wrap:has(.pt-mirror-ghost:not(:empty)) .pt-input::placeholder {
+/* 有沒有灰字由 pool-type.js 標 .has-ghost。不要寫成 :has(… :not(:empty))：那一條會讓全站每次加減元素都重算整頁樣式，
+ * 卡冊換三次花色，樣式計算從 0.26 秒變 1.2 秒（2026-12-22 量的，CPU 沒降速），墨池也慢。 */
+.pt-input-wrap.has-ghost .pt-input::placeholder {
   opacity: 0;
 }
 /* 游標下方 7ms 靈感建議快速條 */

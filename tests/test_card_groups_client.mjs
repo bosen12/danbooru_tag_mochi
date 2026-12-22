@@ -97,6 +97,7 @@ class Node {
   focus() {}
   select() {}
   scrollIntoView() {}
+  getBoundingClientRect() { return { height: 0 }; }
 }
 const head = new Node("div"), shelf = new Node("div"), body = new Node("body");
 let store = [{ id: "g-a", name: "長相 A", section: "feature", tags: [], updatedAt: 1 }];
@@ -119,7 +120,7 @@ const context = {
   favChars: { list: () => [], onChange() {} }, heartIcon: () => new Node("span", {}, []),
   SECTION_ZH: { feature: "長相" }, SECTION_SUIT: { feature: "look" },
   english: false, tr: x => x, toast: x => messages.push(x), friendlyError: e => e.message,
-  reducedMotion: () => true, cue() {}, swapIn() {}, seat() {}, enter() {}, refuse() {}, setTimeout, clearTimeout,
+  reducedMotion: () => true, cue() {}, swapIn() {}, seat() {}, enter() {}, refuse() {}, setTimeout, clearTimeout, addEventListener() {},
   groupChips: () => [], groupSlotKey: () => "slot", history: { replaceState() {} }, location: {},
 };
 const source = readFileSync(new URL("../" + W + "/book-groups.js", import.meta.url), "utf8")

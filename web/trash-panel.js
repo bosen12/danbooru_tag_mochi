@@ -23,7 +23,9 @@ import { cloneCard } from "./card-images.js";
 const reduced = () => reducedMotion();
 // 面板收成簍子那個角（右下，尖角的位置）；::after 的尖角在面板外面，底下多留 12px 不要被切掉。
 const FOLDED = "inset(calc(100% - 34px) 14px -12px calc(100% - 78px) round 999px)";
-const UNFOLDED = "inset(0px 0px -12px 0px round 10px)";
+// 攤開的裁切框要比面板大一圈，留給陰影（styles.css 的 0 24px 60px）：以前剛好切在面板邊上，
+// 動畫一播完裁切拿掉，整片陰影才突然冒出來，看起來像面板跳了一下。
+const UNFOLDED = "inset(-40px -64px -88px -64px round 10px)";
 const GREY = "grayscale(0.85)";
 // 一次撿回很多張（全部撿回來）：只讓前面幾張飛，其他的直接收，不然滿天都是牌。
 const MAX_FLY = 12;
@@ -31,6 +33,7 @@ const MAX_FLY = 12;
 export function createTrashPanel({ anchor, makeNode, onRescue, onRescueAll, onToggle = () => {}, homeOf = () => null, decorate = () => {} }) {
   let open = false;
   let closeTimer = 0;
+  let riseTimer = 0;
   const nodes = new Map();
 
   const el = document.createElement("section");
@@ -59,6 +62,8 @@ export function createTrashPanel({ anchor, makeNode, onRescue, onRescueAll, onTo
     if (v === open) return;
     open = v;
     clearTimeout(closeTimer);
+    clearTimeout(riseTimer);
+    grid.style.overflowY = "";
     anchor.setAttribute("aria-expanded", open ? "true" : "false");
     anchor.dataset.open = open ? "true" : "false";
     document.body.dataset.trashEdit = open ? "true" : "false";
@@ -70,6 +75,11 @@ export function createTrashPanel({ anchor, makeNode, onRescue, onRescueAll, onTo
         el.animate([{ clipPath: FOLDED, opacity: 0.4 }, { clipPath: UNFOLDED, opacity: 1 }], { duration: DUR.long, easing: css(CURVE.out) });
         const kids = [...grid.children].slice(0, 24);
         const step = Math.min(22, 260 / Math.max(1, kids.length));
+        // 牌從底下 12px 浮上來，那一下內容比清單高幾 px，捲軸會閃出來又收掉。本來就放得下的，浮完之前先不給捲軸。
+        if (matchMedia("(min-width: 40.01rem)").matches && grid.scrollHeight <= grid.clientHeight) {
+          grid.style.overflowY = "hidden";
+          riseTimer = setTimeout(() => (grid.style.overflowY = ""), 90 + kids.length * step + DUR.medium);
+        }
         kids.forEach((n, i) =>
           n.animate([{ opacity: 0, transform: "translateY(12px) scale(0.94)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, delay: 90 + i * step, easing: css(CURVE.out), fill: "backwards" })
         );

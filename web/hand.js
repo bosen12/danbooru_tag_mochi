@@ -90,6 +90,8 @@ export function createHand({
   // 房間給托盤多寬的地方（px；null：照視窗）：疊印台讓開付印那一欄。位置寫在 <html> 的 --tray-c／--tray-room。
   room: roomOf = () => null,
   onSpace = () => {},
+  // --fav-h 真的寫上去之後才叫（收起來時要等外框縮完，比 onSpace 晚約 0.3 秒）：疊印台照剩下的高度重排牌。
+  onRoom = () => {},
 }) {
   // 照花色分段（開關，預設開；每台裝置各記各的，三個房間共用）：同花色的牌排在一起（花色的順序照字盒），
   // 同花色裡照你排的順序（穩定排序）。tags 一直是你自己排的順序（關掉時看到的就是它），分段只是擺出來時再排一次：
@@ -269,6 +271,7 @@ export function createHand({
     requestAnimationFrame(() => {
       if (document.documentElement.style.getPropertyValue("--fav-h") !== next) {
         document.documentElement.style.setProperty("--fav-h", next);
+        onRoom();
       }
     });
   }
@@ -1042,7 +1045,8 @@ export function createHand({
     const inset = `${(small.top - box.top).toFixed(1)}px ${(box.right - small.right).toFixed(1)}px ${(box.bottom - small.bottom).toFixed(1)}px ${(small.left - box.left).toFixed(1)}px`;
     // 圓角只到標籤自己的圓（高度的一半），不要用 999px：一路插值過去，托盤中途會變成膠囊把牌切成橢圓。
     const pill = `inset(${inset} round ${(small.height / 2).toFixed(1)}px)`;
-    const full = "inset(0px 0px 0px 0px round 16px)";
+    // 攤開時裁切框比托盤大一圈，留給陰影：剛好切在邊上的話，播完那一下陰影才突然冒出來。
+    const full = "inset(-40px -48px -56px -48px round 16px)";
     if (closing) {
       el.classList.add("is-collapsing");
       el.style.width = before.width + "px";

@@ -19,7 +19,7 @@ mimetypes.add_type("font/woff2", ".woff2")
 mimetypes.add_type("font/woff", ".woff")
 import os
 
-# Windows/Linux 上 OpenBLAS 預設拉滿所有邏輯核心會在小型矩陣上嚴重搶鎖（靈感補牌單步從 4.5ms 拖慢到 ~100ms）；
+# Windows/Linux 上 OpenBLAS 預設拉滿所有邏輯核心會在小型矩陣上嚴重搶鎖（AI補牌單步從 4.5ms 拖慢到 ~100ms）；
 # 在尚未匯入 numpy 前預設鎖定最多 4 執行緒（使用者仍可用環境變數覆寫），純 CPU 連鎖推論立刻提速 ~20 倍。
 _default_blas_threads = str(min(4, os.cpu_count() or 1))
 for _blas_env in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
@@ -140,7 +140,7 @@ def cfg(path: str, env: str = "", default=None):
 
 
 WEB = (ROOT / str(cfg("paths.webDir", "WEB_DIR", "web"))).resolve()
-# 靈感補牌的挑牌規則：預設 V7；config.json 的 smartFill.version（或環境變數 SMART_FILL）填 "v6.5" 就換回 V6.5。
+# AI補牌的挑牌規則：預設 V7；config.json 的 smartFill.version（或環境變數 SMART_FILL）填 "v6.5" 就換回 V6.5。
 SMART_FILL_V65 = str(cfg("smartFill.version", "SMART_FILL", "v7")).strip().lower().lstrip("v").startswith("6")
 SHARED = (ROOT / "web").resolve()
 CKPT = str(cfg("comfy.ckpt", "COMFY_CKPT", r"illurtrious\waiIllustriousSDXL_v170.safetensors"))

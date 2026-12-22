@@ -1458,8 +1458,10 @@ body.fuse {
 }
 
 /* 卡池畫好、有牌才顯示。還沒畫（沒有 data-empty）的時候也收著：平板寬開頁時這行會先在卡池位置閃 0.2 秒，
- * 畫出「空白的版」就消失。 */
-.plate:has(.registers:not([data-empty="false"])) .pool-legend {
+ * 畫出「空白的版」就消失。
+ * 認 #registers，不認 .registers：影子淡出的殘影（motion.js ghostOut）外面也包一層 .registers、沒有 data-empty，
+ * 圖例會跟著消失 0.2 秒，卡池多出 32px，整池的牌放大又縮回來（2026-12-22）。 */
+.plate:has(#registers:not([data-empty="false"])) .pool-legend {
   display: none;
 }
 
@@ -2002,7 +2004,8 @@ body.fuse {
   grid-template-columns: 2.6rem minmax(0, 1fr);
   gap: 0 var(--space-xs);
   align-items: center;
-  min-height: 3.75rem;
+  /* 有沒有「引擎補的牌」那排小圖都一樣高：以前差 12px，換一批時四格忽高忽低，底下整塊跟著跳。 */
+  min-height: 4.65rem;
   padding: 5px 8px 5px 5px;
   /* 四張試印是四條校樣，不是四張設定卡：不包框、不墊底，只在下面一條細線。選中的那條才墊紙色、左端蓋一小段朱。 */
   border: 0;

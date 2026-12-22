@@ -127,6 +127,15 @@
         const m = JSON.parse(localStorage.getItem("mochi.mastsize.v1") || "{}")[location.pathname];
         if (m && m.w === innerWidth && m.lang === document.documentElement.lang && m.h > 0) document.documentElement.style.setProperty("--boot-mast-h", m.h + "px");
       } catch {}
+      // 群組書架要等詞庫讀完才畫：上次在同一個寬度、同一種語言多高（連下面的空隙），這次就先留多高，
+      // 工具列和牌不會在開好那一下被往下推（book-groups.js 的 rememberShelf 記；book.css 讀 --boot-shelf-h）。
+      try {
+        const s = JSON.parse(localStorage.getItem("mochi.book.shelfSize.v1") || "null");
+        if (s && s.w === innerWidth && s.lang === document.documentElement.lang && s.h > 0) {
+          document.documentElement.style.setProperty("--boot-shelf-h", s.h + "px");
+          document.documentElement.dataset.bootShelf = "";
+        }
+      } catch {}
       setTimeout(() => delete document.documentElement.dataset.booting, 15000);
       // 直接開啟／重新整理：開版進場（motion.js playPageEntrance）要演的那幾塊，第一次畫面就先藏著（styles.css 的
       // html[data-entering]）。不藏的話骨架先露一兩百毫秒，進場時又整塊消失再浮上來，像閃了一下。

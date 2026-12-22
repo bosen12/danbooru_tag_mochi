@@ -145,7 +145,7 @@ const cleanContextList = (ctx) =>
 
 /** Explicit, one-shot transfer; ordinary navigation still opens an empty bed. */
 /** from：從哪裡交過來（"parse"＝解析池；墨池不寫），疊印台接到時說一聲。 */
-/** context：解析池或墨池帶過來的詞庫外線索（角色、作品、細節），供 v5 靈感補牌作輸入參考。 */
+/** context：解析池或墨池帶過來的詞庫外線索（角色、作品、細節），供 v5 AI補牌作輸入參考。 */
 export const handOffFuse = (tags, weights = {}, from = "", context = []) => {
   const ctx = cleanContextList(context);
   return write(tabKey(KEY.fuseHandoff), { tags: [...tags], weights, at: Date.now(), ...(from ? { from } : {}), ...(ctx.length ? { context: ctx } : {}), ...(tabId ? { tab: tabId } : {}) });
@@ -175,7 +175,7 @@ export function takeFuse() {
 /** 疊印台把一版牌交給墨池：寫一張便條，墨池下次打開時拿走。 */
 /** from：從哪裡交過來（"fuse"、"book"），墨池接到時跟使用者說一聲。 */
 /** recipe：作品冊、日誌的「照這張再印」多帶的那一份（時代、種子、底模、LoRA），見 recipeOf。 */
-/** context：解析池帶過來的詞庫外線索，供 v5 靈感補牌作輸入參考。 */
+/** context：解析池帶過來的詞庫外線索，供 v5 AI補牌作輸入參考。 */
 export const handOffPool = (tags, from = "", weights = {}, recipe = null, context = []) => {
   const ctx = cleanContextList(context);
   return write(tabKey(KEY.handoff), { tags: [...tags], at: Date.now(), from, weights, ...(recipe ? { recipe } : {}), ...(ctx.length ? { context: ctx } : {}), ...(tabId ? { tab: tabId } : {}) });

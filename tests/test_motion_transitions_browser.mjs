@@ -8,6 +8,9 @@
 //   G. 手機挑牌抽屜：打開時底下浮著的那幾樣淡出，收起時淡進來
 //   H. 卡冊群組加牌：只有剛加的那張蓋章，已在組裡的章不重蓋（以前每挑一張整組的章都閃一下）
 //   J. 疊印台字盒換花色：舊牌淡出（殘影）
+//   K. 廢字簍打開：面板大小從頭到尾不變（捲軸不閃出來擠牌），裁切框留得下陰影
+//   L. 疊印台換一批：托盤開著，卡池的牌寬不會放大又縮回來；收放托盤當下就換好大小
+//   M. 打字模式的建議列、AI補牌面板多出來的那一排：慢慢長高，不是一格跳上去
 //
 //   node scripts/test_motion_transitions_browser.mjs
 //   BASELINE=HEAD node scripts/test_motion_transitions_browser.mjs   # 拿舊版對照（應該紅）
@@ -34,7 +37,7 @@ const root = resolve(import.meta.dirname, "..");
 const front = existsSync(resolve(root, "web6/index.html")) ? "web6" : "web";
 const baseline = {};
 if (process.env.BASELINE) {
-  for (const f of ["app.js", "album.js", "album-log.js", "book.js", "book-groups.js", "cards.js", "motion.js", "styles.css", "groups.css", "fuse.js", "hand.js"]) baseline[f] = execFileSync("git", ["show", `${process.env.BASELINE}:${front}/${f}`], { cwd: root, maxBuffer: 2 ** 25 });
+  for (const f of ["app.js", "album.js", "album-log.js", "book.js", "book-groups.js", "cards.js", "motion.js", "styles.css", "groups.css", "fuse.js", "hand.js", "fuse.css", "trash-panel.js", "pool-complete.js", "pool-type.js"]) baseline[f] = execFileSync("git", ["show", `${process.env.BASELINE}:${front}/${f}`], { cwd: root, maxBuffer: 2 ** 25 });
 }
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -98,6 +101,8 @@ await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 // 關掉瀏覽器的預開頁：墨池會在背後預開相鄰房間，兩個分頁、來回換頁時會互相干擾測試（預開的行為另外在 test_prerender_handoff.mjs 測）。
 const browser = await chromium.launch({ headless: true, args: ["--disable-features=Prerender2,SpeculationRulesPrefetchProxy"], ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
+// Windows 的捲軸佔寬度；無頭瀏覽器預設藏起來，捲軸閃一下擠到牌的那種跳動就測不到。
+const scrollbars = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--hide-scrollbars"], args: ["--disable-features=Prerender2,SpeculationRulesPrefetchProxy"], ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}) });
 let failed = 0;
 const ok = (name, cond, detail = "") => {
   console.log(`${cond ? "ok  " : "FAIL"} ${name}${cond || !detail ? "" : "\n     " + String(detail).slice(0, 500)}`);
@@ -387,9 +392,136 @@ try {
     await c.close();
   });
 
+  // 每一格記一次 fn() 的值（字串），只留有變的。
+  const track = (page, act, fn, ms) =>
+    page.evaluate(
+      ([act, fn, ms]) =>
+        new Promise((done) => {
+          const read = new Function("return (" + fn + ")()");
+          const out = [];
+          const end = performance.now() + ms;
+          document.querySelector(act).click();
+          const look = () => {
+            const v = read();
+            if (JSON.stringify(v) !== JSON.stringify(out.at(-1))) out.push(v);
+            performance.now() < end ? requestAnimationFrame(look) : done(out);
+          };
+          look();
+        }),
+      [act, String(fn), ms]
+    );
+
+  await step("K. 廢字簍打開：大小不跳、陰影不突然冒出來", async () => {
+    const c = await scrollbars.newContext({ colorScheme: "dark", viewport: { width: 1440, height: 900 }, serviceWorkers: "block" });
+    const p = await c.newPage();
+    p.on("pageerror", (e) => errors.push(e.message));
+    await go(p, origin + "/");
+    await p.locator("#lib-grid .card").first().waitFor();
+    await sleep(800);
+    await p.locator("#trash").evaluate((n) => n.click());
+    await sleep(700);
+    for (let i = 2; i < 8; i++) {
+      await p.locator("#lib-grid .card").nth(i).evaluate((n) => n.click());
+      await sleep(80);
+    }
+    await sleep(900);
+    await p.locator("#trash").evaluate((n) => n.click());
+    await sleep(700);
+    const sizes = await track(p, "#trash", () => [document.querySelector("#trash-panel").offsetHeight, document.querySelector(".tp-grid").clientWidth], 900);
+    ok("K. 面板高度、清單寬度從頭到尾一樣", sizes.length === 1 && sizes[0][0] > 0, JSON.stringify(sizes));
+    const clip = await p.evaluate(() => {
+      const btn = document.querySelector("#trash");
+      btn.click();
+      return new Promise((r) => setTimeout(() => {
+        btn.click();
+        const a = document.querySelector("#trash-panel").getAnimations().find((x) => x.effect.getKeyframes().some((k) => k.clipPath));
+        r(a?.effect.getKeyframes().at(-1).clipPath || "");
+      }, 700));
+    });
+    const [, top, right, bottom] = /inset\((-?\d+)px (-?\d+)px (-?\d+)px/.exec(clip) || [];
+    ok("K. 攤開時裁切框比面板大，留得下陰影", +top <= -36 && +right <= -60 && +bottom <= -84, clip);
+    await c.close();
+  });
+
+  await step("L. 疊印台：換一批牌寬不跳，收放托盤當下換好", async () => {
+    const c = await scrollbars.newContext({ colorScheme: "dark", viewport: { width: 1920, height: 1080 }, serviceWorkers: "block" });
+    const p = await c.newPage();
+    p.on("pageerror", (e) => errors.push(e.message));
+    await p.addInitScript(() => localStorage.setItem("mochi.tour.declined.v1", "99"));
+    await go(p, origin + "/fuse.html");
+    await p.locator("#case-grid .card").first().waitFor({ state: "attached" });
+    await sleep(900);
+    const width = () => document.querySelector("#registers").style.getPropertyValue("--pool-card");
+    // 偏好卡牌加兩張，托盤才有東西可以打開；再放三張牌到版上。
+    await p.evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const cards = () => [...document.querySelectorAll("#case-grid .card")];
+      document.querySelector("#hand-btn").click();
+      await wait(500);
+      for (const i of [1, 3]) (cards()[i].click(), await wait(200));
+      document.querySelector(".fav-pick")?.click();
+      await wait(400);
+      for (const i of [0, 12, 20]) (cards()[i].click(), await wait(300));
+      await wait(900);
+    });
+    const open = await p.evaluate(() => document.querySelector(".fav-hand")?.dataset.open === "true");
+    if (!open) (await p.locator("#hand-btn").evaluate((n) => n.click()), await sleep(900));
+    const reroll = await track(p, "#reroll", width, 700);
+    ok("L. 托盤開著換一批，牌寬不變", reroll.length === 1 && /px$/.test(reroll[0]), JSON.stringify(reroll));
+    await track(p, "#hand-btn", width, 1000);
+    const after = await track(p, "#reroll", width, 700);
+    ok("L. 收起托盤後再換一批，牌寬已經換好、不再跳", after.length === 1, JSON.stringify(after));
+    // 影子淡出的殘影不能讓底下的圖例跟著消失（卡池會多出 32px，牌放大又縮回來）。抽到才會發生，這裡直接放一份殘影。
+    const legend = await p.evaluate(() => {
+      const box = document.querySelector("#registers");
+      const h = () => document.querySelector(".pool-legend").offsetHeight;
+      const before = h();
+      const ghost = document.createElement("div");
+      ghost.className = box.className;
+      box.after(ghost);
+      const during = h();
+      ghost.remove();
+      return [before, during];
+    });
+    ok("L. 影子淡出時圖例不消失", legend[0] > 0 && legend[0] === legend[1], JSON.stringify(legend));
+    const shaking = await p.evaluate(() => document.querySelectorAll("#registers .is-clashing").length);
+    ok("L. 相剋的牌抖完就收掉標記", shaking === 0, shaking);
+    await c.close();
+  });
+
+  await step("M. 晚到的那一排慢慢長高", async () => {
+    const c = await context();
+    const p = await c.newPage();
+    const items = ["smile", "standing", "red hair", "kimono", "sunset", "long hair"].map((tag) => ({ tag, zh: tag, prob: 0.5, section: "look" }));
+    state.controllers["/api/complete"] = async (_req, res) => {
+      await sleep(350);
+      return json(res, { available: true, hasDarkroom: true, hasQualityCond: true, ms: 7, poolCount: 0, items });
+    };
+    await go(p, origin + "/");
+    await p.locator("#lib-grid .card").first().waitFor();
+    await sleep(800);
+    // 看動畫從幾 px 開始長，不數每一格（電腦忙的時候會漏格）：要跟長高前的面板一樣高。
+    const grow = (sel) => {
+      const n = document.querySelector(sel);
+      const a = n?.getAnimations().find((x) => x.effect.getKeyframes().some((k) => k.height));
+      return a ? parseFloat(a.effect.getKeyframes()[0].height) : null;
+    };
+    const pop = (await track(p, "#pool-ai-fill", `() => { const n = document.querySelector(".aif-pop"); return n && [(${grow})(".aif-pop"), n.offsetHeight]; }`, 1300)).filter(Boolean);
+    const first = pop.find((x) => x[0] === null);
+    const grown = pop.find((x) => x[0] !== null);
+    ok("M. AI補牌面板從原本的高度開始長，不先跳一排", first && grown && Math.abs(grown[0] - first[1]) <= 2, JSON.stringify(pop.slice(0, 6)));
+    await p.keyboard.press("Escape");
+    await sleep(400);
+    const strip = await track(p, '.pt-mode-btn[data-mode]:not([data-mode="cards"])', `() => (${grow})(".pt-ghost-strip")`, 1300);
+    ok("M. 打字模式的建議列從 0 長出來", strip.includes(0), JSON.stringify(strip));
+    delete state.controllers["/api/complete"];
+    await c.close();
+  });
+
   ok("沒有頁面錯誤", !errors.length, errors.join("\n"));
 } finally {
   await browser.close();
+  await scrollbars.close();
   server.closeAllConnections?.();
   server.close();
 }

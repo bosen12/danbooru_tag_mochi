@@ -25,8 +25,8 @@ const POSE_BASIC = SKELETON.pose.map(([group]) => `pose:${group}`).filter((key) 
 const FREE_HEAT_NOTE = "每張從亮著的尺度挑一個。";
 const NO_HEAT_NOTE = "沒亮任何尺度：只補身體、表情、鏡頭、視線。";
 const RATING_NOTE = "全年齡不會有走光／性愛。開啟「不限制」即可選用。";
-const ZERO_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定靈感補牌可以補到哪些尺度。";
-const ZERO_RANDOM_NOTE = "隨機：靈感補牌每張（每換一批）從亮著的挑一個當尺度。挑到活動就是日常，不補其他三種。";
+const ZERO_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。";
+const ZERO_RANDOM_NOTE = "隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度。挑到活動就是日常，不補其他三種。";
 const TEASE_NOTE = "誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。";
 
 const freePose = (settings) => Number(settings.counts?.pose) >= skeletonCap("pose");
@@ -56,7 +56,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
   const recent = {};
   const rows = {};
 
-  // 姿勢 0：引擎不抽，但靈感補牌照這幾格補，所以尺度照樣能選。全年齡補牌不看尺度，不顯示。
+  // 姿勢 0：引擎不抽，但AI補牌照這幾格補，所以尺度照樣能選。全年齡補牌不看尺度，不顯示。
   const zeroPose = () => !(Number(settings().counts?.pose) > 0);
   const litOf = (section) => section === "pose" && zeroPose()
     ? heatCellsLit(settings()).map((cell) => `pose:${cell}`)
@@ -147,8 +147,8 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       const inGroup = !btn.disabled && grouped.has(key);
       const title = btn.disabled ? RATING_NOTE
-        : zero && cell === "activity" ? "活動＝日常。只亮這格，靈感補牌就不補其他三種尺度"
-        : zero ? on ? `靈感補牌可以補「${zh}」（點一下關掉）` : `靈感補牌不補「${zh}」（點一下打開）`
+        : zero && cell === "activity" ? "活動＝日常。只亮這格，AI補牌就不補其他三種尺度"
+        : zero ? on ? `AI補牌可以補「${zh}」（點一下關掉）` : `AI補牌不補「${zh}」（點一下打開）`
         : free && !cell ? "自由補抽時由引擎補基本姿勢格。"
         : rnd || free ? on ? `「${zh}」在隨機候選裡（點一下拿出）` : `把「${zh}」加進隨機候選`
         : cell && on ? `熄掉「${zh}」，換回基本格`
