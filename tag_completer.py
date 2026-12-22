@@ -932,6 +932,8 @@ def complete(
     reroll: bool = False,
     scene_history: list[list[str]] | None = None,
     focus_tags: list[str] | None = None,
+    plan: "scene_plan.Config | None" = None,
+    plan_log: dict | None = None,
     model_path: Path = MODEL_PATH,
     darkroom_path: Path = DARKROOM_MODEL_PATH,
     lex_path: Path = LEXICON_PATH,
@@ -941,8 +943,11 @@ def complete(
     - seed > 0：啟用輕量溫度抽樣（「換一批 ↻」），每次裂變出不同且連貫的新劇本。
     - reroll=True：chain 且 seed > 0、有 avoid（新到舊）時使用 V6.5。
       scene_history 保留最近 12 批的牌序，focus_tags 標示引擎抽牌前使用者指定的主題。
+    - plan=scene_plan.Config()：chain 時改用 V7（先比較幾種整體畫面再補牌）；None 就是 V6.5。
+      只影響排序，能不能補仍由 _valid_info 決定。plan_log 給測試看選了哪個構想。
     """
     import numpy as np
+    import scene_plan  # 它一載入就要 numpy；放這裡，沒裝 numpy 時伺服器照樣開得起來
 
     t0 = time.monotonic()
     use_path = darkroom_path if (style == "darkroom" and darkroom_path.is_file()) else model_path
@@ -1189,8 +1194,15 @@ def complete(
 
     items = []
     seed_i = int(seed or 0)
+    planned = (plan is not None and chain and sec_filter == "all"
+               and m.get("version", 1) in (4, 5) and plan.covers(rating_l))
+    opening_batch = planned and plan.first and seed_i <= 0 and bool(norm_pool)
+    if opening_batch:
+        seed_i = scene_plan.stable_seed(norm_pool)
     rng = np.random.default_rng(seed_i) if seed_i > 0 else None
     temp_mul = max(0.3, min(2.0, float(temperature or 1.0)))
+    if opening_batch:
+        temp_mul *= plan.calm
 
     policy = None
 
@@ -1300,13 +1312,17 @@ def complete(
         theme_scores = None
         focus_bonus = None
         p_opening = None
-        if reroll and rng is not None and avoid_set:
+        rank_policy = None
+        if (reroll or opening_batch) and rng is not None and (avoid_set or planned):
             avoid_order = [t for t in dict.fromkeys(_norm(t) for t in avoid or []) if t in avoid_set]
-            policy = reroll_policy.RerollPolicy(
+            rank_policy = reroll_policy.RerollPolicy(
                 norm_pool, avoid_order, by_tag, lambda t: _imply_chain(meta, t), scene_history,
                 rating=rating_l, mode=mode_l, heat=heat_l,
             )
-            if policy.starters and in_idxs:
+            # 只有原始換批請求才讓 _valid_info 套用 V6.5 的換批檢查。
+            if reroll and not opening_batch and avoid_set:
+                policy = rank_policy
+            if rank_policy.starters and in_idxs:
                 p_empty = 1.0 / (1.0 + np.exp(-np.clip(_run_logits([]), -20.0, 20.0)))
                 # 引擎先：另算使用者自選牌的關聯度，避免隨機抽到的角色與服裝蓋掉主題。
                 # 僅取本次池內已知的牌，維持原本的禁牌、角色與分級約束。
@@ -1317,23 +1333,174 @@ def complete(
                         p_focus = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
                         focus_bonus = np.clip(np.log((p_focus + 0.015) / (p_empty + 0.015)), 0.0, 2.5)
                         # 前兩張只跟自選牌比有沒有關，不然容易被隨機抽到的角色、衣服帶走。
-                        # 其他分級各自調過，維持原樣。
-                        if not policy.recent:
+                        # V6.5 在非全年齡保留完整焦點，V7 的自選焦點只用來排序。
+                        if not rank_policy.recent or planned:
                             p_opening = p_focus
-                            policy.focus = [t for t in policy.starters if t in focus]
+                            if rank_policy.recent and policy is not None:
+                                rank_policy = reroll_policy.RerollPolicy(
+                                    norm_pool, avoid_order, by_tag, lambda t: _imply_chain(meta, t), scene_history,
+                                    rating=rating_l, mode=mode_l, heat=heat_l,
+                                )
+                            rank_policy.focus = [t for t in rank_policy.starters if t in focus]
                 # 扣除單靠人物就能預測的高頻特徵，凸顯場景與動作。保留部分空池基準，
                 # 避免把合理的人物關係全部抵消。自選牌的 focus_bonus 仍用空池計算。
-                if policy.cast_only:
-                    cast_ids = [i for i in in_idxs if _norm(tags_list[i]) in policy.cast_only]
+                if rank_policy.cast_only:
+                    cast_ids = [i for i in in_idxs if _norm(tags_list[i]) in rank_policy.cast_only]
                     if cast_ids and len(cast_ids) < len(in_idxs):
                         p_cast = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(cast_ids), -20.0, 20.0)))
                         p_empty = 0.25 * p_empty + 0.75 * p_cast
         draft_beta = 0.68 if rng is not None else 0.58
         picked_records: list[tuple[int, dict[str, Any], str, float]] = []
 
-        for step_i in range(cap):
+        def _place(p_idx, info, nt, prob_val, next_pool, step_no):
+            nonlocal cur_pool, cur_excl, cur_has_garment
+            if rank_policy is not None:
+                rank_policy.record(nt, info)
+            picked_records.append((p_idx, info, nt, prob_val))
+            items.append(
+                {
+                    "tag": info["tag"],
+                    "zh": info["zh"],
+                    "section": info["section"],
+                    "group": info["group"],
+                    "prob": round(prob_val, 4),
+                    "step": step_no + 1,
+                }
+            )
+            added_now = next_pool - cur_pool
+            cur_idxs.append(p_idx)
+            cur_pool = next_pool
+            cur_excl |= added_now
+            for at in added_now:
+                ai = by_tag.get(at)
+                if ai:
+                    if _is_garment_clothing(ai):
+                        cur_has_garment = True
+                    for imp in ai["implies"]:
+                        cur_imp.add(imp)
+            if info["section"]:
+                chain_sec_cnt[info["section"]] += 1
+            if info["sub"] and info["sub"] not in _GENERIC_SUBS:
+                chain_sub_cnt[info["sub"]] += 1
+            if info["words"]:
+                chain_words.append((info["words"], info["section"], False))
+            nbrs = sim_map.get(nt)
+            if nbrs:
+                for nb_tag, cos_v in nbrs.items():
+                    pen = 1.35 * (cos_v - 0.42)
+                    if pen > chain_cos_pen.get(nb_tag, 0.0):
+                        chain_cos_pen[nb_tag] = pen
+
+        def _lean(z_now):
+            p_now = 1.0 / (1.0 + np.exp(-np.clip(z_now, -20.0, 20.0)))
+            return (np.clip(np.log((p_now + 0.01) / (p_starters + 0.01)), -0.8, 1.5), (p_starters >= plan.need_p) & (theme_scores >= 1.2),
+                    attention & (p_now < 0.06) & (theme_scores < 0.9))
+
+        probe_batch = rerank = None
+        review_starts = {4: 0, 10: 4, 18: 10, 26: 18}
+
+        def _plan_keys():
+            nonlocal rerank, probe_batch
+            z0 = _run_logits(cur_idxs)
+            p0 = 1.0 / (1.0 + np.exp(-np.clip(z0, -20.0, 20.0)))
+            ts = np.clip(np.log((p0 + 0.015) / (p_empty + 0.015)), -1.5, 2.0)
+            nonlocal attention, ease, mood, lack, everyday
+            norm_list = [_norm(t) for t in tags_list]
+            attention = scene_plan.attention_mask(norm_list, by_tag)
+            past = [[_norm(t) for t in b if isinstance(t, str)] for b in (scene_history or []) if isinstance(b, list)]
+            ease, mood = scene_plan.look_back(plan, past, norm_list, m["emb"], p0 if p_opening is None else p_opening, p_empty, list(in_idxs))
+            nonlocal far
+            if plan.away > 0.0:
+                far = np.clip(-0.25 - np.log((p0 + 0.001) / (p_empty + 0.001)), 0.0, 2.0)  # 冷門牌也要看得出離題
+            if plan.plain > 0.0:
+                everyday, lack = scene_plan.everyday(past, norm_list, by_tag, p0, p_empty)
+                if mood is not None:
+                    mood = np.where(everyday, 0.0, mood)
+
+            def valid(i, st):
+                info_, nt_, nxt_ = _valid_info(tags_list[i], st["pool"], st["excl"], st["imp"], st["garment"])
+                return None if info_ is None or nxt_ is None else nxt_
+
+            def apply(st, nxt_):
+                added_ = nxt_ - st["pool"]
+                imp_, garment_ = set(st["imp"]), st["garment"]
+                for at_ in added_:
+                    ai_ = by_tag.get(at_)
+                    if ai_:
+                        garment_ = garment_ or _is_garment_clothing(ai_)
+                        imp_.update(ai_["implies"])
+                return {"pool": nxt_, "excl": st["excl"] | added_, "imp": imp_, "garment": garment_}
+
+            def probs_of(seqs):
+                z_ = _calibrate_asl(_forward_v4_batch(m, seqs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs))
+                if suppressed_mask is not None:
+                    z_[:, suppressed_mask] = -1e9
+                return 1.0 / (1.0 + np.exp(-np.clip(z_, -20.0, 20.0)))
+
+            # 以獨立起手線索看搭配。沿用相同模型，不使用評分資料。
+            probe_batch = probs_of
+            relevant = set(rank_policy.focus)
+            probes = [i for i in in_idxs if norm_list[i] in relevant][:5]
+            evidence = None
+            if len(probes) > 1:
+                pp = probs_of([[i] for i in probes])
+                evidence = np.log((np.min(pp, axis=0) + .006) / (p_empty + .006))
+            if p_opening is not None:
+                ts = np.clip(np.log((p_opening + .015) / (p_empty + .015)), -1.5, 2.0)
+            rerank = scene_plan.Ranking(
+                plan, rating_l, mode_l, heat_l, cap, p_opening is not None,
+                norm_list, by_tag, init_lex_pool, p0, ts, past, evidence, (everyday, lack, p_empty) if lack is not None else None,
+            )
+            if p_opening is not None:  # 引擎先
+                return [], scene_plan.hard_views(norm_list, plan.face, plan.view_cost) if "no humans" not in cur_pool else None, z0, p0, ts
+            keys = scene_plan.plan(
+                cfg=plan, seed=seed_i, mode=mode_l, limit=cap, pool=set(cur_pool), pins=list(rank_policy.focus), idxs=list(cur_idxs),
+                state={"pool": set(cur_pool), "excl": set(cur_excl), "imp": set(cur_imp), "garment": cur_has_garment},
+                by_tag=by_tag, tags_list=norm_list, logits=probs_of, valid=valid, apply=apply,
+                score=lambda p: _score_probs(p, _MODE_ALPHA[mode_l]) + rerank.bias, p_pool=p0, p_empty=p_empty,
+                history=past, log=plan_log,
+            )
+            return keys[0], keys[1], z0, p0, ts
+
+        attention = ease = mood = lack = far = everyday = None
+        tuned = False
+        people = "no humans" not in cur_pool
+        if planned:
+            plan = plan.sized(cap, p_opening is not None, rating_l)
+            real_mix = scene_plan.MIX_BY_RATING[scene_plan.rating_key(rating_l)]
+        forced: list[tuple[int, float]] = []
+        # 分級開關只調整規劃與排序，不改候選准入。
+        if planned and rank_policy is not None and (p_opening is None or plan.engine) and p_empty is not None:
+            forced, used, z_pool, p_starters, theme_scores = _plan_keys()
+            tuned = True
+
+        main_ease = None
+        if tuned and plan.keep_main > 0.0:
+            main_ease = np.fromiter((plan.keep_main if by_tag.get(_norm(t), {}).get("mutex") == "sex_act" else 0.0 for t in tags_list), dtype=np.float32, count=len(tags_list))
+            if far is not None:
+                far = far * (1.0 - main_ease)
+            if mood is not None:
+                mood = mood * (1.0 - main_ease)
+
+        for real_step in range(cap):
+            # 構想的關鍵牌先放；接著第一張補主題（step 0 的規則），其餘照原本的步數。
+            step_i = real_step
+            if real_step < len(forced):
+                p_idx, prob_val = forced[real_step]
+                info, nt, next_pool = _valid_info(tags_list[p_idx], cur_pool, cur_excl, cur_imp, cur_has_garment)
+                if info is None or next_pool is None:
+                    continue
+                _place(p_idx, info, nt, prob_val, next_pool, real_step)
+                continue
             logits_cur = _run_logits(cur_idxs)
-            if step_i == 0:
+            if forced:
+                step_i = 0 if real_step == len(forced) else max(2, real_step - 1)
+                if step_i == 0:
+                    support, essential, stray = _lean(logits_cur)
+                    z_anchor = (1.0 - plan.anchor) * z_pool + plan.anchor * logits_cur
+            if step_i == 0 and forced:
+                logits = z_anchor
+            elif step_i == 0:
                 if in_idxs or oov_idxs:
                     z_anchor = logits_cur
                 logits = logits_cur
@@ -1343,13 +1510,32 @@ def complete(
             else:
                 logits = logits_cur
             probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -20.0, 20.0)))
-            if step_i == 0 and p_empty is not None:
+            if step_i == 0 and p_empty is not None and not tuned:
                 p_starters = probs
                 theme_scores = np.clip(np.log((probs + 0.015) / (p_empty + 0.015)), -1.5, 2.0)
             alpha = 0.05 if (not cur_idxs and not oov_idxs) else _MODE_ALPHA[mode_l]
             scores = _score_probs(probs, alpha)
             if focus_bonus is not None:
                 scores += (0.85 if step_i < 3 else 0.40) * focus_bonus
+            if tuned:
+                if step_i == 0 and not forced:
+                    support, essential, stray = _lean(logits_cur)
+                scores = scores + plan.support * support + plan.theme * theme_scores - plan.guard * stray - (plan.scene * np.where(essential, 0.0, used) if used is not None else 0.0)
+                if far is not None:
+                    scores = scores - plan.away * (far if lack is None else np.where(everyday, 0.0, far))
+                if lack is not None:
+                    scores = scores + plan.plain * lack + plan.theme * np.maximum(0.0, -theme_scores) * (lack > 0.0)
+                if main_ease is not None:
+                    scores = scores + main_ease * (plan.theme * np.maximum(0.0, -theme_scores) + plan.support * np.maximum(0.0, -support))
+                if mood is not None:
+                    scores = scores - plan.stale * np.where(essential, 0.0, mood)
+            if rerank is not None:
+                if rerank.review and real_step in review_starts:
+                    start = review_starts[real_step]
+                    chunk = cur_idxs[len(in_idxs) + start:]
+                    if chunk:
+                        rerank.observe(probe_batch([[i] for i in chunk]), p_empty)
+                rerank.adjust(scores, probs, real_step)
             scores = np.where(probs >= floor, scores, -1e9)
             if sec_mask is not None:
                 scores = np.where(sec_mask, scores, -1e9)
@@ -1401,7 +1587,10 @@ def complete(
                         if pool_sec_cnt[sec] + chain_sec_cnt[sec] == 0:
                             if sec != "env" or _is_scene_env(info):
                                 adj += 0.35
-                        adj -= 0.18 * chain_sec_cnt[sec]
+                        if tuned and people:
+                            adj -= plan.mix * chain_sec_cnt[sec] * 0.25 / real_mix[sec]
+                        else:
+                            adj -= 0.18 * chain_sec_cnt[sec]
 
                 # 1e. 換一批／連抽避重（avoid_set）：
                 #     - 主軸槽（體位玩法／場地／主衣／活動／主姿勢）：全程維持強扣分並連帶壓同字根變體（如 paizuri → straddling paizuri），
@@ -1417,8 +1606,11 @@ def complete(
                             rep = 1.05
                         else:
                             rep = 0.45
-                        if policy is not None and step_i >= 2:
-                            rep = policy.repeat_penalty(nt, info, rep)
+                        if rank_policy is not None and step_i >= 2:
+                            rep = rank_policy.repeat_penalty(nt, info, rep)
+                            if tuned:
+                                spare = plan.spare if main_ease is None else 1.0 + (plan.spare - 1.0) * (1.0 - float(main_ease[idx]))
+                                rep *= (plan.need_rep if cap >= plan.few else plan.need_few) if essential[idx] else spare * float(ease[idx])
                         adj -= rep
                     elif avoid_main_words and info["mutex"] in _MAIN_AVOID_MUTEX and cw:
                         for aw, amx in avoid_main_words:
@@ -1426,11 +1618,11 @@ def complete(
                                 adj -= 1.85
                                 break
 
-                if policy is not None:
-                    adj += policy.adjustment(nt, info, step_i, float(theme_scores[idx]) if theme_scores is not None else 0.0)
+                if rank_policy is not None:
+                    adj += rank_policy.adjustment(nt, info, step_i, float(theme_scores[idx]) if theme_scores is not None else 0.0)
                     # 「彈鋼琴」仍需要實體鋼琴。開場之後抵銷泛稱與避重扣分，
                     # 已有 grand piano（implies piano）時則沿用上方的排除規則。
-                    if step_i >= 2 and nt in policy.instruments:
+                    if step_i >= 2 and nt in rank_policy.instruments:
                         adj = max(adj, raw_sc + 1.0)
                 ranked.append((adj, int(idx), info, nt, float(probs[idx]), next_pool))
                 if len(ranked) >= 48:
@@ -1447,7 +1639,7 @@ def complete(
             #    - 第 7 步起（細節收斂）：Top-3 低溫鎖定，確保整組 15~50 張牌內部高度連貫。
             opening: list = []
             if p_empty is not None and step_i < 2:
-                opening = policy.opening(
+                opening = rank_policy.opening(
                     step_i, ranked, picked_records[0][2] if picked_records else None,
                     p_starters if p_opening is None else p_opening, p_empty,
                 )
@@ -1478,42 +1670,7 @@ def complete(
                 chosen = ranked[0]
 
             _adj, p_idx, info, nt, prob_val, next_pool = chosen
-            if policy is not None:
-                policy.record(nt, info)
-            picked_records.append((p_idx, info, nt, prob_val))
-            items.append(
-                {
-                    "tag": info["tag"],
-                    "zh": info["zh"],
-                    "section": info["section"],
-                    "group": info["group"],
-                    "prob": round(prob_val, 4),
-                    "step": step_i + 1,
-                }
-            )
-            added_now = next_pool - cur_pool
-            cur_idxs.append(p_idx)
-            cur_pool = next_pool
-            cur_excl |= added_now
-            for at in added_now:
-                ai = by_tag.get(at)
-                if ai:
-                    if _is_garment_clothing(ai):
-                        cur_has_garment = True
-                    for imp in ai["implies"]:
-                        cur_imp.add(imp)
-            if info["section"]:
-                chain_sec_cnt[info["section"]] += 1
-            if info["sub"] and info["sub"] not in _GENERIC_SUBS:
-                chain_sub_cnt[info["sub"]] += 1
-            if info["words"]:
-                chain_words.append((info["words"], info["section"], False))
-            nbrs = sim_map.get(nt)
-            if nbrs:
-                for nb_tag, cos_v in nbrs.items():
-                    pen = 1.35 * (cos_v - 0.42)
-                    if pen > chain_cos_pen.get(nb_tag, 0.0):
-                        chain_cos_pen[nb_tag] = pen
+            _place(p_idx, info, nt, prob_val, next_pool, real_step)
 
         # v5.5 單批次 Top-3 留一法草稿自檢（僅針對第 3 步後的 AI 草稿牌，絕不動使用者起手牌或前 2 步定調骨幹）：
         # 1. 優先檢查「與同組其他牌構成泛稱重疊（cw <= pw）」的草稿，再依原始機率由低到高補滿 3 張；
@@ -1539,7 +1696,7 @@ def complete(
                 return False
 
             suspect_order = sorted(
-                range(2, len(picked_records)),
+                range(max(2, len(forced)), len(picked_records)),
                 key=lambda i: (0 if _is_redundant_generic(i) else 1, picked_records[i][3]),
             )[:3]
             loo_seqs = []
@@ -1560,8 +1717,8 @@ def complete(
             for bi, pos in enumerate(suspect_order):
                 old_idx, old_info, old_nt, _old_prob = picked_records[pos]
                 # 自檢會把 playing piano 中的 piano 判成泛稱，不能讓它又被換掉。
-                if policy is not None and policy.instruments and (
-                    old_nt in policy.instruments or not policy.instruments.isdisjoint(old_info["implies"])
+                if rank_policy is not None and rank_policy.instruments and (
+                    old_nt in rank_policy.instruments or not rank_policy.instruments.isdisjoint(old_info["implies"])
                 ):
                     continue
                 p_loo = float(p_batch[bi, old_idx])
@@ -1611,6 +1768,8 @@ def complete(
                 sc_b = np.where(pb >= min_rep_p, sc_b, -1e9)
                 if sec_mask is not None:
                     sc_b = np.where(sec_mask, sc_b, -1e9)
+                if rerank is not None:
+                    rerank.adjust(sc_b, pb, pos)
                 top_r = np.argpartition(-sc_b, min(len(sc_b) - 1, 96))[:96]
                 top_r = top_r[np.argsort(-sc_b[top_r])]
                 best_rep = None
@@ -1635,7 +1794,7 @@ def complete(
                     if avoid_set:
                         if cnt in avoid_set:
                             rep = 2.45 if cinfo["mutex"] in _MAIN_AVOID_MUTEX else 0.90
-                            adj_r -= policy.repeat_penalty(cnt, cinfo, rep) if policy is not None else rep
+                            adj_r -= rank_policy.repeat_penalty(cnt, cinfo, rep) if rank_policy is not None else rep
                         elif avoid_main_words and cinfo["mutex"] in _MAIN_AVOID_MUTEX and cw_r:
                             for aw, amx in avoid_main_words:
                                 if cinfo["mutex"] == amx and aw <= cw_r:
@@ -1705,6 +1864,8 @@ def complete(
             if len(items) >= cap:
                 break
 
+    if plan is not None and chain and forced and len(items) > len(forced):
+        items.insert(0, items.pop(len(forced)))  # 主題牌排最前面
     elapsed_ms = (time.monotonic() - t0) * 1000.0
     oov_names = m.get("oov_tags")
     cap_oov_init = min(_MAX_OOV_FED, max(0, _MAX_MODEL_TOKENS - min(len(in_idxs), _MAX_MODEL_TOKENS)))

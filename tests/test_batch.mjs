@@ -123,6 +123,36 @@ test("Smart Fill keeps 12 ordered batches separate from look-filtered avoid and 
   assert.deepEqual(last.sceneHistory.at(-1), ["black hair", "forest", "camera2"]);
 });
 
+test("a small AI-first fill sends the batch memory, plus the old avoid list for servers set to V6.5", async () => {
+  const h = harness();
+  const queries = [];
+  const card = t => ({ tag: t, section: "env" });
+  Object.assign(h.ctx, {
+    recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [], readAiSkip: () => [], ratingOf: () => "general", ratingBlocked: () => false,
+    lib: { byTag: { has: () => true, get: t => ({ item: card(t) }) } }, lex: { byTag: { get: card } }, SECTION_ORDER: ["env"],
+    isCharacter: () => false, bringsCharacterLook: () => false, maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {},
+    applyPin: (_, pins, banned, tag) => ({ pinned: new Set([...pins, tag]), userBanned: banned }), pinOpts: () => ({}),
+    drawWithSeed: () => ({ positive: "draw" }),
+    fetch: async (_, req) => {
+      queries.push(JSON.parse(req.body));
+      return { ok: true, json: async () => ({ items: Array.from({ length: 12 }, (_, i) => card(`${queries.length}-${i}`)) }) };
+    },
+  });
+  Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillOrder: "ai", autoAiFillN: 5 });
+  h.ctx.settings.samePerson = false;
+  await h.ctx.drawBatch(false, { n: 4 });
+  const last = queries.at(-1);
+  assert.equal(last.reroll, true);
+  assert.equal(last.limit, 12);
+  assert.equal(last.avoid.length, 15);
+  assert.equal(last.avoid[0], "3-0");
+  assert.deepEqual(last.sceneHistory.map((b) => b.length), [5, 5, 5]);
+  assert.equal(last.avoidV65.length, 12);
+  h.ctx.ui.autoAiFillN = 8;
+  await h.ctx.drawBatch(false, { n: 1 });
+  assert.equal("avoidV65" in queries.at(-1), false);
+});
+
 test("Smart Fill avoids the last three batches, newest first", async () => {
   const h = harness();
   const queries = [];

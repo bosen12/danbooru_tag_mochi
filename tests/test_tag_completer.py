@@ -788,5 +788,88 @@ process.stdout.write(JSON.stringify({
         self.assertEqual(res["items"], [])
 
 
+class TestSmartFillV7(unittest.TestCase):
+    """V7（scene_plan.py）：先比較幾種整體畫面再補牌。只能影響排序，資格跟 V6.5 相同。"""
+
+    HISTORY = [["beach", "from side", "sunset"]]
+
+    @classmethod
+    def setUpClass(cls):
+        import scene_plan
+
+        cls.sp = scene_plan
+        cls.by_tag = tag_completer._load_lex_meta()["by_tag"]
+
+    def fill(self, pool, limit=30, v7=True, **kw):
+        opts = dict(mode="context", rating="general", heat="tease", chain=True, reroll=True, limit=limit, seed=77,
+                    avoid=["smile", "tree"], scene_history=self.HISTORY)
+        opts.update(kw)
+        if v7:
+            opts["plan"] = self.sp.Config()
+        return [it["tag"] for it in tag_completer.complete(pool, **opts)["items"]]
+
+    def test_changes_every_rating_and_repeats_exactly(self):
+        for rating in ("general", "sensitive", "explicit", "free"):
+            heat = "tease" if rating == "general" else "mixed"
+            got = self.fill(["1girl", "mature female", "library"], rating=rating, heat=heat)
+            self.assertEqual(got, self.fill(["1girl", "mature female", "library"], rating=rating, heat=heat))
+            self.assertNotEqual(got, self.fill(["1girl", "mature female", "library"], v7=False, rating=rating, heat=heat), rating)
+
+    def test_only_chain_whole_hand_fills_use_it(self):
+        for kw in (dict(chain=False), dict(section="env"), dict(reroll=False)):
+            self.assertEqual(self.fill(["1girl", "fishing"], **kw), self.fill(["1girl", "fishing"], v7=False, **kw), kw)
+        self.assertEqual(self.fill([], seed=5), self.fill([], seed=5, v7=False))
+
+    def test_first_batch_is_the_same_every_time(self):
+        first = dict(seed=0, reroll=False, avoid=[], scene_history=[])
+        got = self.fill(["1girl", "fishing", "night"], **first)
+        self.assertEqual(got, self.fill(["1girl", "fishing", "night"], **first))
+        self.assertNotEqual(got, self.fill(["1girl", "fishing", "night"], v7=False, **first))
+
+    def test_every_v65_limit_still_holds(self):
+        import random
+
+        banned = {tag_completer._norm(t) for t in hardban.load_hard_ban()} | set(tag_completer._load_lex_meta()["banned"])
+        rng = random.Random(5)
+        pool = [t for t, i in self.by_tag.items() if i["heat_lv"] == 0 and i["section"] in ("env", "clothing", "pose", "feature") and t not in banned]
+        for n in range(48):
+            rating, top = (("general", 0), ("sensitive", 1), ("explicit", 2), ("free", 2))[n % 4]
+            hand = ["1girl", "mature female", *rng.sample(pool, rng.randint(1, 3))]
+            skip = self.fill(hand, 12, rating=rating)[:4]
+            limit = rng.choice([5, 12, 30, 50])
+            got = self.fill(hand, limit, rating=rating, heat="mixed", seed=rng.randrange(1, 2**31), exclude=skip)
+            self.assertEqual(len(set(got)), limit, hand)
+            self.assertTrue(set(got).isdisjoint(banned | set(skip) | set(hand)), hand)
+            self.assertTrue(all(self.by_tag[t]["heat_lv"] <= top for t in got), (rating, hand))
+
+    def test_scenery_stays_empty_of_people(self):
+        for seed in range(1, 5):
+            self.assertFalse([t for t in self.fill(["no humans", "forest"], seed=seed) if self.by_tag[t]["is_person"]])
+
+    def test_odd_input_does_not_break_it(self):
+        big = ["1girl", "library", *[t for t, i in self.by_tag.items() if i["section"] == "env" and i["group"] == "other" and i["heat_lv"] == 0][:90]]
+        self.fill(big, 12)
+        self.fill(["not a tag"])
+        self.assertEqual(len(self.fill(["1girl", "rain"], scene_history=[None, 3, [1, None, {}], "x", ["beach"] * 300])), 30)
+
+    def test_everyday_cards_come_back_when_missing(self):
+        """第五版修過的問題：微笑這類常見牌一度完全補不出來。"""
+        def smiles(avoid, history):
+            return sum("smile" in self.fill(["1girl", "fishing"], seed=s, avoid=avoid, scene_history=[history] * 6) for s in range(1, 13))
+        self.assertGreater(smiles([], ["fishing rod", "water"]), smiles(["smile"], ["smile", "water"]))
+
+    def test_few_cards_do_not_plan_a_picture(self):
+        """只補幾張，或引擎已經抽好牌（引擎先）時不另外構思畫面。"""
+        for extra, limit, planned in (([], 12, 0), ([], 16, 1), (["maid", "long hair"], 30, 0)):
+            log = {}
+            self.fill(["1girl", "fishing", *extra], limit, focus_tags=["1girl", "fishing"] if extra else None, plan_log=log)
+            self.assertEqual(len(log.get("chosen", [])), planned, (extra, limit))
+
+    def test_every_rating_and_mode_has_its_own_profile(self):
+        self.assertEqual(set(self.sp.PROFILES), {"general", "sensitive", "explicit", "free"})
+        for modes in self.sp.PROFILES.values():
+            self.assertEqual(set(modes), {"safe", "balanced", "context"})
+
+
 if __name__ == "__main__":
     unittest.main()

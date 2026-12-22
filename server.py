@@ -140,6 +140,8 @@ def cfg(path: str, env: str = "", default=None):
 
 
 WEB = (ROOT / str(cfg("paths.webDir", "WEB_DIR", "web"))).resolve()
+# 靈感補牌的挑牌規則：預設 V7；config.json 的 smartFill.version（或環境變數 SMART_FILL）填 "v6.5" 就換回 V6.5。
+SMART_FILL_V65 = str(cfg("smartFill.version", "SMART_FILL", "v7")).strip().lower().lstrip("v").startswith("6")
 SHARED = (ROOT / "web").resolve()
 CKPT = str(cfg("comfy.ckpt", "COMFY_CKPT", r"illurtrious\waiIllustriousSDXL_v170.safetensors"))
 # 沒設定就是 None，不要退回 Path("")：那會變成專案根目錄，然後被當成
@@ -8122,6 +8124,15 @@ class Handler(BaseHTTPRequestHandler):
             tags = payload.get("tags") if isinstance(payload.get("tags"), list) else []
             excl = payload.get("exclude") if isinstance(payload.get("exclude"), list) else []
             avoid = payload.get("avoid") if isinstance(payload.get("avoid"), list) else []
+            reroll = bool(payload.get("reroll", False))
+            # 「AI 先」只補幾張時 V6.5 用另一份避重清單、不走換批規則，網頁兩份都送。
+            if SMART_FILL_V65 and isinstance(payload.get("avoidV65"), list):
+                avoid, reroll = payload["avoidV65"], False
+            v7 = {}
+            if not SMART_FILL_V65:
+                import scene_plan  # 用到才載入，它需要 numpy
+
+                v7 = {"plan": scene_plan.Config()}
             res = tag_completer.complete(
                 tags,
                 heat=str(payload.get("heat") or "mixed"),
@@ -8141,9 +8152,10 @@ class Handler(BaseHTTPRequestHandler):
                 keep_mutex=bool(payload.get("keepMutex", False)),
                 companions=bool(payload.get("companions", True)),
                 era_mix=bool(payload.get("eraMix", False)),
-                reroll=bool(payload.get("reroll", False)),
+                reroll=reroll,
                 scene_history=payload.get("sceneHistory") if isinstance(payload.get("sceneHistory"), list) else None,
                 focus_tags=payload.get("focusTags") if isinstance(payload.get("focusTags"), list) else None,
+                **v7,
             )
             self._json(200, res)
             return

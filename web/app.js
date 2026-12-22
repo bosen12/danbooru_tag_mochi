@@ -4644,8 +4644,8 @@ async function drawBatchNow(gen, intent, epoch) {
   const aiSkipSet = aiFillEnabled ? new Set(readAiSkip()) : null;
   const mainAvoidMutex = new Set(["sex_act", "place", "onepiece", "top", "activity", "body_pose", "job"]);
   const isMainAvoidTag = (t) => mainAvoidMutex.has(lib?.byTag?.get?.(t)?.item?.mutex || "");
-  // 用 V6 的挑牌規則（reroll_policy.py），連抽比較不會一直補到同樣的牌。
-  // 只有「AI 先」又只補 5 張時照舊：實測 V6 重複反而多一點。
+  // 每一輪都送整批的記憶（scene_plan.py、reroll_policy.py），連抽比較不會一直補到同樣的牌。
+  // 伺服器設成 V6.5 時，「AI 先」又只補 5 張要照舊（實測 V6 重複反而多一點）：另外附上舊的避重清單。
   const aiFillV6 = aiFillOrder === "engine" || aiFillCount >= 8;
   // 抽角色＋AI 先：補牌時還不知道會抽到誰，髮色、瞳色這些長相留給角色自己帶（引擎抽牌也是這條規則）。
   // 以前先補了棕髮、再抽到白髮的角色，兩個一起寫進提示詞。自己釘的長相照留。
@@ -4659,7 +4659,7 @@ async function drawBatchNow(gen, intent, epoch) {
     const seen = withCharacter ? added.filter((t) => !bringsCharacterLook(lex, lex.byTag.get(t))) : added;
     // 記三批：只記兩批的話，隔到第三張很多牌又一起回來。
     recentAiFill = [...new Set([...seen, ...recentAiFill])].slice(0, Math.max(40, aiFillCount * 3));
-    if (aiFillV6) recentAiScenes = rememberAiScene(recentAiScenes, added);
+    recentAiScenes = rememberAiScene(recentAiScenes, added);
     const mains = [];
     const sides = [];
     for (const t of added) {
@@ -4713,10 +4713,11 @@ async function drawBatchNow(gen, intent, epoch) {
           eraMix: !!intent.settings.eraMix,
           seed: aiSeed,
           temperature: 1.18,
-          avoid: aiFillV6 ? recentAiFill : avoidNow,
-          sceneHistory: aiFillV6 ? recentAiScenes : [],
+          avoid: recentAiFill,
+          ...(aiFillV6 ? {} : { avoidV65: avoidNow }),
+          sceneHistory: recentAiScenes,
           focusTags: aiFillOrder === "engine" ? [...intent.pool] : [],
-          reroll: aiFillV6,
+          reroll: true,
           limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
           exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans, ...aiHeat.exclude])],
         }),
