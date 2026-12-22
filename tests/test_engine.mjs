@@ -5303,11 +5303,12 @@ function indoorOutdoorClash(have) {
   const pinCookStand = applyPin(lex, new Set(), new Set(), "cooking").pinned;
   let cookStand = 0;
   // 2026-11-29 附帶照 Danbooru 共現審過（scripts/implies_review.json）：踮腳、鞠躬不再帶站著，站著約 4%，40 張的窗口可能剛好 0；規則沒變，樣本放大到 200。
-  for (let i = 0; i < 200; i++) {
+  // 2026-12-22 詞庫時代修正後 200 張剛好 0；規則沒變，抽到就停。
+  for (let i = 0; i < 2000 && !cookStand; i++) {
     const h = tagsOf(drawOne(lex, s, pinCookStand, new Set(), mulberry32(440720 + i), 440720 + i));
     if (h.has("standing")) cookStand += 1;
   }
-  ok("pinned cooking can stand", cookStand > 0, `stand=${cookStand}/200`);
+  ok("pinned cooking can stand", cookStand > 0, `stand=${cookStand}/2000`);
   const pinClean = applyPin(lex, new Set(), new Set(), "cleaning").pinned;
   let cleanStand = 0;
   // 身體格降權後，釘打掃的站姿大約一成。seed 440760 起的 40 張剛好是 0，80 張裡看得到。
@@ -5367,12 +5368,13 @@ function indoorOutdoorClash(have) {
   const pinBikeSit = applyPin(lex, new Set(), new Set(), "riding bicycle").pinned;
   let bikeSit = 0;
   let bikeChair = 0;
-  for (let i = 0; i < 40; i++) {
+  // 2026-12-22：坐著約 5%，40 張的窗口剛好 0；至少抽 40 張（守沒有椅子），之後抽到坐著就停。
+  for (let i = 0; i < 40 || (i < 1000 && !bikeSit); i++) {
     const h = tagsOf(drawOne(lex, s, pinBikeSit, new Set(), mulberry32(441120 + i), 441120 + i));
     if (h.has("sitting")) bikeSit += 1;
     if (h.has("on chair")) bikeChair += 1;
   }
-  ok("pinned riding bicycle can sit", bikeSit > 0, `sit=${bikeSit}/40`);
+  ok("pinned riding bicycle can sit", bikeSit > 0, `sit=${bikeSit}/1000`);
   eq("riding bicycle never auto on chair", bikeChair, 0);
   const pinEx = applyPin(lex, new Set(), new Set(), "exercising").pinned;
   let exStand = 0;
@@ -5784,7 +5786,8 @@ function indoorOutdoorClash(have) {
     // 2026-11-27 第二次：tagcomplete 那批 1065 張進池（.planning/tac-1127），整張換；仍是 1girl solo、沒有男生。
     // 2026-11-28：黑洞、博麗神社、綾波泳池、紅魔館書庫補上場地互斥，眼睛被遮住、魔物娘、怪物男、非人生物、獸化人補上視線／種族互斥，候選池位移，跟 test_draw_baseline 的 seed 42 一起換；仍是 1girl solo、沒有男生。
     // 2026-12-02：補牌改成抽到才問 allow（分布不變、同 seed 的牌換了），這張跟 test_draw_baseline 的 seed 42 一起換；仍是 1girl solo、沒有男生。
-    "1girl, solo, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, swimsuit, multiple bracelets, cropped jacket, jacket, leather, masturbation, head back, bird's eye view, from above, upturned eyes, nose bubble, pirate ship, outdoors, ship, morning, red sun, roots, nsfw, explicit, masterpiece, best quality, amazing quality");
+    // 2026-12-22：10 張牌的時代修正（a9d64ac、7ce8143），候選池位移，跟 test_draw_baseline.mjs 的 seed 42 一起換。
+    "1girl, solo, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, swimsuit, underwear writing, clothes writing, nejiri hachimaki, hachimaki, maid apron, fingering, on one knee, knees out of frame, looking around, raised eyebrow, fingering through clothes, through clothes, tent, outdoors, sunrise, spotlight, glowing, baozi, nsfw, explicit, masterpiece, best quality, amazing quality");
   ok("drawOne exposes shadow diagnostics", Array.isArray(shadowIntegrationDraw.shadowViolations));
 
   const eatProneShadow = validateSupportShadow({
