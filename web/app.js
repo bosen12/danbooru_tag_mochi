@@ -4688,7 +4688,7 @@ async function drawBatchNow(gen, intent, epoch) {
   const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed }) => {
     const rNow = ratingOf(intent.settings);
     const aiRatingNow = intent.settings.ratingFree ? "free" : rNow;
-    const aiHeat = aiHeatOf(lex, intent.settings, queryTags);
+    const aiHeat = aiHeatOf(lex, intent.settings, queryTags, aiSeed);
     const eraNow = eraOverride || (intent.settings.eraMix || !Array.isArray(intent.settings.eras) || intent.settings.eras.length !== 1 ? "mixed" : intent.settings.eras[0]);
     const avoidMainNow = [...new Set([...batchAiMain, ...recentAutoAiAvoid.filter(isMainAvoidTag)])].slice(0, 10);
     const avoidSideNow = [...new Set([...batchAiSide, ...recentAutoAiAvoid.filter((t) => !isMainAvoidTag(t))])].slice(0, 12);
@@ -7019,6 +7019,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
   if (!data || !lib || !lex) return;
   const anchor = $("pool-ai-fill");
   const currentAiList = () => [...aiFilled].filter((t) => pool.has(t));
+  const heatRoll = randomSeed(); // 尺度隨機：第一批還沒有種子，每次打開面板擲一次
   openPoolComplete(anchor, {
     getAiCount: () => currentAiList().length,
     initialAvoid: () => currentAiList(),
@@ -7046,7 +7047,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       const hasAi = currentAiList().length > 0;
       const baseSet = hasAi ? new Set([...pool].filter((t) => !aiFilled.has(t))) : new Set(pool);
       const queryTags = [...baseSet].filter((tag) => !isCustomTag(tag));
-      const aiHeat = aiHeatOf(lex, settings, queryTags);
+      const aiHeat = aiHeatOf(lex, settings, queryTags, Number(seed) || heatRoll);
       const ctxTags = aiContextTags(baseSet, r);
       const skipSet = new Set(readAiSkip());
       const resp = await fetch("/api/complete", {

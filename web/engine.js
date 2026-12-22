@@ -10393,6 +10393,8 @@ export function defaultSettings(data) {
     eras: d.eras ? [...d.eras] : [...ERAS],
     eraMix: false,
     ratingFree: false,
+    // 姿勢 0 時尺度那排的「隨機」：靈感補牌每張（每換一批）從亮著的尺度挑一個。
+    aiHeatRandom: false,
     samePerson: false,
     // 放牌的兩個開關（2026-10-25，墨池合成池、疊印台）：
     //   pinCompanions 附帶：釘一張牌，它附帶的牌（bind、implies）一起放進合成池、抽的時候也帶上。
@@ -10467,6 +10469,7 @@ export function sanitizeSettings(raw, data) {
     eras: eras.length ? eras : [...base.eras],
     eraMix: raw.eraMix === true,
     ratingFree: raw.ratingFree === true,
+    aiHeatRandom: raw.aiHeatRandom === true,
     samePerson: raw.samePerson === true,
     pinCompanions: raw.pinCompanions !== false,
     pinMutex: raw.pinMutex !== false,
@@ -10563,19 +10566,33 @@ function ratingWallOf(lex, rating) {
 /**
  * 靈感補牌（AI）要照的分級和尺度。回傳 { heat, exclude }：heat＝送給模型的方向，exclude＝這次不准補的牌。
  * 自由補（和姿勢 0）：熄掉的尺度一張都不補。選格（姿勢 1～4）：沒選到不等於不要，只擋比選到的更高的；
- * 一格尺度都沒選就是沒意見。池裡自己放的姿勢牌那一級照樣可以補。
+ * 一格尺度都沒選就照進選格之前的亮暗（poseHeatFreeOff）。池裡自己放的姿勢牌那一級照樣可以補。
+ * 隨機（settings.aiHeatRandom，只在姿勢 0）：給了 roll（這張的種子）就從亮著的格子挑一個當這張的尺度，更高的不補；
+ * 挑到活動＝日常，三種尺度都不補。
  * 全亮、沒意見、全年齡：方向跟沒有尺度格以前送的一樣（mixed／tease），只擋分級不收的牌。
  */
-export function aiHeatOf(lex, settings, pins = []) {
+export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   const rating = ratingOf(settings);
   const wall = ratingWallOf(lex, rating);
   if (rating === "general") return { heat: "tease", exclude: wall };
   // 敏感分級的性愛格點得亮，但一張牌都不會有：不算進來，熄掉它才不會改到結果。
   const cells = rating === "sensitive" ? ["tease", "flash"] : ["tease", "flash", "sex"];
-  const free = posePickFree(settings) || !(Number(settings?.counts?.pose) > 0);
-  const picked = free ? heatCellsLit(settings) : heatCellsEffective(settings);
+  let free = posePickFree(settings) || !(Number(settings?.counts?.pose) > 0);
+  let picked = free ? heatCellsLit(settings) : heatCellsEffective(settings);
+  let one = null;
+  if (!free && !picked.some((c) => cells.includes(c))) {
+    const off = Array.isArray(settings?.poseHeatFreeOff) ? settings.poseHeatFreeOff : [];
+    picked = cells.filter((c) => !off.includes(`pose:${c}`));
+    free = true;
+  }
+  if (roll && settings?.aiHeatRandom && !(Number(settings?.counts?.pose) > 0)) {
+    const lit = ["activity", ...cells].filter((c) => picked.includes(c));
+    const level = lit[Math.floor(mulberry32((Number(roll) ^ 0x5b8d21) >>> 0)() * lit.length)];
+    picked = lit.slice(0, lit.indexOf(level) + 1);
+    if (level) one = level;
+  }
   const on = new Set(cells.filter((c) => picked.includes(c)));
-  if ((!free && !on.size) || on.size === cells.length) return { heat: "mixed", exclude: wall };
+  if (!one && on.size === cells.length) return { heat: "mixed", exclude: wall };
   const teaseSubs = heatSubsOf(settings, "tease");
   for (const t of pins) {
     const cell = shownHeatOfItem(lex.byTag.get(t), teaseSubs);
@@ -10583,7 +10600,7 @@ export function aiHeatOf(lex, settings, pins = []) {
   }
   const top = Math.max(-1, ...[...on].map((c) => cells.indexOf(c)));
   const off = new Set(cells.filter((c, i) => !on.has(c) && (free || i > top)));
-  const heat = on.size === cells.length || (on.has("sex") && on.size > 1) ? "mixed" : ["sex", "flash"].find((c) => on.has(c)) || "tease";
+  const heat = !one && (on.size === cells.length || (on.has("sex") && on.size > 1)) ? "mixed" : ["sex", "flash"].find((c) => on.has(c)) || "tease";
   // 尺度也看不在姿勢段的牌（特徵、服裝）：只在熄掉的尺度才會出現的，一起擋。
   const exclude = off.size ? lex.data.tags.filter((it) => off.has(shownHeatOfItem(it, teaseSubs))
     || (it.heat?.length && it.heat.every((h) => off.has(h)) && !it.heat.includes("tease"))).map((it) => it.tag) : [];

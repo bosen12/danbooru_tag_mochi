@@ -2524,6 +2524,19 @@ body #wf-pick-btn.has {
   min-width: 0;
 }
 
+/* 姿勢 0：上面那排收起來，分隔線也不用。 */
+.skel-pose-scale-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.skel-pose-basic[hidden] + .skel-pose-scale {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
 .skel-pose-basic {
   display: flex;
   flex-wrap: wrap;

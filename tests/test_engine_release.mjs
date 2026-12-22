@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook, aiHeatOf, shownHeatOfItem, sanitizeSettings, SKELETON, ratingOf } from '../web/engine.js';
+import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook, aiHeatOf, shownHeatOfItem, sanitizeSettings, SKELETON, ratingOf, toggleHeatCell, stepSkeletonKeepHeat } from '../web/engine.js';
 import { genderCount } from '../web/rules/cast.js';
 const data = JSON.parse(readFileSync(resolve(import.meta.dirname, '../web/lexicon.json'), 'utf8'));
 const lex = indexLexicon(data);
@@ -50,6 +50,28 @@ const lex = indexLexicon(data);
   const pick = keep => { assert.ok(slots.includes(keep), keep); return ask([], { pose: 1, offGroups: slots.filter(c => c !== keep).map(c => 'pose:' + c) }); };
   assert.deepEqual(pick(slots.find(c => !['activity', 'tease', 'flash', 'sex'].includes(c))), ['mixed', ''], 'Picking a basic slot is not switching heat off');
   assert.deepEqual(pick('tease'), ['tease', 'flash,sex']);
+  // 姿勢 0 時關掉的尺度，姿勢調成 1～4（還沒選尺度格）照樣記得。
+  {
+    let s = sanitizeSettings({ ...defaultSettings(data), rating: 'explicit', heatCellsV: 1, counts: { ...defaultSettings(data).counts, pose: 0 } }, data);
+    s = sanitizeSettings({ ...s, ...toggleHeatCell(s, 'sex') }, data);
+    assert.equal(aiHeatOf(lex, s).heat, 'flash', 'Pose 0 can switch a level off');
+    s = sanitizeSettings({ ...s, ...stepSkeletonKeepHeat(s, 'pose', 1) }, data);
+    assert.equal(aiHeatOf(lex, s).heat, 'flash', 'Raising pose keeps it off');
+  }
+  // 隨機（姿勢 0）：每顆種子從亮著的挑一個，更高的不補；活動＝日常。
+  {
+    const d = defaultSettings(data);
+    const make = (off, pose = 0) => sanitizeSettings({ ...d, rating: 'explicit', heatCellsV: 1, aiHeatRandom: true, counts: { ...d.counts, pose }, offGroups: off.map(c => 'pose:' + c) }, data);
+    const levels = s => { const n = {}; for (let i = 1; i <= 400; i++) { const r = aiHeatOf(lex, s, [], i); const cells = new Set(r.exclude.map(t => shownHeatOfItem(lex.byTag.get(t)))); const k = ['sex', 'flash', 'tease'].find(c => !cells.has(c) || (c === 'flash' && data.tags.some(it => shownHeatOfItem(it) === 'flash' && !r.exclude.includes(it.tag)))) || 'everyday'; n[k] = (n[k] || 0) + 1; } return n; };
+    const all = levels(make([]));
+    assert.deepEqual(Object.keys(all).sort(), ['everyday', 'flash', 'sex', 'tease']);
+    assert.ok(Object.values(all).every(x => x > 70 && x < 130), JSON.stringify(all));
+    assert.deepEqual(Object.keys(levels(make(['activity', 'sex']))).sort(), ['flash', 'tease'], 'Only lit levels are picked');
+    assert.deepEqual(aiHeatOf(lex, make([]), [], 7), aiHeatOf(lex, make([]), [], 7), 'Same seed, same level');
+    assert.equal(aiHeatOf(lex, make([]), []).heat, 'mixed', 'No seed, no random');
+    assert.equal(aiHeatOf(lex, make([], 6), [], 7).heat, 'mixed', 'The switch only works at pose 0');
+    assert.equal(sanitizeSettings(d, data).aiHeatRandom, false);
+  }
   assert.deepEqual(pick('flash'), ['flash', 'sex']);
   assert.deepEqual(pick('sex'), ['sex', '']);
 }

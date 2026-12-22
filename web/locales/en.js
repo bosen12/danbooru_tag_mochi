@@ -54,6 +54,10 @@ const copy = String.raw`
 種類仍受分級、尺度與場景限制；沒有相容牌時留空。|Rating, content level and scene still apply; kinds with no compatible card stay empty.
 種類仍受分級與場景限制；沒有相容牌時留空。|Rating and scene rules apply. Slots with no compatible card stay empty.
 每張從亮著的尺度挑一個。|Each draw picks one enabled content level.
+隨機：靈感補牌每張（每換一批）從亮著的挑一個當尺度。挑到活動就是日常，不補其他三種。|Random: each Smart Fill picks one lit level. Activity means an everyday picture without the other three.
+活動＝日常。只亮這格，靈感補牌就不補其他三種尺度|Activity means everyday. With only this lit, Smart Fill adds none of the other three levels
+尺度隨機|Random content level
+姿勢是 0：引擎不抽尺度姿勢，這裡只決定靈感補牌可以補到哪些尺度。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add.
 沒亮任何尺度：只補身體、表情、鏡頭、視線。|No content levels are enabled. Only body pose, expression, camera and gaze are added.
 全年齡不會有走光／性愛。開啟「不限制」即可選用。|General excludes exposure and sex. Turn on No limit to enable these slots.
 誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。|Suggestive draws only suggestive situations by default. Tick other sub-categories under Sub-categories per content level (Ink Pool: pose group panel; Fuse Bed: bottom of Rules).
@@ -3346,6 +3350,8 @@ Comfy 靜默超過 {0} 秒，這張放棄|ComfyUI did not respond for {0} second
 隨機至少要留一格候選|Random needs at least one slot to pick from
 隨機開著：每張從亮著的格子裡隨機挑（點一下關掉）|Random is on: each image picks from the lit slots (click to turn off)
 打開隨機：可以亮好幾格，每張從裡面隨機挑|Turn on Random: light several slots and each image picks from them
+靈感補牌可以補「{0}」（點一下關掉）|Smart Fill may add “{0}” (click to turn off)
+靈感補牌不補「{0}」（點一下打開）|Smart Fill skips “{0}” (click to turn on)
 「{0}」在隨機候選裡（點一下拿出）|“{0}” is a random candidate (click to remove)
 把「{0}」加進隨機候選|Add “{0}” to the random candidates
 隨機：亮著 {0} 種，多點亮幾種，每張就從裡面挑 {1} 種|Random: {0} types lit. Light more and each image picks {1} of them.

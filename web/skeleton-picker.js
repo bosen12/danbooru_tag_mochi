@@ -25,6 +25,8 @@ const POSE_BASIC = SKELETON.pose.map(([group]) => `pose:${group}`).filter((key) 
 const FREE_HEAT_NOTE = "每張從亮著的尺度挑一個。";
 const NO_HEAT_NOTE = "沒亮任何尺度：只補身體、表情、鏡頭、視線。";
 const RATING_NOTE = "全年齡不會有走光／性愛。開啟「不限制」即可選用。";
+const ZERO_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定靈感補牌可以補到哪些尺度。";
+const ZERO_RANDOM_NOTE = "隨機：靈感補牌每張（每換一批）從亮著的挑一個當尺度。挑到活動就是日常，不補其他三種。";
 const TEASE_NOTE = "誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。";
 
 const freePose = (settings) => Number(settings.counts?.pose) >= skeletonCap("pose");
@@ -54,12 +56,18 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
   const recent = {};
   const rows = {};
 
-  const litOf = (section) => section === "pose" && freePose(settings())
+  // 姿勢 0：引擎不抽，但靈感補牌照這幾格補，所以尺度照樣能選。全年齡補牌不看尺度，不顯示。
+  const zeroPose = () => !(Number(settings().counts?.pose) > 0);
+  const litOf = (section) => section === "pose" && zeroPose()
+    ? heatCellsLit(settings()).map((cell) => `pose:${cell}`)
+    : section === "pose" && freePose(settings())
     ? [...POSE_BASIC, ...heatCellsLit(settings()).map((cell) => `pose:${cell}`)]
     : skeletonLit(settings(), section);
   const blocked = (key) => POSE_HEAT.has(key) && heatCellBlocked(settings(), POSE_HEAT.get(key));
   const count = (section) => Number(settings().counts?.[section]) || 0;
-  const open = (section) => count(section) > 0 && (section === "pose" || count(section) < skeletonCap(section));
+  const open = (section) => section === "pose"
+    ? count(section) > 0 || !blocked("pose:flash")
+    : count(section) > 0 && count(section) < skeletonCap(section);
 
   const randomOf = (section) => skelRandomOn(settings(), section);
   const noteOf = (section) => {
@@ -81,7 +89,8 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
     const lit = litOf(section);
     const was = row.dataset.open === "true";
     const now = open(section);
-    const free = section === "pose" && freePose(settings());
+    const zero = section === "pose" && zeroPose();
+    const free = section === "pose" && (zero || freePose(settings()));
     row.dataset.open = now ? "true" : "false";
     row.setAttribute("aria-hidden", now ? "false" : "true");
     row.inert = !now;
@@ -119,9 +128,12 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
     }
     if (section === "pose") {
       row.querySelector(".skel-pose-basic").inert = free;
+      row.querySelector(".skel-pose-basic").hidden = zero;
+      heatRand.hidden = !zero;
+      heatRand.setAttribute("aria-checked", settings().aiHeatRandom ? "true" : "false");
       const anyHeat = lit.some((key) => POSE_HEAT.has(key) && !blocked(key));
       const heatNote = row.querySelector(".skel-heat-note");
-      heatNote.textContent = t(anyHeat ? (free ? FREE_HEAT_NOTE : "") : NO_HEAT_NOTE);
+      heatNote.textContent = t(zero ? (settings().aiHeatRandom ? ZERO_RANDOM_NOTE : ZERO_NOTE) : anyHeat ? (free ? FREE_HEAT_NOTE : "") : NO_HEAT_NOTE);
       heatNote.hidden = anyHeat && !free;
       row.querySelector(".skel-rating-note").hidden = ![...POSE_HEAT.keys()].some(blocked);
     }
@@ -135,6 +147,8 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
       btn.setAttribute("aria-pressed", on ? "true" : "false");
       const inGroup = !btn.disabled && grouped.has(key);
       const title = btn.disabled ? RATING_NOTE
+        : zero && cell === "activity" ? "活動＝日常。只亮這格，靈感補牌就不補其他三種尺度"
+        : zero ? on ? `靈感補牌可以補「${zh}」（點一下關掉）` : `靈感補牌不補「${zh}」（點一下打開）`
         : free && !cell ? "自由補抽時由引擎補基本姿勢格。"
         : rnd || free ? on ? `「${zh}」在隨機候選裡（點一下拿出）` : `把「${zh}」加進隨機候選`
         : cell && on ? `熄掉「${zh}」，換回基本格`
@@ -163,6 +177,13 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
     return { from, to: poseHeatCellsLit(settings()) };
   }
 
+  // 姿勢 0 時尺度自己的「隨機」（上面那排的隨機是抽基本格用的，那時收著）。
+  const heatRand = randButton("尺度隨機", () => {
+    save({ aiHeatRandom: !settings().aiHeatRandom });
+    syncRow("pose", { stamp: true });
+    return settings().aiHeatRandom;
+  }, () => rows.pose.querySelectorAll('.skel-pose-scale .skel-chip[aria-pressed="true"]'));
+
   for (const section of ORDER) {
     const chips = SKELETON[section].map(([group, zh], i) =>
       el(
@@ -177,6 +198,11 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
             const btn = e.currentTarget;
             const key = btn.dataset.key;
             const cell = POSE_HEAT.get(key);
+            if (cell && zeroPose()) {
+              save(toggleHeatCell(settings(), cell));
+              syncRow("pose", { stamp: true });
+              return;
+            }
             if (cell) {
               setHeatCell(cell, !poseHeatCellsLit(settings()).includes(cell));
               return;
@@ -222,7 +248,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
     const controls = section === "pose" ? [
       el("div", { class: "skel-pose-basic" }, name, rand, chipRow(chips.filter((btn) => !POSE_HEAT.has(btn.dataset.key)))),
       el("div", { class: "skel-pose-scale", role: "group", "aria-label": "尺度" },
-        el("span", { class: "skel-name" }, "尺度"),
+        el("div", { class: "skel-pose-scale-head" }, el("span", { class: "skel-name" }, "尺度"), heatRand),
         chipRow(HEAT_CELLS.map((cell) => chips.find((btn) => btn.dataset.key === `pose:${cell}`))),
         el("span", { class: "skel-note skel-heat-note", "aria-live": "polite" }),
         el("span", { class: "skel-note skel-rating-note", "aria-live": "polite" }, RATING_NOTE),
@@ -249,25 +275,33 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
   }
 
   function randSwitch(section) {
+    return randButton(`${SECTION_ZH[section]}隨機`, () => {
+      if (section === "pose" && freePose(settings())) return null;
+      const on = !randomOf(section);
+      save(setSkelRandom(settings(), section, on));
+      syncRow(section, { stamp: true });
+      return on;
+    }, () => rows[section].querySelectorAll('.skel-chip[aria-pressed="true"]'));
+  }
+
+  // flip：切換並回傳現在開著沒（null＝這時不能切）；lit：亮著的格子，打開時依序晃一下。
+  function randButton(label, flip, lit) {
     const b = el(
       "button",
-      { class: "skel-rand pressable", type: "button", role: "switch", "aria-checked": "false", "aria-label": `${SECTION_ZH[section]}隨機` },
+      { class: "skel-rand pressable", type: "button", role: "switch", "aria-checked": "false", "aria-label": label },
       el("span", { class: "skel-rand-dice", html: DICE }),
       el("span", { class: "skel-rand-text" }, "隨機")
     );
     b.addEventListener("click", () => {
-      if (section === "pose" && freePose(settings())) return;
-      const on = !randomOf(section);
-      save(setSkelRandom(settings(), section, on));
-      syncRow(section, { stamp: true });
-      if (reducedMotion()) return;
+      const on = flip();
+      if (on === null || reducedMotion()) return;
       // 打開：骰子轉一圈，亮著的格子依序晃一下（像在搖）。關掉：骰子倒轉回去。
       b.querySelector(".skel-rand-dice")?.animate(
         [{ transform: "rotate(0) scale(1)" }, { transform: `rotate(${on ? 360 : -180}deg) scale(1.15)`, offset: 0.6 }, { transform: `rotate(${on ? 360 : -180}deg) scale(1)` }],
         { duration: on ? 560 : 320, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.2)" }
       );
       if (on)
-        [...rows[section].querySelectorAll('.skel-chip[aria-pressed="true"]')].forEach((c, i) =>
+        [...lit()].forEach((c, i) =>
           c.animate(
             [{ transform: "none" }, { transform: "rotate(-4deg) translateY(-2px)" }, { transform: "rotate(3deg)" }, { transform: "none" }],
             { duration: 420, delay: 80 + i * 60, easing: "cubic-bezier(0.16, 1, 0.3, 1)" }

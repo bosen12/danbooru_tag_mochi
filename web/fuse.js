@@ -4978,6 +4978,7 @@ function wireChrome() {
     if (!data || !lib || !lex) return;
     const anchor = $("ai-fill-btn");
     const currentAiList = () => [...aiFilledFuse].filter((t) => bed.pins.includes(t));
+    const heatRoll = (Math.random() * 0xffffffff) >>> 0 || 1; // 尺度隨機：第一批還沒有種子，每次打開面板擲一次
     openPoolComplete(anchor, {
       getAiCount: () => currentAiList().length,
       initialAvoid: () => currentAiList(),
@@ -5000,7 +5001,7 @@ function wireChrome() {
         const hasAi = currentAiList().length > 0;
         const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t)) : [...bed.pins];
         const curPins = basePins.filter((tag) => !isCustomTag(tag));
-        const aiHeat = aiHeatOf(lex, settings, curPins);
+        const aiHeat = aiHeatOf(lex, settings, curPins, Number(seed) || heatRoll);
         const ctxTags = fuseAiContextTags(basePins);
         const pinSet = new Set(basePins);
         const skipSet = new Set(readAiSkip());

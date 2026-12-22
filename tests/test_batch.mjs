@@ -151,7 +151,7 @@ test("Smart Fill sends the lit heat and never asks for cards of a dark one", asy
   const queries = [], asked = [];
   Object.assign(h.ctx, {
     recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [], readAiSkip: () => ["skipped"], ratingOf: () => "explicit",
-    aiHeatOf: (_, settings, pins) => { asked.push([settings.offGroups, [...pins]]); return { heat: "tease", exclude: ["too hot"] }; },
+    aiHeatOf: (_, settings, pins, roll) => { assert(roll > 0, "each shot rolls its own level"); asked.push([settings.offGroups, [...pins]]); return { heat: "tease", exclude: ["too hot"] }; },
     lib: { byTag: { has: () => false, get: () => undefined } }, lex: { byTag: { get: () => undefined } }, SECTION_ORDER: ["env"],
     isCharacter: () => false, bringsCharacterLook: () => false, maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {},
     fetch: async (_, req) => { queries.push(JSON.parse(req.body)); return { ok: true, json: async () => ({ items: [] }) }; },
