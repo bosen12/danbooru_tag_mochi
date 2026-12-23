@@ -887,6 +887,124 @@ class TestSmartFillV7(unittest.TestCase):
         # 使用者擋掉的牌，就算在名單裡也不補。
         self.assertNotIn(tag_completer._norm(want[0]), [tag_completer._norm(i["tag"]) for i in tag_completer.complete_level([], want[:1], seed=3, exclude=want[:1], **base)["items"]])
 
+    def test_chosen_level_keeps_the_v65_reroll_checks(self):
+        """指定尺度的第一張也照 V6.5 的換批檢查；V6.5 本來就不檢查的請求，不多檢查。"""
+        import reroll_policy
+
+        def tags(res):
+            return [tag_completer._norm(i["tag"]) for i in res["items"]]
+
+        activities = [t for t, i in self.by_tag.items() if i["section"] == "pose" and i["group"] == "activity"]
+        for hand, clash, seed in ((["1girl", "mature female", "walking", "bicycle", "road"], "driving", 8),
+                                  (["1girl", "mature female", "running", "swimsuit", "pool"], "swimming", 3)):
+            for plan in (None, self.sp.Config()):
+                base = dict(rating="explicit", heat="tease", mode="context", chain=True, temperature=1.18, limit=12,
+                            seed=seed, scene_history=[["smile"]], plan=plan)
+                reroll = dict(base, reroll=True, avoid=["smile"])
+                got = tags(tag_completer.complete_level(hand, [clash], **reroll))
+                self.assertNotIn(clash, got)
+                self.assertEqual(got, tags(tag_completer.complete(hand, **reroll)))
+                for kw in (dict(reroll=True, avoid=[]), dict(reroll=False, avoid=["smile"]), dict(reroll=True, avoid=["smile"], chain=False)):
+                    self.assertEqual(tags(tag_completer.complete_level(hand, [clash], **{**base, **kw}))[0], clash, (hand, kw))
+                # 名單裡還有別的牌時，照樣保證一張，只是不挑衝突的。
+                policy = reroll_policy.RerollPolicy(hand, ["smile"], self.by_tag, lambda t: (), rating="explicit", mode="context", heat="tease")
+                for s in range(1, 9):
+                    head = tags(tag_completer.complete_level(hand, activities, **{**reroll, "seed": s}))[0]
+                    self.assertIn(head, activities)
+                    self.assertFalse(policy.conflicts(head, set(hand)) or policy.blocked(head, self.by_tag[head]), (hand, s, head))
+
+    def test_requested_level_theme_is_scoped(self):
+        """不限語境的指定首張不變，原手牌加分只用在指定尺度的 12 張連鎖。"""
+        enabled = self.sp.Config()
+        disabled = self.sp.Config()
+        disabled.by_level[("free", "context")]["own_theme"] = 0.0
+        want = [t for t, i in self.by_tag.items() if i["section"] == "pose" and i["group"] == "flash"]
+        def draw(plan, seed, **kw):
+            opts = dict(heat="flash", rating="free", mode="context", chain=True, reroll=True,
+                        seed=seed, limit=12, plan=plan)
+            opts.update(kw)
+            res = tag_completer.complete_level(["1girl", "mature female", "forest"], want, **opts)
+            return [tag_completer._norm(t["tag"]) for t in res["items"]]
+
+        changed = False
+        for seed in (15, 47, 81):
+            a, b = draw(enabled, seed), draw(disabled, seed)
+            self.assertEqual(a[0], b[0])
+            self.assertIn(a[0], want)
+            self.assertEqual((len(a), len(set(a))), (12, 12))
+            changed |= a != b
+        self.assertTrue(changed)
+        for opts in (dict(mode="balanced"), dict(rating="explicit"), dict(limit=8),
+                     dict(limit=15), dict(chain=False), dict(reroll_guard=False)):
+            self.assertEqual(draw(enabled, 15, **opts), draw(disabled, 15, **opts), opts)
+
+    def test_small_ai_first_uses_memory_for_ranking_only(self):
+        # 小批 AI 先仍有整批記憶，但 V6.5 在這條路徑不會用換批規則淘汰候選。
+        from unittest.mock import patch
+        from reroll_policy import RerollPolicy
+
+        hand = ["1girl", "mature female", "walking", "bicycle", "road"]
+        opts = dict(rating="explicit", heat="tease", seed=8, reroll=True, chain=True, limit=5,
+                    avoid=["smile"], scene_history=[["smile"]], plan=self.sp.Config())
+        # 即使一般換批會擋下所有牌，小批次仍能排出整批，且使用上一批記憶。
+        with patch.object(RerollPolicy, "blocked", return_value=True) as blocked, \
+             patch.object(RerollPolicy, "adjustment", autospec=True, return_value=0) as adjust:
+            items = tag_completer.complete_level(hand, ["driving"], reroll_guard=False, **opts)["items"]
+            self.assertEqual(items[0]["tag"], "driving")
+            self.assertEqual(len(items), 5)
+            self.assertTrue(blocked.called)
+            self.assertTrue(adjust.called)
+            self.assertIn("smile", adjust.call_args.args[0].rank)
+            skipped = tag_completer.complete_level(hand, ["driving"], reroll_guard=False, exclude=["driving"], **opts)
+            self.assertNotIn("driving", [it["tag"] for it in skipped["items"]])
+            self.assertEqual(len(skipped["items"]), 5)
+        guarded = tag_completer.complete_level(hand, ["driving"], **opts)
+        self.assertNotIn("driving", [it["tag"] for it in guarded["items"]])
+
+    def test_independent_suggestions_only_move_the_requested_card(self):
+        hand = ["1girl", "mature female", "park"]
+        opts = dict(rating="sensitive", heat="tease", section="pose", limit=36, mode="safe", plan=self.sp.Config())
+        for seed in (0, 9):
+            plain = tag_completer.complete(hand, chain=False, seed=seed, **opts)["items"]
+            self.assertGreater(len(plain), 2)
+            for head in ("reading", plain[2]["tag"]):
+                got = tag_completer.complete_level(hand, [head], chain=False, seed=seed, **opts)["items"]
+                self.assertEqual(got[0]["tag"], head)
+                self.assertEqual(got[1:], [it for it in plain if it["tag"] != head][:35])
+            self.assertEqual(tag_completer.complete_level(hand, ["not a tag"], seed=seed, **opts)["items"], plain)
+
+    def test_chosen_level_uses_the_chain_floor(self):
+        """指定尺度的第一張：過得了接龍原本門檻的都能抽；整體機率偏低時不能只剩剛出過的那張；全都不到門檻時照樣補一張。"""
+        from unittest import mock
+
+        import numpy as np
+
+        model = tag_completer._load_model(tag_completer.MODEL_PATH)
+        want = {"walking", "running", "fishing"}
+
+        def heads(probs, seeds, mode="context"):
+            z = np.full(len(model["tags"]), -12.0, dtype=np.float32)
+            for tag, p in probs.items():
+                z[model["tag2idx"][tag]] = np.log(p / (1.0 - p))
+            with mock.patch.dict(model, {"asl_gamma_neg": 0.0}), mock.patch.object(tag_completer, "_forward_v4", return_value=z):
+                return [[i["tag"] for i in tag_completer.complete(["1girl"], only=want, chain=True, mode=mode, rating="explicit", seed=s,
+                                                                  avoid=["walking"])["items"]] for s in seeds]
+
+        self.assertEqual(tag_completer._MODE_FLOOR["context"], 0.002)
+        # 0.02 不到 0.5 的 5%，但過得了門檻；0.001 過不了。
+        got = heads({"walking": 0.5, "running": 0.02, "fishing": 0.001}, range(1, 61))
+        self.assertTrue(all(len(g) == 1 for g in got))
+        self.assertEqual({g[0] for g in got}, {"walking", "running"})
+        low = heads({"walking": 0.001, "running": 0.0005, "fishing": 0.0008}, range(0, 20))
+        self.assertTrue(all(len(g) == 1 and g[0] in want for g in low))
+        # 只有剛出過的 walking 過門檻：running 有它的 5% 以上，照樣換得到；fishing 兩邊都不到，不抽。
+        for mode, floor in tag_completer._MODE_FLOOR.items():
+            self.assertTrue(0.0015 < floor < 0.01, mode)
+            got = heads({"walking": 0.01, "running": 0.0015, "fishing": 0.0003}, range(1, 61), mode)
+            self.assertEqual({g[0] for g in got}, {"walking", "running"}, mode)
+        # 全都不到門檻：不到最可能那張的 5% 也留著。
+        self.assertIn("fishing", {g[0] for g in heads({"walking": 0.0019, "fishing": 0.00009}, range(1, 61))})
+
     def test_every_rating_and_mode_has_its_own_profile(self):
         self.assertEqual(set(self.sp.PROFILES), {"general", "sensitive", "explicit", "free"})
         for modes in self.sp.PROFILES.values():

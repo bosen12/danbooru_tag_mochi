@@ -55,8 +55,11 @@ const copy = String.raw`
 種類仍受分級與場景限制；沒有相容牌時留空。|Rating and scene rules apply. Slots with no compatible card stay empty.
 每張從亮著的尺度挑一個。|Each draw picks one enabled content level.
 隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度，一定會補到。挑到活動就是日常，不補其他三種。|Random: each Smart Fill picks one lit level and always adds a card from it. Activity means an everyday picture without the other three.
+隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度，一定會補到。活動還沒指定，仍可能補到；不要的話，點亮再關掉。|Random: each Smart Fill picks one lit level and always adds a card from it. Activity is not set, so it may still appear; to rule it out, turn it on and off again.
 活動＝日常。只亮這格，AI補牌就不補其他三種尺度|Activity means everyday. With only this lit, Smart Fill adds none of the other three levels
+活動還沒指定：AI補牌仍可能補到。不要的話，點亮再關掉|Activity is not set, so Smart Fill may still add it. To rule it out, turn it on and off again
 尺度隨機|Random content level
+姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。活動還沒指定，仍可能補到；不要的話，點亮再關掉。只亮一格，每張都會補到那一格。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add. Activity is not set, so it may still appear; to rule it out, turn it on and off again. With one lit, every image gets that level.
 姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。只亮一格，每張都會補到那一格。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add. With one lit, every image gets that level.
 沒亮任何尺度：只補身體、表情、鏡頭、視線。|No content levels are enabled. Only body pose, expression, camera and gaze are added.
 全年齡時，AI補牌不看尺度，所以不能選。打開分級左邊的「不限」，或把分級調高就能選。|In General, Smart Fill ignores content levels, so these are off. Turn on No limit next to the rating, or raise the rating, to choose.

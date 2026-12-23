@@ -88,6 +88,20 @@ class Config:
     keep_main: float = 0.0  # 色情分級的主動作不算離題：0 照扣，1 完全不扣（也不因「整體感覺像」被扣）
     # 各分級跟全年齡不同的參數；沒列的沿用上面的值。
     by_rating: dict = field(default_factory=lambda: {"explicit": dict(keep_main=1.0), "free": dict(keep_main=1.0)})
+    echo: float = 1.0   # 近三批重複扣分（Profile.recent）的倍率
+    blend: float = 1.0  # 整批搭配（Profile.fit）的倍率
+    rare: float = 1.0   # 冷門牌加分（_MODE_ALPHA）的倍率
+    level_mix: float = 0.0  # 指定尺度時，各段往真實比例靠的力道
+    # 指定尺度的整批補牌：不限的語境模式重複扣太重、又偏愛冷門牌，常一起出現的牌回不來。
+    # 兩者都放輕，改聽整批搭配和各段比例；主題加重一點，免得換成到處都有的牌。
+    by_level: dict = field(default_factory=lambda: {("free", "context"): dict(echo=0.6, blend=1.35, rare=0.8, theme=0.95, level_mix=0.6, own_theme=0.35)})
+    # 指定尺度的第一張是模型挑的，會混進主題。跟使用者自己的牌有關的，另外加一點分；只加不扣，0 就是關。
+    own_theme: float = 0.0
+    # AI 先只取最前面幾張：每一張都往該分級真實作品的各段比例靠；近三批出過的再多扣。全年齡不用。
+    lead_mix: dict = field(default_factory=lambda: {"explicit": 0.8})
+    lead_blend: dict = field(default_factory=lambda: {"explicit": 1.6})  # 靠比例補進來的牌，也要跟已選的牌搭
+    lead_repeat: dict = field(default_factory=lambda: {"sensitive": 0.8, "explicit": 0.8, "free": 1.0})
+    lead_relief: float = 0.4  # 貼題的牌重複時，上面那項最多少扣幾成
 
     def covers(self, rating: str, pool=()) -> bool:
         """分級開關只控制排序策略。保留 pool 參數以相容原有呼叫。"""
@@ -475,8 +489,8 @@ class Ranking:
         # 短補牌改用較溫和的排序。語境模式 10 張在重扣時容易偏離主題。
         if key == "general" and mode == "context" and not engine and size < cfg.few:
             profile = Profile(3.2, .85, .33, .90, 0, False)
-        recent = profile.recent
-        self.fit = profile.fit
+        recent = profile.recent * cfg.echo
+        self.fit = profile.fit * cfg.blend
         self.conflict = profile.conflict
         self.review = profile.review
         if engine:

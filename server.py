@@ -8127,13 +8127,15 @@ class Handler(BaseHTTPRequestHandler):
             avoid = payload.get("avoid") if isinstance(payload.get("avoid"), list) else []
             reroll = bool(payload.get("reroll", False))
             # 「AI 先」只補幾張時 V6.5 用另一份避重清單、不走換批規則，網頁兩份都送。
-            if SMART_FILL_V65 and isinstance(payload.get("avoidV65"), list):
+            # V7 照樣用整批的記憶排序，但 V6.5 這時不擋的牌也不擋（reroll_guard）。
+            small = isinstance(payload.get("avoidV65"), list)
+            if SMART_FILL_V65 and small:
                 avoid, reroll = payload["avoidV65"], False
             v7 = {}
             if not SMART_FILL_V65:
                 import scene_plan  # 用到才載入，它需要 numpy
 
-                v7 = {"plan": scene_plan.Config()}
+                v7 = {"plan": scene_plan.Config(), "reroll_guard": not small}
             res = tag_completer.complete_level(
                 tags,
                 payload.get("need") if isinstance(payload.get("need"), list) else None,

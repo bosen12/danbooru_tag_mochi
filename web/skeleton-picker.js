@@ -13,7 +13,7 @@
  */
 import { el, toast } from "./ui.js";
 import { seat, refuse, reducedMotion } from "./motion.js";
-import { SKELETON, skeletonCap, skeletonLit, stepSkeleton, swapSkeleton, toggleSkeleton, setSkelRandom, skelRandomOn, HEAT_CELLS, heatCellsLit, heatCellBlocked, toggleHeatCell, sanitizeSettings, heatCellsEffective, heatCellSwitch, stepSkeletonKeepHeat } from "./engine.js";
+import { SKELETON, skeletonCap, skeletonLit, stepSkeleton, swapSkeleton, toggleSkeleton, setSkelRandom, skelRandomOn, HEAT_CELLS, heatCellsLit, heatCellBlocked, toggleHeatCell, sanitizeSettings, heatCellsEffective, heatCellSwitch, stepSkeletonKeepHeat, aiActivityShut } from "./engine.js";
 import { t } from "./i18n.js";
 
 const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景" };
@@ -26,7 +26,10 @@ const FREE_HEAT_NOTE = "每張從亮著的尺度挑一個。";
 const NO_HEAT_NOTE = "沒亮任何尺度：只補身體、表情、鏡頭、視線。";
 const RATING_NOTE = "全年齡不會有走光／性愛。開啟「不限制」即可選用。";
 const ZERO_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。只亮一格，每張都會補到那一格。";
+// 活動預設就沒亮：沒動過的不算「不要」，AI補牌照樣補得到（engine.js aiActivityShut）。
+const ZERO_UNSET_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。活動還沒指定，仍可能補到；不要的話，點亮再關掉。只亮一格，每張都會補到那一格。";
 const ZERO_RANDOM_NOTE = "隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度，一定會補到。挑到活動就是日常，不補其他三種。";
+const ZERO_RANDOM_UNSET_NOTE = "隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度，一定會補到。活動還沒指定，仍可能補到；不要的話，點亮再關掉。";
 // 姿勢 0 又是全年齡：以前整排收掉，看起來像功能不見了。改成照樣顯示、變灰，寫原因。
 const ZERO_LOCKED_NOTE = "全年齡時，AI補牌不看尺度，所以不能選。打開分級左邊的「不限」，或把分級調高就能選。";
 const TEASE_NOTE = "誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。";
@@ -68,6 +71,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
   const blocked = (key) => POSE_HEAT.has(key) && heatCellBlocked(settings(), POSE_HEAT.get(key));
   const count = (section) => Number(settings().counts?.[section]) || 0;
   const zeroLocked = () => zeroPose() && blocked("pose:flash");
+  const activityUnset = (lit) => zeroPose() && !lit.includes("pose:activity") && !aiActivityShut(settings());
   const open = (section) => section === "pose"
     || count(section) > 0 && count(section) < skeletonCap(section);
 
@@ -136,7 +140,11 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
       heatRand.setAttribute("aria-checked", settings().aiHeatRandom ? "true" : "false");
       const anyHeat = lit.some((key) => POSE_HEAT.has(key) && !blocked(key));
       const heatNote = row.querySelector(".skel-heat-note");
-      heatNote.textContent = t(locked ? ZERO_LOCKED_NOTE : zero ? (settings().aiHeatRandom ? ZERO_RANDOM_NOTE : ZERO_NOTE) : anyHeat ? (free ? FREE_HEAT_NOTE : "") : NO_HEAT_NOTE);
+      const unset = activityUnset(lit);
+      const zeroNote = settings().aiHeatRandom
+        ? (unset ? ZERO_RANDOM_UNSET_NOTE : ZERO_RANDOM_NOTE)
+        : (unset ? ZERO_UNSET_NOTE : ZERO_NOTE);
+      heatNote.textContent = t(locked ? ZERO_LOCKED_NOTE : zero ? zeroNote : anyHeat ? (free ? FREE_HEAT_NOTE : "") : NO_HEAT_NOTE);
       heatNote.hidden = !locked && anyHeat && !free;
       row.querySelector(".skel-tease-note").hidden = locked;
       row.querySelector(".skel-rating-note").hidden = locked || ![...POSE_HEAT.keys()].some(blocked);
@@ -153,7 +161,8 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
       const inGroup = !btn.disabled && grouped.has(key);
       const title = shut ? ZERO_LOCKED_NOTE
         : btn.disabled ? RATING_NOTE
-        : zero && cell === "activity" ? "活動＝日常。只亮這格，AI補牌就不補其他三種尺度"
+        : zero && cell === "activity" && on ? "活動＝日常。只亮這格，AI補牌就不補其他三種尺度"
+        : zero && cell === "activity" && activityUnset(lit) ? "活動還沒指定：AI補牌仍可能補到。不要的話，點亮再關掉"
         : zero ? on ? `AI補牌可以補「${zh}」（點一下關掉）` : `AI補牌不補「${zh}」（點一下打開）`
         : free && !cell ? "自由補抽時由引擎補基本姿勢格。"
         : rnd || free ? on ? `「${zh}」在隨機候選裡（點一下拿出）` : `把「${zh}」加進隨機候選`

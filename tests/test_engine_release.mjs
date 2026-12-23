@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook, aiHeatOf, shownHeatOfItem, sanitizeSettings, SKELETON, ratingOf, toggleHeatCell, stepSkeletonKeepHeat } from '../web/engine.js';
+import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook, aiHeatOf, aiActivityShut, shownHeatOfItem, sanitizeSettings, SKELETON, ratingOf, toggleHeatCell, heatCellSwitch, stepSkeletonKeepHeat } from '../web/engine.js';
 import { genderCount } from '../web/rules/cast.js';
 const data = JSON.parse(readFileSync(resolve(import.meta.dirname, '../web/lexicon.json'), 'utf8'));
 const lex = indexLexicon(data);
@@ -71,22 +71,119 @@ const lex = indexLexicon(data);
     assert.equal(aiHeatOf(lex, make([]), []).heat, 'mixed', 'No seed, no random');
     assert.equal(aiHeatOf(lex, make([], 6), [], 7).heat, 'mixed', 'The switch only works at pose 0');
     assert.equal(sanitizeSettings(d, data).aiHeatRandom, false);
-    // 只亮一格：告訴伺服器一定要補那一格的牌（need），劃掉的活動也不補。
+    // 只亮一格：告訴伺服器一定要補那一格的牌（need），其他尺度不補；活動要自己關過才不補。
     const cells = ['activity', 'tease', 'flash', 'sex'];
     const only = c => cells.filter(x => x !== c);
     const levelOf = t => shownHeatOfItem(lex.byTag.get(t));
-    for (const c of cells) for (const roll of [0, 7]) for (const random of [true, false]) {
-      const r = aiHeatOf(lex, { ...make(only(c)), aiHeatRandom: random }, [], roll);
+    for (const c of cells) for (const roll of [0, 7]) for (const random of [true, false]) for (const aiActivityOff of [false, true]) {
+      const r = aiHeatOf(lex, { ...make(only(c)), aiHeatRandom: random, aiActivityOff }, [], roll);
+      const unset = it => levelOf(it.tag) === 'activity' && !aiActivityOff;
       const shut = new Set(r.exclude);
       assert.ok(r.need.length > 50 && r.need.every(t => levelOf(t) === c && !shut.has(t)), `${c}: every image gets this level`);
-      assert.ok(data.tags.every(it => !cells.includes(levelOf(it.tag)) || levelOf(it.tag) === c || shut.has(it.tag)), `${c}: no other level`);
+      assert.ok(data.tags.every(it => !cells.includes(levelOf(it.tag)) || levelOf(it.tag) === c || unset(it) || shut.has(it.tag)), `${c}: no other level`);
+      assert.ok(data.tags.every(it => !unset(it) || !shut.has(it.tag) || (it.heat?.length && !it.heat.includes('tease'))), `${c}: activity was never switched off`);
     }
-    assert.ok(aiHeatOf(lex, make(only('activity')), [], 7).exclude.includes("grabbing another's breast"), 'Everyday has no groping');
+    // 活動＝日常：只亮活動、四格全亮隨機挑到活動都一樣，特徵段的牌只照自己標的尺度擋，不整類擋。
+    {
+      const tagOf = f => data.tags.find(f).tag;
+      const open = ["grabbing another's breast", 'breast bondage', tagOf(it => it.sub === 'bf_touch' && it.group !== 'sex' && (!it.heat?.length || it.heat.includes('tease')))];
+      const closed = [...only('activity').map(c => tagOf(it => levelOf(it.tag) === c)), tagOf(it => !cells.includes(levelOf(it.tag)) && it.heat?.length && it.heat.every(h => h === 'flash' || h === 'sex'))];
+      const walled = tagOf(it => ratingBlocked(it, 'sensitive'));
+      const everyday = rating => {
+        const lone = { ...make(only('activity')), aiHeatRandom: false, rating };
+        const all = { ...make([]), rating };
+        const seed = Array.from({ length: 40 }, (_, i) => i + 1).find(i => levelOf(aiHeatOf(lex, all, [], i).need[0]) === 'activity');
+        assert.ok(seed, `${rating}: random picks activity`);
+        return [aiHeatOf(lex, lone).exclude, aiHeatOf(lex, all, [], seed).exclude];
+      };
+      for (const shut of everyday('explicit')) {
+        for (const t of open) assert.ok(!shut.includes(t), `Everyday may use ${t}`);
+        for (const t of closed) assert.ok(shut.includes(t), `Everyday still blocks ${t}`);
+      }
+      for (const shut of everyday('sensitive')) assert.ok(shut.includes(walled), 'Everyday keeps the rating wall');
+    }
     assert.ok(!aiHeatOf(lex, make(only('flash')), [], 7).exclude.includes("grabbing another's breast"));
     const flashCard = data.tags.find(it => levelOf(it.tag) === 'flash').tag;
     assert.equal(aiHeatOf(lex, make(only('flash')), [flashCard], 7).need, undefined, 'A pinned card already gives the level');
     assert.equal(aiHeatOf(lex, make(['activity']), []).need, undefined, 'Several lit levels stay a free choice');
     assert.equal(aiHeatOf(lex, make(only('flash'), 6), [], 7).need, undefined, 'Pose above 0 leaves the level to the engine');
+  }
+  // 姿勢 0 的活動：預設就沒亮，沒動過的不算「不要」；自己關過的，亮幾格都不補。
+  {
+    const d = defaultSettings(data);
+    const cells = ['activity', 'tease', 'flash', 'sex'];
+    const start = (more = {}) => sanitizeSettings({ ...d, rating: 'explicit', heatCellsV: 1, counts: { ...d.counts, pose: 0 }, ...more }, data);
+    const tap = (s, ...list) => list.reduce((now, c) => sanitizeSettings({ ...now, ...toggleHeatCell(now, c) }, data), s);
+    const activities = data.tags.filter(it => shownHeatOfItem(it) === 'activity').map(it => it.tag);
+    const noActivity = (s, pins = [], roll = 0) => { const shut = new Set(aiHeatOf(lex, s, pins, roll).exclude); return activities.every(t => shut.has(t)); };
+    const everyday = ['fishing', 'swimming', 'driving'];
+    const anyActivity = (s, pins = [], roll = 0) => { const shut = new Set(aiHeatOf(lex, s, pins, roll).exclude); return everyday.every(t => !shut.has(t)); };
+    assert.ok(activities.length > 50 && everyday.every(t => activities.includes(t)));
+    // 沒動過、舊設定（沒有這個欄位）：跟以前一樣什麼都不多擋。
+    const { aiActivityOff: _unset, ...old } = start();
+    assert.equal(start().aiActivityOff, false);
+    for (const s of [start(), sanitizeSettings(old, data)]) {
+      assert.deepEqual(aiHeatOf(lex, s), { heat: 'mixed', exclude: [] }, 'Untouched settings ask for the same as before');
+      assert.equal(aiActivityShut(s), false);
+    }
+    assert.ok(anyActivity(tap(start(), 'sex')), 'Switching another level off says nothing about activity');
+    assert.equal(tap(start(), 'sex', 'sex', 'flash').aiActivityOff, false);
+    // 點亮再關掉＝不要：三格、兩格、一格、隨機都不補活動，方向不變。
+    const shut = tap(start(), 'activity', 'activity');
+    assert.deepEqual(shut.offGroups, start().offGroups);
+    assert.equal(shut.aiActivityOff, true);
+    assert.equal(sanitizeSettings(JSON.parse(JSON.stringify(shut)), data).aiActivityOff, true, 'Saved and loaded');
+    assert.equal(aiHeatOf(lex, shut).heat, 'mixed');
+    assert.equal(aiHeatOf(lex, shut).need, undefined, 'Several lit levels stay a free choice');
+    assert.ok(aiHeatOf(lex, shut).exclude.every(t => activities.includes(t)), 'Only activity cards are held back');
+    for (const s of [shut, tap(shut, 'sex'), tap(shut, 'tease', 'sex'), { ...shut, rating: 'sensitive' }]) for (const aiHeatRandom of [false, true]) for (const roll of [0, 7, 8, 9]) {
+      assert.equal(aiActivityShut({ ...s, aiHeatRandom }), true);
+      assert.ok(noActivity({ ...s, aiHeatRandom }, [], roll), `${s.offGroups} random ${aiHeatRandom} ${roll}`);
+      const before = new Set(aiHeatOf(lex, { ...s, aiHeatRandom, aiActivityOff: false }, [], roll).exclude);
+      assert.ok(aiHeatOf(lex, { ...s, aiHeatRandom }, [], roll).exclude.every(t => before.has(t) || activities.includes(t)), 'Switching activity off only adds activity cards');
+    }
+    // 沒關過活動：只亮一格、隨機挑到哪格都不算不要，活動照樣補得到。
+    for (const s of [start(), sanitizeSettings(old, data)]) {
+      const lone = tap(s, 'tease', 'sex');
+      assert.equal(aiActivityShut(lone), false);
+      assert.ok(anyActivity(lone));
+      for (let roll = 1; roll <= 20; roll++) for (const x of [s, lone]) assert.ok(anyActivity({ ...x, aiHeatRandom: true }, [], roll), `random ${roll}`);
+    }
+    // 開著隨機但沒給種子（app.js 的淡色建議）：沒真的挑尺度，跟沒開隨機一樣，不多擋活動。
+    for (const s of [start({ aiHeatRandom: true }), sanitizeSettings({ ...old, aiHeatRandom: true }, data)]) {
+      assert.deepEqual(aiHeatOf(lex, s), { heat: 'mixed', exclude: [] }, 'No seed, no random, no extra limit');
+      assert.deepEqual(aiHeatOf(lex, tap(s, 'sex')), aiHeatOf(lex, tap(start(), 'sex')));
+      assert.ok(anyActivity(tap(s, 'sex')));
+      assert.ok(anyActivity(tap(s, 'tease', 'sex')), 'One lit level says nothing about activity');
+      assert.ok(noActivity(tap(s, 'activity', 'activity')), 'Switched off by hand still counts');
+    }
+    // 再點亮就補得到，也不再算關過。
+    const again = tap(shut, 'activity');
+    assert.equal(again.aiActivityOff, false);
+    assert.equal(aiActivityShut(again), false);
+    assert.deepEqual(aiHeatOf(lex, again), { heat: 'mixed', exclude: [] });
+    // 姿勢 1 換掉活動只是換格，不是不要。
+    {
+      const step = (s, n) => sanitizeSettings({ ...s, ...stepSkeletonKeepHeat(s, 'pose', n) }, data);
+      const swap = (s, on) => sanitizeSettings({ ...s, ...heatCellSwitch(s, 'activity', on) }, data);
+      const picked = swap(step(start(), 1), true);
+      assert.ok(!picked.offGroups.includes('pose:activity'));
+      const back = step(swap(picked, false), 0);
+      assert.ok(back.offGroups.includes('pose:activity'));
+      assert.equal(back.aiActivityOff, false);
+      assert.ok(anyActivity(back));
+    }
+    // 姿勢 6 時關的，調到 0 照樣算；姿勢有張數時由引擎決定，不受影響。
+    const at6 = tap(start({ counts: { ...d.counts, pose: 6 } }), 'activity', 'activity');
+    assert.deepEqual(aiHeatOf(lex, at6), { heat: 'mixed', exclude: [] });
+    assert.ok(noActivity(sanitizeSettings({ ...at6, ...stepSkeletonKeepHeat(at6, 'pose', 0) }, data)));
+    // 起手自己放了活動牌：活動照樣補得到，選定的尺度也照樣保證。
+    for (const aiHeatRandom of [false, true]) for (const roll of [0, 7]) {
+      assert.ok(anyActivity({ ...shut, aiHeatRandom }, ['playing piano'], roll), 'A pinned activity opens its own level');
+      const flash = { ...start({ offGroups: cells.filter(c => c !== 'flash').map(c => 'pose:' + c) }), aiActivityOff: true, aiHeatRandom };
+      assert.ok(anyActivity(flash, ['playing piano'], roll));
+      assert.ok(aiHeatOf(lex, flash, ['playing piano'], roll).need.every(t => shownHeatOfItem(lex.byTag.get(t)) === 'flash'));
+    }
   }
   assert.deepEqual(pick('flash'), ['flash', 'sex']);
   assert.deepEqual(pick('sex'), ['sex', '']);

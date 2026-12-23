@@ -913,28 +913,36 @@ def complete_level(pool_tags: list[str], need: list[str] | None = None, **kw) ->
 
     模型收到尺度後，那一級的牌加起來的機率確實會變高，但分散在一兩百張牌上（走光最高的一張只有 10%），
     一張一張比永遠輸給微笑、看向觀眾，連抽時一半以上的圖一張都沒有（2026-12-22 實測 30 張只有 16 張）。
-    所以先照模型的機率從那一級抽一張當主題，再把它當成池裡的牌，讓整張圖圍著它補。
+    先照模型的機率從那一級抽一張。只有開啟連鎖推理時，才把這張放進池裡推下一張。
     沒給 need、只補別的花色、或一張都放不進去時，就是原本的 complete()。
     """
     want = {_norm(t) for t in need or [] if isinstance(t, str)}
     if not want or str(kw.get("section") or "all").lower() not in ("all", "pose") or want & {_norm(t) for t in pool_tags or []}:
         return complete(pool_tags, **kw)
     limit = max(1, int(kw.get("limit") or 12))
+    fill = {**kw, "level_fill": True}  # 只調整批補牌的排序，第一張照舊
     # 性愛牌的機率很集中，V7 也專門調過主動作：照原本的補，真的漏了才走下面。
+    plain = None
     if str(kw.get("heat") or "").lower() == "sex":
-        res = complete(pool_tags, **kw)
-        hit = next((i for i, it in enumerate(res["items"]) if _norm(it["tag"]) in want), None)
+        plain = complete(pool_tags, **fill)
+        hit = next((i for i, it in enumerate(plain["items"]) if _norm(it["tag"]) in want), None)
         if hit is not None:
-            res["items"].insert(0, res["items"].pop(hit))  # 網頁只拿前幾張，別被切掉
-            return res
+            plain["items"].insert(0, plain["items"].pop(hit))  # 網頁只拿前幾張，別被切掉
+            return plain
     first = complete(pool_tags, **{**kw, "only": want, "plan_log": None})
     if not first["items"]:
-        return complete(pool_tags, **kw)
+        return plain if plain is not None else complete(pool_tags, **kw)
     head = first["items"][0]
     if limit == 1:
         return first
-    res = complete([*(pool_tags or []), head["tag"]], **{**kw, "limit": limit - 1})
-    res["items"] = [head, *res["items"]]
+    if kw.get("chain"):
+        res = complete([*(pool_tags or []), head["tag"]], **{**fill, "limit": limit - 1, "theme_tags": pool_tags})
+        res["items"] = [head, *res["items"]]
+    else:
+        # 關閉連鎖推理時每張建議各自獨立：其他牌照原本的池算，不能被第一張擋掉或改順序。
+        res = plain if plain is not None else complete(pool_tags, **kw)
+        rest = [it for it in res["items"] if _norm(it["tag"]) != _norm(head["tag"])]
+        res["items"] = [head, *rest][:min(limit, 60)]  # 60 是 complete() 自己的上限
     for step, item in enumerate(res["items"], 1):
         if "step" in item:
             item["step"] = step
@@ -964,9 +972,12 @@ def complete(
     companions: bool = True,
     era_mix: bool = False,
     reroll: bool = False,
+    reroll_guard: bool = True,
     scene_history: list[list[str]] | None = None,
     focus_tags: list[str] | None = None,
     only: set[str] | None = None,
+    level_fill: bool = False,
+    theme_tags: list[str] | None = None,
     plan: "scene_plan.Config | None" = None,
     plan_log: dict | None = None,
     model_path: Path = MODEL_PATH,
@@ -978,9 +989,12 @@ def complete(
     - seed > 0：啟用輕量溫度抽樣（「換一批 ↻」），每次裂變出不同且連貫的新劇本。
     - reroll=True：chain 且 seed > 0、有 avoid（新到舊）時使用 V6.5。
       scene_history 保留最近 12 批的牌序，focus_tags 標示引擎抽牌前使用者指定的主題。
+    - reroll_guard=False：保留換批記憶，一般候選改用排序扣分（「AI 先」只補幾張時，V6.5 本來就不檢查）。
     - plan=scene_plan.Config()：chain 時改用 V7（先比較幾種整體畫面再補牌）；None 就是 V6.5。
       只影響排序，能不能補仍由 _valid_info 決定。plan_log 給測試看選了哪個構想。
     - only：只從這些牌裡照模型的機率抽一張（seed 0 取最高的），給 complete_level() 用。
+    - level_fill：complete_level() 的整批補牌，套用 plan.by_level 的排序倍率；AI 先（reroll_guard=False）不套。
+    - theme_tags：指定尺度的第一張放進池裡之前，使用者原本的牌；只用來算 plan.own_theme 的加分。
     """
     import numpy as np
     import scene_plan  # 它一載入就要 numpy；放這裡，沒裝 numpy 時伺服器照樣開得起來
@@ -1240,7 +1254,28 @@ def complete(
     if opening_batch:
         temp_mul *= plan.calm
 
-    policy = None
+    policy = rank_policy = None
+    if chain and (reroll or opening_batch) and rng is not None and (avoid_set or planned):
+        avoid_order = [t for t in dict.fromkeys(_norm(t) for t in avoid or []) if t in avoid_set]
+        rank_policy = reroll_policy.RerollPolicy(
+            norm_pool, avoid_order, by_tag, lambda t: _imply_chain(meta, t), scene_history,
+            rating=rating_l, mode=mode_l, heat=heat_l,
+        )
+        # 只有原始換批請求才讓 _valid_info 套用 V6.5 的換批檢查；指定尺度的第一張（only）也照這個條件。
+        if reroll and reroll_guard and not opening_batch and avoid_set:
+            policy = rank_policy
+
+    # AI 先的小批次仍可選這些牌。只在整批記憶參與排序時，沿用主軸避重的扣分幅度。
+    soft_policy = rank_policy if reroll and not reroll_guard and not opening_batch and avoid_set else None
+
+    def _reroll_penalty(nt, info, pool, next_pool):
+        if soft_policy is not None and (
+            soft_policy.blocked(nt, info)
+            or soft_policy.conflicts(nt, pool)
+            or any(soft_policy.conflicts(c, next_pool - {c}) for c in next_pool - pool if c != nt)
+        ):
+            return 2.45
+        return 0.0
 
     def _valid_info(
         raw_tag: str,
@@ -1326,7 +1361,8 @@ def complete(
         return info, nt, next_pool
 
     if only is not None:
-        # 剛出過的打折，不要連著幾張同一個主題；比最可能的那張低太多的不抽，免得冒出不搭的冷門牌。
+        # 剛出過的打折，不要連著幾張同一個主題。過得了接龍原本門檻（_MODE_FLOOR）的都能抽；那一級整體機率偏低時，
+        # 常常只剩一張過門檻，換幾批都是它，所以有最可能那張 5% 以上的也留著。全都不到門檻就照樣從裡面挑。
         probs = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(in_idxs), -20.0, 20.0)))
         picks = []
         for idx, raw in enumerate(m["tags"]):
@@ -1336,7 +1372,8 @@ def complete(
                     picks.append((float(probs[idx]), info, nt))
         if picks:
             top = max(p for p, _i, _n in picks)
-            picks = [x for x in picks if x[0] >= top * 0.05]
+            if top >= floor:
+                picks = [x for x in picks if x[0] >= min(floor, top * 0.05)]
             if rng is None:
                 best = max(picks, key=lambda x: x[0])
             else:
@@ -1363,22 +1400,13 @@ def complete(
         chain_cos_pen: dict[str, float] = {}
         k_step = min(len(tags_list), 240)
         z_anchor = None
-        p_starters = p_empty = None
+        p_starters = p_empty = p_blank = None
         theme_scores = None
         focus_bonus = None
         p_opening = None
-        rank_policy = None
-        if (reroll or opening_batch) and rng is not None and (avoid_set or planned):
-            avoid_order = [t for t in dict.fromkeys(_norm(t) for t in avoid or []) if t in avoid_set]
-            rank_policy = reroll_policy.RerollPolicy(
-                norm_pool, avoid_order, by_tag, lambda t: _imply_chain(meta, t), scene_history,
-                rating=rating_l, mode=mode_l, heat=heat_l,
-            )
-            # 只有原始換批請求才讓 _valid_info 套用 V6.5 的換批檢查。
-            if reroll and not opening_batch and avoid_set:
-                policy = rank_policy
+        if rank_policy is not None:
             if rank_policy.starters and in_idxs:
-                p_empty = 1.0 / (1.0 + np.exp(-np.clip(_run_logits([]), -20.0, 20.0)))
+                p_empty = p_blank = 1.0 / (1.0 + np.exp(-np.clip(_run_logits([]), -20.0, 20.0)))
                 # 引擎先：另算使用者自選牌的關聯度，避免隨機抽到的角色與服裝蓋掉主題。
                 # 僅取本次池內已知的牌，維持原本的禁牌、角色與分級約束。
                 focus = {_norm(t) for t in (focus_tags or []) if isinstance(t, str)} & init_lex_pool
@@ -1521,13 +1549,42 @@ def complete(
         tuned = False
         people = "no humans" not in cur_pool
         if planned:
+            rating_k = scene_plan.rating_key(rating_l)
             plan = plan.sized(cap, p_opening is not None, rating_l)
-            real_mix = scene_plan.MIX_BY_RATING[scene_plan.rating_key(rating_l)]
+            if reroll and not reroll_guard:
+                plan = scene_plan.replace(plan, blend=plan.lead_blend.get(rating_k, 1.0))
+            elif level_fill and reroll_guard and p_opening is None:
+                plan = scene_plan.replace(plan, **plan.by_level.get((rating_k, mode_l), {}))
+            real_mix = scene_plan.MIX_BY_RATING[rating_k]
         forced: list[tuple[int, float]] = []
         # 分級開關只調整規劃與排序，不改候選准入。
         if planned and rank_policy is not None and (p_opening is None or plan.engine) and p_empty is not None:
             forced, used, z_pool, p_starters, theme_scores = _plan_keys()
             tuned = True
+
+        # 指定尺度的 12 張：第一張以外，再看一次候選跟使用者自己的牌有多合，只加分。其餘計算照整手牌。
+        own_bonus = None
+        if tuned and theme_tags and plan.own_theme > 0.0 and cap == 11:
+            own = {_norm(t) for t in theme_tags if isinstance(t, str)}
+            ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
+            if ids and len(ids) < len(in_idxs):
+                p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
+                # 使用者只給人物時，p_empty 幾乎就是人物本身，比不出差別，改跟空池比。
+                base = p_blank if all(_norm(tags_list[i]) in rank_policy.cast_only for i in ids) else p_empty
+                own_bonus = plan.own_theme * np.clip(np.log((p_own + 0.015) / (base + 0.015)), 0.0, 2.0)
+
+        # AI 先（reroll_guard=False）只用最前面幾張，名額少，段落比例和重複要從前幾張就顧到。只加減分數。
+        lead_mix = lead_repeat = 0.0
+        lead_seen: set[str] = set()
+        if tuned and reroll and not reroll_guard:
+            lead_mix = plan.lead_mix.get(rating_k, 0.0) if people else 0.0
+            lead_repeat = plan.lead_repeat.get(rating_k, 0.0)
+            lead_seen = {_norm(t) for b in (scene_history or [])[:3] if isinstance(b, list) for t in b if isinstance(t, str)}
+        elif tuned and people:
+            lead_mix = plan.level_mix
+
+        def _on_theme(i):
+            return max(0.0, min(1.0, float(theme_scores[i])))
 
         main_ease = None
         if tuned and plan.keep_main > 0.0:
@@ -1569,6 +1626,8 @@ def complete(
                 p_starters = probs
                 theme_scores = np.clip(np.log((probs + 0.015) / (p_empty + 0.015)), -1.5, 2.0)
             alpha = 0.05 if (not cur_idxs and not oov_idxs) else _MODE_ALPHA[mode_l]
+            if tuned:
+                alpha *= plan.rare
             scores = _score_probs(probs, alpha)
             if focus_bonus is not None:
                 scores += (0.85 if step_i < 3 else 0.40) * focus_bonus
@@ -1576,6 +1635,8 @@ def complete(
                 if step_i == 0 and not forced:
                     support, essential, stray = _lean(logits_cur)
                 scores = scores + plan.support * support + plan.theme * theme_scores - plan.guard * stray - (plan.scene * np.where(essential, 0.0, used) if used is not None else 0.0)
+                if own_bonus is not None:
+                    scores = scores + own_bonus
                 if far is not None:
                     scores = scores - plan.away * (far if lack is None else np.where(everyday, 0.0, far))
                 if lack is not None:
@@ -1646,6 +1707,15 @@ def complete(
                             adj -= plan.mix * chain_sec_cnt[sec] * 0.25 / real_mix[sec]
                         else:
                             adj -= 0.18 * chain_sec_cnt[sec]
+                        # 前兩張仍由主題決定；之後看補到這一張時，該段照真實比例還差幾張。
+                        # 還差的段落，貼題的牌加滿、無關的加一半；已經夠的段落，只扣不貼題的牌。
+                        if lead_mix and step_i >= 2:
+                            due = max(-1.0, min(1.0, real_mix[sec] * (real_step + 1) - chain_sec_cnt[sec]))
+                            near = _on_theme(idx)
+                            adj += lead_mix * due * (0.5 + 0.5 * near if due > 0.0 else 1.0 - near)
+
+                if lead_repeat and nt in lead_seen:
+                    adj -= lead_repeat * (1.0 - plan.lead_relief * _on_theme(idx))
 
                 # 1e. 換一批／連抽避重（avoid_set）：
                 #     - 主軸槽（體位玩法／場地／主衣／活動／主姿勢）：全程維持強扣分並連帶壓同字根變體（如 paizuri → straddling paizuri），
@@ -1679,6 +1749,8 @@ def complete(
                     # 已有 grand piano（implies piano）時則沿用上方的排除規則。
                     if step_i >= 2 and nt in rank_policy.instruments:
                         adj = max(adj, raw_sc + 1.0)
+                if soft_policy is not None:
+                    adj -= _reroll_penalty(nt, info, cur_pool, next_pool)
                 ranked.append((adj, int(idx), info, nt, float(probs[idx]), next_pool))
                 if len(ranked) >= 48:
                     break
@@ -1831,7 +1903,7 @@ def complete(
                 for cidx in top_r:
                     if sc_b[cidx] <= -1e8:
                         break
-                    cinfo, cnt, _cnext = _valid_info(
+                    cinfo, cnt, cnext = _valid_info(
                         tags_list[int(cidx)], other_pool, other_excl, other_imp, other_has_garment
                     )
                     if cinfo is None:
@@ -1855,6 +1927,10 @@ def complete(
                                 if cinfo["mutex"] == amx and aw <= cw_r:
                                     adj_r -= 1.85
                                     break
+                    if lead_repeat and cnt in lead_seen:
+                        adj_r -= lead_repeat * (1.0 - plan.lead_relief * _on_theme(cidx))
+                    if soft_policy is not None:
+                        adj_r -= _reroll_penalty(cnt, cinfo, other_pool, cnext)
                     cand_tuple = (adj_r, int(cidx), cinfo, cnt, float(pb[cidx]))
                     if best_rep is None or cand_tuple[0] > best_rep[0]:
                         best_rep = cand_tuple
