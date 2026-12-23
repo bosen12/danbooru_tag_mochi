@@ -1555,6 +1555,8 @@ def complete(
                 plan = scene_plan.replace(plan, blend=plan.lead_blend.get(rating_k, 1.0))
             elif level_fill and reroll_guard and p_opening is None:
                 plan = scene_plan.replace(plan, **plan.by_level.get((rating_k, mode_l), {}))
+                if style == "darkroom" and use_path == darkroom_path:
+                    plan = scene_plan.replace(plan, **plan.by_level_dark.get((rating_k, mode_l), {}))
             real_mix = scene_plan.MIX_BY_RATING[rating_k]
         forced: list[tuple[int, float]] = []
         # 分級開關只調整規劃與排序，不改候選准入。
@@ -1586,6 +1588,102 @@ def complete(
         def _on_theme(i):
             return max(0.0, min(1.0, float(theme_scores[i])))
 
+        # 色情語境的 AI 先：重複幾乎都在前兩張，又都很貼題，扣分壓不住，改成抽樣時照近三批出過幾次打折。指定尺度不套。
+        lead_open = None
+        lead_times: Counter[str] = Counter()
+        if tuned and lead_seen and cap == 12 and not level_fill and p_opening is None:
+            lead_open = plan.lead_open.get((rating_k, mode_l))
+            for b in (scene_history or [])[:3]:
+                if isinstance(b, list):
+                    lead_times.update({_norm(t) for t in b if isinstance(t, str)})
+
+        def _open_odds(rows_now):
+            """前兩張各候選的抽樣倍率。貼題程度用沒截斷的 theme_scores 比，0.7 約是機率變兩倍。"""
+            fresh = [(r[0], float(theme_scores[r[1]])) for r in rows_now if not lead_times[r[3]]]
+            odds = []
+            for r in rows_now:
+                near = float(theme_scores[r[1]])
+                swap = any(a >= r[0] - plan.lead_open_gap and n >= 0.7 and n >= near - 0.6 for a, n in fresh)
+                odds.append(lead_open["swap" if swap else "keep"] ** lead_times[r[3]])
+            return np.asarray(odds, dtype=np.float64)
+
+        # 指定尺度的整批補牌。首張另外抽的（有 theme_tags）cap 少 1，加回來才是要求的張數。
+        balance = 0.0
+        if (
+            tuned and people and level_fill and reroll_guard and p_opening is None
+            and 12 <= cap + (theme_tags is not None) <= plan.balance_most
+        ):
+            balance = plan.balance
+        sec_have: Counter[str] = Counter()  # 指定的首張算在哪一段
+        sec_rows: dict[str, Any] = {}
+        sec_goal: dict[str, float] = {}
+        if balance:
+            lead_mix = 0.0  # 換成下面的算法，不重複加分
+            if theme_tags is not None:
+                own_tags = {_norm(t) for t in theme_tags if isinstance(t, str)}
+                sec_have.update(by_tag[t]["section"] for t in dict.fromkeys(norm_pool) if t in by_tag and t not in own_tags)
+            rows: dict[str, list[int]] = {s: [] for s in real_mix}
+            for i, raw in enumerate(tags_list):
+                nt = _norm(raw)
+                info = by_tag.get(nt)
+                if (
+                    info and info["section"] in rows and nt not in user_excl_only and info["heat_lv"] <= max_heat_allowed
+                    and (include_characters or info["group"] != "character")
+                    and (req_era <= 0 or era_l in info["eras"] or "any" in info["eras"])
+                ):
+                    rows[info["section"]].append(i)
+            sec_rows = {s: np.asarray(ids, dtype=np.int64) for s, ids in rows.items()}
+
+        def _sec_more(z_now):
+            """模型覺得各段還會有幾張牌（手上已有的不算）。"""
+            p_now = 1.0 / (1.0 + np.exp(-np.clip(z_now, -20.0, 20.0)))
+            for t in cur_pool | cur_imp:
+                i = tag2idx.get(t)
+                if i is not None:
+                    p_now[i] = 0.0
+            return {s: float(p_now[ids].sum()) for s, ids in sec_rows.items()}
+
+        # 使用者自己放了場景牌：只看場景牌、和看他全部的牌，兩種估計平均，當作場景段該有的比例。
+        scene_share = 0.0
+        if balance and plan.balance_scene > 0.0:
+            own_now = {_norm(t) for t in theme_tags if isinstance(t, str)} if theme_tags is not None else set(norm_pool)
+            own_ids = [i for i in in_idxs if _norm(tags_list[i]) in own_now]
+            scene_ids = [
+                i for i in own_ids
+                if (si := by_tag.get(_norm(tags_list[i]))) and si["section"] == "env" and _is_scene_env(si)
+            ]
+            if scene_ids:
+                shares = []
+                for ids in (scene_ids, own_ids):
+                    more = _sec_more(_run_logits(ids))
+                    shares.append(more["env"] / (sum(more.values()) or 1.0))
+                scene_share = min(plan.balance_scene_max, sum(shares) / len(shares))
+
+        def _sec_goal(z_now):
+            """各段該佔幾成：已補的牌＋模型看目前手牌覺得還會有的牌，再跟真實比例折衷。"""
+            est = {s: sec_have[s] + chain_sec_cnt[s] + x for s, x in _sec_more(z_now).items()}
+            total = sum(est.values()) or 1.0
+            goal = {
+                s: (1.0 - plan.balance_live) * r + plan.balance_live * max(0.6 * r, min(1.6 * r, est[s] / total))
+                for s, r in real_mix.items()
+            }
+            total = sum(goal.values())
+            goal = {s: v / total for s, v in goal.items()}
+            if scene_share > goal["env"]:
+                env = goal["env"] + plan.balance_scene * (scene_share - goal["env"])
+                rest = (1.0 - env) / (1.0 - goal["env"])  # 其他段落照比例讓出來
+                goal = {s: env if s == "env" else v * rest for s, v in goal.items()}
+            return goal
+
+        def _balance_adj(i, sec, gone=None):
+            """補進這張後，該段還差幾張就加分，超過就扣分；gone 是自檢時要換掉的那張的段落。"""
+            if not balance or sec not in sec_goal:
+                return 0.0
+            have = {s: sec_have[s] + chain_sec_cnt[s] - (s == gone) for s in sec_goal}
+            due = max(-1.5, min(1.5, sec_goal[sec] * (sum(have.values()) + 1) - have[sec]))
+            near = _on_theme(i)
+            return balance * due * (0.6 + 0.4 * near if due > 0.0 else 1.0 - 0.5 * near)
+
         main_ease = None
         if tuned and plan.keep_main > 0.0:
             main_ease = np.fromiter((plan.keep_main if by_tag.get(_norm(t), {}).get("mutex") == "sex_act" else 0.0 for t in tags_list), dtype=np.float32, count=len(tags_list))
@@ -1605,6 +1703,8 @@ def complete(
                 _place(p_idx, info, nt, prob_val, next_pool, real_step)
                 continue
             logits_cur = _run_logits(cur_idxs)
+            if balance:
+                sec_goal = _sec_goal(logits_cur)
             if forced:
                 step_i = 0 if real_step == len(forced) else max(2, real_step - 1)
                 if step_i == 0:
@@ -1704,7 +1804,9 @@ def complete(
                             if sec != "env" or _is_scene_env(info):
                                 adj += 0.35
                         if tuned and people:
-                            adj -= plan.mix * chain_sec_cnt[sec] * 0.25 / real_mix[sec]
+                            # 場景主題的場景段放寬到同一個目標，不然這裡會把調高的比例又扣回去。
+                            share = max(real_mix[sec], sec_goal[sec]) if scene_share and sec == "env" else real_mix[sec]
+                            adj -= plan.mix * chain_sec_cnt[sec] * 0.25 / share
                         else:
                             adj -= 0.18 * chain_sec_cnt[sec]
                         # 前兩張仍由主題決定；之後看補到這一張時，該段照真實比例還差幾張。
@@ -1713,6 +1815,8 @@ def complete(
                             due = max(-1.0, min(1.0, real_mix[sec] * (real_step + 1) - chain_sec_cnt[sec]))
                             near = _on_theme(idx)
                             adj += lead_mix * due * (0.5 + 0.5 * near if due > 0.0 else 1.0 - near)
+                        if balance and step_i >= 2:
+                            adj += _balance_adj(idx, sec)
 
                 if lead_repeat and nt in lead_seen:
                     adj -= lead_repeat * (1.0 - plan.lead_relief * _on_theme(idx))
@@ -1790,6 +1894,8 @@ def complete(
                 top_sc = np.asarray([r[0] for r in pool_cands[:top_k]], dtype=np.float64)
                 scaled = (top_sc - top_sc[0]) / temp
                 w_p = np.exp(np.clip(scaled, -20.0, 0.0))
+                if lead_open and step_i < 2:
+                    w_p *= _open_odds(pool_cands[:top_k])
                 w_p /= w_p.sum()
                 pick_i = int(rng.choice(top_k, p=w_p))
                 chosen = pool_cands[pick_i]
@@ -1929,6 +2035,8 @@ def complete(
                                     break
                     if lead_repeat and cnt in lead_seen:
                         adj_r -= lead_repeat * (1.0 - plan.lead_relief * _on_theme(cidx))
+                    if balance:
+                        adj_r += _balance_adj(cidx, cinfo["section"], old_info["section"])
                     if soft_policy is not None:
                         adj_r -= _reroll_penalty(cnt, cinfo, other_pool, cnext)
                     cand_tuple = (adj_r, int(cidx), cinfo, cnt, float(pb[cidx]))

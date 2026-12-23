@@ -94,7 +94,19 @@ class Config:
     level_mix: float = 0.0  # 指定尺度時，各段往真實比例靠的力道
     # 指定尺度的整批補牌：不限的語境模式重複扣太重、又偏愛冷門牌，常一起出現的牌回不來。
     # 兩者都放輕，改聽整批搭配和各段比例；主題加重一點，免得換成到處都有的牌。
-    by_level: dict = field(default_factory=lambda: {("free", "context"): dict(echo=0.6, blend=1.35, rare=0.8, theme=0.95, level_mix=0.6, own_theme=0.35)})
+    by_level: dict = field(default_factory=lambda: {
+        ("free", "context"): dict(echo=0.6, blend=1.35, rare=0.8, theme=0.95, level_mix=0.6, own_theme=0.35, balance=1.4, balance_scene=0.8),
+        ("explicit", "safe"): dict(balance=1.3, balance_most=24),
+    })
+    # 暗房模型再蓋掉的值：指定的首張常跟主題無關，段落比例又把場景牌壓得比較重，切題補不回來，所以主題再加重。
+    by_level_dark: dict = field(default_factory=lambda: {("free", "context"): dict(theme=1.5)})
+    # 指定尺度整批補牌（要求 12 張以上）的比例力道，取代 level_mix：指定的首張也算一張，各段該有幾張跟著目前手牌估。0 就是關。
+    balance: float = 0.0
+    balance_most: int = 60  # 要求的張數超過這個就不套用；網頁會多要 4 張備用。色情穩健 30 張以上量不到好處
+    balance_live: float = 0.5  # 該有幾張：模型看手牌估的佔幾成，其餘用該分級的真實比例
+    # 使用者自己放了場景牌：場景段該有幾張，有幾成聽模型看那些牌的估計；只會調高。0 就是關。
+    balance_scene: float = 0.0
+    balance_scene_max: float = 0.34  # 上面的估計最多算到這麼高
     # 指定尺度的第一張是模型挑的，會混進主題。跟使用者自己的牌有關的，另外加一點分；只加不扣，0 就是關。
     own_theme: float = 0.0
     # AI 先只取最前面幾張：每一張都往該分級真實作品的各段比例靠；近三批出過的再多扣。全年齡不用。
@@ -102,6 +114,10 @@ class Config:
     lead_blend: dict = field(default_factory=lambda: {"explicit": 1.6})  # 靠比例補進來的牌，也要跟已選的牌搭
     lead_repeat: dict = field(default_factory=lambda: {"sensitive": 0.8, "explicit": 0.8, "free": 1.0})
     lead_relief: float = 0.4  # 貼題的牌重複時，上面那項最多少扣幾成
+    # 前兩張抽樣時，近三批出過的牌每出過一次，中選的權重乘一次（分級, 模式）：
+    # keep 是一般的倍率；swap 是有一樣貼題的新牌可換時的倍率。候選照舊，權重不會變成 0。
+    lead_open: dict = field(default_factory=lambda: {("explicit", "context"): dict(keep=0.6, swap=0.3)})
+    lead_open_gap: float = 2.0  # 新牌的分數最多低多少，才算可以換
 
     def covers(self, rating: str, pool=()) -> bool:
         """分級開關只控制排序策略。保留 pool 參數以相容原有呼叫。"""

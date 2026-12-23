@@ -938,6 +938,85 @@ class TestSmartFillV7(unittest.TestCase):
                      dict(limit=15), dict(chain=False), dict(reroll_guard=False)):
             self.assertEqual(draw(enabled, 15, **opts), draw(disabled, 15, **opts), opts)
 
+    def test_section_balance_is_scoped(self):
+        """牌種比例只用在不限語境、色情穩健的指定尺度：首張不變、不重複，其他情境和範圍外的張數逐張相同。
+
+        網頁會多要 4 張：limit 19 是預設的 15 張，34 是 30 張。色情穩健只用到 20 張（limit 24）。
+        """
+        want = [t for t, i in self.by_tag.items() if i["section"] == "pose" and i["group"] == "flash"]
+
+        def draw(key, on, **kw):
+            plan = self.sp.Config()
+            if not on:
+                for k in ("balance", "balance_scene"):
+                    plan.by_level[key].pop(k, None)
+            opts = dict(heat="flash", rating=key[0], mode=key[1], chain=True, reroll=True, seed=15, limit=12, plan=plan)
+            opts.update(kw)
+            res = tag_completer.complete_level(["1girl", "mature female", "forest"], want, **opts)
+            return [tag_completer._norm(t["tag"]) for t in res["items"]]
+
+        for key, sizes, others in (
+            (("free", "context"), (12, 19, 34), (dict(mode="safe"),)),
+            (("explicit", "safe"), (12, 19, 24), (dict(mode="context"), dict(limit=25), dict(limit=34))),
+        ):
+            for size in sizes:
+                changed = False
+                for seed in (15, 47, 81):
+                    a, b = draw(key, True, seed=seed, limit=size), draw(key, False, seed=seed, limit=size)
+                    self.assertEqual(a[0], b[0])
+                    self.assertIn(a[0], want)
+                    self.assertEqual((len(a), len(set(a))), (size, size))
+                    changed |= a != b
+                self.assertTrue(changed, (key, size))
+            for opts in (*others, dict(rating="sensitive"), dict(limit=8), dict(chain=False), dict(reroll_guard=False)):
+                self.assertEqual(draw(key, True, **opts), draw(key, False, **opts), (key, opts))
+
+    @unittest.skipUnless(tag_completer.DARKROOM_MODEL_PATH.is_file(), "沒有暗房模型")
+    def test_darkroom_theme_weight_is_scoped(self):
+        """主題加重只用在暗房模型的不限語境指定尺度；一般模型和其他情境逐張相同。"""
+        want = [t for t, i in self.by_tag.items() if i["section"] == "pose" and i["group"] == "flash"]
+
+        def draw(on, **kw):
+            plan = self.sp.Config()
+            if not on:
+                plan.by_level_dark = {}
+            opts = dict(heat="flash", rating="free", mode="context", style="darkroom", quality="top",
+                        chain=True, reroll=True, seed=15, limit=19, plan=plan)
+            opts.update(kw)
+            res = tag_completer.complete_level(["1girl", "mature female", "forest"], want, **opts)
+            return [tag_completer._norm(t["tag"]) for t in res["items"]]
+
+        changed = False
+        for seed in (15, 47, 81):
+            a, b = draw(True, seed=seed), draw(False, seed=seed)
+            self.assertEqual(a[0], b[0])
+            self.assertEqual((len(a), len(set(a))), (19, 19))
+            changed |= a != b
+        self.assertTrue(changed)
+        for opts in (dict(style="base"), dict(rating="explicit"), dict(mode="safe"), dict(chain=False), dict(reroll_guard=False)):
+            self.assertEqual(draw(True, **opts), draw(False, **opts), opts)
+
+    def test_ai_first_repeats_are_only_less_likely(self):
+        """色情語境的 AI 先：近三批的牌前兩張少出現，但沒有被擋掉；其他情境逐張相同。"""
+        hand = ["1girl", "mature female", "library"]
+
+        def draw(on, history, seed, **kw):
+            plan = self.sp.Config()
+            if not on:
+                plan.lead_open = {}
+            opts = dict(rating="explicit", mode="context", chain=True, reroll=True, seed=seed, limit=12, temperature=1.18,
+                        avoid=[t for b in history for t in b], scene_history=history, reroll_guard=False, plan=plan)
+            opts.update(kw)
+            return [tag_completer._norm(t["tag"]) for t in tag_completer.complete(hand, **opts)["items"]]
+
+        history = [draw(False, [], s)[:5] for s in (3, 5, 7)]
+        old = set().union(*history)
+        on, off = (sum(len(set(draw(flag, history, s)[:2]) & old) for s in range(20, 44)) for flag in (True, False))
+        self.assertLess(on, off)
+        self.assertGreater(on, 0)
+        for opts in (dict(mode="balanced"), dict(rating="free"), dict(rating="general"), dict(limit=8), dict(reroll_guard=True)):
+            self.assertEqual(draw(True, history, 20, **opts), draw(False, history, 20, **opts), opts)
+
     def test_small_ai_first_uses_memory_for_ranking_only(self):
         # 小批 AI 先仍有整批記憶，但 V6.5 在這條路徑不會用換批規則淘汰候選。
         from unittest.mock import patch
