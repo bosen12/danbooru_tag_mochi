@@ -1575,6 +1575,15 @@ def complete(
                 base = p_blank if all(_norm(tags_list[i]) in rank_policy.cast_only for i in ids) else p_empty
                 own_bonus = plan.own_theme * np.clip(np.log((p_own + 0.015) / (base + 0.015)), 0.0, 2.0)
 
+        # 每張候選跟使用者自己的牌有多合，不含指定的首張；底數取小，冷門但貼題的牌也看得出來。只給人物時沒有主題可比。
+        topic = None
+        if tuned and plan.topic_push > 0.0:
+            own = {_norm(t) for t in (norm_pool if theme_tags is None else theme_tags) if isinstance(t, str)}
+            ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
+            if any(_norm(tags_list[i]) not in rank_policy.cast_only for i in ids):
+                p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
+                topic = np.clip(np.log((p_own + 0.001) / (p_empty + 0.001)), 0.0, 1.0)
+
         # AI 先（reroll_guard=False）只用最前面幾張，名額少，段落比例和重複要從前幾張就顧到。只加減分數。
         lead_mix = lead_repeat = 0.0
         lead_seen: set[str] = set()
@@ -1737,6 +1746,9 @@ def complete(
                 scores = scores + plan.support * support + plan.theme * theme_scores - plan.guard * stray - (plan.scene * np.where(essential, 0.0, used) if used is not None else 0.0)
                 if own_bonus is not None:
                     scores = scores + own_bonus
+                if topic is not None:  # 0.7 約是機率變兩倍，算貼題
+                    behind = plan.topic_goal * (real_step + 1) - sum(float(topic[r[0]]) > 0.7 for r in picked_records)
+                    scores = scores + plan.topic_push * (1.0 + plan.topic_ramp * real_step) * max(0.0, min(2.0, behind)) * topic
                 if far is not None:
                     scores = scores - plan.away * (far if lack is None else np.where(everyday, 0.0, far))
                 if lack is not None:

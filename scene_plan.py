@@ -99,7 +99,12 @@ class Config:
         ("explicit", "safe"): dict(balance=1.3, balance_most=24),
     })
     # 暗房模型再蓋掉的值：指定的首張常跟主題無關，段落比例又把場景牌壓得比較重，切題補不回來，所以主題再加重。
-    by_level_dark: dict = field(default_factory=lambda: {("free", "context"): dict(theme=1.5)})
+    by_level_dark: dict = field(default_factory=lambda: {("free", "context"): dict(theme=1.2, topic_goal=0.6, topic_push=1.0, topic_ramp=0.03)})
+    # 邊補邊看貼題的牌夠不夠：只跟使用者自己的牌比關聯，不含指定的首張。
+    # 已補的牌裡，貼題的不到 topic_goal 這個比例，就照落後幾張給貼題的候選加分，跟上了就不加；不扣分。topic_push=0 就是關。
+    topic_goal: float = 0.0
+    topic_push: float = 0.0
+    topic_ramp: float = 0.0  # 每多補一張，加分多幾成；張數多時越後面越容易離題
     # 指定尺度整批補牌（要求 12 張以上）的比例力道，取代 level_mix：指定的首張也算一張，各段該有幾張跟著目前手牌估。0 就是關。
     balance: float = 0.0
     balance_most: int = 60  # 要求的張數超過這個就不套用；網頁會多要 4 張備用。色情穩健 30 張以上量不到好處

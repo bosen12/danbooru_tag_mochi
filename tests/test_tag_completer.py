@@ -996,6 +996,42 @@ class TestSmartFillV7(unittest.TestCase):
         for opts in (dict(style="base"), dict(rating="explicit"), dict(mode="safe"), dict(chain=False), dict(reroll_guard=False)):
             self.assertEqual(draw(True, **opts), draw(False, **opts), opts)
 
+    @unittest.skipUnless(tag_completer.DARKROOM_MODEL_PATH.is_file(), "沒有暗房模型")
+    def test_darkroom_topic_push_is_scoped(self):
+        """貼題的牌落後才補強：貼題變多、首張不變；只給人物、一般模型和其他情境逐張相同。"""
+        want = [t for t, i in self.by_tag.items() if i["section"] == "pose" and i["group"] == "flash"]
+        hand = ["1girl", "mature female", "forest"]
+
+        def draw(on, own=hand, **kw):
+            plan = self.sp.Config()
+            if not on:
+                plan.by_level_dark[("free", "context")].pop("topic_push")
+            opts = dict(heat="flash", rating="free", mode="context", style="darkroom", quality="top",
+                        chain=True, reroll=True, seed=15, limit=19, plan=plan)
+            opts.update(kw)
+            return [tag_completer._norm(t["tag"]) for t in tag_completer.complete_level(own, want, **opts)["items"]]
+
+        # 跟「森林」有關的牌：單問模型，機率比只有人物時高一倍以上。
+        def odds(tags):
+            res = tag_completer.complete(tags, style="darkroom", rating="free", mode="context", quality="top", heat="flash", limit=50)
+            return {tag_completer._norm(t["tag"]): t["prob"] for t in res["items"]}
+
+        near, cast = odds(hand), odds(hand[:2])
+        near = {t for t, p in near.items() if p > 2 * cast.get(t, 0.0)}
+        more = []
+        for size in (12, 19, 34):
+            for seed in (15, 47, 81, 123):
+                a, b = draw(True, seed=seed, limit=size), draw(False, seed=seed, limit=size)
+                self.assertEqual(a[0], b[0])
+                self.assertIn(a[0], want)
+                self.assertEqual((len(a), len(set(a))), (size, size))
+                self.assertFalse(set(a) & set(hand))
+                more.append(len(near & set(a)) - len(near & set(b)))
+        self.assertGreater(sum(more), 0, more)
+        for opts in (dict(own=hand[:2]), dict(style="base"), dict(rating="explicit"), dict(rating="sensitive"),
+                     dict(mode="safe"), dict(mode="balanced"), dict(chain=False), dict(reroll_guard=False)):
+            self.assertEqual(draw(True, **opts), draw(False, **opts), opts)
+
     def test_ai_first_repeats_are_only_less_likely(self):
         """色情語境的 AI 先：近三批的牌前兩張少出現，但沒有被擋掉；其他情境逐張相同。"""
         hand = ["1girl", "mature female", "library"]
