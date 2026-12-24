@@ -111,7 +111,7 @@ import { english, t, takeLanguageState, dateLocale } from "./i18n.js";
 import { danbooruLinks } from "./danbooru-link.js";
 import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated, tagMapButton } from "./related.js";
 import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
-import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange } from "./pool-complete.js";
+import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange, onAiFillPrefsChange, aiFillSectionLabel } from "./pool-complete.js";
 import { mountPoolType } from "./pool-type.js";
 import { pickStarters, refreshStarters } from "./starters.js";
 
@@ -3699,12 +3699,15 @@ function loopMaxPicker() {
   return sel;
 }
 
-/** 抽牌列「AI補牌」開著時的精簡狀態字：讓使用者一眼確認現在會走純 AI 或哪一種順序。 */
+/** 抽牌列「AI補牌」開著時的精簡狀態字：讓使用者一眼確認現在會走純 AI 或哪一種順序、是不是只補一種花色。 */
 function autoAiFillHintText() {
   if (!ui.autoAiFill) return "";
   const allZero = ["feature", "clothing", "pose", "env"].every((k) => !(Number(settings.counts?.[k]) > 0));
-  if (allZero) return english ? `AI only · +${ui.autoAiFillN}` : `純 AI 補 ${ui.autoAiFillN} 張`;
-  return ui.autoAiFillOrder === "engine" ? t("引擎先 → AI") : t("AI先 → 引擎");
+  // 花色照合成池的AI補牌面板（2026-12-24 專案主：設定都照合成池，只有張數各自記）。選過就忘很容易，所以寫出來。
+  const sec = aiFillSectionLabel();
+  const only = !sec ? "" : english ? `${sec} only · ` : `只補${sec} · `;
+  if (allZero) return only + (english ? `AI only · +${ui.autoAiFillN}` : `純 AI 補 ${ui.autoAiFillN} 張`);
+  return only + (ui.autoAiFillOrder === "engine" ? t("引擎先 → AI") : t("AI先 → 引擎"));
 }
 
 function syncAutoAiFillHint() {
@@ -3714,6 +3717,7 @@ function syncAutoAiFillHint() {
   hint.hidden = !txt;
   if (txt && hint.textContent !== txt) hint.textContent = txt;
 }
+onAiFillPrefsChange(syncAutoAiFillHint);
 
 /** 抽牌列「AI補牌」開著時，旁邊滑出的統一膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]（記在 ui）。 */
 function autoAiFillBar() {
@@ -3951,7 +3955,7 @@ function renderGoBar() {
         }
         syncAutoAiFillHint();
         renderGoStatus();
-      }, "抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒"),
+      }, "抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒。補哪種花色、穩健或語境都照合成池的「AI補牌」，張數在這裡另外選"),
       autoAiFillBar(),
       el("span", { class: "auto-aif-hint", hidden: !ui.autoAiFill }, autoAiFillHintText())
     ),
@@ -4706,12 +4710,14 @@ async function drawBatchNow(gen, intent, epoch) {
   const aiFillOrder = intent.autoAiFill?.order === "engine" ? "engine" : "ai";
   let aiPrefMode = "balanced";
   let aiPrefStyle = "base";
+  let aiPrefSection = "all";
   let aiPrefQuality = "neutral";
   if (aiFillEnabled) {
     try {
       const pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
       if (["safe", "balanced", "context"].includes(pref.mode)) aiPrefMode = pref.mode;
       if (pref.style === "darkroom") aiPrefStyle = "darkroom";
+      if (["env", "clothing", "pose", "feature"].includes(pref.section)) aiPrefSection = pref.section;
       if (pref.quality === "top") aiPrefQuality = "top";
     } catch {}
   }
@@ -4778,7 +4784,7 @@ async function drawBatchNow(gen, intent, epoch) {
           need: aiHeat.need,
           rating: aiRatingNow,
           era: eraNow,
-          section: "all",
+          section: aiPrefSection,
           mode: aiPrefMode,
           style: aiPrefStyle,
           quality: aiPrefQuality,

@@ -2800,7 +2800,7 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）|Click cards in the library to bulk-skip them; click again to remove (Smart fill only)
 還沒加入跳過的牌。直接點左邊字盒的牌即可連續加入。|No skipped cards yet. Click cards in the library to add them continuously.
 全部清空|Clear all
-抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒|When drawing or generating, pair with local AI to randomly fill coherent cards per image (pool stays untouched), choosing AI-first or Engine-first
+抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒。補哪種花色、穩健或語境都照合成池的「AI補牌」，張數在這裡另外選|When drawing or generating, pair with local AI to randomly fill coherent cards per image (pool stays untouched), choosing AI-first or Engine-first. Suit and style follow Smart Fill in the pool; the count is set here
 AI補牌順序|Smart fill order
 AI先|AI first
 引擎先|Engine first

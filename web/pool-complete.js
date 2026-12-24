@@ -105,6 +105,7 @@ export function markAiSkipGrid(gridEl) {
 
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
+    if (e.key === STORE_KEY) notePrefs();
     if (e.key === SKIP_STORE_KEY) {
       const list = readAiSkip();
       for (const fn of skipListeners) {
@@ -169,6 +170,28 @@ function savePrefs(p) {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(p));
   } catch {}
+  notePrefs();
+}
+
+const prefListeners = new Set();
+function notePrefs() {
+  for (const fn of prefListeners) {
+    try {
+      fn();
+    } catch {}
+  }
+}
+
+/** 面板的設定換了（這個分頁或別的分頁）：抽牌列的狀態字要跟著換。 */
+export function onAiFillPrefsChange(fn) {
+  prefListeners.add(fn);
+  return () => prefListeners.delete(fn);
+}
+
+/** 現在只補哪個花色（翻好的字，例如「場景」）；全部時是空字串。 */
+export function aiFillSectionLabel() {
+  const hit = SECTIONS.find(([k]) => k === readPrefs().section);
+  return hit && hit[0] !== "all" ? t(hit[1]) : "";
 }
 
 export function closePoolComplete() {

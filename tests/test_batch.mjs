@@ -153,6 +153,27 @@ test("a small AI-first fill sends the batch memory, plus the old avoid list for 
   assert.equal("avoidV65" in queries.at(-1), false);
 });
 
+test("draw-and-generate fills the suit picked in the pool's Smart Fill panel; only the count is its own", async () => {
+  const h = harness();
+  const queries = [];
+  Object.assign(h.ctx, {
+    recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [], readAiSkip: () => [], ratingOf: () => "general",
+    lib: { byTag: { has: () => false, get: () => undefined } }, lex: { byTag: { get: () => undefined } }, SECTION_ORDER: ["env"],
+    isCharacter: () => false, bringsCharacterLook: () => false, maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {},
+    drawWithSeed: () => ({ positive: "draw", sections: { env: [] } }),
+    fetch: async (_, req) => { queries.push(JSON.parse(req.body)); return { ok: true, json: async () => ({ items: [] }) }; },
+  });
+  h.ctx.settings.samePerson = false;
+  for (const order of ["ai", "engine"]) for (const [saved, want] of [["env", "env"], ["feature", "feature"], ["all", "all"], ["bogus", "all"], [undefined, "all"]]) {
+    Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillOrder: order, autoAiFillN: 30 });
+    h.ctx.localStorage = { getItem: () => JSON.stringify({ section: saved, mode: "context", max: 10 }) };
+    await h.ctx.drawBatch(false, { n: 1 });
+    assert.equal(queries.at(-1).section, want, `${order} ${saved}`);
+    assert.equal(queries.at(-1).mode, "context");
+    assert.equal(queries.at(-1).limit, 34);
+  }
+});
+
 test("Smart Fill avoids the last three batches, newest first", async () => {
   const h = harness();
   const queries = [];
