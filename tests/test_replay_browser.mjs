@@ -1,14 +1,16 @@
-// 補牌慢動作（replay.html＋裡面那塊 replay-view.html）的畫面測試。
+// 補牌解析（replay.html＋裡面那塊 replay-view.html）的畫面測試。
 //   - 選牌頁任何寬度都不能往旁邊拖（標題後面的漣漪伸出畫面右邊）。
 //   - 斷線時講站內的話，不露出瀏覽器的「Failed to fetch」。
 //   - 補了牌，剛進手牌的那張看得到（以前捲到最右邊的空格）。
 //   - 錄第二手：從頭播、內容是新的；瀏覽器「上一頁」離得開這一頁。
 //   - 英文版讀屏那句沒有中文。
+//   - 連抽對照：兩版各記各的歷史、分數跟錄到的一樣、回看、清空、跟選牌和單手解析來回切；手機、桌面、英文。
 //
 //   node scripts/test_replay_browser.mjs
 //   BASELINE=HEAD node scripts/test_replay_browser.mjs   # 拿某一版的 replay.js、replay-view.js、replay.css 對照（舊版應該紅）
 //
 // 兩手牌先用 scripts/fill_replay.py 真的錄（跟 test_fill_replay.py 一樣要補牌模型），再由假伺服器回給頁面；不生圖。
+// 連抽對照的兩輪用 scripts/replay_series.py 真的錄，請求帶 series 的回這一份。
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -31,16 +33,38 @@ const front = existsSync(resolve(root, "web6/replay.html")) ? "web6" : "web";
 const OLD = new Set(["replay.js", "replay-view.js", "replay.css"]);
 const old = (name) => (process.env.BASELINE && OLD.has(name) ? execFileSync("git", ["show", `${process.env.BASELINE}:${front}/${name}`], { cwd: root, maxBuffer: 2 ** 24 }) : null);
 
-const record = (tags, seed) =>
-  JSON.parse(execFileSync(process.env.PYTHON || "python", ["-B", resolve(root, "scripts/fill_replay.py")], { cwd: root, input: JSON.stringify({ tags, seed, rating: "general", mode: "balanced", heat: "tease" }), env: { ...process.env, OPENBLAS_NUM_THREADS: "1" }, maxBuffer: 2 ** 26 }));
+const record = (tags, seed, script = "fill_replay.py", past = {}) =>
+  JSON.parse(execFileSync(process.env.PYTHON || "python", ["-B", resolve(root, "scripts", script)], { cwd: root, input: JSON.stringify({ tags, seed, rating: "general", mode: "balanced", heat: "tease", ...past }), env: { ...process.env, OPENBLAS_NUM_THREADS: "1" }, maxBuffer: 2 ** 26 }));
 const hands = [record(["1girl", "rain", "night"], 1234), record(["1girl", "beach", "sundress"], 7)];
 let turn = 0;
+
+const PICKS = ["1girl", "rain"];
+const tagsOf = (side) => side.cards.map((c) => c.tag);
+// 第二輪要兩版不同、又真的有牌被扣分，才測得到歷史有沒有混、分數對不對：找第一顆這樣的種子。
+function recordSeries() {
+  for (let seed = 1234; seed < 1246; seed++) {
+    const first = record(PICKS, seed, "replay_series.py", { history71: [], history72: [] });
+    const second = record(PICKS, seed + 1, "replay_series.py", { history71: [tagsOf(first.v71)], history72: [tagsOf(first.v72)] });
+    if (second.v72.changes.length && String(tagsOf(second.v71)) !== String(tagsOf(second.v72))) return { seed, rounds: [first, second] };
+  }
+  throw new Error("no seed gives two different hands with score changes in round 2");
+}
+const series = recordSeries();
+let asked = []; // 連抽對照送來的請求，每個測試開始時清掉
+const served = (i) => series.rounds[i % 2]; // 第三輪起輪流重放這兩輪
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const json = (v) => (res.writeHead(200, { "Content-Type": "application/json" }), res.end(JSON.stringify(v)));
-  if (url.pathname === "/api/complete/replay") return json({ ok: true, replay: hands[turn++ % hands.length] });
+  if (url.pathname === "/api/complete/replay") {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (!body.series) return json({ ok: true, replay: hands[turn++ % hands.length] });
+    asked.push(body);
+    return json({ ok: true, replay: served(body.history72.length) });
+  }
   if (url.pathname.startsWith("/api/")) return json({ ok: true, items: [] });
   if (url.pathname === "/before") return res.writeHead(200, { "Content-Type": "text/html" }), res.end("<!doctype html><title>before</title>");
   const name = decodeURIComponent(url.pathname).replace(/^\//, "");
@@ -104,6 +128,39 @@ async function run(page) {
   }
   throw new Error(`replay ${seen} did not load`);
 }
+
+/* 連抽對照 */
+const drawn = (page, n) => page.waitForFunction((want) => document.querySelectorAll(".rs-tick").length === want && document.querySelector(".rs").getAttribute("aria-busy") === "false", n);
+const drawNext = (page) => page.locator(".rs-bar .rs-main").click();
+// 清空範例、從牌庫挑 PICKS、填種子，按連抽對照，等第一輪抽完。
+async function compare(page) {
+  asked = [];
+  await page.locator(".rh-tools .rh-btn").last().click();
+  for (const tag of PICKS) {
+    await page.locator(".rh-search").fill(tag);
+    await page.locator(`.rh-card[title="${tag}"], .rh-card[title$="（${tag}）"]`).click();
+  }
+  const settings = page.locator(".rh-set");
+  const mobile = await settings.isVisible();
+  if (mobile) {
+    await settings.click();
+    assert.equal(await settings.getAttribute("aria-expanded"), "true");
+  }
+  await page.locator(".rh-seed").fill(String(series.seed));
+  if (mobile) {
+    await page.keyboard.press("Escape");
+    assert.equal(await settings.getAttribute("aria-expanded"), "false");
+  }
+  await page.locator("#rp-compare").click();
+  await drawn(page, 1);
+}
+const shownRound = (page) =>
+  page.evaluate(() => {
+    const text = (sel) => [...document.querySelectorAll(sel)].map((x) => x.textContent);
+    const hand = (side) => [...document.querySelectorAll(`.rs-hand[data-side="${side}"] .rs-card`)].map((x) => x.title.match(/（([^（]*)）$/)?.[1] ?? x.title);
+    return { tick: text(".rs-tick[aria-current] > span:last-child").join(), seed: text(".rs-seed").join(), v71: hand("v71"), v72: hand("v72"), only: document.querySelectorAll(".rs-card[data-only]").length, rows: text(".rs-row .rs-move"), slip: text(".rs-slip dd b") };
+  });
+const score = (v) => (v < 0 && Number(Math.abs(v).toFixed(2)) ? "−" : "") + Math.abs(v).toFixed(2);
 
 try {
   for (const [w, h, mobile] of [[768, 1024, true], [820, 1180, true], [1024, 768, true], [844, 390, true], [390, 844, true], [1366, 700, false]])
@@ -215,6 +272,99 @@ try {
     assert.deepEqual(said.filter((s) => /[㐀-鿿]/.test(s)), []);
     await page.context().close();
   });
+
+  await check("series: each version keeps its own history; scores, looking back and clearing", async () => {
+    const page = await open();
+    await compare(page);
+    const [one, two] = series.rounds;
+    const isRound = (s, n, r) => {
+      assert.equal(s.tick, String(n));
+      assert.match(s.seed, new RegExp(`\\b${r.seed}$`));
+      assert.deepEqual([s.v71, s.v72], [tagsOf(r.v71), tagsOf(r.v72)]);
+    };
+    isRound(await shownRound(page), 1, one);
+    assert.equal(await page.locator(".rs-none").isVisible(), true, "round 1 has no penalties");
+
+    await drawNext(page);
+    await drawn(page, 2);
+    const s = await shownRound(page);
+    isRound(s, 2, two);
+    const lone = (a, b) => a.filter((t) => !b.includes(t)).length;
+    assert.equal(s.only, lone(s.v71, s.v72) + lone(s.v72, s.v71), "cards in one hand only are marked");
+    // 扣最多的排最前面；算式紙跟著點的那一筆。
+    const changes = [...two.v72.changes].sort((a, b) => b.before - b.after - (a.before - a.after));
+    const sum = (c) => [c.before, -c.penalty, -c.detail, c.after].map(score);
+    assert.deepEqual(s.rows, changes.map((c) => `${score(c.before)} → ${score(c.after)}`));
+    assert.deepEqual(s.slip, sum(changes[0]));
+    await page.locator(".rs-row").last().click();
+    assert.deepEqual((await shownRound(page)).slip, sum(changes.at(-1)));
+
+    await page.locator(".rs-tick").first().click();
+    isRound(await shownRound(page), 1, one);
+    await page.locator(".rs-step").last().click();
+    isRound(await shownRound(page), 2, two);
+
+    await page.locator(".rs-bar .rs-btn").nth(1).click(); // 連抽到 12 輪
+    await drawn(page, 12);
+    assert.equal((await shownRound(page)).tick, "12", "the newest round is on screen");
+    assert.equal(asked.length, 12);
+    asked.forEach((q, i) => {
+      const past = (side) => Array.from({ length: i }, (_, k) => tagsOf(served(i - 1 - k)[side]));
+      assert.deepEqual([q.tags, q.seed], [PICKS, series.seed + i], `round ${i + 1} cards and seed`);
+      assert.deepEqual(q.history71, past("v71"), `round ${i + 1} V7.1 history, newest first`);
+      assert.deepEqual(q.history72, past("v72"), `round ${i + 1} V7.2 history, newest first`);
+    });
+
+    await page.locator(".rs-bar .rs-btn").last().click(); // 清空
+    await drawn(page, 0);
+    assert.equal(await page.locator(".rs-view").isHidden(), true);
+    await drawNext(page);
+    await drawn(page, 1);
+    const again = asked.at(-1);
+    assert.deepEqual([again.seed, again.history71, again.history72], [series.seed, [], []], "clearing forgets both histories");
+    await page.context().close();
+  });
+
+  await check("series: back to the hand, return to the same round, then a single hand", async () => {
+    turn = 0;
+    const page = await open();
+    await compare(page);
+    await drawNext(page);
+    await drawn(page, 2);
+    await page.locator(".rs-tick").first().click();
+    await page.locator("#rp-back").click();
+    assert.deepEqual([await page.locator(".rh").isVisible(), await page.locator(".rs").isVisible()], [true, false]);
+    await page.locator("#rp-return").click();
+    assert.equal(await page.locator(".rs").isVisible(), true);
+    assert.equal((await shownRound(page)).tick, "1", "still on the round being looked at");
+    assert.equal(asked.length, 2, "coming back draws nothing");
+    await page.locator("#rp-back").click();
+    await run(page);
+    assert.equal(await page.locator(".rs").isVisible(), false, "the single hand replaces the series");
+    await page.context().close();
+  });
+
+  for (const [w, h, mobile, lang] of [[390, 844, true, "zh-Hant"], [390, 844, true, "en"], [1280, 800, false, "en"]])
+    await check(`series ${w}px (${lang}): fits the screen${lang === "en" ? ", no Chinese" : ""}`, async () => {
+      const page = await open({ width: w, height: h, mobile, lang });
+      await compare(page);
+      await drawNext(page);
+      await drawn(page, 2);
+      const s = await page.evaluate((width) => {
+        const all = [...document.querySelectorAll(".rs, .rs *")];
+        const out = all.filter((x) => {
+          if (x.closest(".rs-rail > *")) return false; // 每一輪那條本來就能橫捲
+          const b = x.getBoundingClientRect();
+          return b.width && (b.left < -1 || b.right > width + 1);
+        });
+        const words = all.flatMap((x) => [x.getAttribute("aria-label"), x.title, x.getAttribute("aria-valuetext"), x.children.length ? "" : x.textContent]);
+        return { extra: document.documentElement.scrollWidth - width, out: out.map((x) => x.getAttribute("class") || x.tagName), chinese: words.filter((x) => typeof x === "string" && /[㐀-鿿]/.test(x)), rows: document.querySelectorAll(".rs-row").length };
+      }, w);
+      assert.deepEqual([s.extra, s.out], [0, []]);
+      assert.equal(s.rows, series.rounds[1].v72.changes.length);
+      if (lang === "en") assert.deepEqual(s.chinese, []);
+      await page.context().close();
+    });
 } finally {
   await browser.close();
   server.close();

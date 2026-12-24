@@ -1,4 +1,4 @@
-"""Isolated V7.1 learning replay. JSON input/output on stdio, no persisted hands.
+"""Isolated single-hand learning replay. JSON input/output on stdio, no persisted hands.
 Only the installed model sources are instrumented. Request fields are data, never code.
 Compare each trace against unmodified inference before returning it to the UI.
 """

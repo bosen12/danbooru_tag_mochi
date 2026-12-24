@@ -8262,13 +8262,24 @@ class Handler(BaseHTTPRequestHandler):
                     any(args[k] not in choices for k, choices in opts.items())):
                 self._json(400, {"ok": False, "error": "invalid_input"})
                 return
+            # 連抽對照（V7.1／V7.2）：兩版各帶自己的歷史，最新的在前。單手解析不收這些欄位。
+            series = payload.get("series", False)
+            past = {k: payload.get(k) for k in ("history71", "history72")} if series is True else {}
+            if type(series) is not bool or not all(
+                    isinstance(h, list) and len(h) <= 30 and
+                    all(isinstance(b, list) and len(b) <= 19 and
+                        all(isinstance(t, str) and 0 < len(t) <= 512 for t in b) for b in h)
+                    for h in past.values()):
+                self._json(400, {"ok": False, "error": "invalid_input"})
+                return
+            script = "replay_series.py" if series else "fill_replay.py"  # 檔名只有這兩個，不從請求拿
             if not _REPLAY_SLOT.acquire(blocking=False):
                 self._json(429, {"ok": False, "error": "busy"})
                 return
             try:
                 run = subprocess.run(
-                    [sys.executable, "-B", str(ROOT / "scripts" / "fill_replay.py")],
-                    input=json.dumps(dict(args, tags=tags, seed=seed, exclude=exclude)).encode("utf-8"),
+                    [sys.executable, "-B", str(ROOT / "scripts" / script)],
+                    input=json.dumps(dict(args, tags=tags, seed=seed, exclude=exclude, **past)).encode("utf-8"),
                     cwd=ROOT, capture_output=True, timeout=60,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )

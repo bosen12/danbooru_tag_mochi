@@ -3,28 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>補牌慢動作 · 墨池</title>
+  <title>補牌解析 · 墨池</title>
   <script src="language.js"></script>
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="replay-hand.css">
+  <link rel="stylesheet" href="replay-series.css">
   <link rel="stylesheet" href="replay.css">
 </head>
 <body>
   <header class="rp-head">
     <a href="index.html"><img alt="" src="favicon.svg" width="30" height="30"><span data-en="Mochi">墨池</span></a>
-    <span class="rp-title" data-en="Fill replay">補牌慢動作</span>
+    <span class="rp-title" data-en="Fill analysis">補牌解析</span>
     <button id="rp-back" hidden data-en="Edit hand">重新選牌</button>
-    <button id="rp-return" hidden data-en="Resume replay">回到回放</button>
+    <button id="rp-return" hidden data-en="Back to analysis">回到解析</button>
   </header>
   <main id="rp-start">
     <div class="rp-intro">
-      <h1 data-en="What happens after you pick a hand?">選好牌，看看下一張怎麼來。</h1>
-      <p data-en="Choose a hand or try the rainy night example. Run V7.1 once, then step through its predictions, filters and draws. Nothing changes in your workbench.">自己挑牌，或直接用雨夜範例開始。V7.1 會實際補一手牌，你可以暫停、倒回，查看每張牌的機率、篩選和抽樣。這裡的操作不會改動墨池裡的牌。</p>
+      <h1 data-en="How does AI pick the next card?">下一張牌，AI 是怎麼選的？</h1>
+      <p data-en="Smart Fill scores the cards, then draws one from the best of them. Watch V7.2 fill a real hand card by card, or run it against V7.1 for several rounds to see how it avoids scenes it has already used. Nothing changes in your workbench.">AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看 V7.2 實際補一手，一張一張拆開看；也可以讓它跟 V7.1 連抽幾輪，看它怎麼避開出過的畫面。這裡的操作不會改動墨池裡的牌。</p>
     </div>
     <div id="rp-hand"></div>
   </main>
-  <iframe id="rp-view" title="V7.1" hidden></iframe>
+  <iframe id="rp-view" title="V7.2" hidden></iframe>
+  <main id="rp-series" tabindex="-1" hidden></main>
   <script type="module" src="replay.js"></script>
 </body>
 </html>

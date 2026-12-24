@@ -19,12 +19,19 @@ body { margin:0; overflow-x:clip; color:var(--color-ink); background:var(--color
 .rp-head #rp-return:hover { border-color:var(--color-accent-3); background:var(--color-accent-3); }
 
 /* 回放中：標頭浮在回放的上緣上面，空的地方讓點擊穿過去（「看程式碼」在底下那層）。 */
-.rp-head:has(#rp-back:not([hidden])) { border-color:transparent; pointer-events:none; }
-.rp-head:has(#rp-back:not([hidden])) > * { pointer-events:auto; }
-.rp-head:has(#rp-back:not([hidden])) .rp-title { pointer-events:none; }
+.rp-head:has(~ #rp-view:not([hidden])) { border-color:transparent; pointer-events:none; }
+.rp-head:has(~ #rp-view:not([hidden])) > * { pointer-events:auto; }
+.rp-head:has(~ #rp-view:not([hidden])) .rp-title { pointer-events:none; }
 #rp-view { display:block; width:100%; height:100vh; height:100dvh; margin-top:calc(-1 * var(--rp-bar)); border:none; outline:none; background:var(--color-paper); animation:rp-ink var(--dur-story) var(--ease-in-out); }
 /* 從「開始」那一角暈開。 */
 @keyframes rp-ink { from { clip-path:circle(0 at 82% 92%); } to { clip-path:circle(150% at 82% 92%); } }
+
+/* 連抽對照：很長的一頁，標頭跟著捲，「重新選牌」隨時按得到。 */
+.rp-head:has(~ #rp-series:not([hidden])) { position:sticky; top:0; background:var(--color-paper); }
+html { scroll-padding-top:calc(var(--rp-bar) + 8px); }
+#rp-series { width:min(1180px,92%); margin:clamp(16px,2.8vh,34px) auto 48px; outline:none; animation:rp-ink-page var(--dur-story) var(--ease-in-out); }
+/* 這一頁比畫面高：圓心照畫面高度算，才會從按鈕那一角暈開。 */
+@keyframes rp-ink-page { from { clip-path:circle(0 at 82% 84vh); } to { clip-path:circle(160vmax at 82% 84vh); } }
 
 #rp-start { position:relative; isolation:isolate; width:min(1180px,92%); margin:0 auto 32px; }
 /* 池面的漣漪，只在標題後面。 */
@@ -47,6 +54,7 @@ body { margin:0; overflow-x:clip; color:var(--color-ink); background:var(--color
 }
 @media(max-width:640px) {
   #rp-start { width:auto; margin:0 10px 16px; }
+  #rp-series { width:auto; margin:16px 14px 32px; }
   /* 手機上只畫到畫面邊：伸出去的話整頁會被撐寬、可以往旁邊拖。圓心留在原處。 */
   #rp-start::before {
     right:-10px; width:760px;

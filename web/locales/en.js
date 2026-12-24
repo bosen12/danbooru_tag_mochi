@@ -465,10 +465,10 @@ Python 3 · 標準函式庫，不用裝任何套件|Python 3 · Standard library
 介紹影片|Intro film
 教學|Tutorial
 學習|Learn
-補牌慢動作|Fill replay
+補牌解析|Fill analysis
 影片|Film
-慢動作|Replay
-補牌慢動作：一格一格看 AI 怎麼補牌|Fill replay: see how Smart Fill picks cards, step by step
+解析|Analysis
+補牌解析：一步步看 AI 怎麼選牌，也能比較 V7.1 和 V7.2|Fill analysis: see how Smart Fill picks each card, and compare V7.1 with V7.2
 貼上圖片|Paste image
 最近搜尋|Recent searches
 清除紀錄|Clear history
@@ -2896,12 +2896,13 @@ AI補入的牌：點一下保留為自選|Smart-filled card: click to keep as yo
 
 // Keep replay-specific vocabulary and sentence templates out of the workbench.
 const replayLines = globalThis.location?.pathname?.endsWith("/replay-view.html") ? String.raw`
-墨池 V7.1 補牌慢動作|Mochi V7.1 Fill Replay
-補牌慢動作 · 墨池|Fill replay · Mochi
+墨池 V7.2 補牌解析|Mochi V7.2 Fill analysis
+補牌解析 · 墨池|Fill analysis · Mochi
 重新選牌|Edit hand
-回到回放|Resume replay
-選好牌，看看下一張怎麼來。|What happens after you pick a hand?
-自己挑牌，或直接用雨夜範例開始。V7.1 會實際補一手牌，你可以暫停、倒回，查看每張牌的機率、篩選和抽樣。這裡的操作不會改動墨池裡的牌。|Choose a hand or try the rainy night example. Run V7.1 once, then step through its predictions, filters and draws. Nothing changes in your workbench.
+回到解析|Back to analysis
+回到連抽|Back to draws
+下一張牌，AI 是怎麼選的？|How does AI pick the next card?
+AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看 V7.2 實際補一手，一張一張拆開看；也可以讓它跟 V7.1 連抽幾輪，看它怎麼避開出過的畫面。這裡的操作不會改動墨池裡的牌。|Smart Fill scores the cards, then draws one from the best of them. Watch V7.2 fill a real hand card by card, or run it against V7.1 for several rounds to see how it avoids scenes it has already used. Nothing changes in your workbench.
 把墨池真的跑過的一次補牌拆成一格一格：模型算了什麼、程式擋掉哪些牌、最後為什麼是這張。|A real Mochi fill, step by step: what the model computed, which cards the rules blocked, and why each card won.
 跳到畫面內容|Skip to content
 看程式碼|Show code
@@ -2925,7 +2926,7 @@ const replayLines = globalThis.location?.pathname?.endsWith("/replay-view.html")
 普通|Normal
 快|Fast
 請先選擇起手牌|Choose a starter hand first
-前往補牌慢動作|Go to Fill Replay
+前往補牌解析|Go to Fill analysis
 張在手上| cards in hand
 真實紀錄|Recorded
 由紀錄推算|Derived

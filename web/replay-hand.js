@@ -1,9 +1,10 @@
 /**
- * 補牌慢動作的起手牌選擇器：從真的牌庫挑幾張、選分級／尺度／模式／種子，按開始交給外面推演。
+ * 補牌解析的起手牌選擇器：從真的牌庫挑幾張、選分級／尺度／模式／種子，按下去交給外面推演。
  * 獨立頁用，不載 app.js、cards.js（會一起帶進整套介面、翻譯和動畫）；牌庫、搜尋、卡面跟墨池同一份。
  *
- *   mountHand(root, async ({ tags, seed, rating, heat, mode }) => { ... }) → { open(), close() }
+ *   mountHand(root, async ({ tags, seed, rating, heat, mode, exclude, series }) => { ... }) → { open(), close() }
  *
+ * 兩個入口共用同一組設定：「單手解析」照舊送；「連抽對照」（#rp-compare）多帶 series: true，兩版的歷史由外面記。
  * rating／heat／mode 就是 /api/complete 收的值。分級降下來時，超過的牌留在手上但不送出，調回去就恢復。
  */
 import { isCard, cardSuit, ratingTier, artFile, artSources, CARD_SUIT_INFO, CARD_SUITS } from "./card-art.js";
@@ -61,7 +62,19 @@ const TEXT = {
     near: (q, near) => `找不到「${q}」，照「${near}」找到這些`,
     seed: "種子",
     dice: "換一顆種子",
-    run: "開始",
+    settings: "設定",
+    guide: "怎麼開始",
+    steps: [
+      ["挑起手牌", "從牌庫點幾張，再點一次就拿掉。"],
+      ["定條件", "分級、尺度、模式、種子，兩版都用同一組。"],
+      ["選看法"],
+    ],
+    compareHow: "V7.1 和 V7.2 同種子連抽，各自只記得自己抽過的牌。",
+    runHow: "只補一手，一步步看每張牌怎麼選出來。",
+    compare: "連抽對照",
+    compareSub: "V7.1 對 V7.2",
+    run: "單手解析",
+    runSub: "一步步看",
     running: "推演中…",
     needCard: "先挑至少一張牌",
     over: (n) => `${n} 張超過這個分級，這次不送出`,
@@ -102,7 +115,19 @@ const TEXT = {
     near: (q, near) => `Nothing found for “${q}”; showing matches for “${near}”`,
     seed: "Seed",
     dice: "Roll a new seed",
-    run: "Start",
+    settings: "Settings",
+    guide: "How to start",
+    steps: [
+      ["Pick your cards", "Tap cards in the library. Tap again to remove."],
+      ["Set the rules", "Rating, content level, mode and seed are the same for both versions."],
+      ["Choose a view"],
+    ],
+    compareHow: "V7.1 and V7.2 keep drawing from the same seed. Each remembers only its own cards.",
+    runHow: "One hand, step by step, to see how each card was chosen.",
+    compare: "Compare draws",
+    compareSub: "V7.1 vs V7.2",
+    run: "Single hand",
+    runSub: "Step by step",
     running: "Working…",
     needCard: "Pick at least one card first",
     over: (n) => `${n} ${n === 1 ? "card is" : "cards are"} above this rating and won’t be sent`,
@@ -161,7 +186,7 @@ export function mountHand(root, onRun) {
   const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
   const T = en ? TEXT.en : TEXT.zh;
   const uid = `rh${++mounted}`;
-  const state = { ...DEFAULTS, hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, error: "" };
+  const state = { ...DEFAULTS, hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, series: false, guide: false, sheet: false, error: "" };
   let lib = null;
   let shown = [];
   let drawn = 0;
@@ -179,6 +204,15 @@ export function mountHand(root, onRun) {
   const count = h("span", { class: "rh-count" });
   const summary = h("span", { class: "rh-summary" });
   const toggle = h("button", { class: "rh-btn rh-toggle", type: "button", "aria-controls": `${uid}-drawer`, onclick: () => setOpen(!state.open) });
+  const way = (kind, name, text) => h("p", { class: "rh-way", "data-way": kind }, h("b", {}, name), h("span", {}, text));
+  // 只有手機看得到這顆：說明先收著，牌庫才會在第一屏。
+  const help = h("button", { class: "rh-btn rh-help", type: "button", title: T.guide, "aria-label": T.guide, "aria-controls": `${uid}-guide`, onclick: () => ((state.guide = !state.guide), paint()) }, "?");
+  const guide = h(
+    "div",
+    { class: "rh-guide", id: `${uid}-guide` },
+    h("div", { class: "rh-guide-in" }, h("ol", { "aria-label": T.guide }, ...T.steps.map(([name, text]) => h("li", {}, h("h3", {}, name), ...(text ? [h("p", {}, text)] : [way("series", T.compare, T.compareHow), way("hand", T.run, T.runHow)])))))
+  );
+
   const chipBox = h("div", { class: "rh-chips", role: "group", "aria-label": T.handList });
   const emptyLine = h("p", { class: "rh-empty" });
   const sampleBtn = h("button", { class: "rh-btn", type: "button", onclick: () => setHand([...SAMPLE]) }, T.sample);
@@ -213,26 +247,47 @@ export function mountHand(root, onRun) {
   const grid = h("div", { class: "rh-grid", role: "group", "aria-label": T.grid });
   const more = h("div", { class: "rh-more", "aria-hidden": "true" });
   const scroller = h("div", { class: "rh-scroll", tabindex: "-1" }, grid, more);
-  const drawer = h(
-    "div",
-    { class: "rh-drawer", id: `${uid}-drawer` },
-    h("div", { class: "rh-drawer-in" }, tabRow, h("div", { class: "rh-find" }, search, groupSel), note, scroller, h("div", { class: "rh-opts" }, segs.rating.box, segs.heat.box, segs.mode.box))
-  );
+  const opts = h("div", { class: "rh-opts" }, segs.rating.box, segs.heat.box, segs.mode.box);
+  const drawerIn = h("div", { class: "rh-drawer-in" }, tabRow, h("div", { class: "rh-find" }, search, groupSel), note, scroller);
+  const drawer = h("div", { class: "rh-drawer", id: `${uid}-drawer` }, drawerIn);
 
   const seed = h("input", { class: "rh-input rh-seed", id: `${uid}-seed`, type: "number", inputmode: "numeric", min: "0", max: String(SEED_MAX), step: "1", value: String(state.seed) });
   const dice = h("button", { class: "rh-btn rh-dice", type: "button", title: T.dice, "aria-label": T.dice, onclick: () => setSeed(1 + Math.floor(Math.random() * SEED_MAX)) }, "↻");
   const hint = h("p", { class: "rh-hint", role: "status" });
   const error = h("p", { class: "rh-error", role: "alert" });
-  const runBtn = h("button", { class: "rh-run", type: "button", onclick: run });
+  const runName = h("span", {}, T.run);
+  const runBtn = h("button", { class: "rh-run", type: "button", onclick: () => run() }, runName, h("small", {}, T.runSub));
+  // 不掛 rh-run：那個 class 只認單手這顆。
+  const compareName = h("span", {}, T.compare);
+  const compareBtn = h("button", { class: "rh-compare", id: "rp-compare", type: "button", onclick: () => run(true) }, compareName, h("small", {}, T.compareSub));
   const seedBox = h("div", { class: "rh-seedbox" }, h("label", { for: `${uid}-seed` }, T.seed), seed, dice);
+  const sheetIn = h("div", { class: "rh-sheet-in" });
+  const sheet = h("div", { class: "rh-sheet", id: `${uid}-sheet`, role: "group", "aria-label": T.settings }, sheetIn);
+  const setNow = h("small", {});
+  const setBtn = h("button", { class: "rh-set", type: "button", "aria-controls": `${uid}-sheet`, onclick: () => setSheet(!state.sheet) }, h("span", {}, T.settings), setNow);
+  const msg = h("div", { class: "rh-msg" }, hint, error);
+  const bar = h("footer", { class: "rh-bar" }, sheet, msg, setBtn, h("div", { class: "rh-runs" }, runBtn, compareBtn));
+
+  // 手機把條件和種子搬進操作列的「設定」；真的搬節點，Tab 順序才跟畫面一樣。寬度要跟 replay-hand.css 的手機那段一致。
+  const phone = matchMedia("(max-width: 640px)");
+  function place() {
+    if (phone.matches) sheetIn.append(opts, seedBox);
+    else {
+      drawerIn.append(opts);
+      bar.insertBefore(seedBox, msg);
+    }
+  }
+  phone.addEventListener("change", place);
+  place();
 
   const panel = h(
     "section",
     { class: "rh", lang: en ? "en" : "zh-Hant", "aria-labelledby": `${uid}-title` },
-    h("header", { class: "rh-head" }, h("h2", { id: `${uid}-title` }, T.title), count, summary, toggle),
+    h("header", { class: "rh-head" }, h("h2", { id: `${uid}-title` }, T.title), count, summary, help, toggle),
+    guide,
     tray,
     drawer,
-    h("footer", { class: "rh-bar" }, seedBox, h("div", { class: "rh-msg" }, hint, error), runBtn)
+    bar
   );
   root.replaceChildren(panel);
 
@@ -440,6 +495,15 @@ export function mountHand(root, onRun) {
     paint();
   }
 
+  function setSheet(on) {
+    if (!on && sheet.contains(document.activeElement)) setBtn.focus();
+    state.sheet = on;
+    paint();
+  }
+  bar.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.sheet) setSheet(false);
+  });
+
   /* ---------- 畫面跟著狀態 ---------- */
 
   function paint() {
@@ -452,7 +516,14 @@ export function mountHand(root, onRun) {
     summary.textContent = [T.ratings[state.rating], T.heats[state.heat], T.modes[state.mode]].join(en ? " · " : "・");
     toggle.textContent = state.open ? T.close : T.open;
     toggle.setAttribute("aria-expanded", String(state.open));
+    panel.toggleAttribute("data-guide", state.guide);
+    help.setAttribute("aria-expanded", String(state.guide));
+    panel.toggleAttribute("data-sheet", state.sheet);
+    setBtn.setAttribute("aria-expanded", String(state.sheet));
+    setBtn.setAttribute("aria-label", `${T.settings}${en ? ": " : "："}${summary.textContent}`);
+    setNow.textContent = T.ratings[state.rating];
     drawer.inert = !state.open || state.busy;
+    opts.inert = state.busy;
     tray.inert = state.busy;
     seedBox.inert = state.busy;
 
@@ -471,24 +542,31 @@ export function mountHand(root, onRun) {
 
     hint.textContent = state.error || state.busy ? "" : n > ready ? T.over(n - ready) : ready ? "" : T.needCard;
     error.textContent = state.error;
-    runBtn.textContent = state.busy ? T.running : T.run;
-    // 用 aria-disabled：真的 disabled 會把鍵盤焦點弄丟。擋重複按在 run() 裡。
-    runBtn.setAttribute("aria-disabled", String(state.busy || !ready));
+    for (const [btn, label, name, series] of [[runBtn, runName, T.run, false], [compareBtn, compareName, T.compare, true]]) {
+      const running = state.busy && state.series === series;
+      label.textContent = running ? T.running : name;
+      btn.toggleAttribute("data-running", running);
+      // 用 aria-disabled：真的 disabled 會把鍵盤焦點弄丟。擋重複按在 run() 裡。
+      btn.setAttribute("aria-disabled", String(state.busy || !ready));
+    }
   }
 
-  async function run() {
+  async function run(series = false) {
     if (state.busy) return;
     setSeed(seed.value);
     const tags = sendable();
     if (!tags.length) return;
+    setSheet(false);
     state.busy = true;
+    state.series = series;
     state.error = "";
     paint();
     let ok = false;
     try {
       if (!lib) throw Error(T.loading);
       const exclude = lib.entries.filter(item => ratingBlocked(item, state.rating === "free" ? "explicit" : state.rating)).map(item => item.tag);
-      await onRun({ tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude });
+      const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude };
+      await onRun(series ? { ...request, series: true } : request);
       ok = true;
     } catch (err) {
       state.error = (typeof err === "string" ? err : err?.message) || T.fail;

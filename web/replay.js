@@ -1,27 +1,59 @@
 import { mountHand } from "./replay-hand.js";
+import { mountSeries } from "./replay-series.js";
 
 const en = document.documentElement.lang === "en";
 if (en) {
-  document.title = "Fill replay · Mochi";
+  document.title = "Fill analysis · Mochi";
   for (const el of document.querySelectorAll("[data-en]")) el.textContent = el.dataset.en;
 }
 delete document.documentElement.dataset.languagePending;
+const start = document.querySelector("#rp-start");
 const frame = document.querySelector("#rp-view");
+const compare = document.querySelector("#rp-series");
 const edit = document.querySelector("#rp-back");
 const resume = document.querySelector("#rp-return");
-const start = document.querySelector("#rp-start");
-let scroll = 0;
-function showReplay(show) {
-  if (show) scroll = window.scrollY;
-  frame.hidden = edit.hidden = !show;
-  start.hidden = resume.hidden = show;
-  window.scrollTo(0, show ? 0 : scroll);
-  if (show) frame.focus();
+const panes = { start, frame, compare };
+const scrolls = {}; // 每一塊各記自己捲到哪
+let now = "start";
+let last = "frame"; // 「回到…」要回哪一塊：最後看的那個
+let series = null;
+
+/** 換到選牌（start）、單手解析（frame）或連抽對照（compare）。離開的那塊先停下，不在背景繼續播、繼續抽。 */
+function show(name) {
+  if (now === "frame" && name !== "frame") frame.contentWindow?.postMessage("pause-replay", location.origin);
+  if (name !== "compare") series?.stop();
+  scrolls[now] = window.scrollY;
+  now = name;
+  for (const [key, pane] of Object.entries(panes)) pane.hidden = key !== name;
+  const picking = name === "start";
+  if (!picking) {
+    last = name;
+    resume.textContent = name === "compare" ? (en ? "Back to draws" : "回到連抽") : en ? "Back to analysis" : "回到解析";
+  }
+  edit.hidden = picking;
+  resume.hidden = !picking;
+  window.scrollTo(0, scrolls[name] || 0);
+  if (!picking) panes[name].focus({ preventScroll: true });
 }
+
+function runSeries(request) {
+  series?.stop();
+  scrolls.compare = 0;
+  series = mountSeries(compare, request, { en, image: hand.image });
+  show("compare");
+}
+
 const hand = mountHand(document.querySelector("#rp-hand"), async (request) => {
-  const response = await fetch("/api/complete/replay", {
+  if (request.series) return runSeries(request);
+  const post = () => fetch("/api/complete/replay", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
   }).catch(() => null);
+  let response = await post();
+  // 連抽中途停下時，伺服器還會把那一輪算完（一次只算一手）：等它收尾，不當成錯誤。
+  for (let i = 0; series && response?.status === 429 && i < 40; i++) {
+    await new Promise((done) => setTimeout(done, 1500));
+    response = await post();
+  }
   // 連不上時瀏覽器丟的是英文的「Failed to fetch」，選牌區會原樣寫出來：換成看得懂的話（2026-12-24）。
   if (!response) throw Error(en ? "Can't reach the Mochi server. Make sure it is running, then try again." : "連不到主機：墨池的伺服器沒開，或網路斷了。請確認後再試一次。");
   const data = await response.json().catch(() => ({}));
@@ -36,11 +68,10 @@ const hand = mountHand(document.querySelector("#rp-hand"), async (request) => {
   // 回放把 #這一格 留在自己的網址上，這裡給不帶 # 的網址，新的一手才會重新載入、從頭播。
   if (frame.src) frame.contentWindow.location.replace(new URL("replay-view.html", location.href));
   else frame.src = "replay-view.html";
-  showReplay(true);
+  show("frame");
 });
 edit.onclick = () => {
-  frame.contentWindow?.postMessage("pause-replay", location.origin);
   hand.open();
-  showReplay(false);
+  show("start");
 };
-resume.onclick = () => showReplay(true);
+resume.onclick = () => show(last);
