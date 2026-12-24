@@ -943,7 +943,20 @@ def complete_level(pool_tags: list[str], need: list[str] | None = None, **kw) ->
     fill = {**kw, "level_fill": True}  # 只調整批補牌的排序，第一張照舊
     # 性愛牌的機率很集中，V7 也專門調過主動作：照原本的補，真的漏了才走下面。
     plain = None
-    if str(kw.get("heat") or "").lower() == "sex":
+    cfg = kw.get("plan")
+    sex = str(kw.get("heat") or "").lower() == "sex"
+    # 連抽時性愛也先抽首張再補；整批先補的話，開場兩張幾乎都是同一兩種動作。
+    turns = (cfg is not None and str(kw.get("section") or "all").lower() == "all" and kw.get("chain") and kw.get("reroll") and int(kw.get("seed") or 0) > 0
+             and cfg.turn_for(kw.get("rating") or "explicit", kw.get("scene_history")) is not None)
+    if sex and turns:
+        own = {_norm(t) for t in kw.get("focus_tags") or pool_tags or [] if isinstance(t, str)}
+        meta = _load_lex_meta(kw.get("lex_path", LEXICON_PATH))
+        turns = not cfg.keep_scene(own, meta["by_tag"], kw.get("rating", "explicit"), kw.get("mode"), kw.get("style"))
+    if sex and turns:
+        dark = kw.get("darkroom_path", DARKROOM_MODEL_PATH)
+        path = dark if kw.get("style") == "darkroom" and dark.is_file() else kw.get("model_path", MODEL_PATH)
+        turns = (_load_model(path) or {}).get("version") in (4, 5)
+    if sex and not turns:
         plain = complete(pool_tags, **fill)
         hit = next((i for i, it in enumerate(plain["items"]) if _norm(it["tag"]) in want), None)
         if hit is not None:
@@ -951,7 +964,7 @@ def complete_level(pool_tags: list[str], need: list[str] | None = None, **kw) ->
             return plain
     first = complete(pool_tags, **{**kw, "only": want, "plan_log": None})
     if not first["items"]:
-        return plain if plain is not None else complete(pool_tags, **kw)
+        return plain if plain is not None else complete(pool_tags, **(fill if turns and sex else kw))
     head = first["items"][0]
     if limit == 1:
         return first
@@ -1008,7 +1021,7 @@ def complete(
     - chain=True：連鎖推理 ＋ 語意去重（父子詞/同小類/高 cosine 降權）＋ 跨花色均衡。
     - seed > 0：啟用輕量溫度抽樣（「換一批 ↻」），每次裂變出不同且連貫的新劇本。
     - reroll=True：chain 且 seed > 0、有 avoid（新到舊）時使用 V6.5。
-      scene_history 保留最近 12 批的牌序，focus_tags 標示引擎抽牌前使用者指定的主題。
+      scene_history 是最近 30 批的牌序（新到舊；V7.1 以前的算法只看前 12 批），focus_tags 標示引擎抽牌前使用者指定的主題。
     - reroll_guard=False：保留換批記憶，一般候選改用排序扣分（「AI 先」只補幾張時，V6.5 本來就不檢查）。
     - plan=scene_plan.Config()：chain 時改用 V7（先比較幾種整體畫面再補牌）；None 就是 V6.5。
       只影響排序，能不能補仍由 _valid_info 決定。plan_log 給測試看選了哪個構想。
@@ -1276,6 +1289,16 @@ def complete(
     if opening_batch:
         temp_mul *= plan.calm
 
+    # 連抽避重（V7.2）：沒有最近幾批的記錄、或不是連抽，就是 None，照 V7.1。
+    turn = (plan.turn_for(rating_l, scene_history)
+            if planned and reroll and seed_i > 0 and rng is not None and not opening_batch else None)
+    if turn is not None:
+        own = {_norm(t) for t in (focus_tags or (norm_pool if theme_tags is None else theme_tags)) if isinstance(t, str)}
+        if plan.keep_scene(own, by_tag, rating_l, mode_l, style):
+            turn = None
+    turn_hands = [[_norm(t) for t in b if isinstance(t, str)] for b in scene_history[:scene_plan.SPAN] if isinstance(b, list)] if turn is not None else []
+    turn_dark = turn is not None and style == "darkroom" and use_path == darkroom_path
+
     policy = rank_policy = None
     if chain and (reroll or opening_batch) and rng is not None and (avoid_set or planned):
         avoid_order = [t for t in dict.fromkeys(_norm(t) for t in avoid or []) if t in avoid_set]
@@ -1400,13 +1423,29 @@ def complete(
                     picks.append((float(probs[idx]), info, nt))
         if picks:
             top = max(p for p, _i, _n in picks)
-            if top >= floor:
-                picks = [x for x in picks if x[0] >= min(floor, top * 0.05)]
-            if rng is None:
-                best = max(picks, key=lambda x: x[0])
+            if turn is not None:
+                # 門檻比下面的 5% 寬，差距交給 deal() 的權重。
+                if top >= floor:
+                    picks = [x for x in picks if x[0] >= min(floor, top * 0.012)]
+                own = ({_norm(t) for t in focus_tags or [] if isinstance(t, str)} & init_lex_pool) or set(norm_pool)
+                ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
+                lift = None
+                if any((oi := by_tag.get(_norm(tags_list[i]))) and not reroll_policy.is_headcount(_norm(tags_list[i]), oi) for i in ids):
+                    p_own = probs if len(ids) == len(in_idxs) else 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
+                    p_none = 1.0 / (1.0 + np.exp(-np.clip(_run_logits([]), -20.0, 20.0)))
+                    near = np.clip(np.log((p_own + 0.002) / (p_none + 0.002)), 0.0, 1.0)
+                    at = tag2idx
+                    lift = (turn.topic + (turn.dark if turn_dark else 0.0)) * near[[at[x[2]] for x in picks]]
+                memory = scene_plan.LookMemory(turn_hands, [x[2] for x in picks], by_tag, turn, every=True)
+                best = scene_plan.deal(picks, memory, rng, turn, pool=init_lex_pool, avoid=avoid_set, lift=lift)
             else:
-                w = np.array([p * (0.15 if nt in avoid_set else 1.0) for p, _i, nt in picks], dtype=np.float64)
-                best = picks[int(rng.choice(len(picks), p=w / w.sum()))]
+                if top >= floor:
+                    picks = [x for x in picks if x[0] >= min(floor, top * 0.05)]
+                if rng is None:
+                    best = max(picks, key=lambda x: x[0])
+                else:
+                    w = np.array([p * (0.15 if nt in avoid_set else 1.0) for p, _i, nt in picks], dtype=np.float64)
+                    best = picks[int(rng.choice(len(picks), p=w / w.sum()))]
             items.append({"tag": best[1]["tag"], "zh": best[1]["zh"], "section": best[1]["section"],
                           "group": best[1]["group"], "prob": round(best[0], 4), **({"step": 1} if chain else {})})
     elif chain:
@@ -1564,12 +1603,32 @@ def complete(
             )
             if p_opening is not None:  # 引擎先
                 return [], scene_plan.hard_views(norm_list, plan.face, plan.view_cost) if "no humans" not in cur_pool else None, z0, p0, ts
+            share = 0.65 if turn is not None and rating_k == "general" and plan.keys and cap >= 12 and len(cur_idxs) + 2 <= scene_plan.MAX_HAND else 0.0
+            if share and past:
+                own_ = {_norm(t) for t in (norm_pool if theme_tags is None else theme_tags) if isinstance(t, str)}
+                keys_ = scene_plan.compose(
+                    turn=turn, share=share, rng=np.random.default_rng([seed_i, 11]), own=own_, pool=set(cur_pool), idxs=list(cur_idxs),
+                    state={"pool": set(cur_pool), "excl": set(cur_excl), "imp": set(cur_imp), "garment": cur_has_garment},
+                    by_tag=by_tag, tags_list=norm_list, logits=probs_of, valid=valid, apply=apply, p_pool=p0, p_empty=p_empty, history=past,
+                )
+                if keys_:
+                    if far is not None:  # 定了場景以後才合理的牌（樹、天空、書）不算離題
+                        p1 = probs_of([[*cur_idxs, *(k[0] for k in keys_)]])[0]
+                        far = np.clip(-0.25 - np.log((np.maximum(p0, p1) + 0.001) / (p_empty + 0.001)), 0.0, 2.0)
+                    if plan_log is not None:
+                        plan_log.update(composed=[norm_list[k[0]] for k in keys_])
+                    pics_ = [scene_plan.picture((t for t in b if t in by_tag), by_tag) for b in past[:12]]
+                    return keys_, scene_plan.used_scenes(pics_, norm_list) + scene_plan.hard_views(norm_list, plan.face, plan.view_cost) * plan.fill_view, z0, p0, ts
+            worn = look.penalty(cur_pool) if look is not None else None
+            if worn is not None and look_need is not None:
+                worn *= np.where(look_need & ~look_acts, 0.5, 1.0)
+            extra = dict(worn=worn, wide=turn.wide, worn_weight=turn.concept) if worn is not None else {}
             keys = scene_plan.plan(
                 cfg=plan, seed=seed_i, mode=mode_l, limit=cap, pool=set(cur_pool), pins=list(rank_policy.focus), idxs=list(cur_idxs),
                 state={"pool": set(cur_pool), "excl": set(cur_excl), "imp": set(cur_imp), "garment": cur_has_garment},
                 by_tag=by_tag, tags_list=norm_list, logits=probs_of, valid=valid, apply=apply,
-                score=lambda p: _score_probs(p, _MODE_ALPHA[mode_l]) + rerank.bias, p_pool=p0, p_empty=p_empty,
-                history=past, log=plan_log,
+                score=lambda p: _score_probs(p, _MODE_ALPHA[mode_l]) + rerank.bias - (0.0 if worn is None else worn), p_pool=p0, p_empty=p_empty,
+                history=past, log=plan_log, **extra,
             )
             return keys[0], keys[1], z0, p0, ts
 
@@ -1585,12 +1644,62 @@ def complete(
                 plan = scene_plan.replace(plan, **plan.by_level.get((rating_k, mode_l), {}))
                 if style == "darkroom" and use_path == darkroom_path:
                     plan = scene_plan.replace(plan, **plan.by_level_dark.get((rating_k, mode_l), {}))
+            # 已有專屬調校的暗房組合沿用原本的開關與強度，連抽只放大既有的補強。
+            dark_profile = (turn_dark and level_fill and reroll_guard and p_opening is None
+                            and (rating_k, mode_l) in plan.by_level_dark)
+            if turn_dark and not dark_profile and p_opening is None and plan.topic_push == 0.0:
+                own = {_norm(t) for t in (norm_pool if theme_tags is None else theme_tags) if isinstance(t, str)}
+                if any(t in by_tag and not reroll_policy.is_headcount(t, by_tag[t]) for t in own):
+                    plan = scene_plan.replace(plan, **plan.turn_dark.get(rating_k, {}))
+            # 有明確場景或動作時，額外鼓勵跟玩家原始主題相合的牌。
+            if turn is not None and p_opening is None:
+                pins = theme_tags if theme_tags is not None else norm_pool
+                if any(by_tag.get(_norm(t), {}).get("section") in ("env", "pose") for t in pins if isinstance(t, str)):
+                    push = plan.topic_push * 1.5 if dark_profile else max(plan.topic_push, 2.2 if turn_dark and rating_k == "explicit" else 1.5)
+                    plan = scene_plan.replace(plan, topic_push=push, topic_goal=max(plan.topic_goal, 0.65))
             real_mix = scene_plan.MIX_BY_RATING[rating_k]
         forced: list[tuple[int, float]] = []
+        # 最近 30 批出過的同一種畫面（浴室、床、手機自拍…）少補；構想、補牌、自檢都用這一份。
+        look = None
+        if planned and turn is not None and p_empty is not None and (p_opening is None or plan.engine):
+            look = scene_plan.LookMemory(turn_hands, [_norm(t) for t in tags_list], by_tag, turn)
+            if not look.any:
+                look = None
+        # 模型認為這個主題多半會有的減半，只看使用者自己的牌（護士 → 醫院）；指定尺度的首張是這次抽的，不算。
+        # 主動作不減：不然「巨乳」每次都給乳交優惠，連抽一半都是它。
+        look_need = look_acts = p_own = None
+        if look is not None:
+            look_acts = np.fromiter((by_tag.get(_norm(t), {}).get("mutex") == "sex_act" for t in tags_list), dtype=np.bool_, count=len(tags_list))
+            if theme_tags is not None:
+                own = {_norm(t) for t in theme_tags if isinstance(t, str)}
+                ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
+                look_need = np.zeros(len(tags_list), dtype=np.bool_)
+                if any(_norm(tags_list[i]) not in rank_policy.cast_only for i in ids):
+                    p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
+                    look_need = (p_own >= plan.need_p) & (np.log((p_own + 0.015) / (p_empty + 0.015)) >= 1.2)
+
         # 分級開關只調整規劃與排序，不改候選准入。
         if planned and rank_policy is not None and (p_opening is None or plan.engine) and p_empty is not None:
             forced, used, z_pool, p_starters, theme_scores = _plan_keys()
             tuned = True
+
+        # 外貌題常反覆補同一批表情。指定地點時也要讓次要細節輪替，
+        # 只調低比模型預期更常出現的牌，不動使用者已釘選的主題。
+        over = None
+        if tuned and turn is not None and p_opening is None:
+            weight, expected = 0.0, 1.0
+            if rating_k == "general" and scene_plan.theme_is_look(norm_pool, by_tag):
+                weight = 6.0
+            elif (rating_k, turn_dark) in plan.detail_repeat:
+                pins = norm_pool if theme_tags is None else theme_tags
+                if any(by_tag.get(_norm(t), {}).get("group") == "place" for t in pins if isinstance(t, str)):
+                    weight, expected = plan.detail_repeat[rating_k, turn_dark]
+            if weight:
+                over = weight * scene_plan.overused(turn_hands, [_norm(t) for t in tags_list], by_tag, p_starters * expected)
+
+        def _look_cost(pool):
+            need = essential if look_need is None else look_need
+            return np.where(need & ~look_acts, 0.5, 1.0) * look.penalty(pool)
 
         # 指定尺度的 12 張：第一張以外，再看一次候選跟使用者自己的牌有多合，只加分。其餘計算照整手牌。
         own_bonus = None
@@ -1598,19 +1707,31 @@ def complete(
             own = {_norm(t) for t in theme_tags if isinstance(t, str)}
             ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
             if ids and len(ids) < len(in_idxs):
-                p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
+                if p_own is None:
+                    p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
                 # 使用者只給人物時，p_empty 幾乎就是人物本身，比不出差別，改跟空池比。
                 base = p_blank if all(_norm(tags_list[i]) in rank_policy.cast_only for i in ids) else p_empty
                 own_bonus = plan.own_theme * np.clip(np.log((p_own + 0.015) / (base + 0.015)), 0.0, 2.0)
 
         # 每張候選跟使用者自己的牌有多合，不含指定的首張；底數取小，冷門但貼題的牌也看得出來。只給人物時沒有主題可比。
         topic = None
+        facets = []
         if tuned and plan.topic_push > 0.0:
             own = {_norm(t) for t in (norm_pool if theme_tags is None else theme_tags) if isinstance(t, str)}
             ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
             if any(_norm(tags_list[i]) not in rank_policy.cast_only for i in ids):
-                p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
+                if p_own is None:
+                    p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
                 topic = np.clip(np.log((p_own + 0.001) / (p_empty + 0.001)), 0.0, 1.0)
+                # 同時指定場景和服裝、職業時，兩個主題可能只有其中一個一直得到呼應。
+                # 拿掉單張釘選再比較機率，找出哪幾張候選特別能呼應它。
+                if turn is not None and p_opening is None:
+                    anchors = [i for i in ids if by_tag.get(_norm(tags_list[i]), {}).get("section") in ("env", "clothing", "pose")]
+                    if 2 <= len(anchors) <= 4:
+                        for anchor in anchors:
+                            rest = [i for i in ids if i != anchor]
+                            p_rest = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(rest), -20.0, 20.0)))
+                            facets.append(np.clip(np.log((p_own + 0.002) / (p_rest + 0.002)), 0.0, 2.0))
 
         # AI 先（reroll_guard=False）只用最前面幾張，名額少，段落比例和重複要從前幾張就顧到。只加減分數。
         lead_mix = lead_repeat = 0.0
@@ -1777,6 +1898,9 @@ def complete(
                 if topic is not None:  # 0.7 約是機率變兩倍，算貼題
                     behind = plan.topic_goal * (real_step + 1) - sum(float(topic[r[0]]) > 0.7 for r in picked_records)
                     scores = scores + plan.topic_push * (1.0 + plan.topic_ramp * real_step) * max(0.0, min(2.0, behind)) * topic
+                    for facet in facets:
+                        if not any(facet[r[0]] >= 1.0 for r in picked_records):
+                            scores = scores + 0.75 * facet
                 if far is not None:
                     scores = scores - plan.away * (far if lack is None else np.where(everyday, 0.0, far))
                 if lack is not None:
@@ -1785,6 +1909,10 @@ def complete(
                     scores = scores + main_ease * (plan.theme * np.maximum(0.0, -theme_scores) + plan.support * np.maximum(0.0, -support))
                 if mood is not None:
                     scores = scores - plan.stale * np.where(essential, 0.0, mood)
+                if look is not None:
+                    scores = scores - _look_cost(cur_pool)
+                if over is not None:
+                    scores = scores - over
             if rerank is not None:
                 if rerank.review and real_step in review_starts:
                     start = review_starts[real_step]
@@ -1914,6 +2042,11 @@ def complete(
                     step_i, ranked, picked_records[0][2] if picked_records else None,
                     p_starters if p_opening is None else p_opening, p_empty,
                 )
+                if opening and look is not None:
+                    # 開場候選常只有兩三張，剛好都出過就只能重複：後面幾名低一點分也列進來。
+                    have = {r[1] for r in opening}
+                    more = [r for r in ranked if r[4] >= 0.012][:8]
+                    opening = sorted([*opening, *((r[0] - 2.0, *r[1:]) for r in more if r[1] not in have)], key=lambda r: -r[0])
             if rng is not None and len(ranked) > 1:
                 if opening:
                     pool_cands = opening
@@ -1923,6 +2056,10 @@ def complete(
                     pool_cands = [r for r in ranked if r[4] >= 0.012] or ranked
                     top_k = min(24 if temp_mul > 1.05 else 16, len(pool_cands))
                     temp = 1.05 * temp_mul
+                elif over is not None and rating_k in ("general", "sensitive") and step_i < 12:
+                    pool_cands = ranked
+                    top_k = min(10 if step_i < 6 else 6, len(pool_cands))
+                    temp = (0.80 if step_i < 6 else 0.45) * min(1.15, temp_mul)
                 elif step_i < 6:
                     pool_cands = ranked
                     top_k = min(8 if temp_mul > 1.05 else 6, len(pool_cands))
@@ -2043,6 +2180,9 @@ def complete(
                     sc_b = np.where(sec_mask, sc_b, -1e9)
                 if rerank is not None:
                     rerank.adjust(sc_b, pb, pos)
+                worn = _look_cost(other_pool) if look is not None else None
+                if worn is not None:
+                    sc_b = sc_b - worn
                 top_r = np.argpartition(-sc_b, min(len(sc_b) - 1, 96))[:96]
                 top_r = top_r[np.argsort(-sc_b[top_r])]
                 best_rep = None
@@ -2085,6 +2225,10 @@ def complete(
                 if best_rep is not None:
                     _radj, new_idx, new_info, new_nt, new_p = best_rep
                     gain = (new_p / max(p_loo, 1e-4)) * (1.5 if is_gen_dup else 1.0)
+                    if worn is not None:  # 換掉舊畫面多加分，換成舊畫面少加分；不划算就不換
+                        gain *= math.exp(float(worn[old_idx] - worn[new_idx]))
+                        if gain <= 1.0:
+                            continue
                     if best_swap is None or gain > best_swap[0]:
                         best_swap = (gain, pos, new_idx, new_info, new_nt, new_p)
 

@@ -94,7 +94,7 @@ test("large batches yield to the next painted frame instead of blocking the whol
   assert.equal(h.records.length, 12);
 });
 
-test("Smart Fill keeps 12 ordered batches separate from look-filtered avoid and sends the original pins", async () => {
+test("Smart Fill keeps 30 ordered batches separate from look-filtered avoid and sends the original pins", async () => {
   const h = harness();
   const queries = [];
   const card = t => ({ tag: t, section: "env" });
@@ -116,14 +116,14 @@ test("Smart Fill keeps 12 ordered batches separate from look-filtered avoid and 
   Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillOrder: "engine", autoAiFillN: 30 });
   h.ctx.settings.samePerson = false;
   await h.ctx.drawBatch(false, { n: 1 });
-  await h.ctx.drawBatch(false, { n: 13 });
-  assert.equal(queries.length, 14);
+  await h.ctx.drawBatch(false, { n: 31 });
+  assert.equal(queries.length, 32);
   assert.deepEqual(queries[0].sceneHistory, []);
   const last = queries.at(-1);
   assert.deepEqual(last.focusTags, ["pinned"]);
   assert(!last.avoid.includes("black hair"));
-  assert.equal(last.sceneHistory.length, 12);
-  assert.deepEqual(last.sceneHistory[0], ["black hair", "forest", "camera13"]);
+  assert.equal(last.sceneHistory.length, 30);
+  assert.deepEqual(last.sceneHistory[0], ["black hair", "forest", "camera31"]);
   assert.deepEqual(last.sceneHistory.at(-1), ["black hair", "forest", "camera2"]);
 });
 

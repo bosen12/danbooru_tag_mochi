@@ -13,7 +13,7 @@ import { t, english } from "./i18n.js";
 export const AI_FILL_MAX = 50;
 // 保留原順序與批次邊界，讓後端分得出「曾出現」與「曾一起出現」。
 export function rememberAiScene(history, tags) {
-  return tags.length ? [tags.slice(0, 50), ...history.slice(0, 11)] : history;
+  return tags.length ? [tags.slice(0, 50), ...history.slice(0, 29)] : history;
 }
 const SHOW_LIMIT = 50;
 const WAIT_MS = 80;

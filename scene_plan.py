@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import zlib
+from collections import Counter
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable
 
@@ -38,10 +39,52 @@ FAMILY = {t: n for n, ts in {
 _PLAIN_AIR = frozenset("day,sky,blue sky,cloud,sunlight,shadow,clear sky,sun,ceiling light,lamppost,desk lamp,wall lamp,hanging light,light rays,dappled sunlight,sunbeam,tree shade,window light,lights,white sky,lamp".split(","))
 
 
+# 連抽時一眼就覺得「又是這張」的畫面（2026-12-24 專案主：無限抽十張左右就有相似的）。
+# 跟上面的 FAMILY 分開：這裡連道具、互動都算，記 30 批；同一批裡已經有這一族（或使用者自己放了）就不扣，畫面才湊得齊。
+LOOK = {t: n for n, ts in {
+    "bath": "bath,bathroom,bathtub,bathhouse,bathing,shared bathing,mixed-sex bathing,same-sex bathing,after bathing,bubble bath,onsen,showering,shower (place),shower head,holding shower head,naked towel,towel,holding towel,wet towel,towel on head,towel around neck,towel around waist,partially submerged,soap,soap bubbles,bath stool,tile wall,washing hair,steaming body",
+    "bed": "bed,bedroom,on bed,bed sheet,bed frame,pillow,head on pillow,holding pillow,pillow hug,pillow grab,face in pillow,futon,canopy bed,bunk bed,blanket,under covers",
+    "couch": "couch,on couch",
+    "phone": "selfie,mirror selfie,taking picture,phone,cellphone,smartphone,iphone,holding phone,looking at phone,talking on phone,cellphone photo,fake phone screenshot,selfie stick,mirror,full-length mirror,looking at mirror,against mirror,hand mirror,reflection",
+    "glass": "against glass,breasts on glass,hand on glass,belly on glass,against window",
+    "sea": "beach,ocean,shore,pool,poolside,pool ladder,wading,wading pool,underwater,partially underwater shot,beach umbrella,beach towel,beach chair,innertube,beachball",
+    "paizuri": "paizuri,paizuri under clothes,straddling paizuri,perpendicular paizuri,folding paizuri,handsfree paizuri,cooperative paizuri,assisted paizuri,nursing paizuri,implied paizuri,paizuri gesture,paizuri invitation,after paizuri,breasts squeezed together,cum on breasts",
+    "ride": "cowgirl position,reverse cowgirl position,squatting cowgirl position,reverse squatting cowgirl position,girl on top,straddling,upright straddle,reverse upright straddle",
+    "rear": "sex from behind,doggystyle,standing doggystyle,standing sex,prone bone,arm held back",
+    "oral": "fellatio,oral,licking penis,deepthroat,irrumatio,implied fellatio,after fellatio,imminent fellatio,reverse fellatio",
+    "grope": "groping,grabbing another's breast,guided breast grab,grabbing from behind,imminent grope,guiding hand,torso grab,disembodied hand",
+    "solo": "masturbation,female masturbation,masturbation through clothes,clothed masturbation,implied masturbation,fingering,vibrator,dildo,egg vibrator",
+    "lift": "clothes lift,shirt lift,skirt lift,dress lift,sweater lift,bra lift,lifting own clothes,clothes pull,shirt pull,pulling own clothes",
+    "undress": "undressing,unzipping,open clothes,open shirt",
+    "wedge": "between breasts,clothes between breasts,necktie between breasts,strap between breasts",
+    "bunny": "playboy bunny,rabbit ears,fake animal ears,wrist cuffs,detached collar",
+    "nun": "nun,nun headdress,habit,pelvic curtain", "mask": "mouth mask,surgical mask,mask",
+    "gym": "gym,gym uniform,exercise,exercising,yoga pants,sports bra,stretching,yoga",
+    "school": "classroom,school,school desk,chalkboard,school chair", "kitchen": "kitchen,cooking,stove,frying pan,ladle,cooking pot",
+    "popsicle": "sexually suggestive,popsicle,holding popsicle,popsicle in mouth,banana,holding food,eating,food in mouth",
+    "feet": "foot focus,feet,soles,toes,toenails,spread toes,toe ring,soaking feet",
+    "smoke": "smoking,cigarette,holding cigarette,smoke",
+}.items() for t in ts.split(",")}
+
+
 def rating_key(rating: str) -> str:
     """跟 tag_completer 同一套歸類；認不得的當色情（限制跟著那一級走）。"""
     r = str(rating or "explicit").lower()
     return {"safe": "general", "sfw": "general", "questionable": "sensitive", "any": "free", "mixed": "free"}.get(r, r if r in ("general", "sensitive", "free") else "explicit")
+
+
+@dataclass(frozen=True)
+class Turn:
+    """連抽避重，每個分級各一份。全是有限的加減分，不擋牌。"""
+    strength: float  # 上一批剛出過的同一種畫面（LOOK）扣多少
+    hold: float      # 大約隔幾批扣到一半
+    soft: float      # 變淡的快慢，越大越緩
+    frame: float     # 鏡頭、天色、躺姿重複扣多少
+    flat: float      # 抽首張時，各種畫面之間機率差距縮小的次方，1 是照模型
+    wide: float      # 構想候選的機率門檻倍率，小於 1 就多開幾張
+    concept: float   # 選構想時，再扣幾成舊畫面的分數
+    topic: float     # 首張偏向使用者主題的力道，只加不扣
+    dark: float      # 暗房模型的首張再多加多少
 
 
 @dataclass
@@ -73,6 +116,26 @@ class Config:
     engine_first: dict = field(default_factory=lambda: dict(theme=0.6, guard=0.0, mix=0.18, stale=0.3, plain=0.15, away=2.0))
     first: bool = True  # 第一次打開面板（還沒有種子）也用：同一手牌每次打開結果一樣
     calm: float = 0.6  # 第一批挑得保守一點
+    # 連抽避重（V7.2）：有最近幾批的記錄才用。拿掉某個分級，它就回到逐張相同的 V7.1。
+    turns: dict = field(default_factory=lambda: {
+        "general": Turn(7.0, 13.0, 2.6, frame=0.9, flat=0.55, wide=0.75, concept=0.30, topic=0.35, dark=0.25),
+        "sensitive": Turn(6.5, 13.0, 2.6, frame=0.6, flat=0.50, wide=0.65, concept=0.35, topic=0.30, dark=0.30),
+        "explicit": Turn(7.0, 14.0, 2.6, frame=0.25, flat=0.60, wide=0.55, concept=0.40, topic=0.25, dark=0.35),
+        "free": Turn(6.5, 14.0, 2.6, frame=0.45, flat=0.55, wide=0.60, concept=0.35, topic=0.30, dark=0.35),
+    })
+    # 暗房連抽：換畫面時容易離題，貼題的不夠就加分（見 topic_goal）。by_level_dark 已經調過的情境照它的。
+    turn_dark: dict = field(default_factory=lambda: {
+        "general": dict(topic_goal=0.45, topic_push=0.6, topic_ramp=0.02),
+        "sensitive": dict(topic_goal=0.45, topic_push=0.7, topic_ramp=0.02),
+        "explicit": dict(topic_goal=0.35, topic_push=0.7, topic_ramp=0.02),
+        "free": dict(topic_goal=0.5, topic_push=0.8, topic_ramp=0.02),
+    })
+    # 指定地點時，次要細節過度集中的扣分強度、預期出現率倍率。只動排序。
+    detail_repeat: dict = field(default_factory=lambda: {
+        ("sensitive", False): (7.0, 0.30),
+        ("explicit", True): (5.0, 0.20),
+        ("free", False): (4.0, 1.00),
+    })
     engine: bool = True  # 引擎先：畫面由引擎決定，不構思，只把細節拉回使用者自選的主題
     guard: float = 1.5  # 跟主題沒什麼關係、模型也沒把握的動物、道具、奇幻特徵，少補
     legible: float = 1.0  # 主題是動作時，少用看不清楚在做什麼的鏡頭
@@ -127,6 +190,21 @@ class Config:
     def covers(self, rating: str, pool=()) -> bool:
         """分級開關只控制排序策略。保留 pool 參數以相容原有呼叫。"""
         return rating_key(rating) in self.ratings
+
+    def turn_for(self, rating: str, history) -> "Turn | None":
+        """這次補牌用哪一份連抽避重；沒有記錄、或這個分級沒開，就是 None（V7.1）。"""
+        return self.turns.get(rating_key(rating)) if any(history or []) and self.covers(rating) else None
+
+    def keep_scene(self, tags, by_tag, rating, mode, style):
+        """明確指定場景的複合主題：優先保留 V7.1 的切題排序。"""
+        cards = [by_tag[t] for t in tags if t in by_tag]
+        if not any(card["group"] == "place" for card in cards):
+            return False
+        if any(card["group"] == "job" for card in cards):
+            return True
+        # 全年齡的場景探索只用於未指定的畫面。暗房有專門的語境設定時也沿用它。
+        key = rating_key(rating)
+        return key == "general" or (style == "darkroom" and (key, mode) in self.by_level_dark)
 
     def sized(self, limit: int, engine_first: bool, rating: str = "general") -> "Config":
         base = replace(self, **self.by_rating.get(rating_key(rating), {}))
@@ -299,6 +377,173 @@ def used_scenes(past, tags_list):
     return np.minimum(out, 2.2)
 
 
+SPAN = 30  # 連抽避重往回看幾批
+_FRAMES = frozenset("side,back,above,below,wide,pov,night,dusk,wet,snow,leaf,dark,lie".split(","))  # 一般正面、站、坐不算重複
+
+
+def overused(history, tags_list, by_tag, due):
+    """最近 12 批實際出現的比例，比模型認為該有的（due）多出多少。人數牌不算。"""
+    hands = [set(b) for b in history if b][:12]
+    out = np.zeros(len(tags_list), dtype=np.float32)
+    if not hands:
+        return out
+    n = Counter(t for h in hands for t in h)
+    for i, t in enumerate(tags_list):
+        if t in n and t in by_tag and not rp.is_headcount(t, by_tag[t]):
+            out[i] = max(0.0, n[t] / len(hands) - max(0.15, 1.25 * float(due[i])))
+    return out * min(1.0, len(hands) / 6)
+
+
+def compose(*, turn: Turn, share: float, rng, own, pool, idxs, state, by_tag, tags_list, logits: Callable, valid: Callable, apply: Callable, p_pool, p_empty, history):
+    """只給人物、長相、衣服的連抽：先決定這張要不要有地方、有事做，再挑兩張定構圖的牌。回傳 (牌的索引, 機率)；不適用就回空的。
+
+    先抽「有沒有場景」再抽是哪一個：一個一個比，每個地點都不到 1%，永遠輪不到。最近場景出得少就多給，出得多就少給。"""
+    past = [picture((t for t in b if t in by_tag), by_tag) for b in history if b][:12]
+    theme = [t for t in own if t in by_tag and not rp.is_headcount(t, by_tag[t])]
+    if not past or "no humans" in pool or any(by_tag[t]["section"] not in ("subject", "feature", "clothing") or by_tag[t]["group"] == "character" for t in theme):
+        return []
+    have = picture(pool, by_tag)
+    if _CLOSE & pool or "place" in have or "act" in have:
+        return []
+    dressed = any(by_tag[t]["section"] == "clothing" for t in theme)  # 衣服會決定去哪裡（護士在醫院）；長相不會
+    cost: dict[tuple[str, str], float] = {}  # 每一類各記各的：越近扣越多
+    for age, pic in enumerate(past):
+        for d, ts in pic.items():
+            for f in {LOOK.get(t) or FAMILY.get(t, t) for t in ts}:
+                cost[d, f] = cost.get((d, f), 0.0) + 2.4 * (1.0 - age / 14)
+
+    # 地點與道具可以描述同一個畫面（床、枕頭）。看整批，別只看同一維度。
+    recent = {}
+    for age, batch in enumerate(history[:SPAN]):
+        for tag in batch:
+            if tag in LOOK:
+                recent.setdefault(LOOK[tag], turn.strength * fade(age, turn))
+
+    def pick(p, base, want, st, least, top):
+        lift = np.log((p + 0.0005) / (base + 0.0005))
+        s = 0.6 * np.log(p + 1e-5) + 0.6 * np.clip(lift, -1.5, 2.0)
+        rows = []
+        for i in np.flatnonzero(p >= least):
+            t = tags_list[i]
+            d = dim_of(t, by_tag[t]) if t in by_tag else None
+            if d not in want:
+                continue
+            seen = min(5.0, cost.get((d, LOOK.get(t) or FAMILY.get(t, t)), 0.0))
+            if d == "place" and lift[i] >= 1.5:
+                seen *= 0.4
+            seen = max(seen, recent.get(LOOK.get(t), 0.0))
+            rows.append((float(s[i]) + (min(0.0, float(lift[i])) if dressed else 0.0) - seen, int(i)))
+        rows.sort(reverse=True)
+        out = []
+        for sc, i in rows:
+            nxt = valid(i, st)
+            if nxt is not None:
+                out.append((sc, i, nxt))
+                if len(out) >= top:
+                    break
+        if not out:
+            return None
+        w = np.exp((np.array([r[0] for r in out]) - out[0][0]) / 0.8)
+        return out[int(rng.choice(len(out), p=w / w.sum()))]
+
+    shown = sum(bool(q.get("place") or q.get("act")) for q in past) / len(past)
+    scene = rng.random() < min(0.95, max(0.05, share + 2.0 * (share - shown)))
+    free = {d for d in ("pose", "view") if d not in have}
+    first = pick(p_pool, p_empty, {"place", "act"} if scene else free, state, 0.0004 if scene else 0.004, 24)
+    if first is None:
+        return []
+    keys = [(first[1], float(p_pool[first[1]]))]
+    state = apply(state, first[2])
+    p = logits([[*idxs, first[1]]])[0]
+    left = free | ({"place", "act", "air"} if scene else set())
+    second = pick(p, p_pool, left - set(picture(state["pool"], by_tag)), state, 0.01, 10)
+    if second is not None:
+        keys.append((second[1], float(p[second[1]])))
+    return keys
+
+
+def fade(age: int, turn: Turn) -> float:
+    """隔了 age 批還扣幾成：前十批幾乎不減，之後平滑變淡，到第 30 批接近 0。"""
+    def s(a):
+        return 1.0 / (1.0 + math.exp((a - turn.hold) / turn.soft))
+    return s(age) / s(0)
+
+
+def deal(picks, memory, rng, turn: Turn, pool=(), avoid=(), lift=None):
+    """從 picks [(機率, info, tag)] 抽這一張的主題。memory 是 LookMemory(tags 照 picks 的順序)。
+    先把同一種畫面收成一疊再抽，舊的疊只是權重變小，不會抽不到。"""
+    p = np.array([x[0] for x in picks], dtype=np.float64)
+    r = p / max(float(p.max()), 1e-12)
+    cost = memory.penalty(pool).astype(np.float64)
+    lift = np.zeros(len(picks)) if lift is None else np.asarray(lift, dtype=np.float64)
+    groups: dict[int, list[int]] = {}
+    for k, n in enumerate(memory.of):
+        groups.setdefault(int(n) or -1 - k, []).append(k)
+    piles = list(groups.values())
+    lead = [max(ks, key=lambda k: r[k]) for ks in piles]
+    best = r[lead]
+    wear = np.array([cost[ks].min() for ks in piles])
+    # 沒出過又說得通的疊越少，冷門的就開得越寬。
+    fresh = float((np.minimum(1.0, best / 0.03) * np.exp(-wear)).sum())
+    low = 0.012 + 0.018 * min(1.0, fresh / 3.0)
+    w = best ** turn.flat * (best / (best + low)) ** 2 * np.exp(lift[lead] - wear)
+    ks = piles[int(rng.choice(len(piles), p=w / w.sum()))]
+    w = np.array([p[k] * (0.15 if picks[k][2] in avoid else 1.0) for k in ks]) * np.exp(lift[ks] - cost[ks])
+    return picks[ks[int(rng.choice(len(ks), p=w / w.sum()))]]
+
+
+class LookMemory:
+    """最近 30 批出過哪些畫面。penalty(pool) 給每張牌的扣分：越近越多，手上已經有的那一族不扣。
+    every=True：沒歸族的牌也照字面記（挑「這張的尺度牌」用，整張圖都跟著它）。"""
+
+    def __init__(self, history, tags_list, by_tag, turn: Turn, every=False):
+        self.by_tag, self.every = by_tag, every
+        hands = [set(b) for b in history if b][:SPAN]
+        self.rows = [
+            self._row(hands, tags_list, turn, self.name, turn.strength),
+            self._row(hands, tags_list, turn, self.frame, turn.frame),
+        ]
+        self.of = self.rows[0][0]
+        self.any = any(bool(cost.any()) for _of, _names, cost, _name in self.rows)
+
+    @staticmethod
+    def _row(hands, tags_list, turn, name, weight):
+        names: dict[str, int] = {}
+        of = np.zeros(len(tags_list), dtype=np.int32)  # 0：不記
+        for i, t in enumerate(tags_list):
+            n = name(t)
+            if n:
+                of[i] = names.setdefault(n, len(names) + 1)
+        cost = np.zeros(len(names) + 1, dtype=np.float32)
+        for age in reversed(range(len(hands))):  # 出過好幾次的，照最近那次算
+            for n in {name(t) for t in hands[age]}:
+                if n in names:
+                    cost[names[n]] = weight * fade(age, turn)
+        return of, names, cost, name
+
+    def name(self, t):
+        if t in LOOK:
+            return LOOK[t]
+        info = self.by_tag.get(t)
+        # 沒列到的地點、活動、主動作：照字面記。
+        return "=" + t if info and t not in _DULL and (self.every or info["group"] == "place" or info["mutex"] in ("activity", "sex_act")) else None
+
+    def frame(self, t):
+        f = FAMILY.get(t)
+        return f if f in _FRAMES else None
+
+    def penalty(self, pool):
+        out = np.zeros(len(self.of), dtype=np.float32)
+        for of, names, cost, name in self.rows:
+            cost = cost.copy()
+            for t in pool:
+                n = name(t)
+                if n in names:
+                    cost[names[n]] = 0.0
+            out += cost[of]
+        return out
+
+
 def hard_views(tags_list, weight, cost=0.0):
     return np.fromiter((weight * _HARD_TO_READ.get(t, 0.0) + (cost if t in _SPECIAL_VIEW else 0.0) for t in tags_list), dtype=np.float32, count=len(tags_list))
 
@@ -331,7 +576,7 @@ def open_dims(pool: set[str], pins: list[str], by_tag) -> list[str]:
 
 def plan(*, cfg: Config, seed: int, mode: str, limit: int, pool: set[str], pins: list[str], idxs: list[int], state, by_tag, tags_list,
          logits: Callable, valid: Callable, apply: Callable, score: Callable, p_pool, p_empty, history: list[list[str]],
-         log: dict | None = None) -> tuple[list[tuple[int, float]], Any]:
+         log: dict | None = None, worn=None, wide: float = 1.0, worn_weight: float = 0.0) -> tuple[list[tuple[int, float]], Any]:
     past = [picture((t for t in b if t in by_tag), by_tag) for b in history[:12]]
     people = "no humans" not in pool
     acting = any(by_tag[t]["mutex"] == "activity" for t in pool if t in by_tag)
@@ -349,7 +594,7 @@ def plan(*, cfg: Config, seed: int, mode: str, limit: int, pool: set[str], pins:
     lift = np.log((p_pool + 0.015) / (p_empty + 0.015))
     pmin = P_MIN.get(mode, 0.022)
     # 只指定人物外貌時，模型對背景本來就沒把握；門檻照降，不然永遠是素色背景。
-    floor_p = pmin * (0.45 if theme_is_look(pins, by_tag) else 1.0)
+    floor_p = pmin * wide * (0.45 if theme_is_look(pins, by_tag) else 1.0)
     seen: dict[str, list[tuple[int, str]]] = {}
     for age, pic in enumerate(past):
         for d, ts in pic.items():
@@ -450,6 +695,8 @@ def plan(*, cfg: Config, seed: int, mode: str, limit: int, pool: set[str], pins:
         c.score = 0.5 * c.theme + 0.6 * min(c.joint, 0.6) + 0.12 * float(np.mean([math.log(a + 0.004) for a in ps])) + 0.12 * len(c.idxs)
         if cfg.memory:
             c.score += cfg.novelty * min(c.fresh, 1.5)
+        if worn is not None:  # 某一類只剩舊畫面時，讓別類的構想勝出
+            c.score -= worn_weight * max(float(worn[i]) for i in c.idxs)
         if c.joint < -1.1:
             c.out = "關鍵牌互相不支持"
     ok = [c for c in concepts if not c.out]
