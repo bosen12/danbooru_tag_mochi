@@ -108,6 +108,7 @@ DENY_KEYS = [
     ("era_l", "era"), ("req_era", "era"), ("suppressed_motifs", "era"), ("sec_filter", "section"),
     ("_is_nude_clothing", "wear"), ("_is_garment_clothing", "wear"), ("nt == 'solo'", "cast"), ("same-sex", "cast"),
     ("issubset", "clash"), ("isdisjoint(banned)", "bannedcomp"), ("policy", "policy"),
+    ("bg_clash", "backdrop"),
 ]
 
 

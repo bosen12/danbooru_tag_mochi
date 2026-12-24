@@ -42,8 +42,15 @@
 /* 沒亮的格退淡：淡的是列裡面的東西，不是整列 —— 整列有進場動畫（opacity 0 → 1），
    淡在整列上的話動畫播完會從全亮「啪」一下跳回淡的。 */
 .hs-row[data-lit="false"] { border-left-style: dashed; }
-.hs-row > * { transition: opacity var(--dur-short) var(--ease-out); }
-.hs-row[data-lit="false"] > * { opacity: 0.62; }
+/* 只淡名字、膠囊、張數那幾塊，「為什麼變灰」的說明（.hs-note、.hs-count-hint）不淡：那正是這時候要讀的字，
+   以前跟著淡到 2.6:1（2026-12-24）。說明包在標題列、張數列裡面，外層一淡就救不回來，所以淡在它們的兄弟上。
+   狀態那顆（.hs-state）換字時自己有淡入動畫（swapIn，opacity 0 → 1），用 filter 才不會播完跳一下。 */
+.hs-row > :is(.hs-chips, .hs-warn),
+.hs-row :is(.hs-cell, .hs-count-label) { transition: opacity var(--dur-short) var(--ease-out); }
+.hs-row[data-lit="false"] > :is(.hs-chips, .hs-warn),
+.hs-row[data-lit="false"] :is(.hs-cell, .hs-clear, .hs-count-label, .hs-auto, .hs-range) { opacity: 0.62; }
+.hs-state { transition: filter var(--dur-short) var(--ease-out); }
+.hs-row[data-lit="false"] .hs-state { filter: opacity(0.62); }
 .hs-row-head {
   display: flex;
   flex-wrap: wrap;
@@ -82,7 +89,7 @@
   text-underline-offset: 3px;
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--dur-short) var(--ease-out);
+  transition: color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
 }
 .hs-clear:hover { color: var(--color-ink); }
 .hs-chips {
@@ -185,7 +192,7 @@
   .hs-chip { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hs-chip, .hs-chip::before, .hs-ring, .hs-check, .hs-row, .hs-row > * { transition: none; }
+  .hs-chip, .hs-chip::before, .hs-ring, .hs-check, .hs-row, .hs-row > :is(.hs-chips, .hs-warn), .hs-row :is(.hs-cell, .hs-count-label, .hs-state) { transition: none; }
 }
 
 /* 尺度格每張幾張：「每張 自動｜− 1 ＋ ～ − 2 ＋ 張」。自動時數字退淡、按鈕停用。 */
@@ -213,7 +220,7 @@
   font-size: var(--text-xs);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
 }
 .hs-auto[aria-pressed="true"] {
   border-color: color-mix(in oklch, var(--gp-suit) 70%, var(--color-rule));

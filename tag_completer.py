@@ -133,6 +133,24 @@ _HAND_GESTURE = frozenset({
 })
 _BAG_SLOT = frozenset({"bag", "handbag", "shoulder bag", "pouch", "suitcase"})
 _NECKWEAR_RE = re.compile(r"\b(necktie|bowtie)\b")
+# 純色／圖樣背景（mutex background）放不到一起的牌：跟 web/engine.js 的 bgClash 同一條、同樣兩份名單，
+# 引擎抽牌一直有擋，AI補牌以前沒有，白背景跟傢俱、星空補在同一張（2026-12-24）。
+# 改名單要兩邊一起改：scripts/test_tag_completer.py 會逐張比對。
+_BG_OK_LIGHT = frozenset({"backlighting", "sidelighting", "spotlight", "shadow", "light rays", "dim lighting", "silhouette"})
+_BG_SCENERY = frozenset({
+    "veranda", "wooden floor", "stone lantern", "koi", "noren", "fusuma", "rock garden", "arch",
+    "stone wall", "greco-roman architecture", "tower", "windmill", "bamboo", "pillar", "stone floor",
+    "shouji", "tatami", "lotus", "willow", "pine tree", "water", "curtains", "tree", "carpet", "bush",
+    "locker", "campfire", "stained glass", "iron bars", "railing", "tiles", "rubble", "crowd", "people", "audience", "crowded", "grass",
+    "sand", "moss", "full moon", "falling leaves",
+})
+
+
+def _bg_clash(tag_norm: str, group: str, mutex: str) -> bool:
+    """天空、天氣、傢俱格、景物、來自場景的光源（web/engine.js bgClash）。"""
+    if group in ("sky", "furniture") or mutex == "weather" or tag_norm in _BG_SCENERY:
+        return True
+    return group == "light" and tag_norm not in _BG_OK_LIGHT
 
 
 def _compute_extra_mutex(tag_norm: str, mutex: str, mutex_extra: list[str]) -> tuple[str, ...]:
@@ -270,6 +288,8 @@ def _load_lex_meta(lex_path: Path = LEXICON_PATH) -> dict[str, Any]:
         "by_tag": by_tag,
         "banned": frozenset(hb),
         "mutex_of": mutex_of,
+        "bg_tags": frozenset(t for t, i in by_tag.items() if i["mutex"] == "background"),
+        "bg_clash": frozenset(t for t, i in by_tag.items() if _bg_clash(t, i["group"], i["mutex"])),
         "imply_chain": {},
         "siblings": {},
     }
@@ -1020,6 +1040,8 @@ def complete(
     meta = _load_lex_meta(lex_path)
     by_tag = meta["by_tag"]
     banned = meta["banned"]
+    bg_tags = meta.get("bg_tags", frozenset())
+    bg_clash = meta.get("bg_clash", frozenset())
     tag2idx = m["tag2idx"]
 
     norm_pool = [_norm(t) for t in (pool_tags or []) if _norm(t)]
@@ -1340,6 +1362,12 @@ def complete(
             return None, nt, None
         added_tags = next_pool - cur_pool
         if not added_tags.isdisjoint(banned):
+            return None, nt, None
+        # 手上有純色背景就不補天空、天氣、傢俱、景物，反過來也一樣；附帶的牌一起看（拿蠟燭會帶出蠟燭）。
+        # 只看要補的這張跟手上的牌：使用者自己放的牌之間怎麼配都不管。
+        if not bg_tags.isdisjoint(cur_pool) and not bg_clash.isdisjoint(added_tags):
+            return None, nt, None
+        if not bg_tags.isdisjoint(added_tags) and not bg_clash.isdisjoint(cur_pool):
             return None, nt, None
         if policy is not None and (policy.blocked(nt, info) or policy.conflicts(nt, cur_pool)):
             return None, nt, None

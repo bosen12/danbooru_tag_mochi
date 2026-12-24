@@ -288,7 +288,17 @@ export function mountTour(room) {
     const arch = document.querySelector('.mast-extra[href="arch.html"]');
     (intro && intro.parentElement === learn.parentElement ? intro : learn).before(links);
     const items = [intro, learn, b, arch].filter(n => n && n.parentElement === links.parentElement);
-    items.push(el("a", { class: "mast-extra", href: "replay.html", target: "_blank", rel: "noopener" }, "補牌慢動作"));
+    const replay = el("a", { class: "mast-extra", href: "replay.html", target: "_blank", rel: "noopener", title: "補牌慢動作：一格一格看 AI 怎麼補牌" });
+    items.push(replay);
+    // 手機第一排只有三百多 px：六個連結照全名放不下，整排掉到第二行，分頁鈕開頁時往下跳 38px
+    // （390 寬，2026-12-24）。連結一個都不少，只把最長的兩個字改短；轉成橫的就換回全名。
+    const phone = matchMedia("(max-width: 34rem)");
+    const label = () => {
+      if (intro) intro.textContent = phone.matches ? "影片" : "介紹影片";
+      replay.textContent = phone.matches ? "慢動作" : "補牌慢動作";
+    };
+    phone.addEventListener("change", label);
+    label();
     const community = communityButton();
     if (!("showPopover" in HTMLElement.prototype)) links.append(...items, community);
     else {

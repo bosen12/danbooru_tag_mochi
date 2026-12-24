@@ -233,10 +233,13 @@ export function parsePrompt(text, { lib, renamed = {} }) {
     if (!piece) continue;
     const m = /^[([{]*(.*?)(?::\s*(-?[\d.]+))?\s*[)\]}]*$/.exec(piece);
     const w = m && m[2] ? clampW(parseFloat(m[2])) : 1;
-    const t = normTag(piece);
+    const norm = normTag(piece);
+    // 表情牌（:3、;)、>:)）的冒號、括號會被 normTag 當成權重拿掉，變成空字或亂字（2026-12-24）：詞庫有原字的先認原字。
+    const own = asWritten(piece, lib);
+    const t = own || norm;
     if (!t || seen.has(t)) continue;
     seen.add(t);
-    if (isBannedWord(t)) {
+    if (isBannedWord(norm) || (own && isBannedWord(own))) {
       banned.push(t);
       continue;
     }
@@ -252,6 +255,19 @@ export function parsePrompt(text, { lib, renamed = {} }) {
     }
   }
   return { members, extra, banned, suggest };
+}
+
+/**
+ * 這一段照原字是詞庫的哪一張：只做小寫、底線換空白、跳脫括號還原，不把冒號、括號當成權重整理掉。
+ * 外面包著權重的（(;):1.2)），或一整組共用一個括號時的頭尾（(:3, smile:1.2)），拿掉外框再對一次。
+ * 對不到回空字串，交給 normTag 照舊拆。
+ */
+function asWritten(piece, lib) {
+  const s = piece.replace(/\\\(/g, "(").replace(/\\\)/g, ")").replace(/_/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
+  const head = (x) => x.replace(/^[([{]/, "");
+  const tail = (x) => x.replace(/[)\]}]$/, "");
+  const noW = (x) => x.replace(/:\s*-?[\d.]+\s*[)\]}]$/, "");
+  return [s, head(s), tail(s), tail(head(s)), noW(s), noW(head(s))].find((x) => lib.byTag.has(x) && !isCustomTag(x)) || "";
 }
 
 const clampW = (w) => (Number.isFinite(w) && w >= 0.5 && w <= 1.5 ? Math.round(w * 10) / 10 : 1);

@@ -292,8 +292,11 @@ def _free_port() -> int:
 
 class EngineHost:
     def __init__(self, cfg=None, *, state_path: Path = STATE_PATH, output_dir: Path = OUTPUT_DIR,
-                 log_path: Path = LOG_PATH, answers=_answers, clock=time.monotonic, spawn=None, knock=None):
+                 log_path: Path = LOG_PATH, answers=_answers, clock=time.monotonic, spawn=None, knock=None,
+                 enabled=None):
         self._cfg = cfg or (lambda key, env, default=None: os.environ.get(env) or default)
+        # 「內建生圖引擎」的開關現在是不是開著（server.engine_enabled）：真的要開之前再問一次
+        self._enabled = enabled or (lambda: True)
         self.state_path = Path(state_path)
         self.output_dir = Path(output_dir)
         self.log_path = Path(log_path)
@@ -425,6 +428,14 @@ class EngineHost:
             proc, port = self.proc, self.port
         threading.Thread(target=self._wait_up, args=(proc, port), name="engine-start", daemon=True).start()
         return True
+
+    def _start_for(self, mine: int) -> bool:
+        """pick、敲門要開引擎走這裡：這一輪還算數、開關還開著才開。
+        問 ComfyUI 要零點幾秒，使用者剛好在這中間關掉開關的話，不能又把它開起來（沒人會再去關它，2026-12-24）。"""
+        with self._lock:
+            if mine != self._round or not self._enabled():
+                return False
+            return self.start()
 
     def _wait_up(self, proc, port) -> None:
         deadline = time.monotonic() + START_TIMEOUT  # 真的時間（_clock 只管換手的規則，測試會凍住它）
@@ -583,13 +594,13 @@ class EngineHost:
         p = self._probe
         return p["base"] == base and p["got"] == "refused" and self._clock() - p["t"] < PROBE_TTL
 
-    def _knock_on(self, base: str) -> None:
-        """第一下沒人接：在背景接著敲，連 KNOCKS 下都沒人就開引擎。不等下一次有人問（ping 斷著時 6 秒才一次）。"""
+    def _knock_on(self, base: str, mine: int) -> None:
+        """第一下沒人接：在背景接著敲，連 KNOCKS 下都沒人就開引擎。不等下一次有人問（ping 斷著時 6 秒才一次）。
+        mine：這一輪從 pick 一開始算（以前到這裡才記，敲第一下的時候關掉開關就漏掉了）。"""
         with self._lock:
-            if self.knocks:
+            if self.knocks or mine != self._round:
                 return
             self.knocks = 1
-            mine = self._round
         threading.Thread(target=self._knock_loop, args=(base, mine), name="engine-knock", daemon=True).start()
 
     def _knock_loop(self, base: str, mine: int) -> None:
@@ -609,13 +620,28 @@ class EngineHost:
                         return
                     self.knocks += 1
             with self._lock:
-                if mine == self._round and not self.running():
-                    self.start()
+                if not self.running():
+                    self._start_for(mine)
         finally:
             self.knocks = 0
 
+    def _wait_silent(self, base: str, mine: int, left: float) -> bool:
+        """送圖時 ComfyUI 接得上、只是這一下沒回（在忙、正在載節點）：最多再等 left 秒。回 True：它回話了，送給它。
+        以前一次沒回就開引擎，兩邊一起占顯示卡、圖也送錯邊（2026-12-24）。沒人接的照舊馬上開。"""
+        end = time.monotonic() + left  # 真的時間（_clock 只管換手的規則，測試會凍住它）
+        got = self._probe["got"]
+        while got == "silent":
+            rest = end - time.monotonic()
+            if rest <= 0 or mine != self._round or self.running():
+                return False
+            time.sleep(min(KNOCK_GAP, rest))
+            got = self._knock(base)
+            self._probe = {"base": base, "t": self._clock(), "got": got}
+        return got == "up"
+
     def pick(self, base: str, *, wait: float = 0.0) -> str:
         """自動模式：ComfyUI 連得上用它；連不上用內建引擎（需要時開）。wait>0：引擎正在開就等它開好。"""
+        mine = self._round
         now = self._clock()
         if self.running() and self.state == "ready":
             # 送出去的圖還在引擎上（正在畫、剛畫完要拿 history／view）：不換邊
@@ -629,14 +655,18 @@ class EngineHost:
             if self.running():
                 threading.Thread(target=self.stop, name="engine-stop", daemon=True).start()
             return base
-        if self.down_since is None:
-            self.down_since = now
+        since = self.down_since
+        if since is None:
+            since = self.down_since = now
         if not self.running():
             resting = self.failed_at is not None and now - self.failed_at < RETRY_AFTER
-            if wait > 0 or (not resting and now - self.down_since >= DOWN_GRACE):
-                self.start()
+            if wait > 0 and self._wait_silent(base, mine, min(wait, DOWN_GRACE - (now - since))):
+                self.down_since = None
+                return base
+            if wait > 0 or (not resting and now - since >= DOWN_GRACE):
+                self._start_for(mine)
             elif self.state != "failed" and self.comfy_down(base):
-                self._knock_on(base)
+                self._knock_on(base, mine)
         if self.state == "starting" and wait > 0:
             self.wait_ready(wait)
         if self.state == "ready" and self.url:

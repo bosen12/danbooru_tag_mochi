@@ -328,6 +328,7 @@ export const loadFuseSettings = () => read("mochi.fuse.settings.v1", null);
 export const loadBans = () => read(KEY.bans, []);
 export const saveBans = (tags) => write(KEY.bans, [...tags]);
 export const SETTINGS_KEY = KEY.settings;
+export const BANS_KEY = KEY.bans;
 export const loadSettings = () => read(KEY.settings, null);
 export const saveSettings = (s) => write(KEY.settings, s);
 export const loadUi = () => read(KEY.ui, {});

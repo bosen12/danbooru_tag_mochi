@@ -13,7 +13,7 @@
  *   shelf.has(tag)   這張牌在不在現在選的群組裡（蓋章用）
  *   shelf.toggle(card, node) 加牌模式點一張牌
  *   shelf.detailRow(card) 牌的詳情裡那一列
- *   shelf.clear()   回到全部（換花色時）；shelf.openFromHash(hash)
+ *   shelf.clear()   回到全部（換花色時；回傳 false＝有一筆沒存到、還在這組）；shelf.openFromHash(hash)
  */
 import { el, toast, friendlyError } from "./ui.js";
 import { cue, reducedMotion, DUR, CURVE, css, swapIn, enter, seat, refuse, heightChange, ghostOut } from "./motion.js";
@@ -127,6 +127,18 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     } catch { return false; }
   }
 
+  /**
+   * 換組、刪除這些要等前面的存完才能做。存不進去就說為什麼、給「重試」：以前什麼都不說，
+   * 在牌的詳情裡存失敗一次，之後書架上每一組、＋、刪除點了都沒反應（2026-12-24）。
+   */
+  const retryAction = () => ({ action: { label: "重試", run: retry } });
+  async function readyFor(from) {
+    if (await waitSaved()) return true;
+    refuse(from);
+    toast("上次改的群組還沒存到：先按「重試」", retryAction());
+    return false;
+  }
+
   // keepScroll：只是存好了（加牌模式每點一張就存一次），牌還是同一批，不要捲回頂端。
   // 2026-11-20 專案主：加牌時每選一張就跳到最上面，很不好用。
   // 現在畫面上這一組的牌。別的裝置改了內容才重畫牌格；自己這台還在存的那一筆不要在這裡再畫一次。
@@ -229,7 +241,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     // 人剛按的那一下用記憶裡的收合（存檔失敗也要在這一頁生效）。其餘重畫再跟存檔、群組數對一次。
     if (!animate) folded = desiredFold(all.length);
     const sig = JSON.stringify([folded, activeId, english, all.map((g) => [g.id, g.section, g.name])]);
-    if (!animate && sig === shelfSig && !shelf.hidden && shelf.childElementCount) return patchShelf(all);
+    if (!animate && sig === shelfSig && !shelf.hidden && shelf.childElementCount) return patchShelf(all), paintShelfSave();
     shelfSig = sig;
     // 只有人按了展開／收起才長高矮。讀清單、別的分頁改群組，不要每次都演。
     const grow = animate ? heightChange(shelf) : null;
@@ -321,12 +333,24 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
         folded ? (all.length ? compact : null) : el("div", { class: "bs-lanes" }, lanes),
       ].filter(Boolean)
     );
+    paintShelfSave();
     shelf.dataset.folded = folded ? "true" : "false";
     shelf.hidden = false;
     if (animate && !folded && !reducedMotion()) shelf.querySelector(".bs-lanes")?.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
     if (animate && folded && !reducedMotion()) shelf.querySelector(".bs-compact")?.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, delay: DUR.micro, easing: css(CURVE.out), fill: "backwards" });
     leaving?.done();
     grow?.done();
+  }
+
+  /** 沒在看任何一組時標頭收著：存失敗的「重試」改放書架標題旁（在牌的詳情裡存失敗，關掉詳情就看得到）。只加減這一顆，架子不重做。 */
+  function paintShelfSave() {
+    const title = shelf?.querySelector(".bs-title");
+    const old = title?.querySelector(".bsh-save");
+    if (!title || !!old === (!!saveError && !active())) return;
+    if (old) return old.remove();
+    title.querySelector(".bs-fold")?.before(
+      el("button", { class: "bsh-save", type: "button", title: errorText(saveError), onclick: retry }, "存檔失敗 · 重試")
+    );
   }
 
   function renderHead() {
@@ -384,7 +408,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
         onclick: async (e) => {
           const btn = e.currentTarget;
           btn.disabled = true;
-          if (await waitSaved()) {
+          if (await readyFor(btn)) {
             const current = active();
             if (current?.id === g.id) toMochi(current);
           }
@@ -531,7 +555,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   }
 
   async function pick(id, from) {
-    if (!(await waitSaved())) return;
+    if (!(await readyFor(from))) return;
     activeId = id;
     editing = false;
     sub = "";
@@ -542,7 +566,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   }
 
   async function setEditing(on) {
-    if (!on && !(await waitSaved())) return;
+    if (!on && !(await readyFor())) return;
     editing = on;
     sub = "";
     changed();
@@ -566,6 +590,8 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   function write(id, change, done) {
     const entry = { id, change, done };
     pending.push(entry);
+    // 前面有一筆沒存到：這筆先排著、不會送出去，要說一聲（重試時一起存）。
+    if (saveError) toast("上次改的群組還沒存到，這次的先記著：按「重試」一起存", retryAction());
     if (!slowTimer && !slowSave)
       slowTimer = setTimeout(() => {
         slowTimer = 0;
@@ -605,7 +631,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
         for (let i = pending.length - 1; i >= 0; i--) if (pending[i].id === entry.id) pending.splice(i, 1);
         if (!pending.length) saveError = null;
       }
-      toast(errorText(err));
+      toast(errorText(err), saveError ? retryAction() : undefined);
       changed({ keepScroll: true });
       throw err;
     }
@@ -622,7 +648,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   }
 
   async function create(section, from) {
-    if (!(await waitSaved())) return;
+    if (!(await readyFor(from))) return;
     const zh = SECTION_ZH[section];
     // 預設名字：段落＋A、B、C（英文版是 Appearance A）；建好就能在標頭直接改。
     const name = nextName(section);
@@ -642,7 +668,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   }
 
   async function remove(g) {
-    if (!(await waitSaved())) return;
+    if (!(await readyFor())) return;
     g = groups().find(cur => cur.id === g.id) || g;
     const before = { ...g };
     deleteGroup(g.id).then(
@@ -762,12 +788,14 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     return box;
   }
 
+  /** 回到全部。回傳 false＝前面有一筆沒存到、這組還開著（已經跳提示）。 */
   async function clear() {
-    if (!(await waitSaved())) return;
-    if (!activeId) return;
+    if (!(await readyFor())) return false;
+    if (!activeId) return true;
     activeId = "";
     editing = false;
     changed({ grid: false });
+    return true;
   }
 
   /** #groups=feature（從墨池的面板來）：捲到書架、那一段沒有群組就直接建一組。#group=<id>：打開那一組。 */

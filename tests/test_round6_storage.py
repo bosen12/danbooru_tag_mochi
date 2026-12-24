@@ -161,6 +161,29 @@ class StorageTests(unittest.TestCase):
                 self.assertEqual(status, 503, body)
                 self.assertNotIn("saved", body)
 
+    def test_busy_files_answer_instead_of_dropping_the_connection(self):
+        # 檔案被別的程式占住（防毒、備份、另一個伺服器）：以前這幾條例外往外丟，連線直接斷、網頁說連不到主機（2026-12-24）
+        busy = PermissionError("busy")
+        wf = {"9": {"class_type": "SaveImage", "inputs": {}}}
+        for method, api, payload, mod, name in (
+            ("GET", "/api/card-groups", None, card_groups, "load"),
+            ("POST", "/api/card-groups", {"name": "x", "section": "pose", "tags": []}, card_groups, "save"),
+            ("DELETE", "/api/card-groups/g-1234", None, card_groups, "delete"),
+            ("GET", "/api/usage", None, server.card_usage, "load"),
+            ("POST", "/api/usage", {"entries": []}, server.card_usage, "add"),
+            ("POST", "/api/genlog/mark", {"id": "abc", "mark": "discard"}, server.gen_log, "_append"),
+            ("POST", "/api/recipes", {"name": "x", "positive": "1girl"}, server.recipes, "save_recipe"),
+            ("DELETE", "/api/recipes/some-id", None, server.recipes, "delete_recipe"),
+            ("POST", "/api/workflows", {"name": "x", "workflow": wf}, workflows, "save_profile"),
+            ("DELETE", "/api/workflows/some-id", None, workflows, "delete_profile"),
+        ):
+            with self.subTest(method=method, api=api), patch.object(mod, name, side_effect=busy):
+                status, body = request(method, api, payload)
+                self.assertEqual((status, body.get("code")), (503, "store_unavailable"), body)
+        # 瀏覽器自己斷線不是檔案的問題：照舊往外丟
+        with patch.object(card_groups, "load", side_effect=ConnectionResetError()), self.assertRaises(ConnectionResetError):
+            request("GET", "/api/card-groups")
+
     def test_deck_rejects_requests_that_would_drop_cards(self):
         api = "/api/decks"
         tags = [f"round6 tag {i}" for i in range(65)]

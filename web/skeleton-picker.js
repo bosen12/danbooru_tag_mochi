@@ -15,6 +15,7 @@ import { el, toast } from "./ui.js";
 import { seat, refuse, reducedMotion } from "./motion.js";
 import { SKELETON, skeletonCap, skeletonLit, stepSkeleton, swapSkeleton, toggleSkeleton, setSkelRandom, skelRandomOn, HEAT_CELLS, heatCellsLit, heatCellBlocked, toggleHeatCell, sanitizeSettings, heatCellsEffective, heatCellSwitch, stepSkeletonKeepHeat, aiActivityShut } from "./engine.js";
 import { t } from "./i18n.js";
+import { aiFillSectionLabel, onAiFillPrefsChange } from "./pool-complete.js";
 
 const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景" };
 const DICE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.3" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.3" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.3" fill="currentColor" stroke="none"/></svg>';
@@ -30,9 +31,22 @@ const ZERO_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補
 const ZERO_UNSET_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。活動還沒指定，仍可能補到；不要的話，點亮再關掉。只亮一格，每張都會補到那一格。";
 const ZERO_RANDOM_NOTE = "隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度，一定會補到。挑到活動就是日常，不補其他三種。";
 const ZERO_RANDOM_UNSET_NOTE = "隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度，一定會補到。活動還沒指定，仍可能補到；不要的話，點亮再關掉。";
+// AI補牌面板選了只補場景、服裝或長相：尺度牌大多在姿勢，伺服器不保證補進那一格（tag_completer.py complete_level），
+// 照寫「每張都會補到」就不對了（2026-12-24）。活動也一定補不到，不用提醒還沒指定。
+const ZERO_ELSEWHERE_NOTE = "姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。AI補牌現在設成不補姿勢，亮著的那格不一定補得到；要每張都有，把AI補牌的花色改成「全部」或「姿勢」。";
+const ZERO_RANDOM_ELSEWHERE_NOTE = "隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度。AI補牌現在設成不補姿勢，挑到的不一定補得到；要每張都有，把AI補牌的花色改成「全部」或「姿勢」。";
 // 姿勢 0 又是全年齡：以前整排收掉，看起來像功能不見了。改成照樣顯示、變灰，寫原因。
 const ZERO_LOCKED_NOTE = "全年齡時，AI補牌不看尺度，所以不能選。打開分級左邊的「不限」，或把分級調高就能選。";
 const TEASE_NOTE = "誘惑預設只抽曖昧情境。要別的小分類，到「尺度格的小分類」勾（墨池在姿勢的群組面板，疊印台在規則底下）。";
+
+// AI補牌現在設成只補姿勢以外的花色。
+const aiSkipsPose = () => ![t("姿勢"), ""].includes(aiFillSectionLabel());
+
+// 花色在AI補牌面板改，開著的選格說明要跟著換。規則區每次重畫都會做新的一份，順手把舊的放掉。
+const livePickers = new Set();
+onAiFillPrefsChange(() => {
+  for (const p of livePickers) if (p.node.isConnected) p.repaint();
+});
 
 const freePose = (settings) => Number(settings.counts?.pose) >= skeletonCap("pose");
 
@@ -71,7 +85,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
   const blocked = (key) => POSE_HEAT.has(key) && heatCellBlocked(settings(), POSE_HEAT.get(key));
   const count = (section) => Number(settings().counts?.[section]) || 0;
   const zeroLocked = () => zeroPose() && blocked("pose:flash");
-  const activityUnset = (lit) => zeroPose() && !lit.includes("pose:activity") && !aiActivityShut(settings());
+  const activityUnset = (lit) => zeroPose() && !lit.includes("pose:activity") && !aiActivityShut(settings()) && !aiSkipsPose();
   const open = (section) => section === "pose"
     || count(section) > 0 && count(section) < skeletonCap(section);
 
@@ -141,7 +155,9 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
       const anyHeat = lit.some((key) => POSE_HEAT.has(key) && !blocked(key));
       const heatNote = row.querySelector(".skel-heat-note");
       const unset = activityUnset(lit);
-      const zeroNote = settings().aiHeatRandom
+      const zeroNote = aiSkipsPose()
+        ? (settings().aiHeatRandom ? ZERO_RANDOM_ELSEWHERE_NOTE : ZERO_ELSEWHERE_NOTE)
+        : settings().aiHeatRandom
         ? (unset ? ZERO_RANDOM_UNSET_NOTE : ZERO_RANDOM_NOTE)
         : (unset ? ZERO_UNSET_NOTE : ZERO_NOTE);
       heatNote.textContent = t(locked ? ZERO_LOCKED_NOTE : zero ? zeroNote : anyHeat ? (free ? FREE_HEAT_NOTE : "") : NO_HEAT_NOTE);
@@ -331,7 +347,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
   // 第一次畫出來就開著的（重新整理前設過）不要播展開。
   for (const s of ORDER) rows[s].classList.remove("is-opening");
 
-  return {
+  const picker = {
     node,
     setHeatCell,
     /** 數字改過之後叫一次：展開／收起、亮哪幾格都跟著對齊。 */
@@ -343,4 +359,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
       for (const s of ORDER) if (rows[s]) syncRow(s);
     },
   };
+  for (const p of livePickers) if (!p.node.isConnected) livePickers.delete(p);
+  livePickers.add(picker);
+  return picker;
 }

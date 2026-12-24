@@ -1,0 +1,226 @@
+// 補牌慢動作（replay.html＋裡面那塊 replay-view.html）的畫面測試。
+//   - 選牌頁任何寬度都不能往旁邊拖（標題後面的漣漪伸出畫面右邊）。
+//   - 斷線時講站內的話，不露出瀏覽器的「Failed to fetch」。
+//   - 補了牌，剛進手牌的那張看得到（以前捲到最右邊的空格）。
+//   - 錄第二手：從頭播、內容是新的；瀏覽器「上一頁」離得開這一頁。
+//   - 英文版讀屏那句沒有中文。
+//
+//   node scripts/test_replay_browser.mjs
+//   BASELINE=HEAD node scripts/test_replay_browser.mjs   # 拿某一版的 replay.js、replay-view.js、replay.css 對照（舊版應該紅）
+//
+// 兩手牌先用 scripts/fill_replay.py 真的錄（跟 test_fill_replay.py 一樣要補牌模型），再由假伺服器回給頁面；不生圖。
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { resolve, extname, sep } from "node:path";
+import { createRequire } from "node:module";
+import { homedir } from "node:os";
+import { execFileSync } from "node:child_process";
+const require = createRequire(import.meta.url);
+const { chromium } = (() => {
+  for (const p of [process.env.PLAYWRIGHT_MODULE, "playwright", resolve(homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright")].filter(Boolean)) {
+    try {
+      return require(p);
+    } catch {}
+  }
+  throw new Error("Install Playwright or set PLAYWRIGHT_MODULE");
+})();
+const root = resolve(import.meta.dirname, "..");
+const front = existsSync(resolve(root, "web6/replay.html")) ? "web6" : "web";
+const OLD = new Set(["replay.js", "replay-view.js", "replay.css"]);
+const old = (name) => (process.env.BASELINE && OLD.has(name) ? execFileSync("git", ["show", `${process.env.BASELINE}:${front}/${name}`], { cwd: root, maxBuffer: 2 ** 24 }) : null);
+
+const record = (tags, seed) =>
+  JSON.parse(execFileSync(process.env.PYTHON || "python", ["-B", resolve(root, "scripts/fill_replay.py")], { cwd: root, input: JSON.stringify({ tags, seed, rating: "general", mode: "balanced", heat: "tease" }), env: { ...process.env, OPENBLAS_NUM_THREADS: "1" }, maxBuffer: 2 ** 26 }));
+const hands = [record(["1girl", "rain", "night"], 1234), record(["1girl", "beach", "sundress"], 7)];
+let turn = 0;
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
+const server = createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  const json = (v) => (res.writeHead(200, { "Content-Type": "application/json" }), res.end(JSON.stringify(v)));
+  if (url.pathname === "/api/complete/replay") return json({ ok: true, replay: hands[turn++ % hands.length] });
+  if (url.pathname.startsWith("/api/")) return json({ ok: true, items: [] });
+  if (url.pathname === "/before") return res.writeHead(200, { "Content-Type": "text/html" }), res.end("<!doctype html><title>before</title>");
+  const name = decodeURIComponent(url.pathname).replace(/^\//, "");
+  let file = resolve(root, front, name);
+  if (!existsSync(file)) file = resolve(root, "web", name);
+  if (!file.startsWith(root + sep)) return res.writeHead(403).end();
+  try {
+    const body = old(name) || (await readFile(file));
+    res.writeHead(200, { "Content-Type": TYPES[extname(file)] || "application/octet-stream" }).end(body);
+  } catch {
+    res.writeHead(404).end();
+  }
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const origin = `http://127.0.0.1:${server.address().port}`;
+const browser = await chromium.launch({ headless: true });
+
+let failed = 0;
+async function check(name, fn) {
+  try {
+    await fn();
+    console.log("ok", name);
+  } catch (e) {
+    failed += 1;
+    console.log("FAIL", name);
+    console.log(String(e?.message || e).split("\n").slice(0, 6).join("\n"));
+  }
+}
+// Windows 偶爾一陣一陣擋本機連線：不是測試壞，開頁重試幾次。
+async function visit(page, path) {
+  for (let i = 0; ; i++) {
+    try {
+      await page.goto(origin + path, { waitUntil: "load" });
+      if (path !== "/before") await page.waitForSelector(".rh-card", { timeout: 15000 });
+      return;
+    } catch (e) {
+      if (i >= 6) throw e;
+      await page.waitForTimeout(1500);
+    }
+  }
+}
+async function open({ width = 1280, height = 800, mobile = false, lang = "zh-Hant", from = null } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, locale: lang === "en" ? "en-US" : "zh-TW", reducedMotion: "reduce" });
+  await context.route(/^https:|\/api\/(?:gen|interrupt)(?:\?|$)/, (r) => r.abort());
+  await context.addInitScript((l) => localStorage.setItem("mochi.language.v1", l), lang);
+  const page = await context.newPage();
+  if (from) await visit(page, from);
+  await visit(page, "/replay.html");
+  return page;
+}
+const view = (page) => page.frames().find((f) => f.url().includes("replay-view"));
+async function run(page) {
+  const seen = turn;
+  await page.locator(".rh-run").click();
+  await page.waitForSelector("#rp-view:not([hidden])");
+  for (let i = 0; i < 60; i++) {
+    const f = view(page);
+    const ready = f && (await f.evaluate(() => !!window.REPLAY && window.REPLAY === parent.fillRecording && !!document.querySelector("#count")?.textContent).catch(() => false));
+    if (ready) return f;
+    await page.waitForTimeout(100);
+  }
+  throw new Error(`replay ${seen} did not load`);
+}
+
+try {
+  for (const [w, h, mobile] of [[768, 1024, true], [820, 1180, true], [1024, 768, true], [844, 390, true], [390, 844, true], [1366, 700, false]])
+    await check(`picker ${w}x${h} cannot be dragged sideways and still scrolls down`, async () => {
+      const page = await open({ width: w, height: h, mobile });
+      const state = () => page.evaluate(() => ({ x: Math.round(visualViewport.pageLeft + scrollX), inner: innerWidth, scale: visualViewport.scale, extra: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      const cdp = await page.context().newCDPSession(page);
+      if (mobile) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: w * 0.7, y: 120 }] });
+        for (let i = 1; i <= 12; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: w * 0.7 - i * 20, y: 120 }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } else {
+        await page.mouse.move(300, 300);
+        await page.mouse.wheel(400, 0);
+      }
+      await page.waitForTimeout(400);
+      const s = await state();
+      assert.deepEqual([s.x, s.extra, s.inner], [0, 0, w]);
+      const down = await page.evaluate(async () => {
+        const room = document.documentElement.scrollHeight - innerHeight;
+        scrollTo({ top: 200, behavior: "instant" });
+        return [room, scrollY];
+      });
+      if (down[0] > 0) assert.ok(down[1] >= Math.min(200, down[0]) - 1, `vertical scroll ${down}`);
+      await page.context().close();
+    });
+
+  for (const [lang, want] of [["zh-Hant", /連不到主機/], ["en", /reach the Mochi server/]])
+    await check(`offline (${lang}): says it in our own words`, async () => {
+      const page = await open({ lang });
+      await page.route("**/api/complete/replay", (r) => r.abort());
+      await page.locator(".rh-run").click();
+      await page.waitForFunction(() => document.querySelector(".rh-error").textContent);
+      const text = await page.locator(".rh-error").textContent();
+      assert.match(text, want);
+      assert.doesNotMatch(text, /Failed to fetch/);
+      await page.context().close();
+    });
+
+  for (const [w, h] of [[390, 844], [768, 900], [900, 800], [1100, 800], [1366, 800]])
+    await check(`hand at ${w}px: the card that just came in is on screen at every step`, async () => {
+      turn = 0;
+      const page = await open({ width: w, height: h });
+      const f = await run(page);
+      const bad = await f.evaluate(async () => {
+        const out = [];
+        const next = document.querySelector("#next");
+        for (let k = 1; !next.disabled; k++) {
+          next.click();
+          const card = document.querySelector("#hand .new");
+          if (!card) continue;
+          const c = card.getBoundingClientRect();
+          const box = document.querySelector("#hand").getBoundingClientRect();
+          if (c.left < box.left - 1 || c.right > box.right + 1) out.push([k + 1, Math.round(c.left), Math.round(c.right), Math.round(box.left), Math.round(box.right)]);
+        }
+        return out;
+      });
+      assert.deepEqual(bad, []);
+      await page.context().close();
+    });
+
+  await check("second hand: starts over with the new cards; Back leaves the page", async () => {
+    turn = 0;
+    const page = await open({ from: "/before" });
+    const depth = await page.evaluate(() => history.length);
+    const read = (f) => f.evaluate(() => ({ count: document.querySelector("#count").textContent, hash: location.hash, run: document.querySelector("#run").textContent }));
+    let f = await run(page);
+    await f.evaluate(() => { for (let i = 0; i < 5; i++) document.querySelector("#next").click(); });
+    const first = await read(f);
+    assert.match(first.count, /^6 /);
+    assert.ok(first.hash, "the replay keeps its step in its own address");
+    await page.locator("#rp-back").click();
+    await page.locator("#rp-return").click();
+    assert.equal((await read(view(page))).count, first.count, "going back to the replay keeps the step");
+    await page.locator("#rp-back").click();
+    f = await run(page);
+    const second = await read(f);
+    assert.match(second.count, /^1 /, "the second hand starts from its first step");
+    assert.notEqual(second.run, first.run, "and shows the new hand");
+    assert.equal(await page.evaluate(() => history.length), depth, "no extra history entries");
+    await page.goBack();
+    assert.equal(new URL(page.url()).pathname, "/before");
+    await page.goForward();
+    await page.waitForSelector(".rh-card");
+    await page.reload();
+    await page.waitForSelector(".rh-card");
+    assert.equal(await page.locator("#rp-view").isHidden(), true, "reload goes back to picking a hand");
+    await page.context().close();
+  });
+
+  await check("English: the sentence for screen readers has no Chinese in it", async () => {
+    turn = 0;
+    const page = await open({ lang: "en" });
+    const f = await run(page);
+    // 英文字典是模組，比播放器晚一點到：等畫面換成英文再開始。
+    await f.waitForFunction(() => !/[㐀-鿿]/.test(document.querySelector("#next").textContent));
+    const said = await f.evaluate(async () => {
+      const out = [];
+      const next = document.querySelector("#next");
+      while (!next.disabled) {
+        next.click();
+        await new Promise((r) => setTimeout(r, 0));
+        out.push(document.querySelector("#say").textContent);
+      }
+      return out;
+    });
+    assert.ok(said.length > 20);
+    assert.ok(said.every((s) => /^Step \d+: /.test(s)), said.find((s) => !/^Step \d+: /.test(s)));
+    assert.deepEqual(said.filter((s) => /[㐀-鿿]/.test(s)), []);
+    await page.context().close();
+  });
+} finally {
+  await browser.close();
+  server.close();
+}
+if (failed) {
+  console.log(`${failed} failed`);
+  process.exit(1);
+}
+console.log("all ok");

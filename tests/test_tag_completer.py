@@ -842,6 +842,50 @@ class TestSmartFillV7(unittest.TestCase):
             self.assertTrue(set(got).isdisjoint(banned | set(skip) | set(hand)), hand)
             self.assertTrue(all(self.by_tag[t]["heat_lv"] <= top for t in got), (rating, hand))
 
+    def test_plain_background_list_matches_the_engine(self):
+        """純色背景跟哪些牌放不到一起：兩邊各有一份名單，逐張拿引擎的 contradictions 對（2026-12-24）。"""
+        import json
+        import shutil
+        import subprocess
+
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node unavailable")
+        code = (
+            'import{readFileSync}from"node:fs";import{pathToFileURL}from"node:url";'
+            "const[e,l]=process.argv.slice(1);const m=await import(pathToFileURL(e).href);"
+            'const d=JSON.parse(readFileSync(l,"utf8"));const lex=m.indexLexicon(d);const b="white background";'
+            'const hit=(x,y)=>m.contradictions(lex,[x,y]).some((c)=>c[0]==="background");'
+            'process.stdout.write(JSON.stringify({clash:d.tags.filter((i)=>i.mutex!=="background"&&hit(b,i.tag)).map((i)=>i.tag),'
+            'bg:d.tags.map((i)=>i.tag).filter((t)=>t!=="starry sky"&&hit(t,"starry sky"))}));'
+        )
+        run = subprocess.run([node, "--input-type=module", "-e", code, str(ROOT / "web" / "engine.js"), str(tag_completer.LEXICON_PATH)],
+                             capture_output=True, check=True)
+        js = json.loads(run.stdout)
+        meta = tag_completer._load_lex_meta()
+        self.assertGreater(len(js["clash"]), 100)
+        self.assertEqual({tag_completer._norm(t) for t in js["clash"]}, set(meta["bg_clash"]))
+        self.assertEqual({tag_completer._norm(t) for t in js["bg"]}, set(meta["bg_tags"]))
+
+    def test_plain_background_stays_away_from_scenery(self):
+        """白背景跟傢俱、星空不補在同一張；附帶的牌也算，張數照樣補滿。自己放的兩張打架不管。"""
+        meta = tag_completer._load_lex_meta()
+        bg, clash = meta["bg_tags"], meta["bg_clash"]
+        for hand in (["1girl"], ["1girl", "white background"], ["1girl", "bed"], ["1girl", "white background", "starry sky"]):
+            for section, limit in (("env", 19), ("all", 12)):
+                for seed in range(1, 4):
+                    got = self.fill(hand, limit, section=section, seed=seed, rating="explicit", heat="mixed", avoid=[], scene_history=[])
+                    self.assertEqual(len(got), limit, (hand, section, seed))
+                    added = set(got).union(*(tag_completer._imply_chain(meta, t) for t in got)) - set(hand)
+                    both = added | set(hand)
+                    if both & bg:
+                        self.assertFalse(added & clash, (hand, section, seed))
+                    if both & clash:
+                        self.assertFalse(added & bg, (hand, section, seed))
+        # 拿蠟燭會帶出蠟燭（場景的光）：有純色背景就不補。
+        self.assertEqual(self.fill(["1girl"], only={"holding candle"}), ["holding candle"])
+        self.assertEqual(self.fill(["1girl", "white background"], only={"holding candle"}), [])
+
     def test_scenery_stays_empty_of_people(self):
         for seed in range(1, 5):
             self.assertFalse([t for t in self.fill(["no humans", "forest"], seed=seed) if self.by_tag[t]["is_person"]])

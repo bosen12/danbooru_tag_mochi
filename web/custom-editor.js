@@ -160,8 +160,21 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
   let pasteTimer = 0;
   paste.addEventListener("input", () => {
     clearTimeout(pasteTimer);
-    pasteTimer = setTimeout(applyPaste, 250);
+    pasteTimer = setTimeout(flushPaste, 250);
   });
+  /**
+   * 打好還在等拆詞的字，現在就拆（沒有在等的就什麼都不做）。存檔、換模式、按右邊的籤之前先叫一次。
+   * 以前存檔一律重新拆一次框裡的字，用 − ＋ 調好的權重就變回框裡寫的（2026-12-24）。
+   */
+  function flushPaste() {
+    if (!pasteTimer) return;
+    clearTimeout(pasteTimer);
+    pasteTimer = 0;
+    applyPaste();
+  }
+  // 貼提示詞時用 − ＋ 調過的：那個字 → { from: 框裡寫的權重, to: 調好的 }。框裡的字不替使用者改寫（擋掉的字會不見），
+  // 所以再打字、重新拆詞時，框裡那個字的權重沒動過就照調好的；動過了照框裡的。
+  const tuned = new Map();
 
   /* ---------- 右欄：卡面、內容、兩段提示詞 ---------- */
   const facePic = el("div", { class: "cce-face-pic" });
@@ -238,12 +251,14 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
 
   /* ---------- 畫 ---------- */
   function setMode(m) {
+    flushPaste();
     mode = m;
     for (const b of modeBox.children) b.setAttribute("aria-checked", b.dataset.v === m ? "true" : "false");
     pickPane.hidden = m !== "pick";
     pastePane.hidden = m !== "paste";
     if (m === "paste") {
       paste.value = fillText(st);
+      tuned.clear();
       paste.focus({ preventScroll: true });
     } else paintPick();
   }
@@ -261,6 +276,7 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
         const b = el("button", { type: "button", role: "radio", "aria-checked": st.rating === r ? "true" : "false", dataset: { v: r }, disabled: !ok, title: ok ? "" : `裡面有${RATING_NAME[floor]}級的牌，不能標${RATING_NAME[r]}` }, RATING_NAME[r]);
         b.addEventListener("click", () => {
           if (st.rating === r) return;
+          flushPaste();
           st.rating = r;
           changed();
           // 字盒照分級收牌：換了就重篩（選高一級看得到更多牌）。
@@ -487,6 +503,14 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
     }
     st.members = members.slice(0, MAX_MEMBERS);
     st.extra = r.extra.slice(0, MAX_EXTRA);
+    const left = new Map(tuned);
+    tuned.clear();
+    for (const x of [...st.members, ...st.extra]) {
+      const t = left.get(x.tag || x.text);
+      if (!t || t.from !== x.w) continue;
+      tuned.set(x.tag || x.text, t);
+      x.w = t.to;
+    }
     st.banned = r.banned;
     st.suggest = r.suggest;
     changed({ keepPaste: true });
@@ -512,9 +536,20 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
 
   const zh = (tag) => lib.byTag.get(tag)?.zh || tag;
 
-  function weightCtl(get, set, label) {
+  /** key：成員的 tag、或詞庫外的那個字。照名字找現在的那一筆：按下去時可能剛重新拆過詞，畫這張籤時的物件已經換掉了。 */
+  function weightCtl(key, label) {
+    const now = () => st.members.find((m) => m.tag === key) || st.extra.find((x) => x.text === key);
+    const get = () => now()?.w ?? 1;
+    const set = (w) => {
+      const x = now();
+      if (mode === "paste") tuned.set(key, { from: tuned.get(key)?.from ?? x.w, to: w });
+      x.w = w;
+    };
     const val = el("output", { class: "cce-w", dataset: { w: get() > 1 ? "up" : get() < 1 ? "down" : "" } }, fmtW(get()));
     const step = (d, btn) => {
+      flushPaste();
+      // 剛打的字把這一張刪掉了：籤已經重畫，沒有東西可調。
+      if (!now()) return;
       const w = round1(Math.min(W_MAX, Math.max(W_MIN, get() + d)));
       if (w === get()) return refuse(btn);
       set(w);
@@ -524,6 +559,8 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
       sfx.tap?.();
       paintFill();
       if (!st.face.manual) syncFace();
+      // 剛才那一下先重新拆了詞、籤整塊重畫過：新的籤還寫著調之前的數字。
+      if (!val.isConnected) paintContent();
     };
     return el(
       "span",
@@ -554,8 +591,8 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
                 "div",
                 { class: "cce-chip" + (notes.length ? " has-note" : ""), dataset: { tag: m.tag } },
                 el("span", { class: "cce-chip-name" }, el("b", {}, zh(m.tag)), el("small", { dataset: { noI18n: "" } }, m.tag)),
-                weightCtl(() => m.w, (w) => (m.w = w), zh(m.tag)),
-                el("button", { type: "button", class: "cce-x", "aria-label": `拿掉「${zh(m.tag)}」`, onclick: (e) => (sfx.lift?.(), leave(e.currentTarget.closest(".cce-chip"), () => ((st.members = st.members.filter((x) => x !== m)), changed(), markIn()))) }, "×"),
+                weightCtl(m.tag, zh(m.tag)),
+                el("button", { type: "button", class: "cce-x", "aria-label": `拿掉「${zh(m.tag)}」`, onclick: (e) => (sfx.lift?.(), leave(e.currentTarget.closest(".cce-chip"), () => (flushPaste(), (st.members = st.members.filter((x) => x.tag !== m.tag)), changed(), markIn()))) }, "×"),
                 // 每一條提醒自己一個元素：英文版逐條翻（i18n 整句比對）。
                 notes.map((n) => el("span", { class: "cce-note" }, n))
               );
@@ -579,8 +616,8 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
                 "div",
                 { class: "cce-chip is-extra", dataset: { text: x.text } },
                 el("span", { class: "cce-chip-name" }, el("b", { dataset: { noI18n: "" } }, x.text), el("small", {}, "詞庫外：引擎不會檢查")),
-                weightCtl(() => x.w, (w) => (x.w = w), x.text),
-                el("button", { type: "button", class: "cce-x", "aria-label": `拿掉「${x.text}」`, onclick: (e) => (sfx.lift?.(), leave(e.currentTarget.closest(".cce-chip"), () => ((st.extra = st.extra.filter((y) => y !== x)), changed()))) }, "×"),
+                weightCtl(x.text, x.text),
+                el("button", { type: "button", class: "cce-x", "aria-label": `拿掉「${x.text}」`, onclick: (e) => (sfx.lift?.(), leave(e.currentTarget.closest(".cce-chip"), () => (flushPaste(), (st.extra = st.extra.filter((y) => y.text !== x.text)), changed()))) }, "×"),
                 sug && !st.members.some((m) => m.tag === sug)
                   ? el("button", { type: "button", class: "cce-sug link-btn", onclick: () => useSuggestion(x, sug) }, `是不是「${zh(sug)}」（${sug}）？`)
                   : null
@@ -599,8 +636,12 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
   }
 
   function useSuggestion(x, tag) {
+    flushPaste();
+    x = st.extra.find((y) => y.text === x.text);
+    // 剛打的字已經把它改掉了。
+    if (!x) return;
     st.extra = st.extra.filter((y) => y !== x);
-    if (st.members.length < MAX_MEMBERS) st.members = bySuit([...st.members, { tag, w: x.w }], lib);
+    if (st.members.length < MAX_MEMBERS && !st.members.some((m) => m.tag === tag)) st.members = bySuit([...st.members, { tag, w: x.w }], lib);
     changed();
   }
 
@@ -691,7 +732,10 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
     if (!st.face.manual) syncFace();
     else paintFace();
     paintFoot();
-    if (mode === "paste" && !keepPaste) paste.value = fillText(st);
+    if (mode === "paste" && !keepPaste) {
+      paste.value = fillText(st);
+      tuned.clear();
+    }
   }
 
   /* ---------- 卡面預覽 ---------- */
@@ -792,11 +836,8 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
 
   async function save({ asCopy = false } = {}) {
     // 貼上模式拆詞晚 250ms 才寫進 st。改完字立刻按存，不把還在等的那次做完，存到的是上一串。
-    if (mode === "paste") {
-      clearTimeout(pasteTimer);
-      pasteTimer = 0;
-      applyPaste();
-    }
+    // 沒有在等的就不重拆：框裡的字沒跟著 − ＋ 改，重拆會把調好的權重洗掉（2026-12-24）。
+    flushPaste();
     paintFoot();
     const btn = asCopy ? saveCopyBtn : saveBtn;
     if (btn.disabled) return refuse(btn);

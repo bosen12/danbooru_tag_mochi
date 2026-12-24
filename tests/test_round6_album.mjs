@@ -28,6 +28,7 @@ const state = {
   deletes: [],
   genlogHits: 0,
   genlogStatus: 200,
+  worksDown: false,
   pageSize: 300,
   forbidden: [],
 };
@@ -40,6 +41,7 @@ function reset() {
   state.deletes = [];
   state.genlogHits = 0;
   state.genlogStatus = 200;
+  state.worksDown = false;
   state.pageSize = 300;
 }
 
@@ -185,6 +187,7 @@ const server = createServer(async (req, res) => {
     state.works = state.works.filter((w) => w.id !== decodeURIComponent(recipeOne[1]));
     return send(res, { ok: true });
   }
+  if (url.pathname === "/api/recipes" && state.worksDown) return send(res, { ok: false, error: "down" }, 503);
   if (url.pathname === "/api/recipes") {
     // 剛從日誌收進去的那一件在 recipes，不在一開始的 works。重新讀作品冊要看得到，星號才留得住。
     const byId = new Map(state.works.map((w) => [w.id, w]));
@@ -474,6 +477,81 @@ test("15 再往前翻只讓新的列進場", async (page) => {
   assert.equal(oldRunning.length, 0, "本來就在的列不要重播進場");
   assert.ok(newRunning.length > 0, "新追加的列要有進場");
 }, { motion: "no-preference", width: 900, height: 700 });
+
+// 伺服器讀不到作品冊時打開作品連結（2026-12-24）：以前一律說「這件作品不在作品冊裡了」，讀到之後也不會打開。
+const toastText = (page) => page.locator("#toast").textContent();
+const online = (page) => page.evaluate(() => dispatchEvent(new Event("online")));
+const opened = (page, id) => page.locator(".sheet .album-info, .sheet .album-detail").first().waitFor().then(() => page.locator(".overlay").count()).then((n) => assert.equal(n, 1, `${id} opens once`));
+
+test("35 讀不到作品冊時的作品連結：先不下判斷，讀到了自動打開", async (page) => {
+  state.works = [work("w1", "第一件", "general"), work("w3", "第三件", "general")];
+  state.worksDown = true;
+  await gotoAlbum(page, "/album.html#w3");
+  await page.locator(".album-empty .btn").waitFor();
+  await page.waitForTimeout(300);
+  assert.match(await toastText(page), /讀不到作品冊/);
+  assert.doesNotMatch(await toastText(page), /不在作品冊/);
+  assert.equal(await page.locator(".overlay").count(), 0);
+  // 又試一次還是讀不到：照樣記著。
+  await online(page);
+  await page.waitForTimeout(300);
+  assert.doesNotMatch(await toastText(page), /不在作品冊/);
+  state.worksDown = false;
+  await online(page);
+  await opened(page, "w3");
+  await page.waitForTimeout(400);
+  await opened(page, "w3");
+  assert.match(await page.locator(".sheet").textContent(), /第三件/);
+  // 關掉之後再讀一次，不會又打開。
+  await page.keyboard.press("Escape");
+  await page.locator(".sheet").waitFor({ state: "detached" });
+  await online(page);
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator(".overlay").count(), 0);
+});
+
+test("35 按「重試」讀到了也打開；停在日誌分頁一樣", async (page) => {
+  state.works = [work("w3", "第三件", "general")];
+  state.worksDown = true;
+  await gotoAlbum(page, "/album.html#w3");
+  await page.locator(".album-empty .btn").waitFor();
+  state.worksDown = false;
+  await page.locator(".album-empty .btn").click();
+  await opened(page, "w3");
+  state.worksDown = true;
+  await gotoAlbum(page, "/album.html?tab=log#w3");
+  await page.waitForTimeout(500);
+  assert.doesNotMatch(await toastText(page), /不在作品冊/);
+  state.worksDown = false;
+  await online(page);
+  await opened(page, "w3");
+});
+
+test("35 讀到了、真的不在才說不在；讀得到時照舊馬上說", async (page) => {
+  state.works = [work("w1", "第一件", "general")];
+  state.worksDown = true;
+  await gotoAlbum(page, "/album.html#gone");
+  await page.locator(".album-empty .btn").waitFor();
+  await page.waitForTimeout(300);
+  assert.doesNotMatch(await toastText(page), /不在作品冊/);
+  state.worksDown = false;
+  await online(page);
+  await page.waitForFunction(() => /不在作品冊裡了/.test(document.querySelector("#toast").textContent));
+  // 牆上有作品，之後讀失敗：新的連結不知道在不在，也先不下判斷。
+  state.worksDown = true;
+  await online(page);
+  await page.waitForFunction(() => /讀不到作品冊/.test(document.querySelector("#toast").textContent));
+  await page.evaluate(() => { document.querySelector("#toast").textContent = ""; location.hash = "#w9"; });
+  await page.waitForFunction(() => /讀不到作品冊/.test(document.querySelector("#toast").textContent));
+  state.works.push(work("w9", "新的一件", "general"));
+  state.worksDown = false;
+  await online(page);
+  await opened(page, "w9");
+  await page.keyboard.press("Escape");
+  await page.locator(".sheet").waitFor({ state: "detached" });
+  await page.evaluate(() => { location.hash = "#nope"; });
+  await page.waitForFunction(() => /不在作品冊裡了/.test(document.querySelector("#toast").textContent));
+});
 
 const transient = /NETWORK_ACCESS_DENIED|ERR_CONNECTION|連不到主機|interrupted by another navigation/;
 let failed = 0;

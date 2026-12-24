@@ -96,6 +96,14 @@ def device_defaults(backend, core_args, no_fast=False):
     return defaults
 
 
+def image_folder(root, output):
+    """成品存哪裡。借用本機 ComfyUI 時，成品和上傳的原圖跟 ComfyUI 放同一個地方（output、input）：
+    兩邊輪流畫，墨池的圖（成品牆、Hires 的原圖、清舊圖）不管哪邊開著都找得到，檔名編號也接著 ComfyUI 的往下排。"""
+    if root is not None and (root / "output").is_dir():
+        return root / "output"
+    return output
+
+
 def configure_args():
     local = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     local.add_argument("--comfy-root", type=Path, help="Read models and extra_model_paths.yaml from this ComfyUI root.")
@@ -141,7 +149,9 @@ def configure_args():
     # All of folder_paths' writable roots stay in our output directory.
     args.base_directory = str(output)
     args.models_directory = str(models)
-    effective_argv = [original_argv[0], "--output-directory", str(output),
+    # 墨池照這個去找成品（server.comfy_output_dir：卡冊「用它做過的圖」、清舊圖）：報真的存圖的地方。
+    # 以前一律報自己的 output，借用 ComfyUI 的時候就找錯資料夾（2026-12-24）。
+    effective_argv = [original_argv[0], "--output-directory", str(image_folder(root, output)),
                       "--preview-method", args.preview_method.value, *defaults, *core_args]
     args.mochi_parent_pid = local_args.parent_pid
     args.mochi_backend = backend
@@ -226,13 +236,10 @@ def configure_folders(args, root, output):
     for configs in args.extra_model_paths_config or ():
         for config in configs:
             load_extra_path_config(config)
-    folder_paths.set_output_directory(str(output))
-    # 借用本機 ComfyUI 時，成品和上傳的原圖跟 ComfyUI 放同一個地方（output、input）：
-    # 兩邊輪流畫，墨池的圖（成品牆、Hires 的原圖、清舊圖）不管哪邊開著都找得到，檔名編號也接著 ComfyUI 的往下排。
-    if root is not None and (root / "output").is_dir():
-        folder_paths.set_output_directory(str(root / "output"))
-        if (root / "input").is_dir():
-            folder_paths.set_input_directory(str(root / "input"))
+    images = image_folder(root, output)
+    folder_paths.set_output_directory(str(images))
+    if images != output and (root / "input").is_dir():
+        folder_paths.set_input_directory(str(root / "input"))
     folder_paths.set_temp_directory(str(output / "temp"))
     (output / "temp").mkdir(parents=True, exist_ok=True)
     for category in ("checkpoints", "clip", "vae", "diffusion_models", "loras"):

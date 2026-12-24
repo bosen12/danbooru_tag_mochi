@@ -1560,6 +1560,84 @@ body[data-hand-edit="true"] :is(#case-grid, #lib-grid) .card[data-in-hand="true"
   }
 }
 
+/* ---------- 矮畫面（手機橫放、視窗拉得很扁；hand.js 的 SHORT）----------
+ * 托盤照原樣有兩三百 px 高：蓋住大半畫面、收合鈕壓在頂欄底下、廢字簍被推到畫面外（2026-12-24）。
+ * 這裡讓它停在頂欄和底下那排之間（--fav-top：頂欄下緣，hand.js 寫的），放不下的牌在托盤裡捲；
+ * 標頭不捲，收合鈕一直按得到。角落的鈕不往上讓（上面沒有位置了），改由托盤兩旁留位置。 */
+@media (max-height: 480px) {
+  .fav-hand {
+    --fav-side: 20px;
+    --fav-lift: 0px;
+  }
+  .trash ~ .fav-hand {
+    --fav-side: 200px;
+  }
+  .print-float ~ .fav-hand {
+    --fav-side: 260px;
+  }
+  .go-float[data-show="true"] ~ .fav-hand {
+    --fav-lift: calc(var(--space-md) + 2 * var(--space-xs) + 30px);
+  }
+  .fav-hand:not([data-open="false"], [data-hidden="true"]) {
+    display: flex;
+    flex-direction: column;
+    width: min(var(--tray-room, calc(100vw - var(--fav-side))), max(var(--fav-want, 360px), 360px));
+    max-height: calc(100dvh - var(--fav-top, 104px) - 10px - env(safe-area-inset-bottom) - var(--fav-lift));
+    padding: 4px 12px 8px;
+  }
+  /* 標頭固定一排：放不下就左右滑，收合鈕釘在左邊不跟著走。 */
+  .fav-hand[data-open="true"] .fav-head {
+    flex: none;
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .fav-hand[data-open="true"] .fav-head > * {
+    flex-shrink: 0;
+  }
+  .fav-hand[data-open="true"] .fav-tab {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--color-paper);
+  }
+  .fav-hand[data-open="true"] .fav-gnote {
+    flex-shrink: 1;
+  }
+  .fav-hand[data-open="true"] .fav-groups[data-empty="false"] {
+    order: 0;
+    flex: 1 0 120px;
+    min-width: 0;
+  }
+  .fav-hand[data-open="true"] .fav-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden auto;
+    padding-top: 22px;
+    margin-top: -8px;
+    overscroll-behavior: contain;
+  }
+  .fav-hand[data-open="true"][data-scroll="true"] .fav-body {
+    overflow: auto;
+    scrollbar-width: none;
+  }
+  .fav-hand[data-open="true"] .fav-fan {
+    height: calc(var(--fav-card-w, 84px) * 1.4625 + 10px);
+  }
+  /* 太矮、連讓開抽牌列都放不下（hand.js 的 cover）：打開時蓋在它上面，收起來它就回來。 */
+  body[data-fav-cover="true"] .go-float {
+    visibility: hidden;
+  }
+  body[data-fav-cover="true"] .go-float[data-show="true"] ~ .fav-hand {
+    --fav-lift: 0px;
+    translate: -50% 0;
+  }
+  /* [data-fav-hand]：蓋過 fuse.css 後載入的同一條讓位。 */
+  body[data-fav-hand][data-fav-hand-open="true"] :is(.trash, .pool-pill, .print-float) {
+    translate: none;
+  }
+}
+
 /* 「偏好卡牌」鈕：圖示＋字＋張數；托盤開著的時候亮起來。 */
 .hand-btn {
   display: inline-flex;

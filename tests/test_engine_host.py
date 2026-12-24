@@ -111,6 +111,7 @@ ok("不會重複開", len(spawned) == 1)
 # ---------- 送圖時引擎正在開：等它開好 ----------
 up2 = {COMFY: False, "engine": False}
 host2, clock2, spawned2 = make(up2)
+host2._knock = lambda base: "refused"
 
 
 def flip():
@@ -123,7 +124,7 @@ import threading  # noqa: E402
 threading.Thread(target=flip, daemon=True).start()
 t0 = time.time()
 got = host2.pick(COMFY, wait=5)
-ok("送圖（wait>0）：不等寬限、馬上開引擎並等它開好", got == host2.url and host2.state == "ready" and time.time() - t0 < 4, f"{got} {host2.state}")
+ok("送圖（wait>0）、ComfyUI 沒人接：不等寬限、馬上開引擎並等它開好", got == host2.url and host2.state == "ready" and time.time() - t0 < 4, f"{got} {host2.state}")
 
 # ---------- ComfyUI 回來了 ----------
 host.busy = lambda: True
@@ -142,6 +143,7 @@ ok("換回 ComfyUI 時把引擎關掉（讓出顯示卡）", host.state == "off"
 # ---------- 引擎啟動失敗 ----------
 up3 = {COMFY: False, "engine": False}
 host3, clock3, spawned3 = make(up3)
+host3._knock = lambda base: "refused"
 host3.pick(COMFY, wait=0.01)
 spawned3[0][2].code = 1
 ok("引擎啟動失敗：狀態 failed、照舊回 ComfyUI", settle(host3, "failed") and host3.pick(COMFY) == COMFY or host3.state in ("failed", "starting"), host3.state)
@@ -217,6 +219,57 @@ for _ in range(3):
 ok("引擎自己掛掉：一分鐘內不重開（以前每次 ping 都再開一次）", len(sk) == 1 and hk.state == "failed", f"{len(sk)}")
 hk.pick(COMFY, wait=0.01)
 ok("引擎掛掉後送圖：馬上再試一次", len(sk) == 2)
+
+# ---------- 問 ComfyUI 的那零點幾秒裡關掉開關：不能又開起來（2026-12-24） ----------
+class OffWhileKnocking(Door):
+    """敲第一下的時候，使用者在設定裡把內建引擎關掉。"""
+
+    def __call__(self, base):
+        if self.count == 0:
+            self.host.stop()
+        return super().__call__(base)
+
+
+for label, wait in (("一般詢問", 0.0), ("送圖", 0.3)):
+    hk, ck, sk = make({COMFY: False, "engine": False})
+    hk._knock = OffWhileKnocking("refused")
+    hk._knock.host = hk
+    got = hk.pick(COMFY, wait=wait)
+    quiet_down(hk)
+    ok(f"敲第一下的時候關掉開關（{label}）：不開、不接著敲", got == COMFY and sk == [] and hk.state == "off" and hk._knock.count == 1, f"{len(sk)} {hk.state} {hk._knock.count}")
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = OffWhileKnocking("silent")
+hk._knock.host = hk
+hk.down_since = ck.t - engine_host.DOWN_GRACE - 1
+hk.pick(COMFY)
+ok("寬限過了、正要開的時候關掉開關：不開", sk == [] and hk.state == "off")
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("refused")
+hk._enabled = lambda: False
+hk.pick(COMFY)
+quiet_down(hk)
+hk.pick(COMFY, wait=0.3)
+ok("開關關著（輪次沒變也一樣）：敲門、送圖都不開", sk == [] and hk.state == "off")
+
+# ---------- 送圖那一下 ComfyUI 接得上、沒回：照寬限等它（2026-12-24） ----------
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("silent", "silent", "up")
+t0 = time.time()
+got = hk.pick(COMFY, wait=5)
+ok("送圖時 ComfyUI 只是慢一下：等它回話、送給它，不開引擎", got == COMFY and sk == [] and hk.down_since is None and time.time() - t0 < 2, f"{got} {len(sk)}")
+grace, engine_host.DOWN_GRACE = engine_host.DOWN_GRACE, 0.7
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("silent")
+t0 = time.time()
+hk.pick(COMFY, wait=0.9)
+took = time.time() - t0
+ok("送圖時 ComfyUI 一直不回：過了寬限才開引擎", len(sk) == 1 and took > 0.7, f"{len(sk)} {took:.2f}")
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("silent", "refused")
+t0 = time.time()
+hk.pick(COMFY, wait=0.01)
+ok("等到一半 ComfyUI 關掉了（沒人接）：馬上開引擎", len(sk) == 1 and time.time() - t0 < 0.6, f"{len(sk)} {time.time() - t0:.2f}")
+engine_host.DOWN_GRACE = grace
 
 t0 = time.time()
 got = engine_host._knock(f"http://127.0.0.1:{engine_host._free_port()}")
@@ -382,6 +435,7 @@ ok("預熱：開好是 1、不認得的段是 0", sp("ready", 0) == 1.0 and sp("
 
 wup = {COMFY: False, "engine": False}
 hw, cw, sw = make(wup)
+hw._knock = lambda base: "refused"
 hw.log_path.write_bytes(b"")
 hw.pick(COMFY, wait=0.01)
 ok("預熱：開程序時進度從 0 起", hw.progress() is not None and hw.progress()["stage"] == "launch", str(hw.progress()))
@@ -394,6 +448,11 @@ ok("預熱：後面幾段補上、進度只往前", prog2["stage"] == "server" a
 wup["engine"] = True
 ok("預熱：開好了", settle(hw, "ready"))
 ok("預熱：開好後 progress 是 None（ping 不多帶）", hw.progress() is None and hw.status()["progress"] is None)
+# 狀態先變 ready、時間才寫檔（另一條執行緒）：等它寫好再讀
+_end = time.time() + 2
+while time.time() < _end and not (hw._saved().get("startup")):
+    time.sleep(0.02)
+time.sleep(0.05)
 saved_startup = json.loads((TMP / "none.json").read_bytes().decode("utf-8")).get("startup") if (TMP / "none.json").is_file() else None
 ok("預熱：每段的時間存起來給下次用", isinstance(saved_startup, dict) and set(saved_startup) == set(engine_host.STAGES), str(saved_startup))
 before = dict(saved_startup or {})
@@ -415,6 +474,79 @@ server.api = lambda method, path, data=None, **k: sent.append((method, path, dat
 server.vram_free()
 ok("卸載顯存：ComfyUI、內建引擎都送 POST /free（卸模型＋清快取）", sent == [("POST", "/free", {"unload_models": True, "free_memory": True})], str(sent))
 server.api = _api_keep
+
+# ---------- 讀設定讀到一半關掉開關：不能把舊的「開」寫回來（2026-12-24） ----------
+ok("引擎真的要開之前會再問開關", server.ENGINE._enabled() is True)
+_load_keep = server.workflows.load_settings
+_off = []
+
+
+def slow_load():
+    got = _load_keep()
+    if not _off:
+        _off.append(threading.Thread(target=server.set_engine_enabled, args=(False,), daemon=True))
+        _off[0].start()
+        time.sleep(0.3)
+    return got
+
+
+server.workflows.load_settings = slow_load
+server._ENGINE_FLAG["t"] = -1e9
+server.engine_enabled()
+_off[0].join(5)
+server.workflows.load_settings = _load_keep
+ok("讀設定讀到一半關掉開關：接著問就是關著", server.engine_enabled() is False and server.ENGINE._enabled() is False)
+server.set_engine_enabled(True)
+
+# ---------- POST /api/gen：引擎剛開失敗過，只有使用者親自按的（retryEngine）才再試一次 ----------
+def post_gen(payload):
+    raw = json.dumps(payload).encode()
+    h = server.Handler.__new__(server.Handler)
+    h.path, h.command, h.client_address = "/api/gen", "POST", ("127.0.0.1", 0)
+    h.headers = {"Content-Length": str(len(raw)), "Content-Type": "application/json"}
+    h.rfile = io.BytesIO(raw)
+    got = []
+    h._json = lambda code, body, *a, **k: got.append((code, body))
+    h.do_POST()
+    return got[0]
+
+
+_keep = (server.api, server.gen, server.ENGINE.pick)
+waits, made = [], []
+state = {"comes_up": False, "up": False}
+
+
+def fake_pick(base, wait=0.0):
+    if wait:
+        waits.append(wait)
+        state["up"] = state["comes_up"]
+    return base
+
+
+def fake_api(method, path, *a, **k):
+    if not state["up"]:
+        raise ConnectionRefusedError("down")
+    return {"system": {"comfyui_version": "x"}}
+
+
+server.ENGINE.pick, server.api, server.gen = fake_pick, fake_api, lambda payload: made.append(payload) or {"ok": True}
+server.ENGINE.state, server.ENGINE.failed_at = "failed", time.monotonic()
+for body in ({"positive": "1girl"}, {"positive": "1girl", "retryEngine": "yes"}):
+    server._PING["val"] = None
+    code, _ = post_gen(body)
+    ok(f"引擎開失敗過、沒帶 retryEngine: true（{body.get('retryEngine')}）：照舊 503、不重開", code == 503 and waits == [] and made == [], f"{code} {waits}")
+code, _ = post_gen({"positive": "1girl", "retryEngine": True})
+ok("親自按：請引擎再試一次，還是不行就 503", code == 503 and len(waits) == 1 and made == [], f"{code} {waits}")
+state["comes_up"] = True
+code, _ = post_gen({"positive": "1girl", "retryEngine": True})
+ok("親自按：引擎這次開好了就照印", code == 200 and len(waits) == 2 and made == [{"positive": "1girl"}], f"{code} {waits} {made}")
+state.update(up=False)
+server.set_engine_enabled(False)
+code, _ = post_gen({"positive": "1girl", "retryEngine": True})
+ok("沒開內建引擎：帶了也不試", code == 503 and len(waits) == 2, f"{code} {waits}")
+server.api, server.gen, server.ENGINE.pick = _keep
+server.ENGINE.state, server.ENGINE.failed_at = "off", None
+server._PING["val"] = None
 
 server.set_engine_enabled(False)
 ok("關掉：設定存起來", json.loads((TMP / "settings.json").read_bytes().decode("utf-8")).get("builtinEngine") is False)

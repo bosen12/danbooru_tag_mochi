@@ -62,6 +62,14 @@ addEventListener("resize", () => ((vw = innerWidth), (vh = innerHeight)), { pass
 // 1366×768 托盤有 288px 高，蓋掉規則、抽牌鈕和新印好的圖。再小也留 84px 寬，牌名才看得清。
 const TRAY_TALL = 1000;
 const TRAY_PART = 0.22;
+// 矮畫面（手機橫放、視窗拉得很扁；card.css 的 @media (max-height: 480px) 是同一條線）：托盤打開有兩三百 px 高，
+// 會蓋住大半畫面，收合鈕還壓在頂欄底下按不到、廢字簍被推出畫面（2026-12-24）。所以一進來先收著，
+// 打開時牌縮到頂欄和底下那排之間放得下；再小也留 72px 寬，放不下的部分在托盤裡往下捲。
+const SHORT = matchMedia("(max-height: 480px)");
+const SHORT_CARD = 72;
+// 一張一張浮上來：這麼多張以內全部演；再多就只演看得到的，最晚的一張也不超過 RISE_LAST 毫秒才開始。
+const RISE_ALL = 8;
+const RISE_LAST = 200;
 
 export function createHand({
   key,
@@ -110,7 +118,12 @@ export function createHand({
     store.set([...tags, ...store.list().filter((t) => !tags.includes(t) && !known(t))]);
   };
   // 第一次來、手牌是空的：托盤不出來，等按了「偏好卡牌」或加了第一張（keepTab：收成標籤）。
-  let open = read(openKey, startOpen ?? tags.length > 0) === true;
+  const savedOpen = () => read(openKey, startOpen ?? tags.length > 0) === true;
+  // 矮畫面先收著；在那裡開開關關不存檔，轉回直的照原本存的（見 SHORT）。
+  let open = !SHORT.matches && savedOpen();
+  const saveOpen = () => {
+    if (!SHORT.matches) write(openKey, open);
+  };
   let editing = false;
   let hot = -1;
   // 拖牌經過托盤：在要插進去的地方空出一格（at：第幾格；skip：拖的就是托盤上的這張，它先讓出位置）。
@@ -135,7 +148,7 @@ export function createHand({
     new ResizeObserver(() => {
       clearTimeout(boxTimer);
       boxTimer = setTimeout(() => {
-        if (!open || !el.isConnected) return;
+        if (!open || !el.isConnected || SHORT.matches) return; // 矮畫面一開頁是收著的，佔位框用不到它的大小
         const r = el.getBoundingClientRect();
         if (r.width < 100 || r.height < 60) return;
         // b：離視窗底多高（手機的托盤讓開底下的操作列，比電腦高）。
@@ -366,7 +379,8 @@ export function createHand({
     const flat = scrolls(n, w, room);
     const step = n > 1 ? (flat ? w + GAP : Math.min(w + GAP, (room - w) / (n - 1))) : 0;
     const off = i - (n - 1) / 2;
-    if (flat) return { x: off * step, y: 0, r: 0, step };
+    // 矮畫面也擺平：弧的兩端往下沉，會被托盤的捲動範圍切掉一角。
+    if (flat || SHORT.matches) return { x: off * step, y: 0, r: 0, step };
     // 很淺的弧：兩端微微往下、往外轉。張數越多每張轉得越少，整排不會歪成扇子。
     const tilt = n > 1 ? Math.min(1.2, 6 / (n - 1)) : 0;
     return { x: off * step, y: off * off * 0.9, r: off * tilt, step };
@@ -673,11 +687,12 @@ export function createHand({
   function trayWidth(m) {
     const w = size.shown || size.w;
     // 跟 CSS 一樣：手機兩邊各 8、寬螢幕兩邊各留 100 給角落的廢字簍。
-    const edge = vw < 640 ? 16 : vw >= 1100 ? 200 : 20;
+    // 矮畫面也留：廢字簍（疊印台是付印）待在角落，不往上讓。
+    const edge = SHORT.matches ? measureShort().side : vw < 640 ? 16 : vw >= 1100 ? 200 : 20;
     return Math.min((vw >= 1024 && roomOf()) || vw - edge, Math.max(Math.max(m, 1) * (w + GAP) - GAP + 40, 360, headW));
   }
   function roomFor(m) {
-    const pad = vw < 640 ? 16 : 20;
+    const pad = vw < 640 && !SHORT.matches ? 16 : 20;
     return Math.max(size.shown || size.w, trayWidth(m) - pad - 2 - 8);
   }
   function setWant(m) {
@@ -883,15 +898,7 @@ export function createHand({
       layout(true);
       if (reduced() || !open) return;
       const fresh = [...fan.querySelectorAll(".fav-slot")].filter((s) => !before.has(s.dataset.tag));
-      const mid = (fresh.length - 1) / 2;
-      fresh.forEach((s, i) => {
-        s.querySelector(".fav-card")?.animate([{ translate: "0 20px", opacity: 0 }, { translate: "0 0", opacity: 1 }], {
-          duration: DUR.medium,
-          delay: Math.round(Math.abs(i - mid) * 22),
-          easing: css(CURVE.out),
-          fill: "backwards",
-        });
-      });
+      riseSlots(fresh, 0, 22);
     };
     if (!going.length || reduced() || !open || el.dataset.hidden === "true") return finish();
     for (const s of going) {
@@ -907,13 +914,60 @@ export function createHand({
     if (!muteGroups) refilter();
   });
 
+  /**
+   * 矮畫面的托盤可以多高：上緣到頂欄下緣（--fav-top），下緣是托盤的 bottom 加上抽牌列那一排。
+   * 頂欄會換行（窄一點就多一排），高度寫在這裡給 CSS 用；頂欄變高、變矮時重擺一次。
+   */
+  let shortBox = null;
+  let mastRo = null;
+  function measureShort() {
+    if (shortBox) return shortBox;
+    const mast = document.querySelector(".mast");
+    const cs = getComputedStyle(el);
+    const top = mast?.offsetHeight || 0;
+    const dock = document.getElementById("go-float") ? 62 : 0;
+    // 6：跟頂欄留一點縫。
+    const room = vh - top - 6 - (parseFloat(cs.bottom) || 10);
+    // 真的太矮（連半張牌都露不出來）：打開時不讓抽牌列，直接蓋在它上面，收起來就回來。
+    const cover = dock > 0 && room - dock < 130;
+    shortBox = { room: cover ? room : room - dock, cover, side: parseFloat(cs.getPropertyValue("--fav-side")) || 200 };
+    document.documentElement.style.setProperty("--fav-top", top + 6 + "px");
+    if (mast && !mastRo && typeof ResizeObserver === "function") {
+      let seen = top;
+      mastRo = new ResizeObserver(() => {
+        if (!SHORT.matches || !shortBox || mast.offsetHeight === seen) return;
+        seen = mast.offsetHeight;
+        shortBox = null;
+        layout(false);
+      });
+      mastRo.observe(mast);
+    }
+    return shortBox;
+  }
+  SHORT.addEventListener("change", () => {
+    shortBox = null;
+    // 正在挑牌就不收：轉個方向不要把做到一半的事關掉。
+    if (!editing) {
+      open = !SHORT.matches && savedOpen();
+      if (!open) G.closeMenu();
+    }
+    if (morphEnd) morphEnd();
+    layout(false);
+    onChange();
+  });
+
   /** 重擺托盤。animate：位置變化用轉場滑過去（加牌、出牌）。 */
   function layout(animate = true) {
     const m = measure();
     // 手機上字盒的牌很大（一排三張），托盤照原樣會吃掉半個螢幕：整張等比例縮到 76px，長相不變。
     // 桌機上比字盒的牌大 15%：托盤浮在畫面最下面、離眼睛最遠，跟字盒一樣大看起來反而偏小。
     const most = vw >= 1024 && vh < TRAY_TALL ? Math.max(84, (vh * TRAY_PART) / 1.4625) : Infinity;
-    const k = vw < 640 ? Math.min(1, 76 / m.w) : Math.min(TRAY_SCALE, most / m.w);
+    let k = vw < 640 ? Math.min(1, 76 / m.w) : Math.min(TRAY_SCALE, most / m.w);
+    if (SHORT.matches && open) {
+      // 標頭 44、上下留白 28、牌底下 10（card.css 那一段的尺寸）。
+      const fit = (measureShort().room - 82) / 1.4625;
+      k = Math.min(k, Math.max(SHORT_CARD, fit) / m.w);
+    }
     const w = Math.round(m.w * k * 10) / 10;
     const fs = Math.round(m.fs * k * 100) / 100;
     size.shown = w;
@@ -965,6 +1019,8 @@ export function createHand({
     el.dataset.hidden = !keepTab && !tags.length && !editing && !open ? "true" : "false";
     const visibleOpen = open && el.dataset.hidden !== "true" ? "true" : "false";
     if (document.body.dataset.favHandOpen !== visibleOpen) document.body.dataset.favHandOpen = visibleOpen;
+    const cover = SHORT.matches && visibleOpen === "true" && measureShort().cover ? "true" : "false";
+    if ((document.body.dataset.favCover || "false") !== cover) document.body.dataset.favCover = cover;
     paintHead();
     placeAll(animate);
     // 托盤佔多高：下一格畫面開頭再量（那時本來就要排版），不在這裡逼一次同步排版。
@@ -975,7 +1031,7 @@ export function createHand({
   function setOpen(v) {
     const was = open;
     open = !!v;
-    write(openKey, open);
+    saveOpen();
     if (!open) G.closeMenu();
     if (!open && editing) {
       editing = false;
@@ -1119,16 +1175,32 @@ export function createHand({
 
   /** 牌從底下一張一張浮上來（由中間往兩旁）。 */
   function riseCards(delay0) {
-    const cards = [...fan.querySelectorAll(".fav-card")];
-    const mid = (cards.length - 1) / 2;
-    cards.forEach((c, i) => {
-      c.animate([{ translate: "0 20px", opacity: 0 }, { translate: "0 0", opacity: 1 }], {
+    riseSlots([...fan.querySelectorAll(".fav-slot")], delay0, 26);
+  }
+  /**
+   * 牌多時整排遠遠超出托盤：照整排的正中間算延遲，捲在最左邊看到的那幾張反而排到最後，
+   * 80 張要空等一兩秒（2026-12-24）。超過 RISE_ALL 張就只演看得到的，從看得到那段的中間往兩旁；
+   * 看不到的直接在位置上，不建動畫。
+   */
+  function riseSlots(list, delay0, gapMs) {
+    if (list.length > RISE_ALL) list = onScreen(list);
+    const mid = (list.length - 1) / 2;
+    list.forEach((s, i) => {
+      s.querySelector(".fav-card")?.animate([{ translate: "0 20px", opacity: 0 }, { translate: "0 0", opacity: 1 }], {
         duration: DUR.medium,
-        delay: delay0 + Math.round(Math.abs(i - mid) * 26),
+        delay: delay0 + Math.min(RISE_LAST, Math.round(Math.abs(i - mid) * gapMs)),
         easing: css(CURVE.out),
         fill: "backwards",
       });
     });
+  }
+  /** 托盤捲到的那一段裡的牌（不捲的托盤就是全部）。位置用擺的時候算好的 _x，只讀一次捲到哪、多寬。 */
+  function onScreen(list) {
+    if (!fanW) return list;
+    const left = (scrolled = body.scrollLeft) - fanW / 2;
+    const half = (size.shown || size.w) / 2;
+    const right = left + body.clientWidth;
+    return list.filter((s) => s._x != null && s._x + half > left && s._x - half < right);
   }
 
   /** 工具列上的「偏好卡牌」：沒牌就直接進挑牌；有牌就打開／收起托盤。 */
@@ -1287,7 +1359,7 @@ export function createHand({
     const opening = editing && !open;
     if (opening) {
       open = true;
-      write(openKey, true);
+      saveOpen();
     }
     document.body.dataset.handEdit = editing ? "true" : "false";
     hot = -1;
@@ -1432,7 +1504,10 @@ export function createHand({
   let resizeRaf = 0;
   window.addEventListener("resize", () => {
     cancelAnimationFrame(resizeRaf);
-    resizeRaf = requestAnimationFrame(() => layout(false));
+    resizeRaf = requestAnimationFrame(() => {
+      shortBox = null;
+      layout(false);
+    });
   });
   layout(false);
 
@@ -1488,7 +1563,7 @@ export function createHand({
     reload() {
       const next = store.list().filter(known).slice(0, max);
       if (next.length === tags.length && next.every((t, i) => t === tags[i])) return;
-      const wasEmpty = !tags.length;
+      const wasEmpty = !tags.length && !SHORT.matches; // 矮畫面照樣先收著（見 SHORT）
       tags = next;
       for (const t of [...slots.keys()]) if (!tags.includes(t)) slots.delete(t);
       // 新裝置第一次開：開頁時這台還沒有牌（托盤照「沒牌就收著」），伺服器那份晚一點才到。

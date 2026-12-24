@@ -109,6 +109,34 @@ class RuntimeTests(unittest.TestCase):
             self.assertNotIn("--force-fp16", entry.device_defaults("rocm", ["--force-fp32"]))
             self.assertEqual(entry.device_defaults("cpu", ["--cpu"]).count("--cpu"), 0)
 
+    def test_reported_output_is_where_images_are_saved(self):
+        # 墨池照 /system_stats 的 argv 找成品：借用 ComfyUI 時存在它的 output，就要報它的 output（2026-12-24）
+        import subprocess
+        code = (
+            "import json,sys; from engine import __main__ as m; m.torch_build = lambda *a, **k: 'cpu'\n"
+            "args, root, out, argv = m.configure_args(); m.configure_folders(args, root, out)\n"
+            "import folder_paths as f\n"
+            "print(json.dumps([argv[argv.index('--output-directory') + 1], f.get_output_directory(), f.get_input_directory(), f.get_temp_directory(), argv.count('--output-directory')]))"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            comfy, own = tmp / "ComfyUI", tmp / "engine-output"
+            for d in ("output", "input", "models"):
+                (comfy / d).mkdir(parents=True)
+            (tmp / "bare" / "models").mkdir(parents=True)
+            for args, images, sources in (
+                (["--comfy-root", str(comfy)], comfy / "output", comfy / "input"),
+                (["--comfy-root", str(tmp / "bare")], own, own / "input"),
+                (["--models-dir", str(tmp / "bare" / "models")], own, own / "input"),
+            ):
+                with self.subTest(args=args):
+                    done = subprocess.run([sys.executable, "-B", "-c", code, "--output-dir", str(own), *args],
+                                          cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=60)
+                    self.assertEqual(done.returncode, 0, done.stderr[-800:])
+                    told, saved, inputs, temp, count = json.loads(done.stdout.strip().splitlines()[-1])
+                    self.assertEqual((Path(told), Path(saved), Path(inputs)), (images, images, sources))
+                    self.assertEqual((Path(temp), count), (own / "temp", 1))
+
     def test_runtime_python_on_each_os(self):
         root = Path("rt")
         with patch.object(engine_host.os, "name", "nt"):

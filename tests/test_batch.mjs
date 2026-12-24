@@ -3,6 +3,10 @@ import { readFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
 import { test } from "node:test";
 
+// AI補牌照「人物」擋（ai-cast.js）：用真的那一支。開源版的檔在 web/。
+const castFile = new URL("../web6/ai-cast.js", import.meta.url);
+const cast = await import(existsSync(castFile) ? castFile : new URL("../web/ai-cast.js", import.meta.url));
+
 function harness() {
   const source = new URL("../web6/app.js", import.meta.url);
   const text = readFileSync(existsSync(source) ? source : new URL("../web/app.js", import.meta.url), "utf8");
@@ -55,7 +59,7 @@ function harness() {
     joinTriggerParts: (parts) => parts.filter(Boolean).join(", "),
     // Hires／修臉（hires.js）：這裡沒有在跑的。
     hiresBusy: () => false, faceBusy: () => false,
-    aiHeatOf: () => ({ heat: "mixed", exclude: [] }),
+    aiHeatOf: () => ({ heat: "mixed", exclude: [] }), ...cast, AbortController,
   };
   vm.createContext(ctx);
   // Read the same history helper as the page, without loading its DOM dependencies.
@@ -218,8 +222,70 @@ test("Smart Fill sends the lit heat and never asks for cards of a dark one", asy
   for (const [name, n] of [["app.js", 3], ["fuse.js", 1]]) {
     const url = new URL("../web6/" + name, import.meta.url);
     const text = readFileSync(existsSync(url) ? url : new URL("../web/" + name, import.meta.url), "utf8");
-    for (const part of ["fetch(\"/api/complete\"", "heat: aiHeat.heat,", "need: aiHeat.need,", "...aiHeat.exclude"]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
+    for (const part of ["fetch(\"/api/complete\"", "heat: aiHeat.heat,", "need: aiHeat.need,", "...aiHeat.exclude", "...castExclude(lex, "]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
   }
+});
+
+// 選「男」時 AI 補牌以前照樣補出女生（2026-12-24）：沒開的那個性別要送進 exclude。
+const PEOPLE = [{ tag: "1girl", gate: "female" }, { tag: "skirt", gate: "female" }, { tag: "1boy", gate: "male" }, { tag: "beard", gate: "male" }, { tag: "hetero", gate: "any", needs: ["pair", "female", "male"] }, { tag: "beach", gate: "any" }];
+const peopleLex = () => ({ data: { tags: PEOPLE }, byTag: new Map(PEOPLE.map((it) => [it.tag, it])) });
+test("Smart Fill's cast filter follows the People setting but never fights a card you placed", () => {
+  const lex = peopleLex();
+  assert.deepEqual(cast.castExclude(lex, { boy: true }), ["1girl", "skirt", "hetero"]);
+  assert.deepEqual(cast.castExclude(lex, { girl: true }), ["1boy", "beard", "hetero"]);
+  assert.deepEqual(cast.castExclude(lex, { boy: true }, ["1girl"]), [], "池裡自己放了女生：不擋");
+  assert.deepEqual(cast.castExclude(lex, { girl: true, boy: true }), []);
+  assert.deepEqual(cast.castExclude(lex, {}), []);
+  assert.deepEqual(cast.castOf(lex, ["1girl", "beach"]), { girl: true, boy: false });
+  assert.equal(cast.castOf(lex, ["beach"]), null);
+});
+
+function fillHarness(fetch, order = "ai") {
+  const h = harness();
+  const lex = peopleLex(), toasts = [];
+  Object.assign(h.ctx, {
+    recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [], readAiSkip: () => [], ratingOf: () => "general", lex, fetch,
+    lib: { byTag: { has: (t) => lex.byTag.has(t), get: (t) => lex.byTag.has(t) ? { item: lex.byTag.get(t) } : undefined } }, SECTION_ORDER: ["subject"],
+    isCharacter: () => false, bringsCharacterLook: () => false, maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {}, toast: (s) => toasts.push(s),
+  });
+  Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillOrder: order, autoAiFillN: 5 });
+  Object.assign(h.ctx.settings, { samePerson: false, girl: true, boy: true });
+  return Object.assign(h, { toasts });
+}
+test("AI first follows the setting; engine first follows who was actually drawn", async () => {
+  const asked = [];
+  const ok = async (_, req) => { asked.push(JSON.parse(req.body).exclude); return { ok: true, json: async () => ({ items: [] }) }; };
+  const a = fillHarness(ok);
+  Object.assign(a.ctx.settings, { girl: false });
+  await a.ctx.drawBatch(false, { n: 1 });
+  assert(asked[0].includes("1girl") && !asked[0].includes("1boy"));
+  const b = fillHarness(ok, "engine");
+  b.ctx.drawWithSeed = () => ({ positive: "1girl", sections: { subject: ["1girl"] } });
+  await b.ctx.drawBatch(false, { n: 1 });
+  assert(asked[1].includes("beard") && !asked[1].includes("skirt"), "兩個性別都開、這張只有女生：不補男生的牌");
+});
+// 補牌伺服器不回應，以前整個抽不了，按停也沒用。
+const never = (calls) => (_, req) => new Promise((_, reject) => { calls.push(1); req.signal.addEventListener("abort", () => reject(new Error("abort"))); });
+test("a silent Smart Fill times out once, then the whole batch draws without it", async () => {
+  const calls = [], h = fillHarness(never(calls));
+  const pending = h.ctx.drawBatch(false, { n: 3 });
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  assert.equal(calls.length, 1);
+  assert.equal(h.records.length, 0);
+  for (const [id, fn] of [...h.timers]) { h.timers.delete(id); fn(); }
+  await h.drain(); await pending;
+  assert.equal(calls.length, 1, "後面幾張不再各等一次");
+  assert.equal(h.records.length, 3);
+  assert.deepEqual(h.toasts, ["AI補牌沒有回應，先照常抽牌"]);
+});
+test("Stop releases a draw that is waiting for Smart Fill", async () => {
+  const calls = [], h = fillHarness(never(calls)); h.wireControls();
+  const pending = h.ctx.drawBatch(true, { n: 3 });
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  h.ctx.stopAll();
+  await h.drain(); await pending;
+  assert.equal(h.sent.length, 0);
+  assert(!h.toasts.some((s) => s.includes("AI補牌")));
 });
 
 test("a yielded batch freezes its intent, model fields and pinned identity", async () => {

@@ -18,10 +18,11 @@
     "scheduler": "normal"
   },
   "server": {
-    "_comment": "allowNet 留空代表只放行本機與 Tailscale 網段。",
+    "_comment": "allowNet 留空代表只放行本機與 Tailscale 網段。allowHost：用自己的網域（反向代理）開墨池才要填，逗號分開，可以寫 *.example.com。",
     "host": "127.0.0.1",
     "port": 8796,
-    "allowNet": ""
+    "allowNet": "",
+    "allowHost": ""
   },
   "paths": {
     "_comment": "loraRoot 留空 = 改問 ComfyUI 要清單（能選、能送，但沒有預覽圖和觸發詞）。填了才讀得到本機的 metadata。loraFolders 留空 = 掃 loraRoot 底下所有子資料夾（以及根目錄的鬆散檔案）；只想要其中幾個再列出來。promptPacksDir 是 scripts/harvest_prompts.py 挖新 tag 用的外部素材夾，沒有就留空。",

@@ -320,6 +320,145 @@ try {
     await shot(page, 'fuse-ghost-swapped.png');
     await context.close();
   }
+  /* ---------- 6. AI補牌面板（2026-12-24）：鍵盤焦點、換設定時舊結果不給補、連不上不說成沒裝模型、照人物設定 ---------- */
+  for (const [path, anchor, bed] of [['/', '#pool-ai-fill', '#pool-well'], ['/fuse.html', '#ai-fill-btn', '#registers']]) {
+    const { context, page } = await newPage({ width: 1440, height: 960 });
+    contexts.push(context);
+    // 等不到回應的上限是 15 秒：測試裡縮成 0.7 秒。
+    await page.addInitScript(() => { const real = window.setTimeout; window.setTimeout = (fn, ms, ...a) => real(fn, ms === 15000 ? 700 : ms, ...a); });
+    const bySection = { all: ['smile', 'hat'], env: ['library', 'rain'], clothing: ['kimono', 'scarf'] };
+    let how = 'ok', wait = 400, last = null;
+    await context.route(/\/api\/complete$/, async (route) => {
+      const body = last = route.request().postDataJSON();
+      const mode = how;
+      await new Promise((r) => setTimeout(r, wait));
+      const answer = mode === 'nomodel' ? { available: false, items: [] } : { available: true, ms: 1, items: bySection[body.section].map((tag) => ({ tag, prob: 0.5, section: body.section })) };
+      if (mode === 'offline') await route.abort('connectionrefused').catch(() => {});
+      else if (mode !== 'hang') await route.fulfill({ status: mode === 'error' ? 500 : 200, contentType: 'application/json', body: JSON.stringify(answer) }).catch(() => {});
+    });
+    await context.route(/\/api\/custom-cards$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, cards: [{ id: 'c1', name: '自製裙', rating: 'general', members: [{ tag: 'pleated skirt', w: 1 }], extra: [] }] }) }));
+    await page.goto(origin + path);
+    await page.evaluate(async () => {
+      const E = await import('./engine.js');
+      const data = await (await fetch('./lexicon.json')).json();
+      const s = JSON.stringify(E.sanitizeSettings({ rating: 'general', girl: false, boy: true }, data));
+      localStorage.setItem('mochi.settings.v1', s); localStorage.setItem('mochi.fuse.settings.v1', s);
+    });
+    await page.reload();
+    await page.locator(path === '/' ? '.quick-starters [data-starter]' : '#registers .starter').first().waitFor();
+    const pop = page.locator('.aif-pop'), go = pop.locator('.rf-go'), sub = pop.locator('.rf-sub');
+    const at = () => page.evaluate(() => { const n = document.activeElement; return n.classList.contains('aif-pop') ? 'panel' : n.classList.contains('rf-go') ? 'go' : n.id ? '#' + n.id : n.textContent; });
+    const ready = () => page.waitForFunction(() => { const p = document.querySelector('.aif-pop'); return p && !p.dataset.loading; });
+    const blockedGo = () => go.evaluate((n) => n.disabled || n.getAttribute('aria-disabled') === 'true');
+    const shownTags = () => pop.locator('.aif-chip').evaluateAll((n) => n.map((x) => x.dataset.tag));
+    const suit = (name) => pop.getByRole('button', { name, exact: true }).click();
+
+    await page.locator(anchor).focus();
+    await page.keyboard.press('Enter');
+    await pop.waitFor();
+    assert.equal(await at(), 'panel', `${path}: focus enters the panel while the first batch is on its way`);
+    assert.equal(await pop.evaluate((n) => getComputedStyle(n).outlineStyle), 'none', 'no ring around the whole panel');
+    await ready();
+    assert.equal(await at(), 'go', `${path}: then moves to the main button`);
+    if (path !== '/') assert.ok(last.exclude.includes('1girl') && last.exclude.includes('pleated skirt') && !last.exclude.includes('1boy'), 'fuse: a boy-only setting keeps girls out of the request');
+    await page.keyboard.press('Escape');
+    await pop.waitFor({ state: 'detached' });
+    assert.equal(await at(), anchor, `${path}: Escape gives focus back`);
+
+    await page.keyboard.press('Enter');
+    await pop.waitFor();
+    await pop.locator('.rf-step').last().focus();
+    await ready();
+    assert.equal(await at(), '+', `${path}: focus the user moved is left alone`);
+
+    // 換花色還在算：舊的那批不給補；慢的舊回應晚到要丟掉。
+    wait = 600;
+    await suit('場景');
+    assert.equal(await blockedGo(), true, `${path}: the old batch cannot be added while the new suit is loading`);
+    await go.evaluate((n) => n.click());
+    await pop.locator('.aif-chip').first().evaluate((n) => n.click());
+    assert.equal(await pop.count(), 1);
+    assert.equal(await page.locator(`${bed} .card[data-tag="smile"]`).count(), 0, 'nothing from the old suit landed');
+    await page.waitForFunction(() => /推演/.test(document.querySelector('.aif-pop .rf-sub').textContent));
+    await ready();
+    assert.deepEqual(await shownTags(), bySection.env);
+    assert.equal(await blockedGo(), false);
+    await suit('服裝');
+    await page.waitForTimeout(60);
+    wait = 40;
+    await suit('場景');
+    await ready();
+    await page.waitForTimeout(800);
+    assert.deepEqual(await shownTags(), bySection.env, `${path}: a late answer for the previous suit is dropped`);
+
+    // 失敗：說清楚是哪一種，按「換一批」就能再試。
+    for (const [mode, said] of [['offline', /連不到伺服器/], ['error', /出錯/], ['hang', /沒有回應/], ['nomodel', /尚未安裝/]]) {
+      how = mode;
+      await pop.locator('.aif-reroll').click();
+      await ready();
+      assert.match(await sub.innerText(), said, `${path}: ${mode}`);
+      if (mode !== 'nomodel') assert.doesNotMatch(await pop.innerText(), /尚未安裝|tag_completer/, `${mode} is not blamed on a missing model`);
+      assert.equal(await go.isDisabled(), true);
+      how = 'ok';
+      await pop.locator('.aif-reroll').click();
+      await ready();
+      assert.deepEqual(await shownTags(), bySection.env, `${path}: works again after ${mode}`);
+      assert.equal(await blockedGo(), false);
+    }
+    // 連點兩張：第一張放進去、面板還在重算時，第二張照樣收。
+    wait = 300;
+    await pop.locator('.aif-chip[data-tag="library"]').click();
+    await pop.locator('.aif-chip[data-tag="rain"]').evaluate((n) => n.click());
+    await page.waitForFunction((b) => ['library', 'rain'].every((t) => document.querySelector(`${b} .card[data-tag="${t}"]`)), bed);
+    if (path !== '/') {
+      // 版上有女生的牌（自己放的、自製牌裡面的）：不擋女生，補牌要配得上手上的。解析池帶來的詞庫外字，切語言也要還在。
+      for (const pins of [['1girl', 'library'], ['custom:c1', 'library']]) {
+        await page.evaluate(async (pins) => (await import('./store.js')).handOffFuse(pins, {}, 'parse', ['glowing teapot']), pins);
+        await page.reload();
+        await page.locator('#registers .card[data-tag="library"]').waitFor();
+        await page.locator(anchor).click();
+        await ready();
+        assert.ok(!last.exclude.includes('1girl') && !last.exclude.includes('pleated skirt'), `fuse: ${pins[0]} on the bed keeps girls allowed`);
+        assert.ok(last.tags.includes('glowing teapot'), 'the parsed clue is sent');
+      }
+      await page.keyboard.press('Escape');
+      last = null;
+      await page.locator('#language-select').selectOption('en');
+      await page.waitForFunction(() => document.documentElement.lang.startsWith('en') && document.querySelector('#registers .card[data-tag="library"]'));
+      await page.locator(anchor).click();
+      await ready();
+      assert.ok(last.tags.includes('glowing teapot'), 'the parsed clue survives a language switch');
+      assert.ok(!last.exclude.includes('1girl'), 'and so does the custom card');
+    }
+    await context.close();
+  }
+  /* ---------- 7. 疊印台套大牌組（2026-12-24）：套完馬上清版或撤回，不能再響 ---------- */
+  {
+    const { context, page } = await newPage({ width: 1440, height: 960 }, { reducedMotion: 'no-preference' });
+    contexts.push(context);
+    const lexicon = JSON.parse(await readFile(resolve(root, 'web/lexicon.json'), 'utf8'));
+    const pools = ['feature', 'clothing', 'pose', 'env'].map((s) => lexicon.tags.filter((t) => t.section === s && (!t.rating || t.rating === 'general')).map((t) => t.tag));
+    const tags = Array.from({ length: 50 }, (_, i) => pools[i % 4][(i * 37 + 3) % pools[i % 4].length]);
+    await context.route(/\/api\/decks$/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, decks: [{ id: 'd1', name: '大牌組', tags, weights: {}, createdAt: 1, updatedAt: 1 }] }) }));
+    // 蓋印是有音高的（振盪器），清版的掀紙聲不是：數振盪器就知道蓋了幾聲。
+    await context.addInitScript(() => { window.notes = []; const real = AudioContext.prototype.createOscillator; AudioContext.prototype.createOscillator = function () { notes.push(performance.now()); return real.call(this); }; });
+    await page.goto(origin + '/fuse.html');
+    await page.locator('#registers .starter').first().waitFor();
+    const quietAfter = async (button) => {
+      await page.locator('#decks-btn').click();
+      await page.locator('.deck-row').getByRole('button', { name: '套用' }).click();
+      await page.waitForFunction(() => document.querySelectorAll('#registers .plate-card').length > 10);
+      await page.waitForTimeout(80);
+      const t = await page.evaluate((b) => { document.querySelector(b).click(); return performance.now(); }, button);
+      assert.ok(await page.evaluate(() => notes.length) > 0, 'it was stamping');
+      await page.waitForTimeout(1300);
+      return page.evaluate((t) => notes.filter((x) => x > t + 100).length, t);
+    };
+    assert.equal(await quietAfter('#clear'), 0, 'no stamping on an empty bed after Clear');
+    assert.equal(await page.locator('#registers .plate-card').count(), 0);
+    assert.equal(await quietAfter('#undo'), 0, 'undo stops the stamping too');
+    await context.close();
+  }
   assert.deepEqual(errors, [], 'no page errors');
   console.log(`Deep UX checks passed; timings ${JSON.stringify(timings)}; screenshots in ${out}`);
 } finally {

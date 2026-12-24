@@ -82,16 +82,25 @@ function settledRect(sheet, measure) {
  * from：縮圖的 <img>（或回傳它的函式：關彈窗時牆可能重畫過，要重新找）。
  * sheet：openSheet 回來的 .sheet；to：彈窗裡的大圖 <img>。
  * aspect：圖的寬高比（大圖還沒載好時用來算 contain 的白邊）。
+ *
+ * 回傳 cancel()：不等飛完就換成別張圖的地方（成品大圖按 →）先叫它，影子當場收掉、兩張圖都亮回來；
+ * 以前舊圖的影子會蓋在新圖上 0.1～0.3 秒（2026-12-24）。沒飛起來、重複叫都沒事；
+ * 之後關視窗照常飛回縮圖（大圖整塊換掉的話 to 已經不在頁面上，就略過）。
  */
 export function zoomFromThumb({ from, sheet, to, aspect }) {
-  if (!sheet || !to || reducedMotion()) return;
+  const idle = () => {};
+  if (!sheet || !to || reducedMotion()) return idle;
   const thumbOf = () => {
     const n = typeof from === "function" ? from() : from;
     return n && n.isConnected && n.tagName === "IMG" && n.naturalWidth ? n : null;
   };
   const first = thumbOf();
-  if (!first || !onScreen(first.getBoundingClientRect())) return;
+  if (!first || !onScreen(first.getBoundingClientRect())) return idle;
 
+  // 飛進來那一趟的計時器和等大圖載好的監聽：取消時一起收掉。
+  const flying = new AbortController();
+  const timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
   let ghost = null;
   let anim = null;
   let closed = false;
@@ -139,7 +148,7 @@ export function zoomFromThumb({ from, sheet, to, aspect }) {
   };
 
   const open = () => {
-    if (closed) return;
+    if (closed || flying.signal.aborted) return;
     const small = picture(first, aspect);
     const big = settledRect(sheet, () => picture(to, aspect));
     if (!small || !big || !onScreen(small.rect)) return;
@@ -153,15 +162,15 @@ export function zoomFromThumb({ from, sheet, to, aspect }) {
     anim.onfinish = () => {
       if (!closed) land();
     };
-    setTimeout(() => !closed && ghost && drop(), ms + 1600);
+    later(() => !closed && ghost && drop(), ms + 1600);
   };
   // 落地：大圖還在載（影子用的是縮圖那張），影子先留著等它載好再換，不要露出一塊空白。
   const land = () => {
     if (to.complete) return drop();
     const done = () => !closed && ghost && drop();
-    to.addEventListener("load", done, { once: true });
-    to.addEventListener("error", done, { once: true });
-    setTimeout(done, 1200);
+    to.addEventListener("load", done, { once: true, signal: flying.signal });
+    to.addEventListener("error", done, { once: true, signal: flying.signal });
+    later(done, 1200);
   };
 
   // 大圖排得出大小就飛（寬高比先給了的，圖還沒載好也行；同一張圖在快取裡通常當場就好）；
@@ -170,7 +179,7 @@ export function zoomFromThumb({ from, sheet, to, aspect }) {
   if (r.width && r.height) open();
   else {
     const t0 = performance.now();
-    to.addEventListener("load", () => performance.now() - t0 < WAIT_MS && open(), { once: true });
+    to.addEventListener("load", () => performance.now() - t0 < WAIT_MS && open(), { once: true, signal: flying.signal });
   }
 
   // 關彈窗（ui.js 在 close() 時發 sheet-close）：從大圖現在的位置縮回縮圖那一格。
@@ -207,4 +216,14 @@ export function zoomFromThumb({ from, sheet, to, aspect }) {
     },
     { once: true }
   );
+
+  return () => {
+    flying.abort();
+    timers.forEach(clearTimeout);
+    if (anim) {
+      anim.onfinish = null;
+      anim.cancel();
+    }
+    if (ghost) drop();
+  };
 }

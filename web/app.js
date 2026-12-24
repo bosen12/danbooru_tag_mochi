@@ -111,6 +111,8 @@ import { english, t, takeLanguageState, dateLocale } from "./i18n.js";
 import { danbooruLinks } from "./danbooru-link.js";
 import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated, tagMapButton } from "./related.js";
 import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
+import { castExclude, castOf } from "./ai-cast.js";
+import { scrollLocked } from "./scroll-lock.js";
 import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange, onAiFillPrefsChange, aiFillSectionLabel } from "./pool-complete.js";
 import { mountPoolType } from "./pool-type.js";
 import { pickStarters, refreshStarters } from "./starters.js";
@@ -257,7 +259,6 @@ async function boot() {
     // 廢字簍等真的點進來才寫回去：背後預開的這一頁沒被點開的話（例如在卡冊又按一次「＋」收回、或根本沒回墨池），
     // 不能先把共用的廢字簍改掉（2026-11-20 第五輪 Opus：卡冊按「＋」約 1.5 秒後，廢字簍裡那張就永久不見了）。
     mergedBans = banned;
-    whenActive(() => S.saveBans(banned));
     // 原本就在池裡的保留原份量；這次從卡冊帶來、便條寫了份量的（例如成品「加入合成池」）用便條裡的。
     // 池裡本來就有、份量又不一樣的那張，卡冊送出前已經在確認窗列出「份量變更」、使用者按了確定，所以也照便條。
     // 便條沒寫份量的（牌上的「＋」）不動原份量。
@@ -266,7 +267,7 @@ async function boot() {
     weights = new Map([...Object.entries(before.weights || {}), ...brought].filter(([t, w]) => pool.has(t) && Number.isFinite(Number(w)) && Number(w) !== 1).map(([t, w]) => [t, Number(w)]));
   } else if (handoff.length) {
     // 疊印台、作品冊帶來的是一整組：換掉原本那一池，但記著，提示上給「復原」拿回來。
-    if (kept.length && kept.some((t) => !handoff.includes(t))) handoffReplaced = { orderedPins: !!before?.orderedPins, tags: kept, weights: { ...(before?.weights || {}) } };
+    if (kept.length && kept.some((t) => !handoff.includes(t))) handoffReplaced = { orderedPins: !!before?.orderedPins, tags: kept, weights: { ...(before?.weights || {}) }, ai: [...aiFilled] };
     pool = new Set(handoff);
     parseContext = [...handoffCtx];
     weights = new Map(Object.entries(S.handoffWeights).filter(([t, w]) => pool.has(t) && w !== 1));
@@ -313,11 +314,15 @@ async function boot() {
   const languageState = takeLanguageState();
   if (languageState) {
     orderedPins = !!languageState.orderedPins;
-    pool = new Set((languageState.pool || []).filter((tag) => lib.byTag.has(tag)));
+    // 自製牌這時多半還沒讀回來：先留著（跟上面換房間回來一樣），以前切一次中英文就不見了（2026-12-24）。
+    pool = new Set((languageState.pool || []).filter((tag) => lib.byTag.has(tag) || isCustomTag(tag)));
+    if (Array.isArray(languageState.parseContext)) parseContext = languageState.parseContext;
     weights = new Map(Object.entries(languageState.weights || {}).filter(([tag]) => pool.has(tag)));
   }
   // 卡冊交接剛算好的廢字簍（還沒寫回存檔，等點進來才寫）優先。
   bans = new Set((mergedBans ? [...mergedBans] : S.loadBans()).filter((t) => lib.byTag.has(t)));
+  bansSeen = new Set(S.loadBans().filter((t) => lib.byTag.has(t)));
+  if (mergedBans) whenActive(storeBans);
   // 重新整理就把沒印出來的清掉（失敗、取消、停掉的）：以前它們一直留在牆上掛著「再試一次」。
   // 留下的：印好的、只抽牌的（本來就沒要印）、畫到一半還接得回去的、剛剛還排著的（去別頁晃一下回來）。
   const saved = S.loadShots();
@@ -405,6 +410,20 @@ async function boot() {
     groupPicksApi?.refresh();
     hand?.update();
   });
+  // 別的墨池分頁封鎖、撿回來的：這邊的廢字簍跟著換。已經在這邊合成池裡的不拿掉（池中的牌一律進圖）。
+  onOtherTab(S.BANS_KEY, (v) => {
+    if (!Array.isArray(v)) return;
+    const now = new Set(v);
+    const was = [...bans].sort().join("|");
+    for (const t of [...bans]) if (bansSeen.has(t) && !now.has(t)) bans.delete(t);
+    for (const t of now) if (!pool.has(t) && lib.byTag.has(t)) bans.add(t);
+    bansSeen = new Set([...bans].filter((t) => now.has(t)));
+    if ([...bans].sort().join("|") === was) return;
+    workVersion++;
+    renderTrash();
+    repaintLibrary();
+    hand?.update();
+  });
   S.syncShots({
     list: () => shots,
     adopt: (list) => {
@@ -490,7 +509,7 @@ async function boot() {
   // 開好了：左右相鄰的房間在背後先開好，換過去不用再等開頁（prerender.js）。
   whenActive(prerenderNeighbors);
   addEventListener("mochi:before-language-change", (event) => {
-    event.detail.state = { orderedPins, pool: [...pool], weights: Object.fromEntries(weights) };
+    event.detail.state = { orderedPins, pool: [...pool], weights: Object.fromEntries(weights), parseContext };
     S.saveShots(shots);
   });
 }
@@ -2127,7 +2146,13 @@ function announce(text) {
 let lastStep = null;
 // 權重也算：拿出一張之後又調了別張的份量，復原會把整份舊權重蓋回去，那時就不給復原了。
 const stepKey = () => [...pool].join("|") + "#" + [...bans].sort().join("|") + "#" + [...weights].map(([t, w]) => `${t}=${w}`).sort().join("|");
-const stepBefore = () => ({ orderedPins, pool: new Set(pool), bans: new Set(bans), weights: new Map(weights) });
+const stepBefore = () => ({ orderedPins, pool: new Set(pool), bans: new Set(bans), weights: new Map(weights), ai: [...aiFilled] });
+/** 復原之後，哪些牌是 AI補牌 補的也照那時候的（不然「AI」標記和「清掉補牌」的張數會少掉）。 */
+function restoreAiMarks(list) {
+  aiFilled.clear();
+  for (const t of list || []) if (pool.has(t)) aiFilled.add(t);
+  saveAiFilled();
+}
 function rememberStep(text, before) {
   lastStep = { text, before, at: Date.now(), after: stepKey() };
 }
@@ -2140,6 +2165,7 @@ function undoLastStep() {
   pool = s.before.pool;
   bans = s.before.bans;
   weights = s.before.weights;
+  restoreAiMarks(s.before.ai);
   // 封鎖時從偏好卡牌拿掉的那張（ban）：一起放回托盤。
   if (s.before.hand && hand && !hand.has(s.before.hand)) hand.add(s.before.hand, null, { quiet: true });
   commitPins();
@@ -2243,9 +2269,39 @@ function unban(tag) {
 // 之後池子又動過，再按復原會把新放的牌一起蓋掉（以前會，而且不吭聲）：池子一變就把那則提示收掉。
 let poolUndo = null;
 const poolKey = () => JSON.stringify([orderedPins, ...pool]);
+// 那一步之後才封鎖、才撿回來的字：復原時照留。以前按復原會把剛封鎖的牌又放出來（2026-12-24）。
+let bansSince = { added: [], freed: [] };
+const bansBack = (list) => {
+  const out = new Set([...list, ...bansSince.added]);
+  for (const t of bansSince.freed) out.delete(t);
+  return out;
+};
+const poolBack = (list) => [...list].filter((t) => !bansSince.added.includes(t));
 function poolUndoToast(text, action) {
+  const at = new Set(bans);
+  const run = action.run;
+  action.run = () => {
+    bansSince = { added: [...bans].filter((t) => !at.has(t)), freed: [...at].filter((t) => !bans.has(t)) };
+    run();
+  };
   toast(text, { action });
   poolUndo = { action, pool: poolKey() };
+}
+
+// 上次讀到（或寫進去）的廢字簍。存檔只寫這一頁加減的那幾張，不整份蓋掉：
+// 開兩個墨池時，以前在這頁放一張牌，就把另一頁剛封鎖的字沖掉了（2026-12-24）。
+let bansSeen = new Set();
+function storeBans() {
+  const stored = S.loadBans();
+  const next = new Set(stored);
+  for (const t of bans) if (!bansSeen.has(t)) next.add(t);
+  for (const t of bansSeen) if (!bans.has(t)) next.delete(t);
+  const same = next.size === stored.length && stored.every((t) => next.has(t));
+  // 存不進去（儲存空間滿了）：這邊的照用，下次再試；不能當成別頁把它們撿走了。
+  if (!same && S.saveBans(next) === false) return;
+  for (const t of [...bans]) if (!next.has(t)) bans.delete(t);
+  for (const t of next) if (!pool.has(t) && lib.byTag.has(t)) bans.add(t);
+  bansSeen = new Set(bans);
 }
 
 function commitPins(fresh) {
@@ -2257,7 +2313,7 @@ function commitPins(fresh) {
   // 不在合成池裡的牌不留份量（拿出去、被擠掉的；擠掉的另外記在 parkedWeights）。
   for (const t of [...weights.keys()]) if (!pool.has(t)) weights.delete(t);
   if (!pool.size && parseContext.length) parseContext = [];
-  S.saveBans(bans);
+  storeBans();
   hand?.update();
   // 說明只講「剛剛那一步」：再動一次池子，舊的換下說明就收掉。
   if (!fresh) poolNote = null;
@@ -2359,8 +2415,9 @@ function greetHandoff() {
         key: "Z",
         run: () => {
           orderedPins = was.orderedPins;
-          pool = new Set(was.tags);
+          pool = new Set(poolBack(was.tags));
           weights = new Map(Object.entries(was.weights).filter(([t, w]) => pool.has(t) && w !== 1));
+          restoreAiMarks(was.ai);
           commitPins();
         },
       }),
@@ -3525,6 +3582,8 @@ const generator = createGenerator({
     ...(shot.sampling || {}),
     // 姿勢參考（pose.js）：這張抽的時候選的那一份。
     ...(shot.pose ? { pose: shot.pose } : {}),
+    // 這張是人自己按出來的（不是無限抽接的）：內建引擎剛剛開失敗的話，伺服器再試一次。
+    ...(shot._byHand ? { retryEngine: true } : {}),
   }),
   update: (shot) => {
     tabNote.shot(shot, generator.pending);
@@ -4029,7 +4088,9 @@ function renderGoFloat() {
   // 偏好卡牌的托盤蓋住主按鈕時也一樣（托盤有牌時預設就是開的，池子空的也會被蓋住）。
   const show = !goBarVisible && (shots.length > 0 || pool.size > 0 || pickerMQ.matches || hand?.cover > 0);
   float.dataset.show = show ? "true" : "false";
-  float.inert = !show;
+  // 彈窗開著時背景整片鎖住（scroll-lock.js）：這裡重畫不能把自己放出來，
+  // 不然 Tab 走得到背後看不見的「抽並生圖」，按 Enter 真的送出去（2026-12-24）。解鎖時會再叫一次。
+  float.inert = !show || scrollLocked();
   // 成品那列的「印製中…／停」跟著藏（styles.css 的 html[data-go-float]，不用 body:has）。
   document.documentElement.toggleAttribute("data-go-float", show);
   // 印的時候：手機上浮動列放不下那行狀態字，改浮在浮動列上方（styles.css 的 .go-float[data-busy]）。
@@ -4137,6 +4198,8 @@ function liftTrash() {
   trash.style.marginBottom = lift ? `${lift}px` : "";
 }
 
+document.addEventListener("scroll-unlocked", renderGoFloat);
+
 /** 停下來。say：用 Esc 停的（沒按到「停」那顆鈕、看不到它變化）：說一句停了什麼，無限抽也關了就一起講。 */
 function stopAll({ say = false } = {}) {
   const wasInfinite = infinite;
@@ -4148,6 +4211,7 @@ function stopAll({ say = false } = {}) {
     return;
   }
   drawEpoch++;
+  aiFillWait?.abort();
   infinite = false;
   stopAsked = true;
   looping = false;
@@ -4157,6 +4221,10 @@ function stopAll({ say = false } = {}) {
 }
 
 let shotSeq = Date.now();
+// 抽牌途中正在等的那一次 AI補牌（按停要馬上放掉它），和上次說「補牌沒回應」的時間。
+let aiFillWait = null;
+let aiFillToldAt = 0;
+const AI_FILL_WAIT_MS = 15000; // 平常 1 秒內；慢的電腦第一次要載模型，放寬一點
 let drawQueue = Promise.resolve();
 let drawEpoch = 0;
 let drawingRounds = 0;
@@ -4765,7 +4833,17 @@ async function drawBatchNow(gen, intent, epoch) {
       ...[...new Set([...sides, ...prevSide])].slice(0, 12),
     ];
   };
-  const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed }) => {
+  // 補牌沒回應、出錯：這一輪剩下的照常抽，不要每張都再等一次；連著抽時一分鐘最多說一次。
+  const skipAiFill = (text) => {
+    if (epoch !== drawEpoch) return null;
+    aiFillEnabled = false;
+    if (Date.now() - aiFillToldAt > 60000) {
+      aiFillToldAt = Date.now();
+      toast(text);
+    }
+    return null;
+  };
+  const fetchAiSuggestions = async (queryTags, bannedSet, { eraOverride = null, aiSeed, cast = intent.settings }) => {
     const rNow = ratingOf(intent.settings);
     const aiRatingNow = intent.settings.ratingFree ? "free" : rNow;
     const aiHeat = aiHeatOf(lex, intent.settings, queryTags, aiSeed);
@@ -4774,9 +4852,12 @@ async function drawBatchNow(gen, intent, epoch) {
     const avoidSideNow = [...new Set([...batchAiSide, ...recentAutoAiAvoid.filter((t) => !isMainAvoidTag(t))])].slice(0, 12);
     const avoidNow = [...avoidMainNow, ...avoidSideNow];
     const fullQueryTags = intent.aiContext?.length ? [...new Set([...queryTags, ...intent.aiContext])] : queryTags;
+    const wait = (aiFillWait = new AbortController());
+    const timer = setTimeout(() => wait.abort(), AI_FILL_WAIT_MS);
     try {
       const resp = await fetch("/api/complete", {
         method: "POST",
+        signal: wait.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tags: fullQueryTags,
@@ -4800,10 +4881,11 @@ async function drawBatchNow(gen, intent, epoch) {
           focusTags: aiFillOrder === "engine" ? [...intent.pool] : [],
           reroll: true,
           limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
-          exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans, ...aiHeat.exclude])],
+          exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans, ...aiHeat.exclude, ...castExclude(lex, cast, queryTags)])],
         }),
       });
-      if (epoch !== drawEpoch || !resp.ok) return null;
+      if (epoch !== drawEpoch) return null;
+      if (!resp.ok) return skipAiFill("AI補牌這次出錯了，先照常抽牌");
       const json = await resp.json();
       if (json.available === false) {
         aiFillEnabled = false;
@@ -4812,7 +4894,10 @@ async function drawBatchNow(gen, intent, epoch) {
       }
       return { items: Array.isArray(json.items) ? json.items : [], rNow };
     } catch {
-      return null;
+      return skipAiFill("AI補牌沒有回應，先照常抽牌");
+    } finally {
+      clearTimeout(timer);
+      if (aiFillWait === wait) aiFillWait = null;
     }
   };
   const made = [];
@@ -4868,7 +4953,8 @@ async function drawBatchNow(gen, intent, epoch) {
       }
       const queryTags = [...drawnSet].filter((t) => !isCustomTag(t));
       const eraForAi = drawn.era && drawn.era !== "mixed" ? drawn.era : null;
-      const gotAi = await fetchAiSuggestions(queryTags, banned, { eraOverride: eraForAi, aiSeed });
+      // 人物已經抽好了：照這張實際有誰來擋，不看設定（兩個都開、這張只有女生，就不補男生的牌）。
+      const gotAi = await fetchAiSuggestions(queryTags, banned, { eraOverride: eraForAi, aiSeed, cast: castOf(lex, queryTags) || intent.settings });
       if (epoch !== drawEpoch) break;
       if (gotAi?.items?.length) {
         let curSet = new Set(drawnSet);
@@ -5004,6 +5090,8 @@ async function drawBatchNow(gen, intent, epoch) {
   if (gen && epoch === drawEpoch) {
     // 先記張數再排進佇列：排進去就會重畫狀態字，那時「無限抽 4 / 10」才對得上。
     if (infinite) loopSent += made.length;
+    // 一次按只讓第一張帶著：後面的跟著它的結果走，不用每張都去開一次引擎。
+    if (!intent.auto) made[0]._byHand = true;
     for (const shot of made) if (shots.includes(shot)) generator.enqueue(shot);
     // 排進去之後算印過的那一堆：超過 80 張就裁掉最舊的（在跑的不裁）。
     trimWall();
@@ -5436,8 +5524,8 @@ function pinAllFromShot(shot, btn) {
     label: "復原",
     key: "Z",
     run: () => {
-      pool = before;
-      bans = beforeBans;
+      pool = new Set(poolBack(before));
+      bans = bansBack(beforeBans);
       weights.clear();
       for (const [t, w] of beforeWeights) weights.set(t, w);
       commitPins();
@@ -5929,6 +6017,7 @@ function printInPlace(shot) {
   if (!REPRINTABLE.has(shot.status)) return;
   shot.note = "";
   shot.preview = null;
+  shot._byHand = true;
   generator.enqueue(shot);
   updateShot(shot);
   S.saveShots(shots);
@@ -6052,6 +6141,7 @@ function reprint(shot) {
   const r = node.getBoundingClientRect();
   if (r.top < 0 || r.top > innerHeight - 80) node.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
   trimWall();
+  copy._byHand = true;
   generator.enqueue(copy);
   S.saveShots(shots);
   renderGoBar();
@@ -6105,6 +6195,7 @@ function rerollCard(shot, tag, btn, closeCard) {
   const r = node.getBoundingClientRect();
   if (r.top < 0 || r.top > innerHeight - 80) node.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
   trimWall();
+  next._byHand = true;
   if (gen) generator.enqueue(next);
   S.saveShots(shots);
   renderGoBar();
@@ -6288,6 +6379,7 @@ function shotModelInfo(shot) {
   );
 }
 
+const panZoomOf = new WeakMap();
 function shotDetailBody(shot, { deal = true } = {}) {
   const src = viewSrc(shot.image) || shot.preview;
   const size = shot.hires ? `${shot.hires.width}×${shot.hires.height}（原圖 ${shot.width}×${shot.height}）` : `${shot.width}×${shot.height}`;
@@ -6298,7 +6390,8 @@ function shotDetailBody(shot, { deal = true } = {}) {
     { class: "sd-image" + (!shot._goneSrc && !src ? " is-draft" : "") },
     shot._goneSrc ? goneNote() : imgNode || el("div", { class: "shot-empty sd-draft" }, ...draftFace(shot, shotWords(shot)[shot.status] || "這張還沒有圖。"))
   );
-  if (imgNode) attachPanZoom(imgBox, imgNode);
+  // 換張、關掉時要收（panZoomOf）：它在 document 上聽按鍵，不收的話整份大圖留在記憶體裡。
+  if (imgNode) panZoomOf.set(imgBox, attachPanZoom(imgBox, imgNode));
   return el(
     "div",
     { class: "shot-detail" },
@@ -6460,13 +6553,17 @@ function showShot(shot, { focus } = {}) {
     swapTo(next, dir, dragged);
     warmNeighbors();
   }
+  // 大圖還在從牆上飛進來就換張：先收掉那個影子，不然舊圖會蓋在新圖上（zoom.js）。
+  let cancelZoom = () => {};
   function swapTo(next, dir, dragged) {
+    cancelZoom();
     const body = sheet.sheet.querySelector(".shot-detail");
     const oldBox = body.querySelector(".sd-image");
     const motion = !reducedMotion();
     // 舊的那張留下來當影子（.sd-ghost），疊在新圖框裡滑出去；上一個還沒演完的影子直接收掉。
     const ghost = motion && oldBox ? el("div", { class: "sd-ghost", "aria-hidden": "true" }, ...[...oldBox.children].filter((n) => !n.classList.contains("sd-nav") && !n.classList.contains("sd-ghost") && !n.classList.contains("pz-pill"))) : null;
     for (const n of ghost ? ghost.children : []) n.style.transform = "";
+    panZoomOf.get(oldBox)?.destroy();
     const fresh = shotDetailBody(next, { deal: false });
     // 右邊的字也留一份在原位淡掉：以前先整塊清空、等 0.17 秒新的才出現，連著翻就一直閃（2026-12-24）。
     const oldSide = motion ? body.querySelector(".sd-side:not(.is-leaving)") : null;
@@ -6582,12 +6679,14 @@ function showShot(shot, { focus } = {}) {
     requestAnimationFrame(() => cards?.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" }));
   }
   // 圖從牆上那一格長大到彈窗中間，關掉時縮回去（zoom.js）。牆可能在看的時候重畫，關的時候重新找那一格。
-  zoomFromThumb({
+  cancelZoom = zoomFromThumb({
     from: () => document.querySelector(`#wall .shot[data-id="${CSS.escape(String(current.id))}"] .shot-frame > img:not(.shot-under)`),
     sheet: sheet.sheet,
     to: sheet.sheet.querySelector(".sd-image > img"),
     aspect: shot.width / shot.height,
   });
+  // 關掉的動畫演完再收（先收的話，放大看著的圖會當場彈回原大小）。
+  sheet.sheet.addEventListener("sheet-close", () => setTimeout(() => panZoomOf.get(sheet.sheet.querySelector(".shot-detail .sd-image"))?.destroy(), 1000), { once: true });
 }
 
 /* ================= 單張牌的詳情 ================= */
@@ -7090,8 +7189,8 @@ $("pool-ai-clear")?.addEventListener("click", () => {
       label: t("復原"),
       run: () => {
         orderedPins = before.orderedPins;
-        pool = new Set(before.pool.filter((t) => lib.byTag.has(t)));
-        bans = new Set(before.bans);
+        pool = new Set(poolBack(before.pool).filter((t) => lib.byTag.has(t)));
+        bans = bansBack(before.bans);
         weights = before.weights;
         aiFilled.clear();
         for (const t of before.ai) if (pool.has(t)) aiFilled.add(t);
@@ -7133,7 +7232,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       const c = lib.byTag.get(it.tag);
       return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
     },
-    query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, limit }) => {
+    query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, limit, signal }) => {
       const r = ratingOf(settings);
       const aiRating = settings.ratingFree ? "free" : r;
       const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
@@ -7145,6 +7244,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       const ctxTags = aiContextTags(baseSet, r);
       const skipSet = new Set(readAiSkip());
       const resp = await fetch("/api/complete", {
+        signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -7166,7 +7266,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
           sceneHistory,
           reroll: Number(seed) > 0,
           limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
-          exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude])],
+          exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude, ...castExclude(lex, settings, queryTags)])],
         }),
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -7257,8 +7357,8 @@ $("pool-ai-fill")?.addEventListener("click", () => {
           label: t("復原"),
           run: () => {
             orderedPins = before.orderedPins;
-            pool = new Set(before.pool.filter((t) => lib.byTag.has(t)));
-            bans = new Set(before.bans);
+            pool = new Set(poolBack(before.pool).filter((t) => lib.byTag.has(t)));
+            bans = bansBack(before.bans);
             weights = before.weights;
             aiFilled.clear();
             for (const t of before.ai) if (pool.has(t)) aiFilled.add(t);
@@ -7301,7 +7401,22 @@ listenPaste((text) => {
 
 // 合成池「卡牌 ｜ 打字」模式切換與行內打字稿紙（pool-type.js）
 const typeUndoStack = [];
+// 打字模式的復原只退打字做的事。記著上一次打字動作做完的樣子：之後在別處動過池子或廢字簍，
+// 舊的那幾步就不算了 —— 以前 Ctrl+Z 會整份蓋回很久以前，後來放的牌、封鎖的字一起不見（2026-12-24）。
+// 份量不算：打字時調份量本來就不進這疊，不能因為調過就退不了。
+let typeAfter = "";
+let typePushed = false;
+const typeKey = () => JSON.stringify([[...pool], [...bans].sort(), freeTerms]);
+/** 會動到池子的打字動作都包一層：真的做了事，才記下做完的樣子。 */
+const typed = (fn) => (...args) => {
+  typePushed = false;
+  const out = fn(...args);
+  if (typePushed) typeAfter = typeKey();
+  return out;
+};
 function pushTypeUndo() {
+  if (typeUndoStack.length && typeKey() !== typeAfter) typeUndoStack.length = 0;
+  typePushed = true;
   typeUndoStack.push({
     orderedPins,
     pool: [...pool],
@@ -7360,7 +7475,7 @@ poolType = mountPoolType($("pool-type"), {
           banned: data.characterBan || [],
         }
       : null,
-  onAddTag: (tag, { weight = 1, asAi = false, insertAt } = {}) => {
+  onAddTag: typed((tag, { weight = 1, asAi = false, insertAt } = {}) => {
     if (!lib?.byTag.has(tag) || HARD_BANNED.includes(tag) || bans.has(tag)) return 0;
     if (pool.has(tag)) {
       if (weight && weight !== 1) setWeight(tag, weight);
@@ -7380,8 +7495,8 @@ poolType = mountPoolType($("pool-type"), {
     poolNote = null;
     commitPins();
     return addedCount;
-  },
-  onAddBatch: (items, { asAi = false, insertAt } = {}) => {
+  }),
+  onAddBatch: typed((items, { asAi = false, insertAt } = {}) => {
     if (!lib || !lex) return 0;
     const beforePool = new Set(pool);
     let pinned = new Set(pool);
@@ -7409,8 +7524,8 @@ poolType = mountPoolType($("pool-type"), {
     poolNote = null;
     commitPins();
     return reordered.addedCount;
-  },
-  onRemoveTag: (tag) => {
+  }),
+  onRemoveTag: typed((tag) => {
     if (!pool.has(tag)) return;
     pushTypeUndo();
     pool.delete(tag);
@@ -7418,7 +7533,7 @@ poolType = mountPoolType($("pool-type"), {
     saveAiFilled();
     poolNote = null;
     commitPins();
-  },
+  }),
   onPromoteAi: (tag) => promoteAiCard(tag),
   onStepWeight: (tag, dir) => {
     const cur = weights.get(tag) || 1;
@@ -7426,7 +7541,7 @@ poolType = mountPoolType($("pool-type"), {
     if (next !== cur) setWeight(tag, next);
   },
   onSetFreeEnabled: (v) => setPoolFreeEnabled(v),
-  onAddFreeTerm: (text, insertAt) => {
+  onAddFreeTerm: typed((text, insertAt) => {
     const clean = String(text || "").trim();
     if (!clean) return false;
     if (freeTerms.some((x) => x.toLowerCase() === clean.toLowerCase())) return false;
@@ -7438,16 +7553,16 @@ poolType = mountPoolType($("pool-type"), {
     saveFreeTerms();
     renderPool();
     return true;
-  },
-  onRemoveFreeTerm: (text) => {
+  }),
+  onRemoveFreeTerm: typed((text) => {
     const next = freeTerms.filter((x) => x !== text);
     if (next.length === freeTerms.length) return;
     pushTypeUndo();
     freeTerms = next;
     saveFreeTerms();
     renderPool();
-  },
-  onReplaceFreeTerm: (oldText, newTag) => {
+  }),
+  onReplaceFreeTerm: typed((oldText, newTag) => {
     pushTypeUndo();
     freeTerms = freeTerms.filter((x) => x !== oldText);
     saveFreeTerms();
@@ -7460,14 +7575,17 @@ poolType = mountPoolType($("pool-type"), {
     } else {
       renderPool();
     }
-  },
+  }),
   onUndo: () => {
+    if (typeUndoStack.length && typeKey() !== typeAfter) typeUndoStack.length = 0;
     const snap = typeUndoStack.pop();
     if (!snap) return false;
+    const now = new Map([...pool].map((t) => [t, weights.get(t) ?? 1]));
     orderedPins = snap.orderedPins;
     pool = new Set(snap.pool.filter((t) => lib?.byTag.has(t)));
     bans = new Set(snap.bans);
-    weights = new Map(snap.weights);
+    // 兩邊都在的牌留現在的份量（後來調的），只有退回來的那幾張用當時的。
+    weights = new Map([...pool].map((t) => [t, now.get(t) ?? snap.weights.get(t) ?? 1]).filter(([, w]) => w !== 1));
     freeTerms = [...snap.freeTerms];
     saveFreeTerms();
     aiFilled.clear();
@@ -7475,6 +7593,7 @@ poolType = mountPoolType($("pool-type"), {
     saveAiFilled();
     poolNote = null;
     commitPins();
+    typeAfter = typeKey();
     return true;
   },
   queryGhost: async () => {
@@ -7515,7 +7634,7 @@ poolType = mountPoolType($("pool-type"), {
         companions: settings.pinCompanions !== false,
         eraMix: !!settings.eraMix,
         limit: 12,
-        exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude])],
+        exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude, ...castExclude(lex, settings, queryTags)])],
       }),
     });
     if (!resp.ok) return { items: [], available: false };
@@ -7612,8 +7731,8 @@ function applyCards(tags, { replace = true, label = "", weights: w = {}, markAi 
     label: "復原",
     run: () => {
       orderedPins = before.orderedPins;
-      pool = new Set(before.pool.filter((t) => lib.byTag.has(t)));
-      bans = new Set(before.bans);
+      pool = new Set(poolBack(before.pool).filter((t) => lib.byTag.has(t)));
+      bans = bansBack(before.bans);
       weights = before.weights;
       parseContext = [...before.parseContext];
       aiFilled.clear();
@@ -7624,6 +7743,7 @@ function applyCards(tags, { replace = true, label = "", weights: w = {}, markAi 
   });
 }
 
+const UNDO_FLY = 14;
 $("pool-clear").addEventListener("click", () => {
   const before = [...pool];
   const beforeFree = [...freeTerms];
@@ -7698,8 +7818,13 @@ $("pool-clear").addEventListener("click", () => {
       // 從手上打出去的先走（托盤正在收攏，等久了會蓋住留下來的牌），字盒的跟著一張一張來。
       const first = launch.filter((l) => l.fromHand);
       const rest = launch.filter((l) => !l.fromHand);
-      first.forEach((l, i) => flyInto(l.t, l.rect, { delay: i * 45, src: l.node, startRotate: l.rotate, startScale: l.scale || 1 }));
-      rest.forEach((l, i) => flyInto(l.t, l.rect, { delay: 60 + first.length * 45 + i * 60 }));
+      // 牌多時步距縮短，整段不超過一秒左右（以前 59 張要等 3 秒）；真的飛的只有前面幾張，
+      // 後面的原地冒出來 —— 幾十張影子同時飛會掉格（2026-12-24）。
+      const step = (n, most, total) => Math.min(most, total / Math.max(1, n));
+      const handStep = step(first.length, 45, 450);
+      const restStep = step(rest.length, 60, 700);
+      first.forEach((l, i) => flyInto(l.t, i < UNDO_FLY ? l.rect : null, { delay: i * handStep, src: l.node, startRotate: l.rotate, startScale: l.scale || 1 }));
+      rest.forEach((l, i) => flyInto(l.t, i < UNDO_FLY ? l.rect : null, { delay: 60 + first.length * handStep + i * restStep }));
     },
   });
 });

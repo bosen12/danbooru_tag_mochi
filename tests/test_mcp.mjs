@@ -3,6 +3,7 @@
 //
 //   node scripts/test_mochi_mcp.mjs
 import { spawn } from "node:child_process";
+import { readFileSync as readFile } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -266,6 +267,14 @@ try {
   const minorExtra = await tool("draw_prompt", { extra: ["child"] });
   ok("抽牌：extra 的未成年字也擋", minorExtra.error);
 
+  // 半形逗號以外的分隔（跟伺服器同一套，2026-12-24）：送圖前就擋，不送到伺服器
+  const slipped = [];
+  for (const p of ["1girl，pacifier，smile", "1girl; pacifier; smile", "1girl\npacifier\nsmile", "smile BREAK pacifier", "[pacifier|hat]", "1girl；(hatsune_miku:1.2)"]) {
+    const got = await tool("generate_image", { positive: p, rating: "general", wait_seconds: 0 });
+    if (!got.error || !/pacifier|hatsune miku/.test(got.text) || !/墨池不畫/.test(got.text)) slipped.push(p + " → " + got.text?.slice(0, 80));
+  }
+  ok("送圖：禁用字用別的符號隔開也擋", !slipped.length, slipped.join("\n"));
+
   // ---- 禁用角色（2026-11-06：以前詞庫找不到就當詞庫外接進去）----
   const bs = await tool("search_cards", { queries: ["初音", "初音未來", "hatsune miku"] });
   const r0 = bs.data.results;
@@ -443,6 +452,11 @@ try {
   const asks = got.slice(reFrom).filter((x) => x.attach);
   ok("連線斷了：先接回（碰到 503 再接一次），拿到成品", !re.error && re.data.state === "done" && /reattached_00001_/.test(re.data.imageUrl || "") && asks.length === 2, JSON.stringify(re.data).slice(0, 300) + " " + JSON.stringify(asks));
   ok("接回只補後面的（since=收過的兩則）、沒去問 recover", asks.every((x) => /since=2/.test(x.attach)) && !got.slice(reFrom).some((x) => x.recover), JSON.stringify(got.slice(reFrom).map((x) => x.attach || x.recover || "post")));
+
+  // 名字裡自己有這些符號的牌（;) 這類表情）照送
+  const symbolTags = JSON.parse(readFile(join(ROOT, "web", "lexicon.json"), "utf8")).tags.map((x) => x.tag).filter((t) => /[;|，；]|BREAK/.test(t));
+  const winks = await tool("generate_image", { positive: ["1girl", ...symbolTags].join(", "), rating: "general", wait_seconds: 0 });
+  ok("送圖：名字裡有分號、直線的牌不會被擋", symbolTags.length > 0 && !/墨池不畫|未成年/.test(winks.text), symbolTags.length + " " + winks.text?.slice(0, 120));
 
   const none = await tool("沒有這個", {});
   ok("不認得的工具回 isError", none.error);

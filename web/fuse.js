@@ -58,6 +58,7 @@ import { currentPose, poseButton, onPoseChange } from "./pose.js";
 import { openDecks, loadDecks, cachedDecks } from "./decks.js";
 import { openPaste, listenPaste } from "./paste-prompt.js";
 import { mountQuickParse } from "./quick-parse.js";
+import { castExclude } from "./ai-cast.js";
 import { openPoolComplete, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange } from "./pool-complete.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive } from "./weights.js";
 import { favButton } from "./album-save.js";
@@ -73,7 +74,7 @@ import { attachPeek, hidePeek, showPeek } from "./card-peek.js";
 import { attachTilt } from "./card-tilt.js";
 import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, isCustomTag, customOf, extraText, handOffCustom, startFromPrompt } from "./custom-cards.js";
 import { createHires, openHiresPicker, openFacePicker, paintHiresVeil, hiresBusy, faceBusy, faceDepth } from "./hires.js";
-import { transferredBed } from "./fuse-transfer.js";
+import { transferredBed, openCustoms } from "./fuse-transfer.js";
 import { transferLabel, reviewTransfer } from "./transfer.js";
 import * as S from "./store.js";
 import { FIRST_RUN_SETTINGS } from "./first-run.js";
@@ -191,8 +192,10 @@ function readJ(key, fallback) {
 function writeJ(key, value) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    /* 存不了就算了：版還在畫面上 */
+    // 存不了：版還在畫面上。回 false，晾紙繩（makeShelf）才知道這次沒存進去。
+    return false;
   }
 }
 
@@ -283,6 +286,7 @@ async function boot() {
   }
   if (handoff) {
     bed = transferredBed(handoff.tags, handoff.weights, lib, lex, settings, bans);
+    openCustoms(handoff.tags).customs.forEach(rememberCustom);
     fuseParseContext = Array.isArray(handoff.context) ? handoff.context.slice(0, 24) : [];
   }
   seeds = back && !handoff && Array.isArray(back.seeds) && back.seeds.length === TRIALS ? back.seeds : freshSeeds();
@@ -294,6 +298,8 @@ async function boot() {
     seeds = languageState.seeds || seeds;
     picked = languageState.picked || 0;
     history = languageState.history || [];
+    // 解析池、從圖帶來的詞庫外線索：切語言是重新載入，上面的 loadTab 不會帶回來（2026-12-24）。
+    if (Array.isArray(languageState.parseContext)) fuseParseContext = languageState.parseContext;
   }
   for (const k of FK_OLD) {
     try {
@@ -433,7 +439,7 @@ async function boot() {
   // 開好了：左右相鄰的房間在背後先開好，換過去不用再等開頁（prerender.js）。
   whenActive(prerenderNeighbors);
   addEventListener("mochi:before-language-change", (event) => {
-    event.detail.state = { bed, seeds, picked, history };
+    event.detail.state = { bed, seeds, picked, history, parseContext: fuseParseContext };
     savePrints();
   });
 
@@ -1001,7 +1007,26 @@ function toggle(tag, sourceEl) {
   } else place(tag, sourceEl);
 }
 
+// 套一組牌的演出：五張以內一張隔 120ms，牌跳一下、那一列暈墨、蓋一聲。
+// 張數多的（牌組可以有 50 張）照這個步距要拖 5 秒多，牌一張張消失再出現，中途清版了還在蓋（2026-12-24）。
+// 所以超過五張：只演前 12 張新上來的，其他直接到位（本來就在版上的不動）；最後一張在 0.9 秒內演完；蓋印最多 8 聲、至少隔 60ms。
+const STARTER_SHOW = 12;
+const STARTER_SPAN = 480;
+const STARTER_STAMPS = 8;
+const STAMP_GAP = 60;
+// 還沒演的（計時器、動畫）怎麼收：清版、撤回、再套一組時全部收掉。
+let starterCues = [];
+function stopStarterCues() {
+  for (const stop of starterCues) stop();
+  starterCues = [];
+}
+function starterCue(fn, ms) {
+  const timer = setTimeout(fn, ms);
+  starterCues.push(() => clearTimeout(timer));
+}
+
 function startWith(starter, btn = null, { fresh = false, kind = "起手" } = {}) {
+  stopStarterCues();
   // 起手鈕上那幾張小圖：記下位置，放上版之後牌就從小圖那裡飛進各自的列（不是憑空冒出來）。
   const withArt = starter.tags.slice(0, 3).filter((t) => assets.art(t));
   const thumbs = btn ? [...btn.querySelectorAll(".starter-arts img")] : [];
@@ -1014,13 +1039,42 @@ function startWith(starter, btn = null, { fresh = false, kind = "起手" } = {})
     next = r.bed;
     events.push(...r.events);
   }
+  const before = new Set(bed.pins);
   commit(next, `${kind}：${starter.name}`, events);
+  const flown = new Set();
   starter.tags.forEach((t, i) => {
     const from = fromOf.get(t);
-    if (from && !reduced()) flyIn(t, from, { delay: DUR.micro + i * (DUR.micro / 2) });
-    else popIn(t, i * 120);
+    if (!from || reduced()) return;
+    flown.add(t);
+    flyIn(t, from, { delay: DUR.micro + i * (DUR.micro / 2) });
   });
-  starter.tags.forEach((t, i) => setTimeout(() => (inkRow(regOf(t)), sfx.stamp()), i * 120));
+  if (starter.tags.length <= 5) {
+    starter.tags.forEach((t, i) => {
+      if (!flown.has(t)) starterCue(() => popNow(t), i * 120);
+      starterCue(() => (inkRow(regOf(t)), sfx.stamp()), i * 120);
+    });
+  } else {
+    const placed = starter.tags.filter((t) => next.pins.includes(t));
+    const show = [...placed.filter((t) => !before.has(t)), ...placed.filter((t) => before.has(t))].slice(0, STARTER_SHOW);
+    const step = Math.min(120, STARTER_SPAN / Math.max(1, show.length - 1));
+    const inked = new Set();
+    let stamps = 0;
+    let heard = -Infinity;
+    show.forEach((t, i) => {
+      const at = Math.round(i * step);
+      // 用動畫的 delay 等，還沒輪到的從一開始就藏著，不會先亮出來再消失。
+      if (!before.has(t) && !flown.has(t) && !reduced()) {
+        const a = plateNode(t)?.animate([{ transform: "translateY(-10px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: DUR.long, delay: at, easing: css(CURVE.out), fill: "backwards" });
+        if (a) starterCues.push(() => a.cancel());
+      }
+      const row = regOf(t);
+      const ink = !inked.has(row);
+      const sound = stamps < STARTER_STAMPS && at - heard >= STAMP_GAP;
+      if (sound) (stamps++, (heard = at));
+      inked.add(row);
+      if (ink || sound) starterCue(() => (ink && inkRow(row), sound && sfx.stamp()), at);
+    });
+  }
   announce(`${kind}：${starter.name}，疊上${starter.tags.map((t) => `「${zh(t)}」`).join("")}`);
 }
 
@@ -1029,6 +1083,7 @@ function replayStep(redo) {
   flushReroll();
   const h = (redo ? redoSteps : history).pop();
   if (!h) return refuse(redo && !$("redo").hidden ? $("redo") : $("undo"));
+  stopStarterCues();
   const inverse = currentStep(h.label, { proofs: h.proofs, weightTag: h.weightTag });
   if (h.restore) inverse.restore = { seeds: [...seeds], picked, width: settings.width,
     height: settings.height, rating: settings.rating, seed: seedState() };
@@ -1117,6 +1172,7 @@ function undoRestore(r) {
 
 function clearBed() {
   if (!bed.pins.length) return refuse($("clear"));
+  stopStarterCues();
   const snaps = bed.pins.map((t) => plateNode(t)).filter(Boolean).map(snapshot);
   // 分兩路：偏好卡牌回到手上，其他的掃成一疊收回字盒。
   const toHand = snaps.filter((s) => hand?.has(s.node.dataset.tag));
@@ -1221,7 +1277,7 @@ let discord = null;
 const generator = createGenerator({
   origin: "fuse",
   // era：日誌記著這張的時代（作品冊日誌的「照這張再印」帶回墨池用）；伺服器出圖不看它。
-  payload: (p) => ({ width: p.width, height: p.height, loras: p.loras, ckpt: p.ckpt, rating: p.rating, workflowId: p.workflowId, era: p.era, ...(p.sampling || {}) , ...(p.pose ? { pose: p.pose } : {}) }),
+  payload: (p) => ({ width: p.width, height: p.height, loras: p.loras, ckpt: p.ckpt, rating: p.rating, workflowId: p.workflowId, era: p.era, ...(p.sampling || {}) , ...(p.pose ? { pose: p.pose } : {}), ...(p._byHand ? { retryEngine: true } : {}) }),
   update: (p) => {
     tabNote.shot(p, generator.pending);
     paintLineItem(p);
@@ -1393,6 +1449,8 @@ function printNow({ fresh = false } = {}) {
   // 先夾上繩子再交給佇列：enqueue 會馬上回報狀態，那時繩上要已經有這張，
   // 不然它會自己重畫一次繩子，這裡再畫一次就把「剛夾上去晃一晃」蓋掉了。
   renderLine();
+  // 付印、重印都是人按的：內建引擎剛剛開失敗的話，伺服器再試一次（重新整理後接著排的不算）。
+  p._byHand = true;
   generator.enqueue(p);
   savePrints();
   // 新的一張夾在最左邊：繩子已經往右捲的話捲回去，才看得到它開始印。
@@ -1414,6 +1472,7 @@ function reprint(p) {
   }
   p.note = "";
   p.preview = null;
+  p._byHand = true;
   generator.enqueue(p);
   savePrints();
 }
@@ -2499,16 +2558,18 @@ function reshuffleStarters() {
  * 這一級分級出不了、或丟進廢字簍的牌先跳過，提示上說幾張。
  */
 function applyDeck(deck, btn = null, { fresh = true, kind = "牌組", label = `牌組「${deck.name}」` } = {}) {
-  const ok = deck.tags.filter((t) => lib.byTag.has(t) && rankOk(cardOf(t)) && !bans.has(t));
-  const skipped = deck.tags.length - ok.length;
+  const opened = openCustoms(deck.tags, deck.weights || {});
+  const ok = opened.tags.filter((t) => lib.byTag.has(t) && rankOk(cardOf(t)) && !bans.has(t));
+  const skipped = opened.tags.length - ok.length;
   if (!ok.length) {
     if (btn) refuse(btn);
     return toast(`${label}的牌在${RATING_LABEL[settings.rating]}都出不了`);
   }
   if (fresh && kind !== "從圖") fuseParseContext = [];
+  opened.customs.forEach(rememberCustom);
   startWith({ name: deck.name, tags: ok }, btn, { fresh, kind });
   // 牌組、貼上的提示詞帶來的份量：放上去之後一起蓋上（撤回會連份量一起退回）。
-  const dw = deck.weights || {};
+  const dw = opened.weights;
   if (Object.keys(dw).length) {
     const merged = { ...(fresh ? {} : bed.weights || {}) };
     for (const t of bed.pins) if (dw[t] && dw[t] !== 1) merged[t] = dw[t];
@@ -3386,11 +3447,12 @@ function flyToPill(target, from, pill) {
   flight(ghost, from, into, { endOpacity: 0.3, onLand: () => stamp(pill, "is-bumped") });
 }
 
+function popNow(tag) {
+  const n = plateNode(tag);
+  if (n) stamp(n, "is-carried");
+}
 function popIn(tag, delay) {
-  setTimeout(() => {
-    const n = plateNode(tag);
-    if (n) stamp(n, "is-carried");
-  }, delay);
+  setTimeout(() => popNow(tag), delay);
 }
 
 function stamp(node, cls = "is-stamped") {
@@ -5033,7 +5095,7 @@ function wireChrome() {
         const c = lib.byTag.get(it.tag);
         return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
       },
-      query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, limit }) => {
+      query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, limit, signal }) => {
         const r = ratingOf(settings);
         const aiRating = settings.ratingFree ? "free" : r;
         const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
@@ -5044,7 +5106,10 @@ function wireChrome() {
         const ctxTags = fuseAiContextTags(basePins);
         const pinSet = new Set(basePins);
         const skipSet = new Set(readAiSkip());
+        // 選「男」不補女生（反過來也是）；版上自己放了女生（自製牌裡面的也算）就不擋。
+        const inUse = basePins.flatMap((tag) => (isCustomTag(tag) ? (customOf(tag)?.members || []).map((m) => m.tag) : tag));
         const resp = await fetch("/api/complete", {
+          signal,
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -5066,7 +5131,7 @@ function wireChrome() {
             sceneHistory,
             reroll: Number(seed) > 0,
             limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
-            exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude])],
+            exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude, ...castExclude(lex, settings, inUse)])],
           }),
         });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);

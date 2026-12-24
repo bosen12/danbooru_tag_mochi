@@ -372,6 +372,122 @@ try {
     await page.locator('#book-scale [data-size="medium"]').click();
     assert.equal(await page.evaluate(() => document.getAnimations().some(a => a.id === 'card-resize')), false);
   }, 'no-preference');
+  // 群組書架：假的 /api/card-groups（box.fail：接下來幾次存檔回 500；box.wait：存檔要等多久才回）。
+  const groupBook = async page => {
+    const box = { fail: 0, wait: 0, posts: 0, groups: [{ id: 'g1', name: '長相 A', section: 'feature', tags: ['red hair', 'long hair', 'blue eyes'], updatedAt: 1 }, { id: 'g2', name: '場景 A', section: 'env', tags: ['beach'], updatedAt: 1 }] };
+    await page.route('**/api/card-groups', async route => {
+      const req = route.request();
+      if (req.method() === 'GET') return route.fulfill({ json: { ok: true, groups: box.groups } });
+      box.posts++;
+      if (box.fail > 0) { box.fail--; return route.fulfill({ status: 500, json: { ok: false, error: '磁碟忙' } }); }
+      if (box.wait) await new Promise(r => setTimeout(r, box.wait));
+      const g = req.postDataJSON(), group = { ...g, id: g.id || 'new' + box.posts, updatedAt: Date.now() };
+      box.groups = box.groups.some(x => x.id === group.id) ? box.groups.map(x => x.id === group.id ? group : x) : [...box.groups, group];
+      return route.fulfill({ json: { ok: true, group, groups: box.groups } });
+    });
+    await book(page);
+    box.tab = name => page.locator('#book-suits .suit-tab', { hasText: name });
+    box.tile = id => page.locator(`.bs-tile[data-id="${id}"]`);
+    box.look = () => page.evaluate(() => ({
+      head: !document.querySelector('#book-shelf-head').hidden,
+      shown: document.querySelector('#book-results').textContent,
+      suit: document.querySelector('#book-suits [aria-pressed="true"]')?.textContent || '',
+      group: document.querySelector('.bs-tile[aria-pressed="true"]')?.dataset.id || '',
+    }));
+    await box.tab('全部').click();
+    await box.tile('g1').click();
+    await page.waitForFunction(() => document.querySelector('#book-results').textContent === '3');
+    return box;
+  };
+  await test('leaving a group by its suit tab redraws the cards and lights the tab', async page => {
+    const box = await groupBook(page);
+    // 跟原本同一個花色（全部）：以前標頭收了，下面還是那一組的三張（2026-12-24）。
+    await box.tab('全部').click();
+    await page.waitForTimeout(300);
+    const all = await box.look();
+    assert.deepEqual([all.head, all.group, all.suit], [false, '', '全部']);
+    assert.ok(Number(all.shown.replace(/\D/g, '')) > 1000, 'all cards are back: ' + all.shown);
+    // 別的花色：牌換了，那顆籤也要亮。
+    await box.tile('g1').click();
+    await page.waitForFunction(() => document.querySelector('#book-results').textContent === '3');
+    await box.tab('服裝').click();
+    await page.waitForTimeout(300);
+    const wear = await box.look();
+    assert.deepEqual([wear.head, wear.group], [false, '']);
+    assert.match(wear.suit, /服裝/, 'the tab that was clicked is lit');
+    assert.ok(Number(wear.shown.replace(/\D/g, '')) > 100 && wear.shown !== all.shown);
+  });
+  await test('leaving a group while a card is still being saved waits for it, then shows the suit', async page => {
+    const box = await groupBook(page);
+    box.wait = 500;
+    await page.locator('.bsh-edit').click();
+    await page.locator('.book-cell:not([data-ingroup="true"]):not(.is-skel) .card').first().click();
+    await box.tab('服裝').click();
+    await box.tab('場景').click();
+    await page.waitForFunction(() => document.querySelector('#book-shelf-head').hidden);
+    await page.waitForTimeout(300);
+    const now = await box.look();
+    assert.match(now.suit, /場景/, 'the last tab clicked wins');
+    assert.equal(await page.locator('.book-cell:not(.is-skel) .card').first().getAttribute('data-suit'), 'scene');
+    assert.equal(box.groups[0].tags.length, 4, 'the card was saved');
+  });
+  await test('a group save that failed in card details can be retried from the shelf', async page => {
+    const box = await groupBook(page);
+    await page.locator('.bsh-close').click();
+    await page.locator('#book-q').fill('kimono');
+    const cell = page.locator('.book-cell[data-tag="kimono"] > .card');
+    await cell.waitFor();
+    box.groups.push({ id: 'g3', name: '服裝 A', section: 'clothing', tags: [], updatedAt: 1 });
+    await page.evaluate(async () => { await (await import('./card-groups.js')).loadGroups(); });
+    await cell.click();
+    box.fail = 1;
+    await page.locator('.bs-detail .bs-chip', { hasText: '服裝 A' }).click();
+    await page.waitForFunction(() => /磁碟忙/.test(document.querySelector('#toast').textContent));
+    await page.keyboard.press('Escape');
+    await page.locator('.sheet').waitFor({ state: 'detached' });
+    await page.locator('#book-q').fill('');
+    const retry = page.locator('#book-shelf .bsh-save');
+    await retry.waitFor();
+    assert.equal(await retry.innerText(), '存檔失敗 · 重試');
+    const fits = await page.evaluate(() => { const r = document.querySelector('#book-shelf .bsh-save').getBoundingClientRect(), f = document.querySelector('.bs-fold').getBoundingClientRect(); return r.right <= f.left && r.height > 0; });
+    assert.ok(fits, 'the retry button sits beside the fold button');
+    // 以前點群組、＋ 都沒反應也沒說。
+    for (const target of [box.tile('g2'), page.locator('.bs-new').first()]) {
+      await page.evaluate(() => { document.querySelector('#toast').textContent = ''; });
+      await target.click();
+      await page.waitForFunction(() => /還沒存到/.test(document.querySelector('#toast').textContent));
+    }
+    assert.equal(box.posts, 1);
+    await retry.click();
+    await retry.waitFor({ state: 'detached' });
+    await page.waitForFunction(() => document.querySelector('.bs-tile[data-id="g3"] .bs-count')?.textContent.startsWith('1'));
+    // 張數在存好之前就先加上去了：等伺服器真的收到。
+    await waitFor(() => box.groups.find(g => g.id === 'g3').tags.join() === 'kimono');
+    await box.tile('g2').click();
+    await page.waitForFunction(() => document.querySelector('#book-results').textContent === '1');
+  });
+  await test('a failed save keeps the group open when a suit tab is clicked', async page => {
+    const box = await groupBook(page);
+    await page.locator('.bsh-edit').click();
+    box.fail = 1;
+    await page.locator('.book-cell:not([data-ingroup="true"]):not(.is-skel) .card').first().click();
+    await page.locator('#book-shelf-head .bsh-save', { hasText: '重試' }).waitFor();
+    assert.equal(await page.locator('#book-shelf .bsh-save').count(), 0, 'the header already shows it');
+    for (const name of ['全部', '服裝']) {
+      await page.evaluate(() => { document.querySelector('#toast').textContent = ''; });
+      await box.tab(name).click();
+      await page.waitForFunction(() => /還沒存到/.test(document.querySelector('#toast').textContent));
+      const now = await box.look();
+      assert.deepEqual([now.head, now.group, now.suit], [true, 'g1', ''], name + ' leaves everything as it was');
+    }
+    // 提示上的「重試」：存好就能照常離開。
+    await page.locator('#toast .toast-action').click();
+    await waitFor(() => box.groups[0].tags.length === 4);
+    await page.locator('#book-shelf-head .bsh-save', { hasText: '已儲存' }).waitFor();
+    await box.tab('服裝').click();
+    await page.waitForFunction(() => /服裝/.test(document.querySelector('#book-suits [aria-pressed="true"]')?.textContent || ''));
+    assert.equal((await box.look()).head, false);
+  });
   await test('failed last removal keeps the card in the review and handoff', async page => {
     await book(page);
     const cell = page.locator('.book-cell:not(.is-skel)').first();

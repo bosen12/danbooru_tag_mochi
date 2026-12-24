@@ -760,6 +760,57 @@ export const SEARCH_WORDS = {
   "漏尿": ["peeing"],
   "多人顏射": ["bukkake"],
   "尺寸羞辱": ["small penis humiliation"],
+  // 2026-12-24 檢查：常見的說法一張都找不到，或第一張不對（外套 → 外套打結、女孩 → 女孩氣的男孩、高興 → 不高興）。
+  // 動作
+  做菜: ["cooking", "kitchen", "holding frying pan", "frying pan", "apron"],
+  煮飯: ["cooking", "kitchen", "holding frying pan", "frying pan", "apron"],
+  做飯: ["cooking", "kitchen", "holding frying pan", "frying pan", "apron"],
+  下廚: ["cooking", "kitchen", "holding frying pan", "frying pan", "apron"],
+  打傘: ["holding umbrella", "umbrella", "shared umbrella"],
+  沖澡: ["showering", "shower (place)", "bathing"],
+  洗澡: ["bathing", "showering", "bathtub", "bathroom", "washing hair"],
+  親吻: ["kiss", "french kiss", "kissing cheek", "kissing forehead", "kissing neck", "imminent kiss"],
+  // 有了「親吻」，「親吻額頭」會被拆成親吻＋額頭，要的那張反而排到後面：整句另外寫。
+  親吻額頭: ["kissing forehead"],
+  親吻臉頰: ["kissing cheek"],
+  親吻脖子: ["kissing neck"],
+  看著鏡頭: ["looking at viewer", "eye contact", "facing viewer"],
+  看向鏡頭: ["looking at viewer", "eye contact", "facing viewer"],
+  吃飯: ["eating", "holding food", "holding chopsticks", "food"],
+  喝茶: ["drinking", "tea", "holding cup", "teacup"],
+  // 表情
+  笑容: ["smile", "light smile", "grin", "laughing", "happy"],
+  難過: ["sad", "crying", "tears", "depressed", "sad smile"],
+  傷心: ["sad", "crying", "tears", "depressed", "sad smile"],
+  高興: ["happy", "smile", "laughing", "happy tears"],
+  疲憊: ["exhausted", "sleepy"],
+  想睡: ["sleepy", "yawning"],
+  嚇到: ["surprised", "scared"],
+  // 人物（牌名寫「1個女性」）
+  女孩: ["1girl", "2girls", "multiple girls"],
+  女生: ["1girl", "2girls", "multiple girls"],
+  女人: ["1girl", "mature female", "multiple girls"],
+  男生: ["1boy", "2boys", "multiple boys"],
+  男人: ["1boy", "mature male", "multiple boys"],
+  一男一女: ["1girl", "1boy", "hetero", "couple"],
+  兩個女生: ["2girls", "multiple girls"],
+  兩個男生: ["2boys", "multiple boys"],
+  // 服裝
+  外套: ["jacket", "coat", "cardigan", "hoodie", "blazer"],
+  上衣: ["shirt", "t-shirt", "blouse"],
+  盔甲: ["armor", "plate armor", "full armor", "japanese armor"],
+  // 場景、時間、天氣
+  戶外: ["outdoors"],
+  戶外運動: ["playing sports", "outdoors", "sportswear"],
+  屋外: ["outdoors"],
+  街上: ["street", "road", "sidewalk", "crosswalk", "city"],
+  馬路: ["road", "street", "crosswalk", "sidewalk"],
+  大海: ["ocean", "beach", "waves", "horizon"],
+  清晨: ["morning", "dawn", "sunrise"],
+  早上: ["morning", "sunrise", "day"],
+  半夜: ["night", "night sky", "full moon"],
+  晴天: ["clear sky", "blue sky", "sun", "sunlight", "day"],
+  下雨天: ["rain", "overcast", "wet clothes", "umbrella"],
 };
 
 /**

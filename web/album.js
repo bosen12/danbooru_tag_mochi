@@ -57,6 +57,8 @@ let works = [];
 let rating = "general";
 // 深連結指到目前分級看不到的作品：先記住編號，等使用者自己按切換再寫設定、開詳情。
 let hashWant = "";
+// 作品冊讀不到時點的作品連結：還不知道在不在，讀到了再判斷（load 的結尾）。
+let hashUnread = "";
 // 分級「不限制」（rating-free.js，跟墨池同一份設定）：開著每件作品都看得到。
 let free = false;
 const seeRating = () => (free ? "explicit" : rating);
@@ -355,6 +357,12 @@ async function load() {
   }
   // 有圖的作品冊不到插畫清單。抓清單失敗也不要把整本作品冊說成讀不到。
   if (!loadFailed && works.some(needsRecipeFan)) await ensureCardArt();
+  // 剛才讀不到、還沒判斷的作品連結：讀到了，等呼叫的人把牆畫好再打開（或說不在了）。畫牆時已經打開的不再開一次。
+  if (!loadFailed && hashUnread) {
+    const id = hashUnread;
+    hashUnread = "";
+    setTimeout(() => hashWant === id && openFromHash());
+  }
 }
 
 /* ================= 頂欄 ================= */
@@ -1015,7 +1023,8 @@ function maybeOpenHash() {
   openWork(w);
 }
 
-function openFromHash() {
+function openFromHash(e) {
+  hashUnread = "";
   const id = decodeURIComponent(location.hash.slice(1));
   if (!id) {
     if (!hashWant) return;
@@ -1024,6 +1033,13 @@ function openFromHash() {
     return;
   }
   const w = works.find((x) => x.id === id);
+  // 清單沒讀成功：不知道在不在，先記著，讀到了再打開（以前一律說「不在作品冊裡了」，像是被刪掉，2026-12-24）。
+  if (!w && loadFailed) {
+    hashWant = hashUnread = id;
+    // 開頁那次 load 已經說過讀不到；之後才點的連結再說一聲。
+    if (e) toast("讀不到作品冊：伺服器沒開，或連不到主機");
+    return;
+  }
   if (!w) {
     hashWant = "";
     return toast("這件作品不在作品冊裡了");

@@ -145,6 +145,96 @@ test("storage events adopt only what this tab has not touched", () => {
   assert.deepEqual(got.map((s) => s.id), ["x"]);
 });
 
+// 瀏覽器儲存空間滿了：write 回 false、存檔不變（2026-12-24）。以前照樣記成「存好了」，下一次存檔把沒存進去的
+// 當成別的分頁撤下的，每印一張，上一張就從牆上消失。
+function fullableStorage() {
+  const box = storage();
+  const state = { full: false };
+  const write = (v) => (state.full ? false : (box.write(v), true));
+  return { ...box, write, put: box.write, state };
+}
+const tabOn = (box) => {
+  const tab = { mem: [], gone: [] };
+  const shelf = makeShelf({ read: box.read, write: box.write, max: 9, when: (s) => s.at, gone: (ids) => {
+    tab.gone.push(...ids);
+    tab.mem = tab.mem.filter((s) => !ids.includes(s.id));
+  } });
+  tab.mem = shelf.load(box.read());
+  tab.save = () => {
+    const got = shelf.save(tab.mem.map((s) => ({ ...s })));
+    for (const t of got) tab.mem = tab.mem.map((s) => (s.id === t.id ? { ...t } : s));
+    return got;
+  };
+  tab.hear = () => {
+    for (const t of shelf.changed(box.read(), (id) => tab.mem.find((s) => s.id === id) || null)) tab.mem = tab.mem.map((s) => (s.id === t.id ? { ...t } : s));
+  };
+  return tab;
+};
+const ids = (list) => list.map((s) => s.id).sort();
+
+test("storage full: prints that could not be saved stay on the wall, and are saved once there is room again", () => {
+  const box = fullableStorage();
+  box.put([{ id: "old", at: 1 }]);
+  const a = tabOn(box);
+  box.state.full = true;
+  for (const n of [2, 3, 4]) {
+    a.mem = [{ id: `p${n}`, at: n }, ...a.mem];
+    a.save();
+  }
+  assert.deepEqual(a.gone, []);
+  assert.deepEqual(ids(a.mem), ["old", "p2", "p3", "p4"]);
+  assert.deepEqual(ids(box.get()), ["old"], "nothing was written");
+  box.state.full = false;
+  a.save();
+  assert.deepEqual(ids(box.get()), ["old", "p2", "p3", "p4"]);
+  // 之後的存檔、別的分頁的刪除照舊。
+  const b = tabOn(box);
+  b.mem = b.mem.filter((s) => s.id !== "p2");
+  b.save();
+  a.save();
+  assert.deepEqual(a.gone, ["p2"]);
+  assert.deepEqual(ids(box.get()), ["old", "p3", "p4"]);
+});
+
+test("storage full: another tab's removal, its undo and its newer copy are still followed", () => {
+  const box = fullableStorage();
+  box.put([{ id: "x", at: 1, image: null }, { id: "y", at: 2, image: null }]);
+  const a = tabOn(box);
+  box.state.full = true;
+  a.mem = [{ id: "p", at: 3 }, ...a.mem];
+  a.save();
+  // 別的分頁撤下 x、印好 y（那邊存得進去）。
+  box.put([{ id: "y", at: 2, image: "y1.png" }]);
+  assert.deepEqual(ids(a.save()), ["y"]);
+  assert.deepEqual(a.gone, ["x"], "x was removed elsewhere, p was not");
+  // y 又換了一次：這邊沒動過，還是跟那邊的（換過來的那份要記得）。
+  box.put([{ id: "y", at: 2, image: "y2.png" }]);
+  assert.deepEqual(a.save().map((s) => s.image), ["y2.png"]);
+  // 那邊按復原，x 回來了；這邊空間也空出來：x、y2 都不能被蓋掉。
+  box.put([{ id: "x", at: 1, image: null }, { id: "y", at: 2, image: "y2.png" }]);
+  box.state.full = false;
+  a.save();
+  assert.deepEqual(ids(box.get()), ["p", "x", "y"]);
+  assert.equal(box.get().find((s) => s.id === "y").image, "y2.png");
+});
+
+test("storage full: what this tab removed stays removed, its undo and its edits are saved later", () => {
+  const box = fullableStorage();
+  box.put([{ id: "x", at: 1, albumId: null }, { id: "y", at: 2 }, { id: "z", at: 3 }]);
+  const a = tabOn(box);
+  box.state.full = true;
+  const y = a.mem.find((s) => s.id === "y");
+  a.mem = a.mem.filter((s) => s.id === "x").map((s) => ({ ...s, albumId: "r1" }));
+  a.save();
+  a.mem = [...a.mem, y];
+  a.save();
+  box.state.full = false;
+  a.save();
+  assert.deepEqual(ids(box.get()), ["x", "y"]);
+  assert.equal(box.get().find((s) => s.id === "x").albumId, "r1");
+  assert.deepEqual(a.gone, []);
+});
+
 test("settingsToWrite only writes the fields this tab changed", () => {
   const stored = { rating: "sensitive", count: 1, ratingFree: true };
   const prev = { rating: "general", count: 1, ratingFree: false };

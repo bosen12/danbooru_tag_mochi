@@ -21,7 +21,9 @@ function showReplay(show) {
 const hand = mountHand(document.querySelector("#rp-hand"), async (request) => {
   const response = await fetch("/api/complete/replay", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
-  });
+  }).catch(() => null);
+  // 連不上時瀏覽器丟的是英文的「Failed to fetch」，選牌區會原樣寫出來：換成看得懂的話（2026-12-24）。
+  if (!response) throw Error(en ? "Can't reach the Mochi server. Make sure it is running, then try again." : "連不到主機：墨池的伺服器沒開，或網路斷了。請確認後再試一次。");
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.replay) {
     if (data.error === "no_model_input") throw Error(en ? "Add a card the model recognizes, such as rain or night." : "模型無法用這組牌啟動構想，請再選一張它認得的牌，例如雨或夜晚。");
@@ -30,7 +32,10 @@ const hand = mountHand(document.querySelector("#rp-hand"), async (request) => {
   }
   window.fillRecording = data.replay;
   window.replayCardImage = hand.image;
-  frame.src = "replay-view.html";
+  // 第二手起用 replace：再設一次 src 會在瀏覽器紀錄多一筆，按「上一頁」只有裡面那塊退回去、離不開這一頁（2026-12-24）。
+  // 回放把 #這一格 留在自己的網址上，這裡給不帶 # 的網址，新的一手才會重新載入、從頭播。
+  if (frame.src) frame.contentWindow.location.replace(new URL("replay-view.html", location.href));
+  else frame.src = "replay-view.html";
   showReplay(true);
 });
 edit.onclick = () => {

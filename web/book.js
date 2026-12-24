@@ -690,14 +690,26 @@ function afterPaint(fn) {
 let suitWork = 0;
 function pickSuit(s, from) {
   // 正在看一個群組：點花色就回到一般的卡冊（點的是同一個花色也一樣）。
+  // clear() 要等前面的存完才真的離開那一組：等它好了再畫，不然標頭收了、牌格還是那一組（2026-12-24）。
+  // 有一筆沒存到就不離開（clear 自己會說），花色也不換。
   if (shelf?.active()) {
-    shelf.clear();
-    if (ui.suit === s) {
-      renderSuits();
-      backToTop();
-      render();
+    const left = shelf.clear();
+    if (from || ui.suit === s) {
+      left.then((ok) => {
+        if (!ok || shelf.active()) return;
+        if (ui.suit !== s) return pickSuit(s, from);
+        renderSuits();
+        backToTop();
+        render();
+      });
       return;
     }
+    // 程式自己切換的（#custom-new、做好自製牌）底下照舊當下換花色；離開那一組之後花色籤、牌格再對一次。
+    left.then((ok) => {
+      if (!ok || shelf.active()) return;
+      renderSuits();
+      render();
+    });
   }
   if (ui.suit === s) return;
   const focused = document.activeElement === from;

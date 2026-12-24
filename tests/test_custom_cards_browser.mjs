@@ -237,6 +237,84 @@ try {
     await ctx.close();
   }
 
+  // ---------- 卡冊：貼提示詞時調的權重要存得進去；表情牌（:3、;)、>:)）認得出來（2026-12-24） ----------
+  {
+    const { page, ctx, errors } = await open('book.html', { settings: { rating: 'general', n: 1 } });
+    await page.waitForSelector('.book-cell[data-tag="1girl"]');
+    await pickSuitTab(page, '#book-suits .suit-tab:last-child');
+    const start = async (name, text) => {
+      await page.click('.group-chip.cc-new');
+      await page.waitForSelector('.cce');
+      await page.fill('.cce-name', name);
+      await page.click('.cce-mode button[data-v="paste"]');
+      await page.fill('.cce-paste', text);
+    };
+    const up = (tag, n = 1) => page.evaluate(([tag, n]) => { for (let i = 0; i < n; i++) document.querySelector(`.cce-chip[data-tag="${tag}"], .cce-chip[data-text="${tag}"]`).querySelectorAll('.cce-wbtn')[1].click(); }, [tag, n]);
+    const save = async (name) => {
+      await page.click('.sheet-foot .btn-primary');
+      await page.waitForSelector('.cce', { state: 'detached' });
+      const c = (await (await fetch(origin + '/api/custom-cards')).json()).cards.find((x) => x.name === name);
+      await fetch(origin + '/api/custom-cards/' + c.id, { method: 'DELETE' });
+      return Object.fromEntries([...c.members.map((m) => [m.tag, m.w]), ...c.extra.map((x) => [x.text, x.w])]);
+    };
+    const text = 'red hair, beach, sparkle eyelashes, loli';
+    await start('權重甲', text);
+    await page.waitForSelector('.cce-chip[data-tag="red hair"]');
+    await up('red hair', 3);
+    await up('sparkle eyelashes');
+    assert.equal(await page.inputValue('.cce-paste'), text, 'tuning a weight does not rewrite what the user typed');
+    assert.deepEqual(await save('權重甲'), { 'red hair': 1.3, beach: 1, 'sparkle eyelashes': 1.1 }, 'weights tuned with − ＋ are what gets saved');
+    // 調過再改字：沒動到的照調好的；框裡自己寫了權重的照框裡的；拿掉的字再打回來從頭算。
+    await start('權重乙', 'red hair, beach, smile');
+    await page.waitForSelector('.cce-chip[data-tag="smile"]');
+    await up('red hair', 3);
+    await up('beach', 2);
+    await up('smile', 2);
+    await page.fill('.cce-paste', 'red hair, (beach:0.8)');
+    await page.waitForSelector('.cce-chip[data-tag="smile"]', { state: 'detached' });
+    // 打完立刻按存檔：還在等拆詞的那次先做完。
+    await page.fill('.cce-paste', 'red hair, (beach:0.8), smile, cat ears');
+    assert.deepEqual(await save('權重乙'), { 'red hair': 1.3, beach: 0.8, smile: 1, 'cat ears': 1 });
+    // 打完立刻（還在等拆詞）按 ＋、按 ×、換模式：新打的字都不能掉。
+    await start('權重丙', 'red hair, beach');
+    await page.waitForSelector('.cce-chip[data-tag="beach"]');
+    await page.fill('.cce-paste', 'red hair, beach, smile');
+    await up('red hair', 2);
+    assert.equal(await page.textContent('.cce-chip[data-tag="red hair"] .cce-w'), '1.2');
+    await page.fill('.cce-paste', 'red hair, beach, smile, hat');
+    await page.evaluate(() => document.querySelector('.cce-chip[data-tag="beach"] .cce-x').click());
+    await page.waitForSelector('.cce-chip[data-tag="beach"]', { state: 'detached' });
+    assert.equal(await page.inputValue('.cce-paste'), '(red hair:1.2), hat, smile');
+    await page.fill('.cce-paste', '(red hair:1.2), smile, hat, cat ears');
+    await page.click('.cce-mode button[data-v="pick"]');
+    assert.deepEqual(await save('權重丙'), { 'red hair': 1.2, smile: 1, hat: 1, 'cat ears': 1 });
+    await start('表情', ':3, (;):1.2), >:), smile');
+    assert.deepEqual(await save('表情'), { ':3': 1, ';)': 1.2, '>:)': 1, smile: 1 });
+    // 詞庫每一張都要拆得回來：不帶權重、帶權重、底線加跳脫括號；封鎖的照舊擋。
+    const trip = await page.evaluate(async () => {
+      const [{ buildLibrary }, { ratingBlocked }, C] = await Promise.all([import('./cards.js'), import('./rules/rating.js'), import('./custom-cards.js')]);
+      const data = await (await fetch('lexicon.json')).json();
+      const opts = { lib: buildLibrary(data, { ratingBlocked }), renamed: data.renamed || {} };
+      const bad = [];
+      for (const { tag } of opts.lib.cards) {
+        for (const [text, w] of [[tag, 1], [`(${tag}:1.2)`, 1.2], [tag.replace(/ /g, '_').replace(/\(/g, '\\(').replace(/\)/g, '\\)'), 1]]) {
+          const r = C.parsePrompt(text, opts);
+          const ok = C.isBannedWord(tag) ? r.banned.length === 1 && !r.members.length : r.members.length === 1 && r.members[0].tag === tag && r.members[0].w === w;
+          if (!ok || r.extra.length) bad.push(text);
+        }
+      }
+      const banned = ['loli', '(loli:1.2)', '((loli:1.2):1.1)', '(((loli)))', '[LOLI]'].filter((t) => !C.parsePrompt(t, opts).banned.length);
+      const pair = C.parsePrompt('(:3, smile, ;):1.2)', opts).members.map((m) => m.tag);
+      return { n: opts.lib.cards.length, bad: bad.slice(0, 20), banned, pair };
+    });
+    assert.ok(trip.n > 10000, `whole lexicon: ${trip.n}`);
+    assert.deepEqual(trip.bad, [], 'every card survives fill text → paste');
+    assert.deepEqual(trip.banned, [], 'banned words stay banned in every weight form');
+    assert.deepEqual(trip.pair, [':3', 'smile', ';)'], 'one bracket around several words');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+
   // ---------- 墨池：一格、送出的提示詞、拿出 ----------
   {
     const { page, ctx, errors, gen } = await open('');

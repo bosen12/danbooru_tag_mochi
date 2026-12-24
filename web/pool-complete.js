@@ -6,7 +6,7 @@
  *   1. 點任一張候選小籤：該張立刻飛進合成池，面板隨即以「最新池中牌」1.5ms 重算下一批建議（連續點超順手）。
  *   2. 按底部「補入 N 張」：一次將前 N 張互不衝突的候選牌依序飛進合成池，附「復原」提示。
  */
-import { el, growPop } from "./ui.js";
+import { el, growPop, isNetError } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
 import { t, english } from "./i18n.js";
 
@@ -17,6 +17,10 @@ export function rememberAiScene(history, tags) {
 }
 const SHOW_LIMIT = 50;
 const WAIT_MS = 80;
+// 一次推演平常 0.1～0.6 秒。15 秒還沒回就當它不會回了，放開面板讓人再試；晚回來的丟掉。
+const REPLY_MS = 15000;
+// 算超過這麼久才把「補入」畫淡：多半這之前就回來了，淡一下又亮回來像閃爍。
+const DIM_MS = 120;
 const STORE_KEY = "mochi.aiFill.v1";
 const SKIP_STORE_KEY = "mochi.aiFillSkip.v1";
 
@@ -147,6 +151,13 @@ const SEC_SHORT_EN = {
   subject: "Subj",
 };
 
+// 沒算成的三種：標題那行、底下說明。跟「尚未安裝本機補牌模型」分開。
+const FAULTS = {
+  offline: ["連不到伺服器", "伺服器沒開，或網路斷了。接上之後按「換一批」再試一次。"],
+  timeout: ["補牌模型沒有回應", "等了 15 秒還沒算好。按「換一批」再試一次。"],
+  server: ["補牌推演出錯了", "伺服器沒算成這一批。按「換一批」再試一次。"],
+};
+
 let open = null;
 
 function readPrefs() {
@@ -211,7 +222,7 @@ export function closePoolComplete() {
 /**
  * 打開 AI 補牌面板。
  *   anchor    : 觸發按鈕（#pool-ai-fill）
- *   query     : ({ section, mode, style, limit }) => Promise<{ available, hasDarkroom, ms, poolCount, items }>
+ *   query     : ({ section, mode, style, limit, signal }) => Promise<{ available, hasDarkroom, ms, poolCount, items }>
  *   onPickOne : (item, rect) => boolean  // 單點一張立即飛進池子
  *   onBring   : (items, fromMap) => void // 一次補入 N 張
  *   nameOf    : (item) => string
@@ -241,6 +252,11 @@ export function openPoolComplete(
   let items = [];
   let meta = { available: true, hasDarkroom: false, hasQualityCond: false, oovUsed: 0, oovTags: [], ms: 0, poolCount: 0, aiCount: 0 };
   let seq = 0;
+  // stale：花色、風格這些換了、新的一批還沒回來。畫面上那批是照舊設定算的，不給補（以前會補進錯的花色，2026-12-24）。
+  let stale = false;
+  let asking = null;
+  let dimTimer = null;
+  let dim = null;
   let shown = false;
   let stepReloadTimer = null;
   let skipReloadTimer = null;
@@ -416,6 +432,8 @@ export function openPoolComplete(
       title: t("保留池中現有的牌，以輕量抽樣換一套全新靈感劇本"),
       onclick: () => {
         if (box.dataset.loading) return;
+        // 剛才那次沒算成：照原樣再問一次。
+        if (meta.fault) return void load(true, true);
         // 記住最近三輪顯示過的牌（新到舊），下一輪主動避開同主軸、逼出截然不同的新情境！
         // 只記兩輪的話，隔到第三輪很多牌又一起回來。
         // 連鎖推理一批超過 20 張時整批都記：以前只記前 20 張，後面的牌每批一直重複。
@@ -424,7 +442,7 @@ export function openPoolComplete(
         if (state.chain) sceneHistory = rememberAiScene(sceneHistory, prev);
         recentAvoid = [...new Set([...prev, ...recentAvoid])].slice(0, state.chain ? Math.max(40, items.length * 3) : 40);
         seed = ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1;
-        load(true);
+        load(true, true);
       },
     },
     `↻ ${t("換一批")}`
@@ -452,7 +470,8 @@ export function openPoolComplete(
 
   const box = el(
     "div",
-    { class: "rf-pop aif-pop edge-lit", role: "dialog", "aria-label": t("AI補牌") },
+    // tabindex：第一批還沒回來時「補入」還不能按，焦點先放在面板上。外框不描：整塊描一圈很吵，Tab 一下就走到裡面的鈕。
+    { class: "rf-pop aif-pop edge-lit", role: "dialog", "aria-label": t("AI補牌"), tabindex: "-1", style: "outline: none" },
     el("div", { class: "rf-head aif-head" }, el("div", { class: "aif-head-row" }, el("b", {}, t("AI補牌")), skipBtn), sub),
     skipDrawer,
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("花色")), el("div", { class: "rf-segs aif-segs", role: "group" }, secBtns)),
@@ -571,6 +590,11 @@ export function openPoolComplete(
       sub.textContent = t("正在推演…");
       return;
     }
+    if (meta.fault) {
+      sub.title = "";
+      sub.textContent = t(FAULTS[meta.fault][0]);
+      return;
+    }
     if (!meta.available) {
       sub.textContent = t("尚未安裝本機補牌模型");
       return;
@@ -640,6 +664,7 @@ export function openPoolComplete(
     }
 
     if (box.dataset.loading) note.textContent = "";
+    else if (meta.fault) note.textContent = t(FAULTS[meta.fault][1]);
     else if (!meta.available) note.textContent = t("找不到 web/tag_completer.npz 模型檔，請先執行訓練腳本。");
     else if (!items.length) note.textContent = t("目前條件下沒有更合拍且不衝突的補牌");
     else note.textContent = "";
@@ -676,18 +701,55 @@ export function openPoolComplete(
     if (shown) resize(from);
   }
 
-  async function load(animate = true) {
+  // 舊的那批不能補的時候：鈕用 aria-disabled，不用 disabled —— disabled 會把鍵盤焦點弄掉。
+  function setStale(on) {
+    stale = on;
+    clearTimeout(dimTimer);
+    dim?.cancel();
+    dim = null;
+    for (const b of [go, appendBtn]) {
+      if (on) b.setAttribute("aria-disabled", "true");
+      else b.removeAttribute("aria-disabled");
+    }
+    if (!on) return;
+    dimTimer = setTimeout(() => {
+      if (!stale || open?.box !== box) return;
+      paintSub();
+      const all = [go, appendBtn].map((b) => b.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: DUR.short, easing: css(CURVE.out), fill: "forwards" }));
+      dim = { cancel: () => all.forEach((a) => a.cancel()) };
+    }, DIM_MS);
+  }
+
+  /** changed：設定換了或換一批，畫面上那批作廢。單點一張、加張數只是接著算，舊的照樣能點（連點才順手）。 */
+  async function load(animate = true, changed = false) {
     const mine = ++seq;
+    asking?.abort();
+    const ask = (asking = new AbortController());
+    if (changed && !stale) setStale(true);
     box.dataset.loading = "true";
     let res = null;
+    let fault = "";
+    let timer = null;
     try {
       const reqLimit = state.chain ? Math.max(12, Math.min(SHOW_LIMIT, state.max)) : Math.max(24, Math.min(SHOW_LIMIT, state.max));
-      res = await query({ section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], limit: reqLimit });
-    } catch {
+      const late = new Promise((_, no) => {
+        timer = setTimeout(() => {
+          fault = "timeout";
+          no(new Error("timeout"));
+          ask.abort();
+        }, REPLY_MS);
+      });
+      const reply = query({ signal: ask.signal, section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], limit: reqLimit });
+      res = await Promise.race([reply, late]);
+    } catch (err) {
       res = null;
+      fault ||= isNetError(err) ? "offline" : "server";
+    } finally {
+      clearTimeout(timer);
     }
     if (mine !== seq || open?.box !== box) return;
     delete box.dataset.loading;
+    setStale(false);
     if (res && typeof res === "object") {
       meta = {
         available: res.available !== false,
@@ -700,16 +762,26 @@ export function openPoolComplete(
       };
       items = Array.isArray(res.items) ? res.items : [];
     } else {
-      meta = { available: false, hasDarkroom: false, hasQualityCond: false, oovUsed: 0, oovTags: [], ms: 0, poolCount: 0 };
+      // 沒算成不等於沒裝模型：以前伺服器沒開也叫人去跑訓練腳本（2026-12-24）。風格那一排照舊，不要跟著收掉。
+      meta = { ...meta, fault: fault || "server", available: true, oovUsed: 0, oovTags: [], ms: 0, poolCount: 0 };
       items = [];
     }
     // 要在 paintControls 之前量：它會多顯示一排（品質、暗房），之後才量的話，那 36px 一格就跳上去，後面才開始慢慢長。
     const from = shown ? box.offsetHeight : 0;
     paintControls();
     paintList(animate, from);
+    focusGo();
+  }
+
+  // 打開時「補入」還不能按，焦點先停在面板上；第一批回來再移過去。使用者自己走到別處了就不搶。
+  let wantGo = false;
+  function focusGo() {
+    if (wantGo && document.activeElement === box && !go.disabled) go.focus({ preventScroll: true });
+    if (document.activeElement !== box) wantGo = false;
   }
 
   function pickOne(it, btnEl) {
+    if (stale) return;
     const rect = btnEl.getBoundingClientRect();
     const ok = onPickOne?.(it, rect, btnEl);
     if (ok !== false) {
@@ -730,7 +802,7 @@ export function openPoolComplete(
     state = { ...state, section: k };
     savePrefs(state);
     paintControls();
-    load(true);
+    load(true, true);
   }
 
   function setMode(k) {
@@ -739,7 +811,7 @@ export function openPoolComplete(
     state = { ...state, mode: k };
     savePrefs(state);
     paintControls();
-    load(true);
+    load(true, true);
   }
 
   function toggleChain() {
@@ -747,7 +819,7 @@ export function openPoolComplete(
     state = { ...state, chain: !state.chain };
     savePrefs(state);
     paintControls();
-    load(true);
+    load(true, true);
   }
 
   function toggleQuality() {
@@ -755,7 +827,7 @@ export function openPoolComplete(
     state = { ...state, quality: state.quality === "top" ? "neutral" : "top" };
     savePrefs(state);
     paintControls();
-    load(true);
+    load(true, true);
   }
 
   function toggleStyle() {
@@ -763,7 +835,7 @@ export function openPoolComplete(
     state = { ...state, style: state.style === "darkroom" ? "base" : "darkroom" };
     savePrefs(state);
     paintControls();
-    load(true);
+    load(true, true);
   }
 
   function setMax(n) {
@@ -781,6 +853,7 @@ export function openPoolComplete(
   }
 
   function bringMany(replacePrev = false) {
+    if (stale) return;
     const chosen = items.slice(0, state.max);
     if (!chosen.length) return;
     const from = new Map([...list.querySelectorAll(".aif-chip")].map((c) => [c.dataset.tag, c.getBoundingClientRect()]));
@@ -820,6 +893,8 @@ export function openPoolComplete(
     cleanup() {
       clearTimeout(stepReloadTimer);
       clearTimeout(skipReloadTimer);
+      clearTimeout(dimTimer);
+      asking?.abort();
       unsubSkip();
       if (skipEditing) setSkipEditing(false, { silent: false });
       if (activeSkipSetEditor) activeSkipSetEditor = null;
@@ -845,7 +920,9 @@ export function openPoolComplete(
         { duration: DUR.short, easing: css(CURVE.out) }
       );
     }
-    go.focus({ preventScroll: true });
+    wantGo = true;
+    box.focus({ preventScroll: true });
+    focusGo();
   };
   Promise.race([first, new Promise((r) => setTimeout(r, WAIT_MS))]).then(show);
 }

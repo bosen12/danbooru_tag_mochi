@@ -138,7 +138,70 @@ try {
     return { opacity: getComputedStyle(clone.querySelector('img')).opacity, ready: clone.querySelector('img').dataset.ready };
   });
   assert.equal(reduced.ready, '1'); assert.equal(reduced.opacity, '1', 'Reduced motion still reveals loaded card art');
+  // 大圖還在飛進來就換到下一張（2026-12-24）：zoomFromThumb 回傳的取消，要當場收掉影子、把兩張圖還原。
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const zoomed = await page.evaluate(async () => {
+    const { zoomFromThumb } = await import('/zoom.js');
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const setup = async (size = 'width:300px;height:440px') => {
+      document.body.replaceChildren();
+      const thumb = document.createElement('img');
+      thumb.src = '/art/zoom.svg'; thumb.style.cssText = 'position:absolute;left:20px;top:20px;width:80px;height:117px';
+      const sheet = document.createElement('div'), big = document.createElement('img');
+      sheet.style.cssText = 'position:absolute;left:300px;top:60px';
+      big.style.cssText = size;
+      sheet.append(big); document.body.append(thumb, sheet);
+      await thumb.decode();
+      return { thumb, sheet, big, load: () => { big.src = '/art/zoom.svg'; return big.decode(); } };
+    };
+    const state = (...n) => [document.querySelectorAll('.zoom-ghost').length, ...n.map(x => x.style.visibility)];
+    const out = {};
+    { // 飛到一半取消，之後關視窗照樣飛回去
+      const { thumb, sheet, big, load } = await setup(); await load();
+      const cancel = zoomFromThumb({ from: thumb, sheet, to: big });
+      await wait(80);
+      out.flying = state(thumb, big);
+      cancel?.();
+      out.cancelled = [typeof cancel, ...state(thumb, big)];
+      cancel?.(); cancel?.();
+      await wait(700);
+      out.later = state(thumb, big);
+      sheet.dispatchEvent(new CustomEvent('sheet-close'));
+      out.back = state(thumb, big);
+      await wait(700);
+      out.landed = state(thumb, big);
+    }
+    { // 換張把大圖整塊換掉（app.js 的 swapTo）：關視窗安全略過，縮圖不會留在藏著
+      const { thumb, sheet, big, load } = await setup(); await load();
+      const cancel = zoomFromThumb({ from: thumb, sheet, to: big });
+      await wait(60); cancel?.(); big.remove();
+      sheet.dispatchEvent(new CustomEvent('sheet-close'));
+      out.swapped = state(thumb, big);
+    }
+    { // 大圖還沒載好就取消：晚到的 load 不能再飛起來
+      const { thumb, sheet, big, load } = await setup('');
+      const cancel = zoomFromThumb({ from: thumb, sheet, to: big });
+      cancel?.(); await load(); await wait(60);
+      out.late = state(thumb, big);
+    }
+    { // 沒飛起來（縮圖不在畫面上、沒有大圖）也拿得到可以呼叫的函式
+      const { thumb, sheet, big, load } = await setup(); await load();
+      thumb.style.top = '-900px';
+      const a = zoomFromThumb({ from: thumb, sheet, to: big }), b = zoomFromThumb({ from: thumb, sheet, to: null });
+      a?.(); b?.();
+      out.none = [typeof a, typeof b, ...state()];
+    }
+    return out;
+  });
+  assert.deepEqual(zoomed.flying, [1, 'hidden', 'hidden'], 'the ghost flies while both pictures hide');
+  assert.deepEqual(zoomed.cancelled, ['function', 0, '', ''], 'cancel drops the ghost and shows both pictures at once');
+  assert.deepEqual(zoomed.later, [0, '', ''], 'nothing comes back later');
+  assert.deepEqual(zoomed.back, [1, 'hidden', 'hidden'], 'closing still flies home after a cancel');
+  assert.deepEqual(zoomed.landed, [0, '', '']);
+  assert.deepEqual(zoomed.swapped, [0, '', '']);
+  assert.deepEqual(zoomed.late, [0, '', ''], 'a late load cannot start the flight again');
+  assert.deepEqual(zoomed.none, ['function', 'function', 0]);
   assert.deepEqual(errors, []);
   await page.close();
-  console.log('Cold flight art, thumbnail reuse, borrowed art, fallback, missing art and reduced motion passed. Screenshots: ' + out);
+  console.log('Cold flight art, thumbnail reuse, borrowed art, fallback, missing art, reduced motion and zoom cancel passed. Screenshots: ' + out);
 } finally { await browser.close(); await new Promise(r => server.close(r)); }

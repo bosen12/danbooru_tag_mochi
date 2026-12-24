@@ -5559,6 +5559,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       if (cands.length) pickedHeatCells = [cands[Math.floor(heatRand() * cands.length)]];
     }
   }
+  // 使用者自己關過活動＝不要（2026-12-24）：自由補時不再特地補一張活動。只是沒亮的照舊補：預設本來就沒亮，
+  // 一起拿掉會讓所有人的抽法都變。空出來的位置由後面的姿勢補滿。
+  const activityOff = !poseSel && !zeroSections.has("pose") && activityTurnedOff(settings);
   // 方向＝挑到的尺度格和池中姿勢牌（過了 hardban、分級）裡最高的一級。都沒有＝不帶方向（heatDir null），
   // 過濾牌的時候照「活動」的規則（不露骨），但不強制補活動姿勢。
   let dirIdx = Math.max(-1, ...pickedHeatCells.map((c) => SHOWN_HEAT_ORDER.indexOf(c)), legacyDir ? SHOWN_HEAT_ORDER.indexOf(legacyDir) : -1);
@@ -6320,6 +6323,10 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     // 誘惑設了張數（每張至少幾張）時也不自己補睡覺：睡著會把後面的誘惑姿勢全擋掉，固定三張有 2% 變成零張
     // （2026-12-02 GPT Sol 引擎審查 B，seed 100017 由 sleeping upright 帶進來、100118 直接抽到）。附帶字也走這關。
     if ((heat === "flash" || heatTargets.tease > 0) && item.tag === "sleeping" && !pinned.has("sleeping")) return false;
+    // 關掉活動時也一樣：以前活動先佔著、睡覺很少進來，拿掉活動後睡覺變三倍多，姿勢補不滿（6 張只剩 2 張）。
+    // 自己釘的、必抽的、勾的群組裡有睡覺的照舊抽得到。
+    if (activityOff && item.tag === "sleeping" && !askedFor && !relatedAsk
+      && !["sleeping", "sleeping upright"].some((t) => pinned.has(t) || groupGateWantedRef?.has(t))) return false;
     if (used.has("sleeping") && SLEEP_BAD_POSE.has(item.tag)) return false;
     if (item.tag === "sleeping" && hasUsed((t) => SLEEP_BAD_POSE.has(t))) return false;
     if (used.has("sleeping") && SLEEP_BAD_EXPR.has(item.tag)) return false;
@@ -8327,7 +8334,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   if (!real && (female || male) && (selectedSlots.get("feature")?.has("feature:race") || rand() < 0.38) && !withCharacter) fillSlot("feature", "race");
   const drawJob = selectedSlots.has("feature") ? selectedSlots.get("feature").has("feature:job") : settings.drawJob;
   if (drawJob && !used.has("maid")) fillSlot("feature", "job");
-  if (heat !== "sex" && !someUsed((it) => it.mutex === "sex_act" || it.tag === "sex")) {
+  if (!activityOff && heat !== "sex" && !someUsed((it) => it.mutex === "sex_act" || it.tag === "sex")) {
     fillSlot("pose", "activity", sportActivityPrefer() || undefined);
   }
   fill("feature", (item) => {
@@ -8997,6 +9004,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       }
     }
     if (
+      !activityOff &&
       heat !== "sex" &&
       !usedActs(used, lex).size &&
       !someUsed((it) => it.mutex === "sex_act" || it.tag === "sex")
@@ -10395,7 +10403,7 @@ export function defaultSettings(data) {
     ratingFree: false,
     // 姿勢 0 時尺度那排的「隨機」：AI補牌每張（每換一批）從亮著的尺度挑一個。
     aiHeatRandom: false,
-    // 使用者自己關過「活動」。預設本來就沒亮，光看 offGroups 分不出是沒指定還是不要（aiActivityShut）。
+    // 使用者自己關過「活動」。預設本來就沒亮，光看 offGroups 分不出是沒指定還是不要（activityTurnedOff）。
     aiActivityOff: false,
     samePerson: false,
     // 放牌的兩個開關（2026-10-25，墨池合成池、疊印台）：
@@ -10568,12 +10576,21 @@ function ratingWallOf(lex, rating) {
 }
 
 /**
- * 姿勢 0 時，AI補牌是不是不補活動牌：活動沒亮，而且使用者自己關過（aiActivityOff）。
- * 預設活動就沒亮，沒動過的（和舊設定）不算不要，只亮一格、開了隨機也一樣，照樣補得到（V6.5 也沒擋）。
+ * 使用者不要活動：活動沒亮，而且自己關過（aiActivityOff）。
+ * 預設活動就沒亮，沒動過的（和舊設定，沒有這個欄位）是「沒指定」，不算不要。
+ * 姿勢 0 時AI補牌照這個（aiActivityShut），自由補（姿勢 ≥ 5）時引擎抽牌也照這個（2026-12-24）。
+ */
+function activityTurnedOff(settings) {
+  return settings?.aiActivityOff === true && !heatCellsLit(settings).includes("activity");
+}
+
+/**
+ * 姿勢 0 時，AI補牌是不是不補活動牌（activityTurnedOff）。沒指定的，只亮一格、開了隨機也照樣補得到（V6.5 也沒擋）。
+ * 姿勢有張數時活動由引擎決定，AI補牌不另外擋。
  */
 export function aiActivityShut(settings) {
   if (Number(settings?.counts?.pose) > 0) return false;
-  return settings?.aiActivityOff === true && !heatCellsLit(settings).includes("activity");
+  return activityTurnedOff(settings);
 }
 
 /**

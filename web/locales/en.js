@@ -466,6 +466,9 @@ Python 3 · 標準函式庫，不用裝任何套件|Python 3 · Standard library
 教學|Tutorial
 學習|Learn
 補牌慢動作|Fill replay
+影片|Film
+慢動作|Replay
+補牌慢動作：一格一格看 AI 怎麼補牌|Fill replay: see how Smart Fill picks cards, step by step
 貼上圖片|Paste image
 最近搜尋|Recent searches
 清除紀錄|Clear history
@@ -2811,6 +2814,25 @@ AI 靈感優先：先由本地 AI 依合成池補出連貫劇本，再由規則�
 每張自動AI補牌張數|Auto smart-fill card count per image
 每次抽牌與生圖時，為每張圖隨機補入的 AI 牌張數|Number of smart-filled cards randomly added to each drawn image
 找不到本機補牌模型，改由規則引擎照常抽牌|Local fill model not found; continuing with the rule engine
+ComfyUI 沒有回應，不知道這張畫到哪了：等它恢復再印一次|ComfyUI isn't responding, so there's no telling how far this image got. Generate it again once it recovers.
+上次改的群組還沒存到：先按「重試」|Your last group change isn't saved yet. Press Retry first.
+上次改的群組還沒存到，這次的先記著：按「重試」一起存|Your last group change isn't saved yet. This one is kept too. Press Retry to save both.
+姿勢是 0：引擎不抽尺度姿勢，這裡只決定AI補牌可以補到哪些尺度。AI補牌現在設成不補姿勢，亮著的那格不一定補得到；要每張都有，把AI補牌的花色改成「全部」或「姿勢」。|Pose is 0: the engine adds no content-level poses. These only decide which levels Smart Fill may add. Smart Fill is set to skip poses, so the lit level may not appear. To get it in every image, set Smart Fill to All or Pose.
+隨機：AI補牌每張（每換一批）從亮著的挑一個當尺度。AI補牌現在設成不補姿勢，挑到的不一定補得到；要每張都有，把AI補牌的花色改成「全部」或「姿勢」。|Random: each Smart Fill picks one lit level. Smart Fill is set to skip poses, so a card from it may not appear. To always get one, set Smart Fill to All or Pose.
+連不到伺服器|Can't reach the server
+伺服器沒開，或網路斷了。接上之後按「換一批」再試一次。|The server isn't running or the network is down. Once it's back, press Redraw to try again.
+補牌模型沒有回應|The fill model isn't responding
+等了 15 秒還沒算好。按「換一批」再試一次。|No answer after 15 seconds. Press Redraw to try again.
+補牌推演出錯了|Smart fill failed
+伺服器沒算成這一批。按「換一批」再試一次。|The server couldn't work out this batch. Press Redraw to try again.
+AI補牌沒有回應，先照常抽牌|Smart fill did not respond; drawing without it for now
+AI補牌這次出錯了，先照常抽牌|Smart fill failed this time; drawing without it for now
+ComfyUI 中途斷線（關掉或當掉了）：等燈號變綠再印一次|ComfyUI disconnected (closed or crashed). Generate again once the light turns green.
+這張在 ComfyUI 被刪掉了|This job was deleted in ComfyUI
+ComfyUI 中斷了這張|ComfyUI interrupted this image
+連線斷了太久沒接回來，這張已經停掉|The connection was lost for too long, so this image was stopped
+工作流被退件|ComfyUI rejected the workflow
+找不到可以跑內建引擎的 Python（先開一次 ComfyUI 讓墨池記下來）|No Python found for the built-in engine (open ComfyUI once so Mochi can remember it)
 本機內建 ONNX（免開 ComfyUI，支援 3 萬詞與 2026 新角色；首次解析會自動下載）。推薦門檻：最低信心 0.20～0.35、角色 0.35～0.65。|Built-in local ONNX (works without ComfyUI, 30k tags & 2026 characters; auto-downloads on first use). Recommended: min confidence 0.20–0.35, character 0.35–0.65.
 預先下載模型|Download model
 重新下載|Retry download
@@ -3014,6 +3036,7 @@ const replayLines = globalThis.location?.pathname?.endsWith("/replay-view.html")
 超過這次選的尺度|Above the selected content level
 跟這次的時代不合|Does not fit the selected era
 不在這次要補的段落|Not in a section being filled
+純色背景跟景物、天空、傢俱放不到一起|A plain backdrop doesn't go with scenery, sky or furniture
 跟目前的穿著狀態矛盾|Contradicts the current clothing state
 跟手上的人數矛盾|Contradicts the number of people in hand
 會自動帶出，而它不能進來|Would bring in a card that is not allowed
@@ -3382,6 +3405,11 @@ export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n")
 // {0} is translated again (card names, ratings); {0!} is inserted verbatim
 // because it is user content: deck, work, model and workflow names, search text.
 const parameterized = String.raw`
+內建生圖引擎還不支援「{0!}」（高清修復、修臉、姿勢參考、SDXL 以外的底模要用 ComfyUI）：開 ComfyUI 再試|The built-in engine does not support “{0!}” yet (Hires fix, face fix, pose reference and non-SDXL checkpoints need ComfyUI). Start ComfyUI and try again.
+找不到「{0!}」：放到 ComfyUI 的 {1!}|“{0!}” not found. Put it in ComfyUI's {1!} folder.
+開不了內建引擎：{0!}|Could not start the built-in engine: {0!}
+內建引擎啟動失敗（結束碼 {0}），紀錄在 data/engine.log|The built-in engine failed to start (exit code {0}). See data/engine.log.
+內建引擎 {0} 秒還沒開好，紀錄在 data/engine.log|The built-in engine was not ready after {0} seconds. See data/engine.log.
 角色群組：{0!}|Character groups: {0!}
 從偏好角色拿掉：{0}|Remove {0} from favorite characters
 加入偏好角色：{0}|Add {0} to favorite characters
@@ -4388,6 +4416,7 @@ ComfyUI 沒開：內建引擎預熱中（{0}），好了就能生圖|ComfyUI is 
 Comfy 未連，內建引擎沒開起來：{0!}|Comfy offline, the built-in engine did not start: {0!}
 顯示卡 {0}|GPU {0}
 {0}（現在可用 {1}）|{0!} ({1!} free now)
+墨池不認得這個網址：{0}。是你自己的網域，就把它加進 config.json 的 server.allowHost（或環境變數 ALLOW_HOST），再重開墨池|Mochi doesn't recognize this address: {0!}. If it's your own domain, add it to server.allowHost in config.json (or the ALLOW_HOST environment variable), then restart Mochi.
 改不了內建引擎的設定：{0!}|Could not change the built-in engine setting: {0!}
 符合的只有 {0} 張|Only {0} match
 帶入 {0} 張|Add {0}

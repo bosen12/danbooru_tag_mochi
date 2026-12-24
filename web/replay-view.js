@@ -154,6 +154,7 @@
       section: "不在這次要補的段落",
       wear: "跟目前的穿著狀態矛盾",
       cast: "跟手上的人數矛盾",
+      backdrop: "純色背景跟景物、天空、傢俱放不到一起",
       comp: `會自動帶出${names}，而它不能進來`,
       bannedcomp: "會自動帶出禁用的牌",
       policy: "被這批牌的情境規則排除",
@@ -694,7 +695,12 @@
     const slots = pool.length + total - hand.length;
     el.hand.innerHTML = hand.map((id, i) => `<li class="${i < pool.length ? "own" : ""}${id === f.fresh && !still ? " new" : ""}"><button type="button" class="hc s-${sec(id)}${zh(id).length > 4 ? " long" : ""}" data-card="${id}" title="${esc(en(id))}">${esc(zh(id))}</button></li>`).join("") + `<li class="slot" aria-hidden="true"></li>`.repeat(Math.max(0, slots));
     $("#poolN").innerHTML = `<b>${hand.length}</b>張在手上`;
-    if (f.fresh != null) el.hand.scrollLeft = el.hand.scrollWidth;
+    // 剛進來的那張捲進畫面。後面還排著空格，捲到最右邊的話，窄一點的視窗只看得到空格（2026-12-24）；
+    // 右邊多留一格（60），看得到下一張要放哪。
+    if (f.fresh != null) {
+      const at = el.hand.children[hand.length - 1];
+      el.hand.scrollLeft = at.offsetLeft - el.hand.offsetLeft + at.offsetWidth + 60 - el.hand.clientWidth;
+    }
   }
 
   /** still：不重播動畫（倒退、換檢視選項時）。keep：留在原本的捲動位置。 */
@@ -735,7 +741,8 @@
     $("#prev").disabled = $("#prevC").disabled = i === 0;
     $("#next").disabled = i === frames.length - 1;
     $("#nextC").disabled = f.ch === chapters.length - 1;
-    if (moved && say && !timer) $("#say").textContent = `第 ${i + 1} 格，${$("h2", el.frame).textContent}`;
+    // 格數和標題分成兩段字：英文版一段一段翻，接成一句會先對到標題自己的樣板、前半句留著中文（2026-12-24）。
+    if (moved && say && !timer) $("#say").replaceChildren(`第 ${i + 1} 格，`, $("h2", el.frame).textContent);
     if (moved) try { history.replaceState(null, "", `#${f.key}`); } catch (e) { /* 有些瀏覽器不讓本機檔案改網址 */ }
   }
   const go = (i) => {

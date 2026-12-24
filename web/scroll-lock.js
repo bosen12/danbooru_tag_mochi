@@ -90,10 +90,15 @@ export function lockScroll(key, { deferInert = 0 } = {}) {
   syncBackgroundInert();
 }
 
+/** 有彈窗開著。背景裡自己會重畫、重畫時順手改 inert 的東西（web6 的浮動抽牌列）要先問它，不然會把鎖解開。 */
+export const scrollLocked = () => openKeys.size > 0;
+
 export function unlockScroll(key) {
   if (!key || !openKeys.has(key)) return;
   openKeys.delete(key);
   syncBackgroundInert();
+  // 鎖著的時候沒去動 inert 的，現在照自己的狀態補一次。
+  if (!openKeys.size) document.dispatchEvent?.(new Event("scroll-unlocked"));
   if (openKeys.size) return;
   document.documentElement.style.overflow = saved || "";
   saved = null;

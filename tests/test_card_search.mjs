@@ -116,6 +116,21 @@ test("everyday words find the cards named differently", () => {
   assert.deepEqual(black.list.map((c) => c.tag).sort(), ["black pantyhose", "black thighhighs"]);
 });
 
+// 2026-12-24 檢查：這些常見說法一張都沒有，或第一張不對（外套 → 外套打結穿法、女孩 → 女孩氣的男孩、高興 → 不高興）。
+test("common Chinese words put the closest card first", () => {
+  const want = {
+    "做菜 煮飯 做飯 下廚": "cooking", "戶外 屋外": "outdoors", 打傘: "holding umbrella", "清晨 早上": "morning", "難過 傷心": "sad", 笑容: "smile",
+    街上: "street", 沖澡: "showering", 洗澡: "bathing", "看著鏡頭 看向鏡頭": "looking at viewer", 親吻: "kiss", 外套: "jacket", 上衣: "shirt", 盔甲: "armor",
+    "女孩 女生 女人 一男一女": "1girl", "男生 男人": "1boy", 兩個女生: "2girls", 兩個男生: "2boys", 晴天: "clear sky", 下雨天: "rain",
+    吃飯: "eating", 喝茶: "drinking", 高興: "happy", 疲憊: "exhausted", 想睡: "sleepy", 嚇到: "surprised", 馬路: "road", 大海: "ocean", 半夜: "night",
+  };
+  for (const [words, tag] of Object.entries(want)) for (const w of words.split(" ")) assert.equal(first(w), tag, w);
+  assert.equal(first("煮饭"), "cooking"); // 簡體
+  assert.ok(find("一男一女").list.slice(0, 2).some((c) => c.tag === "1boy"));
+  // 有了「親吻」「戶外」，這幾句整句要的那張照樣排第一；牌名本來就叫這樣的不受影響
+  assert.deepEqual(["親吻額頭", "親吻臉頰", "親吻脖子", "親吻手背", "戶外運動", "外套披肩", "太陽"].map(first), ["kissing forehead", "kissing cheek", "kissing neck", "kissing hand", "playing sports", "jacket on shoulders", "sun"]);
+});
+
 // 2026-12-16：英文的另一種說法（silver hair、peace sign）。貼上時換成詞庫的那張，字盒打整句也找得到。
 const { ENGLISH_ALIASES, ENGLISH_NEAR } = await import(new URL(dir + "english-names.js", import.meta.url));
 

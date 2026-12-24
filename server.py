@@ -312,6 +312,44 @@ def parse_allow_nets(raw: str | None = None):
 ALLOW_NETS = parse_allow_nets()
 _REFUSED_SEEN: set = set()
 
+# 只有自己家、公司裡才解得出來的網域尾巴（路由器常幫電腦加上去）：外面的人註冊不到，放行不會開洞。
+_LOCAL_SUFFIXES = (".localhost", ".lan", ".internal", ".home.arpa")
+
+
+def parse_allow_hosts(raw: str | None = None) -> tuple[str, ...]:
+    """自訂網域（反向代理、自己的 DNS）要用設定放行：逗號分開，「mochi.example.com」只認這一個，
+    「*.example.com」連底下的都認。貼整個網址也行（只取主機名）。"""
+    if raw is None:
+        raw = str(cfg("server.allowHost", "ALLOW_HOST", ""))
+    out = []
+    for part in raw.split(","):
+        name = part.strip().lower().split("://", 1)[-1].split("/", 1)[0].rsplit(":", 1)[0].rstrip(".")
+        if name.startswith("*."):
+            name = name[1:]
+        if name.strip("."):
+            out.append(name)
+    return tuple(out)
+
+
+ALLOW_HOSTS = parse_allow_hosts()
+
+
+def allowed_host(host: str | None, allow: tuple[str, ...] | None = None) -> bool:
+    """/api/ 只收「這台機器本來會被叫的名字」，擋 DNS 重綁：別的網站把自己的網域指到這台，
+    瀏覽器就當成同一個網站，讀得到作品、設定，也寫得進來（2026-12-24；以前只有 AI 助手擋）。
+    瀏覽器一定會帶 Host；沒帶的是腳本、舊工具，照舊放行。"""
+    if not host:
+        return True
+    try:
+        if assistant.trusted_host(host):
+            return True
+        name = (urllib.parse.urlsplit("//" + host).hostname or "").rstrip(".").lower()
+    except ValueError:  # Host 亂寫（少半個中括號）
+        return False
+    if name.endswith(_LOCAL_SUFFIXES):
+        return True
+    return any(name.endswith(h) if h.startswith(".") else name == h for h in (ALLOW_HOSTS if allow is None else allow))
+
 
 def refused_page(addr: str) -> bytes:
     """不在允許清單的裝置（多半是同一個 Wi-Fi 的手機）打開網頁：說為什麼、怎麼辦。
@@ -418,24 +456,29 @@ def comfy_base(wait: float = 0.0) -> str:
 
 
 # 內建生圖引擎（實驗功能，預設關）：設定存在 workflows 的 settings（跟記住的 ComfyUI 網址同一份）。
-ENGINE = engine_host.EngineHost(lambda key, env, default=None: cfg(key, env, default))
+ENGINE = engine_host.EngineHost(lambda key, env, default=None: cfg(key, env, default), enabled=lambda: engine_enabled())
 _ENGINE_FLAG = {"t": -1e9, "on": False}
+# 讀設定檔和改開關不能交錯：讀到舊的「開」、關掉之後才寫回來，接下來 2 秒會以為還開著，又把引擎開起來。
+_ENGINE_FLAG_LOCK = threading.Lock()
 
 
 def engine_enabled() -> bool:
-    now = time.monotonic()
-    if now - _ENGINE_FLAG["t"] > 2:
-        try:
-            _ENGINE_FLAG["on"] = bool(workflows.load_settings().get("builtinEngine"))
-        except Exception:  # noqa: BLE001 —— 設定檔讀不到當成關（跟原本一樣）
-            _ENGINE_FLAG["on"] = False
-        _ENGINE_FLAG["t"] = now
+    if time.monotonic() - _ENGINE_FLAG["t"] > 2:
+        with _ENGINE_FLAG_LOCK:
+            now = time.monotonic()
+            if now - _ENGINE_FLAG["t"] > 2:
+                try:
+                    _ENGINE_FLAG["on"] = bool(workflows.load_settings().get("builtinEngine"))
+                except Exception:  # noqa: BLE001 —— 設定檔讀不到當成關（跟原本一樣）
+                    _ENGINE_FLAG["on"] = False
+                _ENGINE_FLAG["t"] = now
     return _ENGINE_FLAG["on"]
 
 
 def set_engine_enabled(on: bool) -> None:
-    workflows.save_settings({"builtinEngine": bool(on)})
-    _ENGINE_FLAG.update(t=time.monotonic(), on=bool(on))
+    with _ENGINE_FLAG_LOCK:
+        workflows.save_settings({"builtinEngine": bool(on)})
+        _ENGINE_FLAG.update(t=time.monotonic(), on=bool(on))
     _PING["val"] = None
     if on:
         _remember_comfy(force=True)
@@ -652,8 +695,42 @@ def comfy_exec_error_text(d: dict) -> str:
     return f"ComfyUI 跑到一半出錯{where}：{first}"
 
 
-def api(method: str, path: str, data=None, timeout: float = 60):
-    url = comfy_base(wait=engine_host.START_TIMEOUT if (method == "POST" and path == "/prompt") else 0.0) + path
+# 每一張送去哪一邊（{prompt_id: 網址}，只留最近的）。ComfyUI 太久沒回、換到內建引擎之後，
+# 還在 ComfyUI 上的那張要回去問 ComfyUI：以前去問引擎，引擎當然沒有，就說成「在 ComfyUI 被刪掉了」（2026-12-24）。
+_PROMPT_BASE: dict[str, str] = {}
+_PROMPT_LOST: dict[str, float] = {}
+# 換過邊之後，原本那一邊連續這麼久都不回，才放棄這張（秒）
+LOST_AFTER = 30.0
+COMFY_LOST_TEXT = "ComfyUI 沒有回應，不知道這張畫到哪了：等它恢復再印一次"
+
+
+class ComfyLost(RuntimeError):
+    """送出去的那一邊一直不回。不是「結束了」（ComfyFinished）：它可能還在畫，照樣要收拾。"""
+
+
+def prompt_api(prompt_id: str, path: str, timeout: float = 8):
+    """問某一張的 /queue、/history：問當初送出去的那一邊。沒換過邊就跟 api() 一模一樣。"""
+    sent = _PROMPT_BASE.get(prompt_id)
+    if not sent or comfy_base() == sent:
+        _PROMPT_LOST.pop(prompt_id, None)
+        return api("GET", path, timeout=timeout)
+    try:
+        got = api("GET", path, timeout=timeout, base=sent)
+    except urllib.error.HTTPError:
+        raise  # 有回話，只是說不行
+    except OSError as exc:
+        if time.time() - _PROMPT_LOST.setdefault(prompt_id, time.time()) >= LOST_AFTER:
+            _PROMPT_LOST.pop(prompt_id, None)
+            raise ComfyLost(COMFY_LOST_TEXT) from exc
+        raise
+    _PROMPT_LOST.pop(prompt_id, None)
+    return got
+
+
+def api(method: str, path: str, data=None, timeout: float = 60, base: str | None = None):
+    posting = method == "POST" and path == "/prompt"
+    base = base or comfy_base(wait=engine_host.START_TIMEOUT if posting else 0.0)
+    url = base + path
     body = None if data is None else json.dumps(data).encode("utf-8")
     req = urllib.request.Request(
         url,
@@ -678,7 +755,13 @@ def api(method: str, path: str, data=None, timeout: float = 60):
             return None
         ctype = resp.headers.get("Content-Type", "")
         if "json" in ctype or raw[:1] in (b"{", b"["):
-            return json.loads(raw.decode("utf-8"))
+            got = json.loads(raw.decode("utf-8"))
+            if posting and isinstance(got, dict) and got.get("prompt_id"):
+                _PROMPT_BASE[str(got["prompt_id"])] = base
+                for old in list(_PROMPT_BASE)[:-200]:
+                    _PROMPT_BASE.pop(old, None)
+                    _PROMPT_LOST.pop(old, None)
+            return got
         return raw
 
 
@@ -3801,11 +3884,25 @@ def tag_posts_payload() -> dict:
     return {"ok": True, "posts": out}
 
 
+# 半形逗號以外，也常拿來隔開兩個 tag 的寫法。句點不算（c.c.），也不拿禁用字去比整串：
+# chain-link fence、baby bottle 這些正常的牌會被誤擋（2026-12-24 量過，26 張）。mcp/mochi-mcp.mjs 的 partsOf 同一套。
+_PROMPT_BREAKS = re.compile(r"[，；;\r\n|]|(?<!\w)BREAK(?!\w)")
+
+
+def prompt_pieces(positive: str):
+    """逗號切開的每一段；段裡還有別的分隔就再切。原本那一段也留著比：名字裡自己帶分號、換行斷在字中間的照樣認得。"""
+    for raw in str(positive or "").split(","):
+        yield raw
+        parts = _PROMPT_BREAKS.split(raw)
+        if len(parts) > 1:
+            yield from parts
+
+
 def banned_in_prompt(positive: str) -> list[str]:
     """提示詞裡不能用的字（照出現順序）。底線、跳脫括號、權重括號都先還原。"""
     banned = character_ban()
     out = []
-    for raw in str(positive or "").split(","):
+    for raw in prompt_pieces(positive):
         t = raw.strip().replace("\\(", "(").replace("\\)", ")")
         t = re.sub(r"^[(\[{]+", "", t)
         t = re.sub(r":\s*-?[\d.]+\s*[)\]}]*$", "", t)
@@ -4977,7 +5074,7 @@ def gen_via_ws(width: int, height: int, seed: int, positive: str, wf: dict, hire
             # 完成通知可能早於 history 可見，也可能在斷線時遺失。
             # 補查失敗只是暫時的連線問題，不賠掉仍可從 websocket 收到的成品。
             try:
-                hist = api("GET", f"/history/{prompt_id}", timeout=8)
+                hist = prompt_api(prompt_id, f"/history/{prompt_id}")
             except (OSError, urllib.error.URLError):
                 return None
             entry = hist.get(prompt_id) if isinstance(hist, dict) else None
@@ -4988,7 +5085,7 @@ def gen_via_ws(width: int, height: int, seed: int, positive: str, wf: dict, hire
             nonlocal last_queue, started_at, seen_at
             last_queue = time.time()
             try:
-                where = comfy_queue_where(api("GET", "/queue", timeout=8), prompt_id)
+                where = comfy_queue_where(prompt_api(prompt_id, "/queue"), prompt_id)
             except (OSError, urllib.error.URLError, ValueError):
                 return None  # 一下子問不到：下一輪再問
             if where in ("running", "pending"):
@@ -5000,7 +5097,7 @@ def gen_via_ws(width: int, height: int, seed: int, positive: str, wf: dict, hire
                 # 不在佇列：不是做完了（history 有）就是被刪掉了。先問佇列再問 history ——
                 # ComfyUI 是在同一把鎖裡把它移出佇列、寫進 history 的，順序反過來才會誤判。
                 try:
-                    hist = api("GET", f"/history/{prompt_id}", timeout=8)
+                    hist = prompt_api(prompt_id, f"/history/{prompt_id}")
                 except (OSError, urllib.error.URLError, ValueError):
                     return None
                 entry = hist.get(prompt_id) if isinstance(hist, dict) else None
@@ -5054,7 +5151,7 @@ def gen_via_ws(width: int, height: int, seed: int, positive: str, wf: dict, hire
                 continue
             if op == 8:
                 # 對面收線。先撈一次 history —— 圖可能已經存好了，只是收線比 executed 快。
-                hist = api("GET", f"/history/{prompt_id}", timeout=20)
+                hist = prompt_api(prompt_id, f"/history/{prompt_id}", timeout=20)
                 entry = hist.get(prompt_id) if isinstance(hist, dict) else None
                 image = history_outcome(entry, save_ids, hires) if isinstance(entry, dict) else None
                 if image:
@@ -5510,7 +5607,7 @@ def gen_via_poll(width: int, height: int, seed: int, positive: str, wf: dict, hi
         seen_at = t0
         while time.time() - (started_at if started_at is not None else seen_at) < GEN_TIMEOUT:
             try:
-                hist = api("GET", f"/history/{prompt_id}", timeout=8)
+                hist = prompt_api(prompt_id, f"/history/{prompt_id}")
             except (OSError, urllib.error.URLError):
                 hist = None  # 一下子連不上：下一輪再查
             entry = hist.get(prompt_id) if isinstance(hist, dict) else None
@@ -5526,7 +5623,7 @@ def gen_via_poll(width: int, height: int, seed: int, positive: str, wf: dict, hi
             ):
                 last_queue = time.time()
                 try:
-                    where = comfy_queue_where(api("GET", "/queue", timeout=8), prompt_id)
+                    where = comfy_queue_where(prompt_api(prompt_id, "/queue"), prompt_id)
                 except (OSError, urllib.error.URLError, ValueError):
                     where = "?"
                 if where in ("running", "pending"):
@@ -5536,7 +5633,7 @@ def gen_via_poll(width: int, height: int, seed: int, positive: str, wf: dict, hi
                 elif where is None and hist is not None:
                     # 剛才那次 history 還沒有、現在佇列也沒有：再問一次 history（可能剛好在這中間做完）。
                     try:
-                        again = api("GET", f"/history/{prompt_id}", timeout=8)
+                        again = prompt_api(prompt_id, f"/history/{prompt_id}")
                     except (OSError, urllib.error.URLError):
                         again = None
                     if isinstance(again, dict) and not isinstance(again.get(prompt_id), dict):
@@ -7053,6 +7150,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "recipe": rec})
         except recipes.RecipeError as exc:
             self._recipe_error(exc)
+        except PermissionError:
+            raise  # 檔案被占住：交給 do_POST 回一句白話（_store_unavailable），不要把 WinError 和路徑丟給畫面
         except Exception as exc:
             self._json(502, {"ok": False, "error": str(exc)})
 
@@ -7220,9 +7319,28 @@ class Handler(BaseHTTPRequestHandler):
         print(f"[lora-push] {folder}/{name} (ver={ver})", flush=True)
         self._json(200, {"ok": True, "ver": ver}, _LORA_CORS)
 
+    def _host_allowed(self) -> bool:
+        """見 allowed_host。只管 /api/；AI 助手那幾條自己更嚴，不走這裡。"""
+        if not urllib.parse.urlparse(getattr(self, "path", "") or "").path.startswith("/api/"):
+            return True
+        host = self.headers.get("Host")
+        if allowed_host(host):
+            return True
+        self.close_connection = True
+        name = str(host)[:200]
+        if name not in _REFUSED_SEEN and len(_REFUSED_SEEN) < 500:
+            _REFUSED_SEEN.add(name)
+            print(f"refused  網址 {name!r} 不在允許清單。是你自己的網域就設 ALLOW_HOST（或 config.json 的 server.allowHost）再重開墨池。", flush=True)
+        self._json(403, {
+            "ok": False,
+            "error": f"墨池不認得這個網址：{name}。是你自己的網域，就把它加進 config.json 的 server.allowHost（或環境變數 ALLOW_HOST），再重開墨池",
+            "code": "host",
+        })
+        return False
+
     def _allowed(self) -> bool:
         if allowed_client(self.client_address[0]):
-            return True
+            return Handler._host_allowed(self)
         self.close_connection = True
         addr = self.client_address[0]
         if addr not in _REFUSED_SEEN:
@@ -7617,7 +7735,10 @@ class Handler(BaseHTTPRequestHandler):
         return path in (
             "/api/fav-chars", "/api/fav-hand", "/api/fav-groups", "/api/group-picks", "/api/decks",
             "/api/custom-cards", "/api/paths", "/api/negative-prompts", "/api/comfy",
-        ) or path.startswith(("/api/decks/", "/api/custom-cards/"))
+            "/api/card-groups", "/api/usage", "/api/genlog", "/api/recipes", "/api/workflows",
+        ) or path.startswith((
+            "/api/decks/", "/api/custom-cards/", "/api/card-groups/", "/api/genlog/", "/api/recipes/", "/api/workflows/", "/api/card-art/",
+        ))
 
     def do_GET(self) -> None:
         try:
@@ -8247,7 +8368,15 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_workflow_put(pid, payload)
             return
         if path == "/api/gen":
-            if not ping().get("ok"):
+            # retryEngine：使用者親自按的生圖才帶（連續抽不帶）。內建引擎剛開失敗過，60 秒內不會自己再試，
+            # 這裡先請它再開一次、等它好，還是不行才回 503。
+            retry = payload.pop("retryEngine", None) is True
+            up = ping().get("ok")
+            if not up and retry and engine_enabled():
+                comfy_base(wait=engine_host.START_TIMEOUT)
+                _PING["val"] = None
+                up = ping().get("ok")
+            if not up:
                 # 第一次用的人最常遇到：說清楚下一步（開 ComfyUI，或改位址）。
                 self._json(503, {"ok": False, "error": f"ComfyUI 連不上 {comfy_base()}：先開 ComfyUI；位址不對就點頂欄的 Comfy 燈號改"})
                 return

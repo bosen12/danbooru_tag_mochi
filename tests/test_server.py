@@ -640,6 +640,25 @@ _minor = [
 ]
 _minor_prompt = "1girl, " + ", ".join(f"({t.replace(' ', '_')}:1.1)" for t in _minor)
 ok("十五個新封鎖字都擋得到（底線、權重括號），含 children、child", _bip(_minor_prompt) == _minor, str(_bip(_minor_prompt)))
+# 半形逗號以外的分隔（2026-12-24）：全形逗號、分號、換行、直線、BREAK 都切得開；句點、BREAK 黏在字裡不切。
+_sep_missed = [p for p in (
+    "1girl，pacifier，smile", "1girl；pacifier；smile", "1girl; pacifier; smile", "1girl\npacifier\nsmile", "1girl, smile\r\npacifier, hat",
+    "1girl BREAK pacifier, smile", "smile BREAK\npacifier", "[pacifier|hat]", "hat|(pacifier:1.2)", "(smile; pacifier:1.2)", "1girl，(((pacifier)))；hat",
+    "smile;Pacifier", "1girl BREAK (pacifier:1.3) BREAK smile",
+) if _bip(p) != ["pacifier"]]
+ok("禁用字用別的符號隔開也擋得到", _sep_missed == [], str(_sep_missed))
+ok("別的符號隔開：底線、跳脫括號、權重照樣還原", _bip("1girl；(anya_\\(spy_x_family\\):1.2)\nTraining_Bra") == ["anya (spy x family)", "training bra"], str(_bip("1girl；(anya_\\(spy_x_family\\):1.2)\nTraining_Bra")))
+ok("換行斷在字中間照舊認得；同一個字只報一次", _bip("training\nbra, pacifier; pacifier") == ["training bra", "pacifier"], str(_bip("training\nbra, pacifier; pacifier")))
+ok("句點、句子裡的字、BREAK 黏在字裡：不切、不比整串", _bip("a girl with a pacifier. smile, xBREAKpacifier, chain-link fence, baby bottle, race bib") == [])
+# 正常的牌一張都不能因為分隔符號被擋（表情牌有分號、直線）：原樣、帶權重、跳脫括號、底線都比過。
+_lex_tags = [x["tag"] for x in json.loads((ROOT / "web" / "lexicon.json").read_text(encoding="utf-8"))["tags"]]
+_hurt = []
+for _t in _lex_tags:
+    if _t.replace("_", " ").strip().lower() in server._HARD_BANNED or _t.replace("_", " ").strip().lower() in _ban:
+        continue
+    _esc = _t.replace("(", "\\(").replace(")", "\\)")
+    _hurt += [w for w in (_t, f"({_esc}:1.2)", f"(({_esc}))", _esc.replace(" ", "_")) if _bip(w)]
+ok("詞庫裡沒封鎖的牌，一張都不會被擋", len(_lex_tags) > 5000 and _hurt == [], f"{len(_lex_tags)} {_hurt[:8]}")
 ok("babydoll 不會被 baby 誤擋", _bip("1girl, babydoll") == [])
 ok("carrying、carrying person、princess carry、piggyback 照舊能送", _bip("carrying, carrying person, princess carry, piggyback") == [])
 ok("mother and daughter、sisters、family 不是封鎖字", _bip("mother and daughter, sisters, family") == [])
@@ -1793,6 +1812,45 @@ ok("sampling: parse_hires 帶出取樣參數", spec["sampling"] == {"steps": 25,
 d = server.sampling_defaults()
 ok("sampling: /api/sampling 給兩種 Hires 各自的預設", d["hires"]["quick"]["denoise"] != d["hires"]["deep"]["denoise"] and d["base"]["steps"] == server.STEPS)
 ok("sampling: /api/sampling 也給修臉的預設（工作流面板的修臉那一行）", d["hires"]["face"] == server.hires_defaults("face") and set(d["hires"]["face"]) == {"steps", "cfg", "denoise"}, str(d["hires"].get("face")))
+
+# ---- /api/ 的 Host 檢查：擋 DNS 重綁（2026-12-24；以前只有 AI 助手擋）----
+_ah = server.allowed_host
+ok("host: 本機、區網 IP、Tailscale、單字名、.local 照過",
+   all(_ah(h) for h in ("127.0.0.1:8796", "localhost:8796", "[::1]:8796", "192.168.1.20:8796", "100.101.102.103:8796", "MYPC:8796", "mypc.tail1234.ts.net", "mypc.local:8796", "mypc.lan:8796", "mochi.localhost:1", "nas.home.arpa")))
+ok("host: 沒帶 Host（腳本、舊工具）照過", _ah(None) and _ah(""))
+ok("host: 別人的網域、亂寫的不過", not any(_ah(h) for h in ("evil.example.com", "evil.example.com:8796", "127.0.0.1.evil.com", "ts.net.evil.com", "[::1", "evil.com.")))
+_hosts = server.parse_allow_hosts(" mochi.example.com, *.my.net ,https://Pic.Example.org:8443/x, , ")
+ok("host: server.allowHost 的寫法（單一個、*.網域、貼整個網址）", _hosts == ("mochi.example.com", ".my.net", "pic.example.org"), str(_hosts))
+ok("host: 設定放行的過、沒列的不過", all(_ah(h, _hosts) for h in ("MOCHI.example.com:8796", "a.my.net", "pic.example.org")) and not any(_ah(h, _hosts) for h in ("example.com", "x.mochi.example.com", "evilmy.net", "my.net")))
+ok("host: 沒設定就沒有額外放行", server.parse_allow_hosts("") == ())
+
+
+def _host_try(method, path, host, addr="127.0.0.1"):
+    """走真的 do_GET／do_POST…，回 (狀態碼, 內容)；放行的話跑到端點自己的回應。"""
+    import io as _io
+
+    h = server.Handler.__new__(server.Handler)
+    h.path, h.command, h.client_address = path, method, (addr, 0)
+    h.headers = {"Content-Length": "2", "Content-Type": "application/json", **({"Host": host} if host else {})}
+    h.rfile, h.wfile = _io.BytesIO(b"{}"), _io.BytesIO()
+    h.request_version, h.requestline, h.close_connection = "HTTP/1.1", "", False
+    got = []
+    h._json = lambda code, body, *a, **k: got.append((code, body))
+    h.send_response = lambda code, *a: got.append((code, None))
+    h.send_header = lambda *a: None
+    h.end_headers = lambda: None
+    getattr(h, f"do_{method}")()
+    return got[0]
+
+
+for _m, _p in (("GET", "/api/lora-push?since=0"), ("GET", "/api/usage"), ("POST", "/api/lora-push"), ("POST", "/api/comfy"), ("PUT", "/api/workflows/x"), ("DELETE", "/api/decks/x"), ("OPTIONS", "/api/lora-push"), ("HEAD", "/api/ping")):
+    _code, _body = _host_try(_m, _p, "evil.example.com")
+    ok(f"host: {_m} {_p} 帶別人的網域擋下，說清楚怎麼放行", _code == 403 and _body and _body["code"] == "host" and "evil.example.com" in _body["error"] and "server.allowHost" in _body["error"] and "ALLOW_HOST" in _body["error"], str((_code, _body)))
+_lm = _host_try("POST", "/api/lora-push", "127.0.0.1:8796")
+ok("host: LoRA Manager 推送（本機網址）照舊走到端點", _lm[0] == 400 and "name" in _lm[1]["error"], str(_lm))
+ok("host: LoRA Manager 的 CORS 預檢照舊", _host_try("OPTIONS", "/api/lora-push", "localhost:8796")[0] == 204)
+ok("host: 沒帶 Host 照舊", _host_try("GET", "/api/lora-push?since=0", None)[0] == 200)
+ok("host: 網頁本身不擋（只管 /api/）", _host_try("GET", "/no-such-page", "evil.example.com")[0] == 404)
 
 # ---- 頂欄的生圖進度：GET /api/gen/active（gen-status.js）----
 import threading as _th  # noqa: E402

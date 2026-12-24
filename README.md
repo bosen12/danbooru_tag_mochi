@@ -144,10 +144,11 @@ Windows also respects `PORT` and `HOST` set before launch. For example, `set POR
 | `comfy.checkpointDir` | Enables checkpoint preview images. Generation works without it |
 | `paths.loraRoot` | Only without ComfyUI LoRA Manager: scan this folder for LoRA previews and trigger words. Empty = ask ComfyUI for the bare list |
 | `server.port` / `server.host` / `server.allowNet` | Default `8796`, `127.0.0.1`, loopback and Tailscale only |
+| `server.allowHost` | Only if you open Mochi through your own domain (reverse proxy): the names to accept, comma-separated, `*.example.com` works. IP addresses, computer names, `*.ts.net` and `*.local` need nothing |
 | `client.streamIdleMs` | How long ComfyUI may stay silent before an image is abandoned. Raise it for slow GPUs (for example AMD ROCm) |
 | `output.keep` | Keep only the latest N images Mochi saved in ComfyUI's `output/danbooru_case` (default 200); older ones go to the Recycle Bin (deleted on macOS/Linux). Images saved to the Gallery have their own copy. `0` = never clean up |
 
-Environment variables override the file: `COMFY_API`, `COMFY_CKPT`, `PORT`, `HOST`, `ALLOW_NET`, `LORA_ROOT`.
+Environment variables override the file: `COMFY_API`, `COMFY_CKPT`, `PORT`, `HOST`, `ALLOW_NET`, `ALLOW_HOST`, `LORA_ROOT`.
 
 **Your own ComfyUI workflow.** Drop any PNG that ComfyUI made with it on the Workflow panel (the image carries the workflow), or a JSON from *Export (API)*. The positive prompt node is detected for you. The panel shows what Mochi changes: every sampler's seed (including `noise_seed`, two-pass Hires and linked seed primitives), the size, and optionally the checkpoint. LoRAs picked in the LoRA panel are added after the checkpoint when the workflow has none mapped. The stored workflow is never modified.
 

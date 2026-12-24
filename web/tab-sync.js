@@ -25,7 +25,7 @@ const fpOf = (o) => {
 };
 
 /**
- * read()：存檔裡的那份（陣列，每筆有 id）；write(list)：整份寫回；max：存幾筆；when(item)：排序用的時間。
+ * read()：存檔裡的那份（陣列，每筆有 id）；write(list)：整份寫回（存不進去回 false；沒有回傳值當成存好了）；max：存幾筆；when(item)：排序用的時間。
  * gone(ids)：別的分頁撤下了、這邊沒動過的那幾張（這邊也從畫面拿掉）。
  */
 export function makeShelf({ read, write, max, when, gone = () => {}, protect }) {
@@ -96,8 +96,15 @@ export function makeShelf({ read, write, max, when, gone = () => {}, protect }) 
       const kept = all.length <= max ? all : protect
         ? all.filter((s, i) => i < max || protect(s))
         : all.slice(0, max);
-      write(kept);
-      remember(kept);
+      // 存不進去（瀏覽器儲存空間滿了）：存檔還是舊的那份，不能記成「上次存檔裡有這幾張」。以前照記，
+      // 下一次存檔就把沒存進去的當成別的分頁撤下的，每印一張，上一張就從牆上消失（2026-12-24）。
+      // 改換成存檔那份的（adopted）是真的讀到的，照記。空間空出來之後，下一次存檔會把沒存到的一起寫進去。
+      if (write(kept) === false) {
+        for (const t of adopted) {
+          seen.set(t.id, fpOf(t));
+          lastIds.add(t.id);
+        }
+      } else remember(kept);
       if (dropped.length) forget(dropped);
       return adopted;
     },

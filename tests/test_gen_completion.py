@@ -317,6 +317,89 @@ class PollLifecycle(unittest.TestCase):
         self.assertEqual(events[-1][0], "done")
 
 
+class SwitchedSides(unittest.TestCase):
+    """畫到一半 ComfyUI 太久沒回、墨池換到內建引擎：這張在 ComfyUI 上，就回去問 ComfyUI（2026-12-24）。"""
+
+    COMFY, ENGINE = "http://comfy", "http://engine"
+
+    def run_side(self, comfy_get, *, ws=False, limit=400, switch=True):
+        """comfy_get(path, 時刻)：ComfyUI 這時候怎麼回（丟例外＝不回）。引擎一律說沒有這張。"""
+        import io
+        clock, asked = [100.0], []
+        base = [self.COMFY]
+
+        def urlopen(req, timeout=None):
+            url = req.full_url
+            side = self.COMFY if url.startswith(self.COMFY) else self.ENGINE
+            path = url[len(side):]
+            asked.append((side, req.get_method(), path))
+            if path == "/prompt":
+                got = {"prompt_id": "our-job"}
+                if switch: base[0] = self.ENGINE
+            elif side == self.COMFY: got = comfy_get(path, clock[0] - 100)
+            else: got = {"queue_running": [], "queue_pending": []} if path == "/queue" else {}
+            resp = io.BytesIO(json.dumps(got).encode())
+            resp.headers = {"Content-Type": "application/json"}
+            return resp
+
+        def sleep(seconds): clock[0] += max(seconds, 0.5)
+
+        class FakeWS:
+            def __init__(self): self.sock = self
+            def settimeout(self, seconds): pass
+            def recv(self):
+                clock[0] += 2
+                if clock[0] - 100 > limit: raise AssertionError("never ended")
+                raise server.socket.timeout()
+            def close(self): pass
+
+        server._DROPPED.clear(); server._PROMPT_BASE.clear(); server._PROMPT_LOST.clear()
+        run = server.gen_via_ws if ws else server.gen_via_poll
+        with patch.object(server, "comfy_base", side_effect=lambda wait=0.0: base[0]), patch.object(server.urllib.request, "urlopen", side_effect=urlopen), \
+             patch.object(server, "ws_connect", side_effect=lambda *a, **k: FakeWS()), patch.object(server, "preview_extra", return_value={}), \
+             patch.object(server, "with_content_hash", side_effect=lambda s: s), patch.object(server, "GEN_TIMEOUT", 120), \
+             patch.object(server.time, "time", side_effect=lambda: clock[0]), patch.object(server.time, "sleep", side_effect=sleep):
+            try:
+                return list(run(64, 64, 1, "x", WF)), None, clock[0] - 100, asked
+            except Exception as exc:
+                return [], exc, clock[0] - 100, asked
+
+    def test_still_drawing_there_then_done(self):
+        def comfy(path, t):
+            if path == "/queue": return {"queue_running": [[0, "our-job"]] if t < 50 else [], "queue_pending": []}
+            return {"our-job": IMG} if t >= 50 else {}
+        for ws in (False, True):
+            with self.subTest(ws=ws):
+                events, error, _, _ = self.run_side(comfy, ws=ws)
+                self.assertIsNone(error)
+                self.assertEqual(events[-1][0], "done")
+
+    def test_silent_side_is_reported_as_silent_not_deleted(self):
+        def comfy(path, t): raise TimeoutError("timed out")
+        for ws in (False, True):
+            with self.subTest(ws=ws):
+                _, error, took, _ = self.run_side(comfy, ws=ws)
+                self.assertEqual(str(error), server.COMFY_LOST_TEXT)
+                self.assertTrue(server.LOST_AFTER <= took < server.LOST_AFTER + 30, took)
+
+    def test_short_silence_is_forgiven(self):
+        def comfy(path, t):
+            if 5 < t < 25: raise TimeoutError("timed out")
+            if path == "/queue": return {"queue_running": [[0, "our-job"]], "queue_pending": []}
+            return {"our-job": IMG} if t >= 60 else {}
+        events, error, _, _ = self.run_side(comfy)
+        self.assertIsNone(error)
+        self.assertEqual(events[-1][0], "done")
+
+    def test_really_deleted_there_is_still_deleted(self):
+        for ws in (False, True):
+            for switch in (False, True):
+                with self.subTest(ws=ws, switch=switch):
+                    _, error, _, asked = self.run_side(lambda path, t: {"queue_running": [], "queue_pending": []} if path == "/queue" else {}, ws=ws, switch=switch)
+                    self.assertEqual(str(error), server.COMFY_DELETED_TEXT)
+                    self.assertEqual({side for side, method, _ in asked if method == "GET"}, {self.COMFY})
+
+
 class BlockedSourcePort(unittest.TestCase):
     """Windows 發到被防火牆封住的來源埠（WinError 10013）：換一個埠重連，不要報「Comfy 未連」。"""
 

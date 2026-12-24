@@ -1,6 +1,9 @@
 * { box-sizing: border-box; }
 /* 52px 要跟 replay-view.css 的 --bar 一樣：回放時兩邊的標頭疊成同一條。 */
 :root { --rp-bar: 52px; --rp-edge: clamp(14px, 2.4vw, 32px); color-scheme: dark; }
+/* 漣漪畫出右邊界外：只在 body 寫 clip 會被瀏覽器轉給整個視窗、變成「藏起來但還能捲」，平板和手機橫放可以往旁邊拖出
+   110px 空白（2026-12-24）。html 自己也寫了，body 的 clip 才真的切在畫面邊；clip 不是捲動容器，直的捲動照舊。 */
+html { overflow-x:hidden; }
 body { margin:0; overflow-x:clip; color:var(--color-ink); background:var(--color-paper); font: 16px/1.6 var(--font-body); }
 [hidden] { display:none!important; }
 :focus-visible { outline:2px solid var(--color-focus); outline-offset:2px; }

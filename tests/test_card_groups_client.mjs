@@ -120,7 +120,7 @@ const context = {
   favChars: { list: () => [], onChange() {} }, heartIcon: () => new Node("span", {}, []),
   SECTION_ZH: { feature: "長相" }, SECTION_SUIT: { feature: "look" },
   english: false, tr: x => x, toast: x => messages.push(x), friendlyError: e => e.message,
-  reducedMotion: () => true, cue() {}, swapIn() {}, seat() {}, enter() {}, refuse() {}, setTimeout, clearTimeout, addEventListener() {},
+  reducedMotion: () => true, cue() {}, ghostOut: () => null, heightChange: () => null, swapIn() {}, seat() {}, enter() {}, refuse() {}, setTimeout, clearTimeout, addEventListener() {},
   groupChips: () => [], groupSlotKey: () => "slot", history: { replaceState() {} }, location: {},
 };
 const source = readFileSync(new URL("../" + W + "/book-groups.js", import.meta.url), "utf8")
@@ -155,15 +155,57 @@ await tick();
 await head.querySelector(".bsh-edit").onclick();
 assert.equal(book.editing(), true, "失敗時完成不能離開編輯");
 assert.equal(head.querySelector(".bsh-save").children[0], "存檔失敗 · 重試");
-assert.match(messages.at(-1), /a、b、c.*等 4 張/);
+assert.ok(messages.some(m => /a、b、c.*等 4 張/.test(m)));
+assert.match(messages.at(-1), /還沒存到/, "被擋下的操作要說為什麼");
+// 又點一張：先記著，也要說一聲；重試時一起存。
+book.toggle(cards[1]); await tick();
+assert.equal(writes.length, 3, "前面沒存到，後面的先不送");
+assert.match(messages.at(-1), /先記著/);
 const use = head.querySelector(".bsh-acts").children[1];
 await use.onclick({ currentTarget: use });
 assert.equal(navigations, 0);
 head.querySelector(".bsh-save").onclick(); await tick();
 assert.equal(writes.length, 4);
 writes[3].finish(); await tick();
+writes[4].finish(); await tick();
+assert.equal(store[0].tags.join(), "", "沒存到的兩筆都存進去了");
 await head.querySelector(".bsh-edit").onclick();
 assert.equal(book.editing(), false);
+// 牌的詳情裡加進群組，存檔失敗一次（2026-12-24）：以前沒在看任何一組時，畫面上沒有地方可以重試，
+// 之後書架上每一組、＋、刪除點了都沒反應，那張牌也一直沒存到。
+assert.equal(await book.clear(), true);
+const retryOnShelf = () => shelf.querySelector(".bsh-save");
+assert.equal(retryOnShelf(), null);
+const detail = book.detailRow(cards[0]);
+const chip = detail.querySelector(".bs-chip");
+chip.animate = () => {};
+const n0 = writes.length;
+chip.onclick({ currentTarget: chip }); await tick();
+writes[n0].reject(new Error("disk busy")); await tick();
+assert.equal(messages.at(-1), "disk busy");
+assert.equal(retryOnShelf()?.children[0], "存檔失敗 · 重試", "書架上看得到重試");
+assert.equal(shelf.querySelector(".bs-count").textContent ?? shelf.querySelector(".bs-count").children[0], "1 張", "沒存到的那張還記著");
+for (const act of [() => shelf.querySelector(".bs-tile").click(), () => shelf.querySelector(".bs-new").click()]) {
+  messages.length = 0;
+  await act();
+  assert.match(messages.at(-1) || "", /還沒存到/, "點群組、＋ 要說為什麼沒反應");
+}
+assert.equal(book.active(), null);
+assert.equal(writes.length, n0 + 1);
+// 收起再展開，重試還在。
+shelf.querySelector(".bs-fold").click(); shelf.querySelector(".bs-fold").click();
+assert.ok(retryOnShelf());
+retryOnShelf().click(); await tick();
+assert.equal(retryOnShelf(), null);
+writes[n0 + 1].reject(new Error("still busy")); await tick();
+assert.ok(retryOnShelf(), "重試又失敗：重試鈕還在");
+retryOnShelf().click(); await tick();
+writes[n0 + 2].finish(); await tick();
+assert.equal(store[0].tags.join(), "a", "重試成功：那張牌存進去了");
+assert.equal(retryOnShelf(), null);
+await shelf.querySelector(".bs-tile").click();
+assert.equal(book.active().id, "g-a", "一切恢復");
+assert.equal(await book.clear(), true);
 store.push({ id: "g-c", section: "feature", name: "長相 C", tags: [] });
 const row = book.detailRow(cards[0]);
 row.querySelector(".bs-chip-new").onclick({ currentTarget: new Node("button") });

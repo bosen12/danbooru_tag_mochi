@@ -686,8 +686,27 @@ function checkSize(v, name) {
   return n;
 }
 
-/** 提示詞裡的字（去掉份量）。檢查未成年、禁用角色、判斷分級用。 */
-const partsOf = (positive) => String(positive ?? "").split(",").map((t) => bareTag(t)).filter(Boolean);
+/**
+ * 提示詞裡的字（去掉份量）。檢查未成年、禁用角色、判斷分級用。
+ * 除了半形逗號，，；; 換行 | BREAK 也隔開（跟 server.py 的 prompt_pieces 同一套，2026-12-24）；原本那一段也留著比。
+ */
+const PROMPT_BREAKS = /[，；;\r\n|]|(?<![\p{L}\p{N}_])BREAK(?![\p{L}\p{N}_])/u;
+/** 切開之後剩半邊的括號、份量（[pacifier、pacifier:1.2)）拿掉；名字自己成對的括號留著。 */
+function unwrap(piece) {
+  let s = piece.trim().replace(/^[([{]+/, "").replace(/:\s*-?[\d.]+\s*[)\]}]*$/, "");
+  const count = (re) => (s.match(re) || []).length;
+  while (/[)\]}]$/.test(s) && count(/[)\]}]/g) > count(/[([{]/g)) s = s.slice(0, -1).trimEnd();
+  return s;
+}
+const partsOf = (positive) =>
+  String(positive ?? "")
+    .split(",")
+    .flatMap((raw) => {
+      const parts = raw.split(PROMPT_BREAKS);
+      return parts.length > 1 ? [raw, ...parts.map(unwrap)] : [raw];
+    })
+    .map((t) => bareTag(t))
+    .filter(Boolean);
 
 function guard(positive) {
   const parts = partsOf(positive);
