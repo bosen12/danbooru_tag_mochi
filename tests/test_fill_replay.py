@@ -18,10 +18,10 @@ import tag_completer  # noqa: E402
 
 
 class ReplayTest(unittest.TestCase):
-    def record(self, tags, rating="general", mode="balanced", heat="tease", seed=1234):
+    def record(self, tags, rating="general", mode="balanced", heat="tease", seed=1234, **extra):
         result = subprocess.run(
             [sys.executable, "-B", str(ROOT / "scripts" / "fill_replay.py")],
-            cwd=ROOT, input=json.dumps(dict(tags=tags, seed=seed, rating=rating, mode=mode, heat=heat)).encode(),
+            cwd=ROOT, input=json.dumps(dict(tags=tags, seed=seed, rating=rating, mode=mode, heat=heat, **extra)).encode(),
             env={**os.environ, "OPENBLAS_NUM_THREADS": "1"}, capture_output=True, timeout=60,
         )
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
@@ -52,6 +52,13 @@ class ReplayTest(unittest.TestCase):
             for mode, tags, seed in zip(("safe", "balanced", "context"), (["sky", "beach"], ["1girl"], ["cat"]), (0, 12, 77)):
                 with self.subTest(rating=rating, mode=mode):
                     self.record(tags, rating, mode, heat, seed)
+
+
+    def test_no_limit_with_a_picked_rating(self):
+        for picked, row in (("general", 5), ("sensitive", 6), ("explicit", 3)):
+            with self.subTest(picked=picked):
+                data = self.record(["1girl", "rain", "night"], "free", heat="mixed", picked_rating=picked)
+                self.assertEqual((data["meta"]["args"]["picked_rating"], data["math"]["cond"]["rating"]), (picked, row))
 
 
 class SeriesTest(unittest.TestCase):
@@ -236,6 +243,18 @@ class EndpointTest(unittest.TestCase):
                 run.assert_called_once()
                 self.assertEqual(run.call_args.args[0], [sys.executable, "-B", str(ROOT / "scripts" / script)])
                 self.assertEqual(json.loads(run.call_args.kwargs["input"]), {**self.BODY, **sent})
+
+    def test_no_limit_keeps_the_picked_rating(self):
+        """「不限制」疊在分級上：另外選的那一級照樣送進子程序；其他分級不理它，亂填就擋。"""
+        for rating, picked, sent in (("free", "explicit", {"picked_rating": "explicit"}), ("free", None, {}), ("general", "explicit", {})):
+            with self.subTest(rating=rating, picked=picked):
+                status, _reply, run = self.post({**self.BODY, "rating": rating, "pickedRating": picked})
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(run.call_args.kwargs["input"]), {**self.BODY, "rating": rating, **sent})
+        for bad in ("free", "", 3, ["explicit"], {}):
+            status, _reply, run = self.post({**self.BODY, "rating": "free", "pickedRating": bad})
+            self.assertEqual(status, 400, bad)
+            run.assert_not_called()
 
     def test_bad_series_never_runs(self):
         good = dict(series=True, history71=[], history72=[])

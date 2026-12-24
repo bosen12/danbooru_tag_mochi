@@ -360,6 +360,7 @@ async function boot() {
     get: () => settings.ratingFree,
     set: (on) => {
       setSettings({ ratingFree: on });
+      poolType?.invalidateGhost();
       renderRating();
       renderLibrary();
       renderPool();
@@ -567,6 +568,7 @@ function renderRating() {
           onclick: (e) => {
             const focused = document.activeElement === e.currentTarget;
             setSettings({ rating: r });
+            poolType?.invalidateGhost(); // 打字時的補牌建議跟著分級重問
             renderRating();
             const selected = box.querySelector('[aria-checked="true"]');
             if (focused) selected?.focus({ preventScroll: true });
@@ -4865,6 +4867,7 @@ async function drawBatchNow(gen, intent, epoch) {
           heat: aiHeat.heat,
           need: aiHeat.need,
           rating: aiRatingNow,
+          ...(intent.settings.ratingFree ? { pickedRating: ratingOf({ ...intent.settings, ratingFree: false }) } : {}),
           era: eraNow,
           section: aiPrefSection,
           mode: aiPrefMode,
@@ -7257,6 +7260,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
           heat: aiHeat.heat,
           need: aiHeat.need,
           rating: aiRating,
+          ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }) } : {}),
           era,
           section,
           mode,
@@ -7630,6 +7634,7 @@ poolType = mountPoolType($("pool-type"), {
         heat: aiHeat.heat,
         need: aiHeat.need,
         rating: aiRating,
+        ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }) } : {}),
         era,
         section: "all",
         mode: savedMode,

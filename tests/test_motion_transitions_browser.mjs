@@ -514,6 +514,17 @@ try {
     await sleep(400);
     const strip = await track(p, '.pt-mode-btn[data-mode]:not([data-mode="cards"])', `() => (${grow})(".pt-ghost-strip")`, 1300);
     ok("M. 打字模式的建議列從 0 長出來", strip.includes(0), JSON.stringify(strip));
+    // 換分級、開不限制，建議要照新的分級重問；開著不限制時另外選的那一級也要送（2026-12-25）。
+    const asks = async (sel) => {
+      const wait = p.waitForRequest((r) => r.url().endsWith("/api/complete"), { timeout: 4000 }).catch(() => null);
+      await p.locator(sel).click();
+      const body = (await wait)?.postDataJSON();
+      await sleep(500);
+      return body && [body.rating, body.pickedRating ?? null];
+    };
+    const picked = [];
+    for (const sel of ['#rating [data-v="sensitive"]', "#rating-free", '#rating [data-v="explicit"]', "#rating-free"]) picked.push(await asks(sel));
+    ok("M. 打字模式換分級會重問建議", JSON.stringify(picked) === JSON.stringify([["sensitive", null], ["free", "sensitive"], ["free", "explicit"], ["explicit", null]]), JSON.stringify(picked));
     delete state.controllers["/api/complete"];
     await c.close();
   });

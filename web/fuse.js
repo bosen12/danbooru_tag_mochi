@@ -5117,6 +5117,7 @@ function wireChrome() {
             heat: aiHeat.heat,
             need: aiHeat.need,
             rating: aiRating,
+            ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }) } : {}),
             era,
             section,
             mode,

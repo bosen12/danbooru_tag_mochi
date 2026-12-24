@@ -315,6 +315,38 @@ class TestTagCompleter(unittest.TestCase):
         cafe_tags = [it["tag"].lower() for it in r_cafe["items"]]
         self.assertNotIn("sex", cafe_tags[:6], f"Free rating on innocent cafe should not force R-18 sex: {cafe_tags}")
         self.assertNotIn("penis", cafe_tags[:6], f"Free rating on innocent cafe should not force penis: {cafe_tags}")
+        # 不限制＋另外選的分級（picked_rating）：只換模型讀到的分級，不擋牌；沒給、給錯、或分級不是 free，跟以前一樣。
+        import numpy as np
+
+        m = tag_completer._load_model(tag_completer.MODEL_PATH)
+        rows = m["rating_emb"]
+        self.assertEqual(len(rows), 7)
+        for half, full in ((5, 0), (6, 1)):
+            np.testing.assert_allclose(rows[half], (rows[full] + rows[4]) / 2, atol=1e-6)
+        asked = []
+        real = tag_completer._v4_queries
+
+        def spy(m_, heat_, rating_, *rest):
+            asked.append(rating_)
+            return real(m_, heat_, rating_, *rest)
+
+        def fill(rating, picked=None):
+            asked.clear()
+            kw = {} if picked is None else {"picked_rating": picked}
+            res = tag_completer.complete(["1girl", "large breasts"], heat="mixed", rating=rating, limit=20, chain=True, seed=101, reroll=True, **kw)
+            return [it["tag"] for it in res["items"]], set(asked)
+
+        tag_completer._v4_queries = spy
+        try:
+            plain = fill("free")
+            self.assertEqual(plain[1], {4})
+            self.assertEqual(fill("free", "nope"), plain)
+            for picked, row in (("general", 5), ("sensitive", 6), ("explicit", 3)):
+                got, seen = fill("free", picked)
+                self.assertEqual((seen, len(got)), ({row}, 20), picked)
+            self.assertEqual(fill("general", "explicit"), fill("general"))
+        finally:
+            tag_completer._v4_queries = real
         # rating="sensitive" + heat="mixed" keeps hanfu clean without forcing see-through flash
         r_sens = tag_completer.complete(
             ["1girl", "hanfu"], heat="mixed", rating="sensitive", era="ancient_china", mode="balanced", limit=10, chain=True

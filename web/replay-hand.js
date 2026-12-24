@@ -5,6 +5,7 @@
  *   mountHand(root, async ({ tags, seed, rating, heat, mode, exclude, series }) => { ... }) → { open(), close() }
  *
  * 兩個入口共用同一組設定：「單手解析」照舊送；「連抽對照」（#rp-compare）多帶 series: true，兩版的歷史由外面記。
+ * 「不限制」跟墨池一樣疊在分級上：先選的那一級（pickedRating）照樣告訴模型，摘要寫成「不限制（色情）」。
  * rating／heat／mode 就是 /api/complete 收的值。分級降下來時，超過的牌留在手上但不送出，調回去就恢復。
  */
 import { isCard, cardSuit, ratingTier, artFile, artSources, CARD_SUIT_INFO, CARD_SUITS } from "./card-art.js";
@@ -190,7 +191,7 @@ export function mountHand(root, onRun) {
   const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
   const T = en ? TEXT.en : TEXT.zh;
   const uid = `rh${++mounted}`;
-  const state = { ...DEFAULTS, seed: randomSeed(), hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, series: false, guide: false, sheet: false, error: "" };
+  const state = { ...DEFAULTS, picked: DEFAULTS.rating, seed: randomSeed(), hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, series: false, guide: false, sheet: false, error: "" };
   let lib = null;
   let shown = [];
   let drawn = 0;
@@ -477,6 +478,7 @@ export function mountHand(root, onRun) {
     state[key] = value;
     state.error = "";
     if (key === "rating") {
+      if (value !== "free") state.picked = value;
       if (!HEATS_OF[value].includes(state.heat)) state.heat = "tease";
       renderGrid();
     }
@@ -510,6 +512,8 @@ export function mountHand(root, onRun) {
 
   /* ---------- 畫面跟著狀態 ---------- */
 
+  const ratingText = () => (state.rating !== "free" ? T.ratings[state.rating] : en ? `${T.ratings.free} (${T.ratings[state.picked]})` : `${T.ratings.free}（${T.ratings[state.picked]}）`);
+
   function paint() {
     const n = state.hand.length;
     const ready = sendable().length;
@@ -517,7 +521,7 @@ export function mountHand(root, onRun) {
     panel.toggleAttribute("data-busy", state.busy);
     panel.setAttribute("aria-busy", String(state.busy));
     count.textContent = T.count(n);
-    summary.textContent = [T.ratings[state.rating], T.heats[state.heat], T.modes[state.mode]].join(en ? " · " : "・");
+    summary.textContent = [ratingText(), T.heats[state.heat], T.modes[state.mode]].join(en ? " · " : "・");
     toggle.textContent = state.open ? T.close : T.open;
     toggle.setAttribute("aria-expanded", String(state.open));
     panel.toggleAttribute("data-guide", state.guide);
@@ -525,7 +529,7 @@ export function mountHand(root, onRun) {
     panel.toggleAttribute("data-sheet", state.sheet);
     setBtn.setAttribute("aria-expanded", String(state.sheet));
     setBtn.setAttribute("aria-label", `${T.settings}${en ? ": " : "："}${summary.textContent}`);
-    setNow.textContent = T.ratings[state.rating];
+    setNow.textContent = ratingText();
     drawer.inert = !state.open || state.busy;
     opts.inert = state.busy;
     tray.inert = state.busy;
@@ -569,7 +573,7 @@ export function mountHand(root, onRun) {
     try {
       if (!lib) throw Error(T.loading);
       const exclude = lib.entries.filter(item => ratingBlocked(item, state.rating === "free" ? "explicit" : state.rating)).map(item => item.tag);
-      const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude };
+      const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude, ...(state.rating === "free" ? { pickedRating: state.picked } : {}) };
       await onRun(series ? { ...request, series: true } : request);
       ok = true;
     } catch (err) {

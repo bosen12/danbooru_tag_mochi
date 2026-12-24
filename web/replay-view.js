@@ -242,7 +242,7 @@
     body: () => `<div class="blk big">${pool.map((id, i) => card(id, i)).join("")}</div>
       <div class="seg" role="group" aria-label="想先看哪一步"><span>想先看哪一步</span>${jumps()}</div>
       ${R.start.brought.length ? blk("起手牌自動帶出的牌", "real", `<div class="chips">${R.start.brought.map(chip).join("")}</div>`, "不佔補牌的張數，但檢查規則時會一起算。") : ""}
-      ${blk("這次的設定", "real", `<p>模式「${modeName[args.mode]}」、分級「${ratingName[args.rating]}」、尺度「${heatName[args.heat]}」、溫度倍率 ${args.temperature}、種子 ${args.seed}。使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。</p>`)}
+      ${blk("這次的設定", "real", `<p>模式「${modeName[args.mode]}」、分級「${ratingName[args.rating]}${args.picked_rating ? `（${ratingName[args.picked_rating]}）` : ""}」、尺度「${heatName[args.heat]}」、溫度倍率 ${args.temperature}、種子 ${args.seed}。使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。</p>`)}
       ${pool.some(id => !modelIDs.includes(id)) ? blk("沒有送進矩陣的起手牌", "real", pool.filter(id => !modelIDs.includes(id)).map(chip).join(" "), "這些牌沒有對應的模型向量，或超出模型能讀的長度，仍會交給規則處理。") : ""}
       <section class="blk"><header><h3>看數字時，先看它前面的圓點</h3></header><div class="legend">
         <p>${src("real")}<br>補牌程式執行當下留下的數字。</p>

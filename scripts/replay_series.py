@@ -167,7 +167,7 @@ def main():
         avoid = list(dict.fromkeys(tc._norm(t) for b in history for t in b))[:AVOID]
         res = tc.complete(
             list(tags), plan=config, exclude=request.get("exclude") or [], avoid=avoid, scene_history=history or None,
-            **{**ARGS, "rating": rating, "mode": mode, "seed": request["seed"], "heat": request["heat"]},
+            **{**ARGS, "rating": rating, "mode": mode, "seed": request["seed"], "heat": request["heat"], "picked_rating": request.get("picked_rating")},
         )
         if not res["available"]:
             die(f"模型讀不到：{tc.MODEL_PATH}")

@@ -341,7 +341,7 @@ test("Smart Fill sends the lit heat and never asks for cards of a dark one", asy
   for (const [name, n] of [["app.js", 3], ["fuse.js", 1]]) {
     const url = new URL("../web6/" + name, import.meta.url);
     const text = readFileSync(existsSync(url) ? url : new URL("../web/" + name, import.meta.url), "utf8");
-    for (const part of ["fetch(\"/api/complete\"", "heat: aiHeat.heat,", "need: aiHeat.need,", "...aiHeat.exclude", "...castExclude(lex, "]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
+    for (const part of ["fetch(\"/api/complete\"", "heat: aiHeat.heat,", "need: aiHeat.need,", "ratingFree ? { pickedRating: ratingOf({ ...", "...aiHeat.exclude", "...castExclude(lex, "]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
   }
 });
 

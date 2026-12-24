@@ -291,6 +291,30 @@ try {
     await page.context().close();
   });
 
+  for (const [w, lang, label] of [[1280, "zh-Hant", "不限制（色情）"], [390, "en", "No limit (Sensitive)"]])
+    await check(`no limit ${w}px (${lang}): keeps the rating picked before it, sends it, still fits`, async () => {
+      const page = await open({ width: w, height: 800, mobile: w < 500, lang });
+      const picked = lang === "en" ? "sensitive" : "explicit";
+      const choose = (v) => page.evaluate((x) => document.querySelector(`.rh-opts input[value="${x}"]`).click(), v);
+      await choose(picked);
+      await choose("free");
+      const s = await page.evaluate(() => ({
+        small: document.querySelector(".rh-set small").textContent,
+        summary: document.querySelector(".rh-summary").textContent,
+        extra: document.documentElement.scrollWidth - innerWidth,
+        cut: [...document.querySelectorAll(".rh-set, .rh-run, .rh-run *")].filter((x) => x.getClientRects().length && (x.scrollWidth > x.clientWidth + 1 && x.clientWidth || x.getBoundingClientRect().right > innerWidth + 1)).map((x) => x.className || x.tagName),
+      }));
+      assert.equal(s.small, label);
+      assert(s.summary.startsWith(label), s.summary);
+      assert.deepEqual([s.extra, s.cut], [0, []]);
+      const pending = page.waitForRequest("**/api/complete/replay");
+      await page.locator(".rh-run").click();
+      const body = (await pending).postDataJSON();
+      assert.deepEqual([body.rating, body.pickedRating], ["free", picked]);
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/nolimit-${w}.png` });
+      await page.context().close();
+    });
+
   await check("series: each version keeps its own history; scores, looking back and clearing", async () => {
     const page = await open();
     await compare(page);

@@ -11,10 +11,10 @@ import { toast, el } from "./ui.js";
 import { heatBlockedByRating } from "./scene-policy.js";
 import { RATING_LABEL } from "./rules/rating.js";
 import { english } from "./i18n.js";
-const TITLE_ON = "不限制開著：所有牌都不受全年齡／敏感／色情限制，右邊選的分級是圖本身標的分級";
+const TITLE_ON = "不限制開著：所有牌都不受全年齡／敏感／色情限制，右邊選的分級是圖本身標的分級，AI 補牌也會參考";
 const TITLE_OFF = "不限制：打開後所有牌都不受全年齡／敏感／色情限制";
 // 按下去說一句：筆電、手機上開關旁邊常常沒有字，也沒有滑鼠提示，不說的話看不出它做了什麼。
-const SAID_ON = "不限制開著：所有牌都抽得到；右邊選的分級是圖本身標的分級";
+const SAID_ON = "不限制開著：所有牌都抽得到；右邊選的分級是圖本身標的分級，AI 補牌也會參考";
 const SAID_OFF = "不限制關了：牌照右邊選的分級篩選";
 
 const HEAT_LABEL = { activity: "活動", tease: "誘惑", flash: "走光", sex: "性愛" };

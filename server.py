@@ -6770,6 +6770,7 @@ def dc_apply_config(payload: dict) -> dict:
 
 
 HAND_HISTORY_BATCHES, HAND_HISTORY_TAGS = 100, 50
+RATING_PICKS = ("general", "sensitive", "explicit")
 
 
 def complete_hand_history(payload: dict) -> list[list[str]] | None:
@@ -8284,9 +8285,12 @@ class Handler(BaseHTTPRequestHandler):
                     not all(isinstance(t, str) and len(t) <= 512 for t in exclude) or
                     not all(isinstance(t, str) and 0 < len(t) <= 512 for t in tags) or
                     type(seed) is not int or not 0 <= seed <= 0xffffffff or
-                    any(args[k] not in choices for k, choices in opts.items())):
+                    any(args[k] not in choices for k, choices in opts.items()) or
+                    payload.get("pickedRating") not in (None, *RATING_PICKS)):
                 self._json(400, {"ok": False, "error": "invalid_input"})
                 return
+            if args["rating"] == "free" and payload.get("pickedRating"):
+                args["picked_rating"] = payload["pickedRating"]
             # 連抽對照（V7.1／V7.2）：兩版各帶自己的歷史，最新的在前。單手解析不收這些欄位。
             series = payload.get("series", False)
             past = {k: payload.get(k) for k in ("history71", "history72")} if series is True else {}
@@ -8339,6 +8343,9 @@ class Handler(BaseHTTPRequestHandler):
                 hands = complete_hand_history(payload)
                 if hands is not None:
                     v7["hand_history"] = hands
+                # 不限制開著時，另外選的分級給模型當氛圍（不擋牌）；舊網頁不送，結果跟以前一樣。
+                if payload.get("rating") == "free" and payload.get("pickedRating") in RATING_PICKS:
+                    v7["picked_rating"] = payload["pickedRating"]
             res = tag_completer.complete_level(
                 tags,
                 payload.get("need") if isinstance(payload.get("need"), list) else None,

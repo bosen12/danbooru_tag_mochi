@@ -47,6 +47,9 @@ _SIM_CACHE: dict[str, Any] = {"path": None, "mtime": None, "data": None}
 
 _HEAT_TO_ID = {"tease": 0, "flash": 1, "sex": 2, "mixed": 1}
 _RATING_TO_ID = {"general": 0, "safe": 0, "sfw": 0, "sensitive": 1, "questionable": 2, "explicit": 3, "free": 3}
+# 分級「不限制」只放行牌，另外選的分級照樣告訴模型（picked_rating，2026-12-25）。
+# 色情完整給；全年齡、敏感跟「未知」各一半（_load_model 加在 rating_emb 第 5、6 列），完整給的話開放的牌幾乎不會自己補出來。
+_FREE_RATING_TO_ID = {"general": 5, "sensitive": 6, "explicit": 3}
 _QUAL_TO_ID = {"low": 0, "normal": 1, "high": 2, "top": 3, "neutral": 4, "auto": 4, "unknown": 4}
 _ERA_TO_ID = {
     "mixed": 0,
@@ -570,7 +573,10 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                 tag_sec = z["tag_sec"].astype(np.int32)
                 sec_indices = [np.nonzero(tag_sec == s)[0] for s in range(6)]
                 model["query_embs"] = z["query_embs"].astype(np.float32)  # (6, D)
-                model["rating_emb"] = z["rating_emb"].astype(np.float32)  # (4 or 5, D)
+                rating_emb = z["rating_emb"].astype(np.float32)  # (4 or 5, D)
+                if len(rating_emb) == 5:  # 5、6：全年齡、敏感各跟「未知」平均，見 _FREE_RATING_TO_ID
+                    rating_emb = np.concatenate([rating_emb, (rating_emb[:2] + rating_emb[4:5]) / 2])
+                model["rating_emb"] = rating_emb
                 model["sec_emb"] = z["sec_emb"].astype(np.float32)        # (6, D)
                 model["tag_sec"] = tag_sec
                 model["sec_indices"] = sec_indices
@@ -1009,6 +1015,7 @@ def complete(
     reroll_guard: bool = True,
     scene_history: list[list[str]] | None = None,
     hand_history: list[list[str]] | None = None,
+    picked_rating: str | None = None,
     focus_tags: list[str] | None = None,
     only: set[str] | None = None,
     level_fill: bool = False,
@@ -1026,6 +1033,8 @@ def complete(
       scene_history 是最近 30 批的牌序（新到舊；V7.1 以前的算法只看前 12 批），focus_tags 標示引擎抽牌前使用者指定的主題。
     - hand_history：避開重複（V7.3）的整手牌記憶，最近 100 批（新到舊，每批看前 50 張），跟 scene_history 各自獨立。
       None、空的、或沒有一張算得上的，輸出跟沒給一樣；有 focus_tags（引擎先）時不用。
+    - picked_rating：rating 是 free（不限制）時，使用者另外選的分級（general／sensitive／explicit）。只當模型的氛圍條件，
+      不擋牌，補牌規則也照 free 那一套；沒給、或 rating 不是 free，輸出跟以前一樣。
     - reroll_guard=False：保留換批記憶，一般候選改用排序扣分（「AI 先」只補幾張時，V6.5 本來就不檢查）。
     - plan=scene_plan.Config()：chain 時改用 V7（先比較幾種整體畫面再補牌）；None 就是 V6.5。
       只影響排序，能不能補仍由 _valid_info 決定。plan_log 給測試看選了哪個構想。
@@ -1157,6 +1166,8 @@ def complete(
         # 避免把「一男一女在咖啡廳」等日常題硬逼成 100% R-18。
         max_heat_allowed = 2
         req_rating = 4 if (m.get("rating_emb") is not None and m["rating_emb"].shape[0] >= 5) else 3
+        if req_rating == 4 and m["rating_emb"].shape[0] >= 7:
+            req_rating = _FREE_RATING_TO_ID.get(str(picked_rating or "").lower(), 4)
     else:
         req_rating = _RATING_TO_ID.get(rating_l, 3)
         if rating_l in ("general", "safe", "sfw"):

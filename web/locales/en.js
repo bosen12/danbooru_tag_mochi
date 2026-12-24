@@ -689,7 +689,7 @@ Enter 放上第一張，↓ 走進字盒|Enter adds the first result; ↓ moves 
 規則的「人物」沒開女生，女角色都收起來了。|Women are off under People in the rules, so female characters are hidden.
 不限|Any
 隨機（每張一個時代）|Random · one era per image
-不限制開著：所有牌都不受全年齡／敏感／色情限制，右邊選的分級是圖本身標的分級|No limit is on: every card is allowed regardless of rating; the rating picked on the right is how each image is labeled
+不限制開著：所有牌都不受全年齡／敏感／色情限制，右邊選的分級是圖本身標的分級，AI 補牌也會參考|No limit is on: every card is allowed regardless of rating; the rating picked on the right is how each image is labeled, and Smart fill follows it too
 不限制：打開後所有牌都不受全年齡／敏感／色情限制|No limit: allow every card regardless of General / Sensitive / Explicit
 混合|Mixed
 混合（不同時代一起出現）|Mixed · eras can combine
@@ -2937,6 +2937,9 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看 V7.2 �
 整體|Overall
 天氣|Weather
 不限制|No limit
+不限制（全年齡）|No limit (General)
+不限制（敏感）|No limit (Sensitive)
+不限制（色情）|No limit (Explicit)
 混合|Mixed
 額外線索|Extra cue
 模型機率|Model probability
@@ -3983,7 +3986,7 @@ ComfyUI 回來了，接著印|ComfyUI is back; printing resumes
 ComfyUI 連不上（沒開或重開中），等它開好就接著印|ComfyUI is unreachable (closed or restarting); printing resumes when it is back
 改成混合，兩張都留|Switch to Mixed, keep both
 時代改成「混合」：不同時代的牌可以一起出現|Era set to Mixed: cards from different eras can appear together
-不限制開著：所有牌都抽得到；右邊選的分級是圖本身標的分級|No limit is on: every card can be drawn; the rating on the right is how the image is labeled
+不限制開著：所有牌都抽得到；右邊選的分級是圖本身標的分級，AI 補牌也會參考|No limit is on: every card can be drawn; the rating on the right is how the image is labeled, and Smart fill follows it too
 不限制關了：牌照右邊選的分級篩選|No limit is off: cards follow the rating on the right
 打開不限制|Turn on No limit
 「{0}」在「{1}」裡|“{0}” is in {1}

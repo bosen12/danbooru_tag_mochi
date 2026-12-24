@@ -238,6 +238,14 @@ class TestServerHandHistory(unittest.TestCase):
             self.assertTrue(self.same_but_plan(with_hands, without))
         self.v7_only(run)
 
+    def test_endpoint_picked_rating_only_with_no_limit(self):
+        def run():
+            free = dict(self.base(), rating="free")
+            self.assertEqual(self.post(dict(free, pickedRating="general"))["picked_rating"], "general")
+            for body in (free, dict(free, pickedRating="free"), dict(free, pickedRating=["explicit"]), self.base(pickedRating="general")):
+                self.assertNotIn("picked_rating", self.post(body))
+        self.v7_only(run)
+
     def test_endpoint_v65_never_gets_hand_history(self):
         old = self.server.SMART_FILL_V65
         self.server.SMART_FILL_V65 = True

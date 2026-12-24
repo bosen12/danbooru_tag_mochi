@@ -595,6 +595,8 @@ def main():
     request = json.load(sys.stdin.buffer)
     POOL.extend(request["tags"])
     ARGS.update({k:request[k] for k in ("rating","mode","seed","heat")})
+    if request.get("picked_rating"):
+        ARGS["picked_rating"] = request["picked_rating"]
     exclude = request.get("exclude", [])
 
     try:
