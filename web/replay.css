@@ -26,10 +26,10 @@ body { margin:0; overflow-x:clip; color:var(--color-ink); background:var(--color
 /* 從「開始」那一角暈開。 */
 @keyframes rp-ink { from { clip-path:circle(0 at 82% 92%); } to { clip-path:circle(150% at 82% 92%); } }
 
-/* 連抽對照：很長的一頁，標頭跟著捲，「重新選牌」隨時按得到。 */
+/* 連抽對照：總覽優先使用完整視窗，「重新選牌」隨時按得到。 */
 .rp-head:has(~ #rp-series:not([hidden])) { position:sticky; top:0; background:var(--color-paper); }
 html { scroll-padding-top:calc(var(--rp-bar) + 8px); }
-#rp-series { width:min(1180px,92%); margin:clamp(16px,2.8vh,34px) auto 48px; outline:none; animation:rp-ink-page var(--dur-story) var(--ease-in-out); }
+#rp-series { width:min(1800px,96%); margin:12px auto; outline:none; animation:rp-ink-page var(--dur-story) var(--ease-in-out); }
 /* 這一頁比畫面高：圓心照畫面高度算，才會從按鈕那一角暈開。 */
 @keyframes rp-ink-page { from { clip-path:circle(0 at 82% 84vh); } to { clip-path:circle(160vmax at 82% 84vh); } }
 
@@ -52,9 +52,14 @@ html { scroll-padding-top:calc(var(--rp-bar) + 8px); }
 @media(max-width:850px) {
   .rp-intro { display:grid; gap:8px; margin:16px 0; }
 }
+@media(max-width:720px) and (max-height:800px) {
+  body:has(#rp-series:not([hidden])) { --rp-bar:42px; }
+}
+@media(max-width:720px) {
+  #rp-series { width:auto; margin:6px 8px; }
+}
 @media(max-width:640px) {
   #rp-start { width:auto; margin:0 10px 16px; }
-  #rp-series { width:auto; margin:16px 14px 32px; }
   /* 手機上只畫到畫面邊：伸出去的話整頁會被撐寬、可以往旁邊拖。圓心留在原處。 */
   #rp-start::before {
     right:-10px; width:760px;

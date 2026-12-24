@@ -37,7 +37,7 @@ function show(name) {
 }
 
 function runSeries(request) {
-  series?.stop();
+  series?.dispose();
   scrolls.compare = 0;
   series = mountSeries(compare, request, { en, image: hand.image });
   show("compare");
