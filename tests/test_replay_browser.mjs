@@ -157,7 +157,7 @@ async function compare(page) {
 const shownRound = (page) =>
   page.evaluate(() => {
     const text = (sel) => [...document.querySelectorAll(sel)].map((x) => x.textContent);
-    const hand = (side) => [...document.querySelectorAll(`.rs-hand[data-side="${side}"] .rs-card`)].map((x) => x.title.match(/（([^（]*)）$/)?.[1] ?? x.title);
+    const hand = (side) => [...document.querySelectorAll(`.rs-hand[data-side="${side}"] .rs-face`)].map((x) => x.dataset.tag);
     return { tick: text(".rs-tick[aria-current] > span:last-child").join(), seed: text(".rs-seed").join(), v71: hand("v71"), v72: hand("v72"), only: document.querySelectorAll(".rs-card[data-only]").length, rows: text(".rs-row .rs-move"), slip: text(".rs-slip dd b") };
   });
 const score = (v) => (v < 0 && Number(Math.abs(v).toFixed(2)) ? "−" : "") + Math.abs(v).toFixed(2);
@@ -273,6 +273,24 @@ try {
     await page.context().close();
   });
 
+  await check("seed: fresh on entry and edit, manual input reaches the replay unchanged", async () => {
+    const page = await open();
+    const seed = page.locator(".rh-seed");
+    await page.addInitScript(() => { Math.random = () => Number(sessionStorage.getItem("testRandom")); });
+    for (const random of [0.25, 0.75]) {
+      await page.evaluate((v) => sessionStorage.setItem("testRandom", String(v)), random);
+      await visit(page, "/replay.html");
+      assert.equal(Number(await seed.inputValue()), 1 + Math.floor(random * 2147483647));
+    }
+    await seed.fill("42");
+    const pending = page.waitForRequest("**/api/complete/replay");
+    await run(page);
+    assert.equal((await pending).postDataJSON().seed, 42);
+    await page.locator("#rp-back").click();
+    assert.notEqual(await seed.inputValue(), "42");
+    await page.context().close();
+  });
+
   await check("series: each version keeps its own history; scores, looking back and clearing", async () => {
     const page = await open();
     await compare(page);
@@ -283,7 +301,9 @@ try {
       assert.deepEqual([s.v71, s.v72], [tagsOf(r.v71), tagsOf(r.v72)]);
     };
     isRound(await shownRound(page), 1, one);
+    await page.locator(".rs-summary").first().click();
     assert.equal(await page.locator(".rs-none").isVisible(), true, "round 1 has no penalties");
+    await page.keyboard.press("Escape");
 
     await drawNext(page);
     await drawn(page, 2);
@@ -296,8 +316,10 @@ try {
     const sum = (c) => [c.before, -c.penalty, -c.detail, c.after].map(score);
     assert.deepEqual(s.rows, changes.map((c) => `${score(c.before)} → ${score(c.after)}`));
     assert.deepEqual(s.slip, sum(changes[0]));
+    await page.locator(".rs-summary").first().click();
     await page.locator(".rs-row").last().click();
     assert.deepEqual((await shownRound(page)).slip, sum(changes.at(-1)));
+    await page.keyboard.press("Escape");
 
     await page.locator(".rs-tick").first().click();
     isRound(await shownRound(page), 1, one);
@@ -333,12 +355,15 @@ try {
     await drawn(page, 2);
     await page.locator(".rs-tick").first().click();
     await page.locator("#rp-back").click();
+    const nextSeed = await page.locator(".rh-seed").inputValue();
+    assert.notEqual(nextSeed, String(series.seed));
     assert.deepEqual([await page.locator(".rh").isVisible(), await page.locator(".rs").isVisible()], [true, false]);
     await page.locator("#rp-return").click();
     assert.equal(await page.locator(".rs").isVisible(), true);
     assert.equal((await shownRound(page)).tick, "1", "still on the round being looked at");
     assert.equal(asked.length, 2, "coming back draws nothing");
     await page.locator("#rp-back").click();
+    assert.notEqual(await page.locator(".rh-seed").inputValue(), nextSeed);
     await run(page);
     assert.equal(await page.locator(".rs").isVisible(), false, "the single hand replaces the series");
     await page.context().close();

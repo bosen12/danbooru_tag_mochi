@@ -14,8 +14,12 @@ import { ratingBlocked } from "./rules/rating.js";
 import { groups as GROUP_EN } from "./locales/groups.js";
 
 const SAMPLE = ["1girl", "rain", "night"];
-const DEFAULTS = { rating: "general", heat: "tease", mode: "balanced", seed: 1234 };
+const DEFAULTS = { rating: "general", heat: "tease", mode: "balanced" };
 const SEED_MAX = 2147483647;
+function randomSeed(previous = 0) {
+  const n = 1 + Math.floor(Math.random() * (previous > 0 ? SEED_MAX - 1 : SEED_MAX));
+  return previous > 0 && n >= previous ? n + 1 : n;
+}
 const PAGE = 48;
 
 // 每一級點得到的尺度，跟 engine.js 的 aiHeatOf 一致：全年齡只送 tease；敏感沒有性愛的牌。
@@ -186,7 +190,7 @@ export function mountHand(root, onRun) {
   const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
   const T = en ? TEXT.en : TEXT.zh;
   const uid = `rh${++mounted}`;
-  const state = { ...DEFAULTS, hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, series: false, guide: false, sheet: false, error: "" };
+  const state = { ...DEFAULTS, seed: randomSeed(), hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, series: false, guide: false, sheet: false, error: "" };
   let lib = null;
   let shown = [];
   let drawn = 0;
@@ -252,7 +256,7 @@ export function mountHand(root, onRun) {
   const drawer = h("div", { class: "rh-drawer", id: `${uid}-drawer` }, drawerIn);
 
   const seed = h("input", { class: "rh-input rh-seed", id: `${uid}-seed`, type: "number", inputmode: "numeric", min: "0", max: String(SEED_MAX), step: "1", value: String(state.seed) });
-  const dice = h("button", { class: "rh-btn rh-dice", type: "button", title: T.dice, "aria-label": T.dice, onclick: () => setSeed(1 + Math.floor(Math.random() * SEED_MAX)) }, "↻");
+  const dice = h("button", { class: "rh-btn rh-dice", type: "button", title: T.dice, "aria-label": T.dice, onclick: () => setSeed(randomSeed(state.seed)) }, "↻");
   const hint = h("p", { class: "rh-hint", role: "status" });
   const error = h("p", { class: "rh-error", role: "alert" });
   const runName = h("span", {}, T.run);
@@ -481,7 +485,7 @@ export function mountHand(root, onRun) {
 
   function setSeed(value) {
     const n = Math.trunc(Number(value));
-    state.seed = String(value).trim() !== "" && Number.isFinite(n) ? Math.min(SEED_MAX, Math.max(0, n)) : DEFAULTS.seed;
+    state.seed = String(value).trim() !== "" && Number.isFinite(n) ? Math.min(SEED_MAX, Math.max(0, n)) : randomSeed(state.seed);
     seed.value = String(state.seed);
   }
   seed.addEventListener("change", () => setSeed(seed.value));
@@ -600,7 +604,11 @@ export function mountHand(root, onRun) {
   paint();
   load();
   return {
-    open: () => setOpen(true),
+    open() {
+      // 只有「重新選牌」換種子，收合牌庫或回看舊結果不改這一手。
+      setSeed(randomSeed(state.seed));
+      setOpen(true);
+    },
     close: () => setOpen(false),
     image(tag) {
       const card = lib?.byTag.get(tag);
