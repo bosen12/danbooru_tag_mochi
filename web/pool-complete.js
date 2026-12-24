@@ -10,6 +10,7 @@ import { el, growPop, isNetError } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
 import { createSyncedList } from "./synced-list.js";
 import { t, english } from "./i18n.js";
+import { readHandHistory, rememberHand, avoidRepeats, setAvoidRepeats } from "./hand-memory.js";
 
 export const AI_FILL_MAX = 50;
 // 保留原順序與批次邊界，讓後端分得出「曾出現」與「曾一起出現」。
@@ -355,6 +356,21 @@ export function openPoolComplete(
     },
     t("暗房風味")
   );
+  // 避開重複（V7.3）：跟 mochi.aiFill.v1 分開存（hand-memory.js）。切換從下一批起生效，畫面上這批不重算。
+  const avoidBtn = el(
+    "button",
+    {
+      class: "rf-seg pressable aif-style-btn",
+      type: "button",
+      "aria-pressed": avoidRepeats() ? "true" : "false",
+      title: t("連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。"),
+      onclick: () => {
+        setAvoidRepeats(!avoidRepeats());
+        paintControls();
+      },
+    },
+    t("避開重複")
+  );
 
   const maxOut = el("output", { class: "rf-n", title: t("一次直接補入的張數（上限 50 張）") }, String(state.max));
   const unit = el("span", { class: "rf-unit" }, t("張"));
@@ -398,6 +414,7 @@ export function openPoolComplete(
         const keep = state.chain ? Math.max(20, items.length) : 20;
         const prev = items.slice(0, keep).map((it) => it.tag);
         if (state.chain) sceneHistory = rememberAiScene(sceneHistory, prev);
+        keepHand(items.slice(0, state.max).map((it) => it.tag));
         recentAvoid = [...new Set([...prev, ...recentAvoid])].slice(0, state.chain ? Math.max(40, items.length * 3) : 40);
         seed = ((Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0) || 1;
         load(true, true);
@@ -433,7 +450,7 @@ export function openPoolComplete(
     el("div", { class: "rf-head aif-head" }, el("div", { class: "aif-head-row" }, el("b", {}, t("AI補牌")), skipBtn), sub),
     skipDrawer,
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("花色")), el("div", { class: "rf-segs aif-segs", role: "group" }, secBtns)),
-    el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("風格")), el("div", { class: "rf-segs aif-segs", role: "group" }, ...modeBtns, chainBtn, qualBtn, darkroomBtn)),
+    el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("風格")), el("div", { class: "rf-segs aif-segs", role: "group" }, ...modeBtns, chainBtn, avoidBtn, qualBtn, darkroomBtn)),
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("批次")), el("div", { class: "rf-stepper" }, minus, maxOut, plus), unit),
     list,
     note,
@@ -533,6 +550,7 @@ export function openPoolComplete(
     secBtns.forEach((b, i) => b.setAttribute("aria-pressed", SECTIONS[i][0] === state.section ? "true" : "false"));
     modeBtns.forEach((b, i) => b.setAttribute("aria-pressed", MODES[i][0] === state.mode ? "true" : "false"));
     chainBtn.setAttribute("aria-pressed", state.chain ? "true" : "false");
+    avoidBtn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
     qualBtn.hidden = !meta.hasQualityCond;
     qualBtn.setAttribute("aria-pressed", state.quality === "top" ? "true" : "false");
     darkroomBtn.hidden = !meta.hasDarkroom;
@@ -697,7 +715,9 @@ export function openPoolComplete(
           ask.abort();
         }, REPLY_MS);
       });
-      const reply = query({ signal: ask.signal, section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], limit: reqLimit });
+      // handHistory：只有連鎖推理＋避開重複開著才給（null＝不送，跟 V7.2 一樣）；sceneHistory 清空了照樣給。
+      const handHistory = state.chain && avoidRepeats() ? readHandHistory() : null;
+      const reply = query({ signal: ask.signal, section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], handHistory, limit: reqLimit });
       res = await Promise.race([reply, late]);
     } catch (err) {
       res = null;
@@ -746,6 +766,17 @@ export function openPoolComplete(
       // 立刻重新推演下一批建議（連續點超流暢）
       load(false);
     }
+  }
+
+  // 整手牌記憶（hand-memory.js）：換掉的那批、補進去的那批各記一次，開關關著也記。
+  // 只記連鎖推理的（不連鎖時是排名清單，不是一手牌）；同一批不記兩次。換花色、風格不清它。
+  let lastHand = "";
+  function keepHand(tags) {
+    if (!state.chain || !tags.length) return;
+    const key = [...tags].sort().join("\n");
+    if (key === lastHand) return;
+    lastHand = key;
+    rememberHand(tags);
   }
 
   function resetHistory() {
@@ -815,6 +846,7 @@ export function openPoolComplete(
     const chosen = items.slice(0, state.max);
     if (!chosen.length) return;
     const from = new Map([...list.querySelectorAll(".aif-chip")].map((c) => [c.dataset.tag, c.getBoundingClientRect()]));
+    keepHand(chosen.map((it) => it.tag));
     closePoolComplete();
     if (replacePrev && typeof onReplace === "function") onReplace(chosen, from);
     else onBring?.(chosen, from);
@@ -840,9 +872,12 @@ export function openPoolComplete(
   const onResize = () => {
     if (shown && box.isConnected) place();
   };
+  // 別的分頁切了「避開重複」：鈕跟著亮滅。
+  const onStorage = () => avoidBtn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
   addEventListener("resize", onResize);
+  addEventListener("storage", onStorage);
   anchor.setAttribute("aria-expanded", "true");
 
   open = {
@@ -860,6 +895,7 @@ export function openPoolComplete(
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onDown, true);
       removeEventListener("resize", onResize);
+      removeEventListener("storage", onStorage);
     },
   };
 

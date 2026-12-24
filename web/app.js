@@ -114,6 +114,7 @@ import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
 import { castExclude, castOf } from "./ai-cast.js";
 import { scrollLocked } from "./scroll-lock.js";
 import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange, onAiFillPrefsChange, aiFillSectionLabel } from "./pool-complete.js";
+import { readHandHistory, rememberHand, avoidRepeats } from "./hand-memory.js";
 import { mountPoolType } from "./pool-type.js";
 import { pickStarters, refreshStarters } from "./starters.js";
 
@@ -4878,6 +4879,8 @@ async function drawBatchNow(gen, intent, epoch) {
           avoid: recentAiFill,
           ...(aiFillV6 ? {} : { avoidV65: avoidNow }),
           sceneHistory: recentAiScenes,
+          // 避開重複（V7.3）：只有 AI 先、開關開著才送；每張重讀，切換從下一張生效。引擎先一律不送。
+          ...(aiFillOrder === "ai" && avoidRepeats() ? { handHistory: readHandHistory() } : {}),
           focusTags: aiFillOrder === "engine" ? [...intent.pool] : [],
           reroll: true,
           limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
@@ -4933,6 +4936,8 @@ async function drawBatchNow(gen, intent, epoch) {
         }
         if (addedThisShot.length) {
           pushBatchAvoid(addedThisShot);
+          // 整手牌記憶：開關關著也記，打開就接得上。引擎先補的是細節、不是一手牌，不記。
+          rememberHand(addedThisShot);
         }
       }
     }
@@ -7232,7 +7237,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       const c = lib.byTag.get(it.tag);
       return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
     },
-    query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, limit, signal }) => {
+    query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
       const r = ratingOf(settings);
       const aiRating = settings.ratingFree ? "free" : r;
       const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
@@ -7264,6 +7269,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
           seed: Number(seed) || 0,
           avoid: Array.isArray(avoid) ? avoid : [],
           sceneHistory,
+          ...(Array.isArray(handHistory) ? { handHistory } : {}),
           reroll: Number(seed) > 0,
           limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
           exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude, ...castExclude(lex, settings, queryTags)])],

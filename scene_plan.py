@@ -85,6 +85,12 @@ class Turn:
     concept: float   # 選構想時，再扣幾成舊畫面的分數
     topic: float     # 首張偏向使用者主題的力道，只加不扣
     dark: float      # 暗房模型的首張再多加多少
+    # 避開重複（V7.3，HandMemory）：只在有整手牌記憶時用，跟上面的畫面記憶各自獨立。
+    share: float = 0.25  # 手上有幾成跟過去同一批相同以內都不扣
+    hand: float = 1.0    # 超過以後，每多一張相同的扣多少；0 就是關
+    top: float = 4.0     # 每張最多扣多少
+    must: float = 0.4    # 題材幾乎必備的牌只扣這麼多成
+    fit: float = 3.0     # 整批搭配（Profile.fit）的倍率：換上來的牌要跟手上的牌搭
 
 
 @dataclass
@@ -118,10 +124,10 @@ class Config:
     calm: float = 0.6  # 第一批挑得保守一點
     # 連抽避重（V7.2）：有最近幾批的記錄才用。拿掉某個分級，它就回到逐張相同的 V7.1。
     turns: dict = field(default_factory=lambda: {
-        "general": Turn(7.0, 13.0, 2.6, frame=0.9, flat=0.55, wide=0.75, concept=0.30, topic=0.35, dark=0.25),
-        "sensitive": Turn(6.5, 13.0, 2.6, frame=0.6, flat=0.50, wide=0.65, concept=0.35, topic=0.30, dark=0.30),
-        "explicit": Turn(7.0, 14.0, 2.6, frame=0.25, flat=0.60, wide=0.55, concept=0.40, topic=0.25, dark=0.35),
-        "free": Turn(6.5, 14.0, 2.6, frame=0.45, flat=0.55, wide=0.60, concept=0.35, topic=0.30, dark=0.35),
+        "general": Turn(7.0, 13.0, 2.6, frame=0.9, flat=0.55, wide=0.75, concept=0.30, topic=0.35, dark=0.25, share=0.2),
+        "sensitive": Turn(6.5, 13.0, 2.6, frame=0.6, flat=0.50, wide=0.65, concept=0.35, topic=0.30, dark=0.30, share=0.25),
+        "explicit": Turn(7.0, 14.0, 2.6, frame=0.25, flat=0.60, wide=0.55, concept=0.40, topic=0.25, dark=0.35, share=0.3),
+        "free": Turn(6.5, 14.0, 2.6, frame=0.45, flat=0.55, wide=0.60, concept=0.35, topic=0.30, dark=0.35, share=0.3),
     })
     # 暗房連抽：換畫面時容易離題，貼題的不夠就加分（見 topic_goal）。by_level_dark 已經調過的情境照它的。
     turn_dark: dict = field(default_factory=lambda: {
@@ -194,6 +200,11 @@ class Config:
     def turn_for(self, rating: str, history) -> "Turn | None":
         """這次補牌用哪一份連抽避重；沒有記錄、或這個分級沒開，就是 None（V7.1）。"""
         return self.turns.get(rating_key(rating)) if any(history or []) and self.covers(rating) else None
+
+    def hand_turn_for(self, rating: str, hands) -> "Turn | None":
+        """避開重複（V7.3）用哪一份；跟 turn_for 分開，畫面記憶是空的也照樣能用。沒有整手牌記憶、或這個分級沒開，就是 None。"""
+        turn = self.turns.get(rating_key(rating)) if any(hands or []) and self.covers(rating) else None
+        return turn if turn is not None and turn.hand > 0.0 else None
 
     def keep_scene(self, tags, by_tag, rating, mode, style):
         """明確指定場景的複合主題：優先保留 V7.1 的切題排序。"""
@@ -541,6 +552,46 @@ class LookMemory:
                 if n in names:
                     cost[names[n]] = 0.0
             out += cost[of]
+        return out
+
+
+HAND_SPAN = 100  # 避開重複往回看幾批整手牌
+HAND_SIZE = 50   # 每批最多看幾張
+
+
+class HandMemory:
+    """最近 100 批整手牌（V7.3）。手上這一套越像其中哪一批，那一批的其他牌就扣越多；相同的比例不高就不扣。
+    同時像好幾批時取扣最重的，不累加。只扣分，不擋牌。
+    given：使用者自己的牌（和附帶的），不算也不扣；人數牌也是。at：牌名 → 模型索引。"""
+
+    def __init__(self, history, at, size, by_tag, given, turn: Turn):
+        self.size, self.turn, self.by_tag, self.given = size, turn, by_tag, frozenset(given)
+        self._ok: dict[str, bool] = {}
+        self.rows = []
+        for b in history[:HAND_SPAN]:
+            hand = frozenset(t for t in b[:HAND_SIZE] if self.counts(t))
+            ids = np.fromiter(sorted({at[t] for t in hand if t in at}), dtype=np.int64)
+            if ids.size:
+                self.rows.append((hand, ids))
+        self.any = bool(self.rows)
+
+    def counts(self, t) -> bool:
+        ok = self._ok.get(t)
+        if ok is None:
+            info = self.by_tag.get(t)
+            ok = self._ok[t] = bool(info) and t not in self.given and not rp.is_headcount(t, info)
+        return ok
+
+    def penalty(self, pool):
+        out = np.zeros(self.size, dtype=np.float32)
+        mine = {t for t in pool if self.counts(t)}
+        if not mine:
+            return out
+        free = self.turn.share * len(mine)
+        for hand, ids in self.rows:
+            over = min(self.turn.top, len(hand & mine) - free)
+            if over > 0.0:
+                out[ids] = np.maximum(out[ids], self.turn.hand * over)
         return out
 
 

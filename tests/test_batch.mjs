@@ -7,6 +7,24 @@ import { test } from "node:test";
 const castFile = new URL("../web6/ai-cast.js", import.meta.url);
 const cast = await import(existsSync(castFile) ? castFile : new URL("../web/ai-cast.js", import.meta.url));
 
+// 避開重複（hand-memory.js）的替身：照它的約定，最多 100 批、每批 50 個字串、最新在前；開關預設開。
+// 真的那一支（localStorage、跨分頁合併）由 test_hand_memory.mjs、test_v73_browser.mjs 測。
+function handMemory() {
+  const calls = [];
+  let list = [], on = true;
+  return {
+    calls,
+    readHandHistory: () => list.map((b) => [...b]),
+    rememberHand(tags) {
+      const hand = [...tags].filter((t) => typeof t === "string").slice(0, 50);
+      calls.push(hand);
+      if (hand.length) list = [hand, ...list].slice(0, 100);
+    },
+    avoidRepeats: () => on,
+    setAvoidRepeats(v) { on = !!v; },
+  };
+}
+
 function harness() {
   const source = new URL("../web6/app.js", import.meta.url);
   const text = readFileSync(existsSync(source) ? source : new URL("../web/app.js", import.meta.url), "utf8");
@@ -20,7 +38,9 @@ function harness() {
   // 「成品」那列右邊的「印製中…／停」（app.js renderWallBusy）。
   const wallBusy = { dataset: {}, isConnected: true, children: [], querySelector(sel) { return this.children.find(c => c.attrs?.class?.split(" ").includes(sel.slice(1))) || null; }, append(...children) { this.children.push(...children); }, replaceChildren(...children) { this.children = children; } };
   let clock = 0, seed = 0, sequence = 0;
+  const hands = handMemory();
   const ctx = {
+    readHandHistory: hands.readHandHistory, rememberHand: hands.rememberHand, avoidRepeats: hands.avoidRepeats, setAvoidRepeats: hands.setAvoidRepeats,
     console, Date, Math, Promise, Set, Map, structuredClone,
     performance: { now: () => clock },
     requestAnimationFrame: fn => { const id = ++sequence; frames.set(id, fn); return id; },
@@ -74,7 +94,7 @@ function harness() {
   const busyEnd = text.indexOf("\n}", text.indexOf("function hiresStatusText(", busyStart)) + 2;
   vm.runInContext(text.slice(busyStart, busyEnd), ctx);
   return {
-    ctx, records, frames, timers, sent, nodes, bar, wallBusy,
+    ctx, records, frames, timers, sent, nodes, bar, wallBusy, hands,
     wireControls() { for (const name of ["settleText", "goStatusText", "renderGoStatus", "renderGoBar", "renderWallBusy", "stopAll", "onKey"]) { /* 只抓最外層那一支（詳情視窗裡也有一支同名的 onKey） */ const start = text.indexOf("\nfunction " + name + "(") + 1; const finish = text.indexOf("\n}", start); vm.runInContext(text.slice(start, finish + 2), ctx); } },
     async drain() { for (let i = 0; i < 200; i++) { const pending = [...frames.values()]; frames.clear(); for (const fn of pending) fn(clock); await Promise.resolve(); } },
   };
@@ -125,6 +145,105 @@ test("Smart Fill keeps 30 ordered batches separate from look-filtered avoid and 
   assert.equal(last.sceneHistory.length, 30);
   assert.deepEqual(last.sceneHistory[0], ["black hair", "forest", "camera31"]);
   assert.deepEqual(last.sceneHistory.at(-1), ["black hair", "forest", "camera2"]);
+  // V7.3：引擎先一律不送整手牌記憶（報告 §8 第 2 點：原型在引擎先時結果會變）。
+  assert(queries.every((q) => !("handHistory" in q)), "engine first must not send handHistory");
+});
+
+// ── V7.3 避開重複 ──────────────────────────────────────────────
+// AI 先、每張補 5 張、每次回 12 張不重複的牌（第 k 次回 `${k}-0`…`${k}-11`）。
+function handFill(h, { order = "ai", onQuery = () => {} } = {}) {
+  const queries = [];
+  const card = t => ({ tag: t, section: "env" });
+  Object.assign(h.ctx, {
+    recentAiFill: [], recentAutoAiAvoid: [], recentAiScenes: [], readAiSkip: () => [], ratingOf: () => "general", ratingBlocked: () => false,
+    lib: { byTag: { has: () => true, get: t => ({ item: card(t) }) } }, lex: { byTag: { get: card } }, SECTION_ORDER: ["env"],
+    isCharacter: () => false, bringsCharacterLook: () => false, maxShownHeat() {}, shownHeatOfPrompt() {}, heatSubsOf() {},
+    applyPin: (_, pins, banned, tag) => ({ pinned: new Set([...pins, tag]), userBanned: banned }), pinOpts: () => ({}),
+    drawWithSeed: () => ({ positive: "draw", sections: { env: ["pinned"] } }),
+    fetch: async (_, req) => {
+      const body = JSON.parse(req.body);
+      queries.push(body);
+      onQuery(body, queries.length, h);
+      return { ok: true, json: async () => ({ items: Array.from({ length: 12 }, (_, i) => card(`${queries.length}-${i}`)) }) };
+    },
+  });
+  Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillOrder: order, autoAiFillN: 5 });
+  h.ctx.settings.samePerson = false;
+  return queries;
+}
+const withoutHands = (q) => { const { handHistory, ...rest } = q; return rest; };
+
+test("Avoid repeats on: AI first sends up to 100 whole hands, separate from the 30-batch sceneHistory", async () => {
+  const h = harness();
+  const queries = handFill(h);
+  await h.ctx.drawBatch(false, { n: 35 });
+  assert.equal(queries.length, 35);
+  assert.equal(h.hands.calls.length, 35, "every shot that got cards is remembered once");
+  for (let k = 1; k < queries.length; k++) {
+    const sent = queries[k].handHistory;
+    assert(Array.isArray(sent), `shot ${k + 1} sends handHistory`);
+    assert.equal(sent.length, k);
+    assert.deepEqual(sent[0], h.hands.calls[k - 1], "newest first");
+    for (let i = 0; i < 5; i++) assert(sent[0].includes(`${k}-${i}`), "the remembered hand holds the cards the AI added");
+    assert(sent.every((b) => b.length <= 50 && b.every((t) => typeof t === "string")));
+  }
+  const last = queries.at(-1);
+  assert.equal(last.sceneHistory.length, 30, "sceneHistory stays at 30 batches");
+  assert.equal(last.handHistory.length, 34, "handHistory keeps more than 30");
+  // 只扣分，不加禁牌：記憶裡的牌不能出現在 exclude。
+  const remembered = new Set(last.handHistory.flat());
+  assert(queries.every((q) => !q.exclude.some((t) => remembered.has(t))), "handHistory must not turn into bans");
+});
+
+test("Avoid repeats off: no handHistory field, every request and draw matches the on run, and hands are still remembered", async () => {
+  const run = async (on) => {
+    const h = harness();
+    h.ctx.setAvoidRepeats(on);
+    const queries = handFill(h);
+    await h.ctx.drawBatch(false, { n: 6 });
+    await h.ctx.drawBatch(false, { n: 6 });
+    return { h, queries };
+  };
+  const on = await run(true), off = await run(false);
+  assert(off.queries.every((q) => !("handHistory" in q)), "off must not send handHistory");
+  assert.deepEqual(off.queries, on.queries.map(withoutHands), "apart from handHistory the requests are identical");
+  assert.deepEqual(off.h.records, on.h.records, "the engine draws are identical");
+  assert.deepEqual(off.h.hands.calls, on.h.hands.calls, "memory keeps recording while off");
+  // 打開後馬上接上關著時記的牌。
+  off.h.ctx.setAvoidRepeats(true);
+  await off.h.ctx.drawBatch(false, { n: 1 });
+  assert.equal(off.queries.at(-1).handHistory.length, 12);
+});
+
+test("Avoid repeats: switching applies from the next shot, even inside a running batch", async () => {
+  const h = harness();
+  const flips = { 2: false, 4: true };
+  const queries = handFill(h, { onQuery: (_, k, hh) => { if (k in flips) hh.ctx.setAvoidRepeats(flips[k]); } });
+  await h.ctx.drawBatch(false, { n: 6 });
+  const has = queries.map((q) => "handHistory" in q);
+  assert.deepEqual(has.slice(1), [true, false, false, true, true], JSON.stringify(has));
+});
+
+test("Avoid repeats: engine first never sends handHistory, even with memory and the switch on", async () => {
+  const h = harness();
+  for (let i = 0; i < 3; i++) h.ctx.rememberHand([`old-${i}`, "forest"]);
+  const queries = handFill(h, { order: "engine" });
+  await h.ctx.drawBatch(false, { n: 4 });
+  assert.equal(queries.length, 4);
+  assert(queries.every((q) => !("handHistory" in q)));
+});
+
+test("Avoid repeats: the page uses hand-memory.js and the switch has its Chinese and English copy", () => {
+  const read = (name) => { const url = new URL("../web6/" + name, import.meta.url); return readFileSync(existsSync(url) ? url : new URL("../web/" + name, import.meta.url), "utf8"); };
+  assert.match(read("app.js"), /from "\.\/hand-memory\.js"/);
+  const mem = read("hand-memory.js");
+  for (const name of ["readHandHistory", "rememberHand", "avoidRepeats", "setAvoidRepeats"]) assert.match(mem, new RegExp(`export (?:async )?function ${name}\\(`), name);
+  const ui = ["app.js", "pool-complete.js", "fuse.js"].map(read).join("\n");
+  assert(ui.includes("避開重複"), "switch label");
+  assert(ui.includes("連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。"), "switch hint");
+  const en = read("locales/en.js");
+  assert(en.includes("Avoid repeats"));
+  assert(en.includes("Fewer near-identical sets in long runs, but cards may match a little less closely."));
 });
 
 test("a small AI-first fill sends the batch memory, plus the old avoid list for servers set to V6.5", async () => {

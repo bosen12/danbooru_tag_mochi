@@ -946,6 +946,7 @@ def complete_level(pool_tags: list[str], need: list[str] | None = None, **kw) ->
     cfg = kw.get("plan")
     sex = str(kw.get("heat") or "").lower() == "sex"
     # 連抽時性愛也先抽首張再補；整批先補的話，開場兩張幾乎都是同一兩種動作。
+    # turns 只看 scene_history：hand_history（V7.3）不影響走哪條路，只在 complete() 裡照常扣分。
     turns = (cfg is not None and str(kw.get("section") or "all").lower() == "all" and kw.get("chain") and kw.get("reroll") and int(kw.get("seed") or 0) > 0
              and cfg.turn_for(kw.get("rating") or "explicit", kw.get("scene_history")) is not None)
     if sex and turns:
@@ -1007,6 +1008,7 @@ def complete(
     reroll: bool = False,
     reroll_guard: bool = True,
     scene_history: list[list[str]] | None = None,
+    hand_history: list[list[str]] | None = None,
     focus_tags: list[str] | None = None,
     only: set[str] | None = None,
     level_fill: bool = False,
@@ -1022,6 +1024,8 @@ def complete(
     - seed > 0：啟用輕量溫度抽樣（「換一批 ↻」），每次裂變出不同且連貫的新劇本。
     - reroll=True：chain 且 seed > 0、有 avoid（新到舊）時使用 V6.5。
       scene_history 是最近 30 批的牌序（新到舊；V7.1 以前的算法只看前 12 批），focus_tags 標示引擎抽牌前使用者指定的主題。
+    - hand_history：避開重複（V7.3）的整手牌記憶，最近 100 批（新到舊，每批看前 50 張），跟 scene_history 各自獨立。
+      None、空的、或沒有一張算得上的，輸出跟沒給一樣；有 focus_tags（引擎先）時不用。
     - reroll_guard=False：保留換批記憶，一般候選改用排序扣分（「AI 先」只補幾張時，V6.5 本來就不檢查）。
     - plan=scene_plan.Config()：chain 時改用 V7（先比較幾種整體畫面再補牌）；None 就是 V6.5。
       只影響排序，能不能補仍由 _valid_info 決定。plan_log 給測試看選了哪個構想。
@@ -1299,6 +1303,17 @@ def complete(
     turn_hands = [[_norm(t) for t in b if isinstance(t, str)] for b in scene_history[:scene_plan.SPAN] if isinstance(b, list)] if turn is not None else []
     turn_dark = turn is not None and style == "darkroom" and use_path == darkroom_path
 
+    # 避開重複（V7.3）：整手牌記憶另外傳，不靠 scene_history。引擎先（有 focus_tags）、指定場景的複合主題照舊不用。
+    hand_turn = None
+    hand_rows: list[list[str]] = []
+    if planned and reroll and seed_i > 0 and rng is not None and not opening_batch and not focus_tags and isinstance(hand_history, (list, tuple)):
+        hand_rows = [[t for t in (_norm(x) for x in b if isinstance(x, str)) if t][:scene_plan.HAND_SIZE]
+                     for b in hand_history[:scene_plan.HAND_SPAN] if isinstance(b, (list, tuple))]
+        hand_rows = [b for b in hand_rows if b]
+        hand_turn = plan.hand_turn_for(rating_l, hand_rows)
+        if hand_turn is not None and plan.keep_scene({_norm(t) for t in (norm_pool if theme_tags is None else theme_tags) if isinstance(t, str)}, by_tag, rating_l, mode_l, style):
+            hand_turn = None
+
     policy = rank_policy = None
     if chain and (reroll or opening_batch) and rng is not None and (avoid_set or planned):
         avoid_order = [t for t in dict.fromkeys(_norm(t) for t in avoid or []) if t in avoid_set]
@@ -1554,7 +1569,7 @@ def complete(
             z0 = _run_logits(cur_idxs)
             p0 = 1.0 / (1.0 + np.exp(-np.clip(z0, -20.0, 20.0)))
             ts = np.clip(np.log((p0 + 0.015) / (p_empty + 0.015)), -1.5, 2.0)
-            nonlocal attention, ease, mood, lack, everyday
+            nonlocal attention, ease, mood, lack, everyday, must
             norm_list = [_norm(t) for t in tags_list]
             attention = scene_plan.attention_mask(norm_list, by_tag)
             past = [[_norm(t) for t in b if isinstance(t, str)] for b in (scene_history or []) if isinstance(b, list)]
@@ -1597,6 +1612,8 @@ def complete(
                 evidence = np.log((np.min(pp, axis=0) + .006) / (p_empty + .006))
             if p_opening is not None:
                 ts = np.clip(np.log((p_opening + .015) / (p_empty + .015)), -1.5, 2.0)
+            if hands is not None:
+                must = (p0 >= plan.need_p) & (ts >= 1.2)  # 看到首牌就幾乎一定會有的牌少扣
             rerank = scene_plan.Ranking(
                 plan, rating_l, mode_l, heat_l, cap, p_opening is not None,
                 norm_list, by_tag, init_lex_pool, p0, ts, past, evidence, (everyday, lack, p_empty) if lack is not None else None,
@@ -1622,7 +1639,11 @@ def complete(
             worn = look.penalty(cur_pool) if look is not None else None
             if worn is not None and look_need is not None:
                 worn *= np.where(look_need & ~look_acts, 0.5, 1.0)
-            extra = dict(worn=worn, wide=turn.wide, worn_weight=turn.concept) if worn is not None else {}
+            if hands is not None:
+                held = _held(cur_pool)
+                worn = held if worn is None else worn + held
+            turn_ = turn if turn is not None else hand_turn
+            extra = dict(worn=worn, wide=turn_.wide, worn_weight=turn_.concept) if worn is not None else {}
             keys = scene_plan.plan(
                 cfg=plan, seed=seed_i, mode=mode_l, limit=cap, pool=set(cur_pool), pins=list(rank_policy.focus), idxs=list(cur_idxs),
                 state={"pool": set(cur_pool), "excl": set(cur_excl), "imp": set(cur_imp), "garment": cur_has_garment},
@@ -1632,7 +1653,7 @@ def complete(
             )
             return keys[0], keys[1], z0, p0, ts
 
-        attention = ease = mood = lack = far = everyday = None
+        attention = ease = mood = lack = far = everyday = must = None
         tuned = False
         people = "no humans" not in cur_pool
         if planned:
@@ -1677,11 +1698,42 @@ def complete(
                 if any(_norm(tags_list[i]) not in rank_policy.cast_only for i in ids):
                     p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
                     look_need = (p_own >= plan.need_p) & (np.log((p_own + 0.015) / (p_empty + 0.015)) >= 1.2)
+        # 避開重複（V7.3）：最近 100 批的整手牌。題材回來時，別把那一次的細節也整套帶回來。構想、補牌、自檢都用這一份。
+        # 使用者的牌、附帶的和人數牌不算也不扣；指定尺度的首張是這次抽的，算。
+        hands = None
+        scene_own = False
+        if planned and hand_turn is not None and p_empty is not None and p_opening is None:
+            given = init_lex_pool - (set(norm_pool) - {_norm(t) for t in theme_tags if isinstance(t, str)}) if theme_tags is not None else init_lex_pool
+            # 使用者放了場景或動作牌（跟 topic_push 同一個條件）：跟他的牌綁在一起的固定內容（規格 D.3「彈鋼琴時保留鋼琴」）
+            # 跟他的牌一樣不算相同、也不扣。定義照 look_need、must：模型看他自己的牌，多半會有、而且明顯是因為他的牌。
+            # 其餘照報告全額扣。只給人物、長相、衣服時不走這條。
+            pins = theme_tags if theme_tags is not None else norm_pool
+            scene_own = any(by_tag.get(_norm(t), {}).get("section") in ("env", "pose") for t in pins if isinstance(t, str))
+            if scene_own:
+                own = {_norm(t) for t in pins if isinstance(t, str)}
+                ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
+                if any(_norm(tags_list[i]) not in rank_policy.cast_only for i in ids):
+                    if p_own is None:  # 跟下面 topic、own_bonus 同一組牌，算出來一樣，共用
+                        p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
+                    bound = (p_own >= plan.need_p) & (np.log((p_own + 0.015) / (p_empty + 0.015)) >= 1.2)
+                    given = given | {_norm(tags_list[i]) for i in np.flatnonzero(bound)}
+            hands = scene_plan.HandMemory(hand_rows, tag2idx, len(tags_list), by_tag, given, hand_turn)
+            if not hands.any:
+                hands = None
+
+        def _held(pool):
+            """整手牌記憶的扣分：必備牌只扣幾成。構想、補牌、自檢共用。"""
+            return np.where(must, hand_turn.must, 1.0) * hands.penalty(pool)
 
         # 分級開關只調整規劃與排序，不改候選准入。
         if planned and rank_policy is not None and (p_opening is None or plan.engine) and p_empty is not None:
             forced, used, z_pool, p_starters, theme_scores = _plan_keys()
             tuned = True
+            # 整批搭配加重（報告 §5.2），換上來的牌要跟手上的牌搭。
+            if hands is not None and reroll_guard and not scene_own:
+                rerank.fit *= hand_turn.fit
+        if not tuned:
+            hands = None
 
         # 外貌題常反覆補同一批表情。指定地點時也要讓次要細節輪替，
         # 只調低比模型預期更常出現的牌，不動使用者已釘選的主題。
@@ -1698,8 +1750,14 @@ def complete(
                 over = weight * scene_plan.overused(turn_hands, [_norm(t) for t in tags_list], by_tag, p_starters * expected)
 
         def _look_cost(pool):
-            need = essential if look_need is None else look_need
-            return np.where(need & ~look_acts, 0.5, 1.0) * look.penalty(pool)
+            cost = None
+            if look is not None:
+                need = essential if look_need is None else look_need
+                cost = np.where(need & ~look_acts, 0.5, 1.0) * look.penalty(pool)
+            if hands is not None:
+                held = _held(pool)
+                cost = held if cost is None else cost + held
+            return cost
 
         # 指定尺度的 12 張：第一張以外，再看一次候選跟使用者自己的牌有多合，只加分。其餘計算照整手牌。
         own_bonus = None
@@ -1909,7 +1967,11 @@ def complete(
                     scores = scores + main_ease * (plan.theme * np.maximum(0.0, -theme_scores) + plan.support * np.maximum(0.0, -support))
                 if mood is not None:
                     scores = scores - plan.stale * np.where(essential, 0.0, mood)
+                # _look_cost 已把畫面記憶與手牌記憶加在一起，兩支只會走一支、只扣一次。
+                # 第一支的寫法是教學回放（scripts/replay_series.py）的記錄點，別併成一行。
                 if look is not None:
+                    scores = scores - _look_cost(cur_pool)
+                elif hands is not None:
                     scores = scores - _look_cost(cur_pool)
                 if over is not None:
                     scores = scores - over
@@ -2180,7 +2242,7 @@ def complete(
                     sc_b = np.where(sec_mask, sc_b, -1e9)
                 if rerank is not None:
                     rerank.adjust(sc_b, pb, pos)
-                worn = _look_cost(other_pool) if look is not None else None
+                worn = _look_cost(other_pool) if look is not None or hands is not None else None
                 if worn is not None:
                     sc_b = sc_b - worn
                 top_r = np.argpartition(-sc_b, min(len(sc_b) - 1, 96))[:96]

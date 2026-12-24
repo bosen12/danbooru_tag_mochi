@@ -6769,6 +6769,22 @@ def dc_apply_config(payload: dict) -> dict:
     return dc_status()
 
 
+HAND_HISTORY_BATCHES, HAND_HISTORY_TAGS = 100, 50
+
+
+def complete_hand_history(payload: dict) -> list[list[str]] | None:
+    """/api/complete 的 handHistory：避開重複（V7.3）的整手牌記憶，新到舊，最多 100 批、每批 50 張。
+    開關關著網頁不送；引擎先（focusTags 有值）不用。這兩種、或一張牌都沒有就回 None，不傳給 complete()，
+    結果跟 V7.2 逐張相同。格式不對的批這裡先留成空批，complete() 會濾掉空批、後面的往前遞補
+    （手牌記憶不分新舊、也已截在 100 批內，不影響結果）。跟 sceneHistory（30 批）各自獨立。"""
+    raw, focus = payload.get("handHistory"), payload.get("focusTags")
+    if not isinstance(raw, list) or (isinstance(focus, list) and focus):
+        return None
+    out = [[t for t in b[:HAND_HISTORY_TAGS] if isinstance(t, str) and 0 < len(t) <= 512] if isinstance(b, list) else []
+           for b in raw[:HAND_HISTORY_BATCHES]]
+    return out if any(out) else None
+
+
 # 這次開伺服器的編號（每次啟動都換）：網頁的開場動畫照它判斷「這次啟動播過沒有」。
 BOOT_ID = secrets.token_hex(6)
 
@@ -8320,6 +8336,9 @@ class Handler(BaseHTTPRequestHandler):
                 import scene_plan  # 用到才載入，它需要 numpy
 
                 v7 = {"plan": scene_plan.Config(), "reroll_guard": not small}
+                hands = complete_hand_history(payload)
+                if hands is not None:
+                    v7["hand_history"] = hands
             res = tag_completer.complete_level(
                 tags,
                 payload.get("need") if isinstance(payload.get("need"), list) else None,

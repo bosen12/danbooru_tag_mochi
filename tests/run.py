@@ -1,6 +1,7 @@
 """Portable release checks. Python standard library and Node 22.15+; no downloads or real ComfyUI.
 
-Browser checks (they load Playwright) run when Playwright is installed and are skipped otherwise.
+Browser checks (they load Playwright) run when Playwright is installed and are skipped otherwise;
+Python checks that import NumPy (or scene_plan) are skipped the same way when NumPy is missing.
 --playwright runs only those (the CI job that installs Chromium); --browser adds the longer UI suite."""
 from __future__ import annotations
 
@@ -69,6 +70,10 @@ checks = [
     ("test_round6_mcp.mjs", "test_round6_mcp.mjs"),
     ("test_gen_log_cap.py", "test_gen_log_cap.py"),
     ("test_gen_log_bytag_rating.py", "test_gen_log_bytag_rating.py"),
+    # V7.3 避開重複：hand-memory.js 單元、真瀏覽器（記憶＋面板＋疊印台請求）、核心扣分（沒有補牌模型時那幾項 skip）。
+    ("test_hand_memory.mjs", "test_hand_memory.mjs"),
+    ("test_v73_browser.mjs", "test_v73_browser.mjs"),
+    ("test_v73_variety.py", "test_v73_variety.py"),
     ("test_launchers.py", "test_mochi_launchers.py"), ("test_smoke.py", "test_mochi_smoke.py"),
     ("test_lexicon_rebuild.py", "test_lexicon_rebuild.py"),
     ("test_ink_intro_browser.mjs", "test_ink_intro_browser.mjs"),
@@ -121,6 +126,24 @@ def needs_browser(file: Path) -> bool:
     return bool(re.search(r"""['"]playwright['"]""", text))
 
 
+def needs_numpy(file: Path) -> bool:
+    """Python 測試直接 import numpy 或 scene_plan（它開頭就 import numpy）。"""
+    if file.suffix != ".py":
+        return False
+    try:
+        text = file.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool(re.search(r"^\s*(?:import|from)\s+(?:numpy|scene_plan)\b", text, re.M))
+
+
+def has_numpy() -> bool:
+    try:
+        return subprocess.run([sys.executable, "-c", "import numpy"], capture_output=True, timeout=60).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def has_playwright() -> bool:
     if os.environ.get("PLAYWRIGHT_MODULE"):
         return True
@@ -139,6 +162,8 @@ only_browser = "--playwright" in sys.argv
 browser_ok = has_playwright()
 if only_browser and not browser_ok:
     sys.exit("--playwright needs Playwright: npm install --no-save playwright, then npx playwright install chromium")
+# 補牌核心（scene_plan）要 NumPy。只裝 Python 標準庫的機器跟 Playwright 一樣略過，不算失敗。
+numpy_ok = None
 failed = []
 skipped = []
 ran = 0
@@ -151,6 +176,13 @@ for target, source in checks:
         skipped.append(target)
         print(f"SKIP {target} (needs Playwright)", flush=True)
         continue
+    if needs_numpy(file):
+        if numpy_ok is None:
+            numpy_ok = has_numpy()
+        if not numpy_ok:
+            skipped.append(target)
+            print(f"SKIP {target} (needs NumPy)", flush=True)
+            continue
     ran += 1
     command = [node if file.suffix == ".mjs" else sys.executable, str(file)]
     try:
@@ -162,5 +194,5 @@ for target, source in checks:
     except subprocess.TimeoutExpired:
         failed.append(target)
         print("FAIL " + target + " (timed out)", flush=True)
-print(f"{ran-len(failed)}/{ran} checks passed" + (f", {len(skipped)} skipped (no Playwright)" if skipped else ""), flush=True)
+print(f"{ran-len(failed)}/{ran} checks passed" + (f", {len(skipped)} skipped (no Playwright or NumPy)" if skipped else ""), flush=True)
 sys.exit(1 if failed else 0)

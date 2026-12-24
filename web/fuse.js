@@ -5095,7 +5095,7 @@ function wireChrome() {
         const c = lib.byTag.get(it.tag);
         return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
       },
-      query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, limit, signal }) => {
+      query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
         const r = ratingOf(settings);
         const aiRating = settings.ratingFree ? "free" : r;
         const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
@@ -5129,6 +5129,8 @@ function wireChrome() {
             seed: Number(seed) || 0,
             avoid: Array.isArray(avoid) ? avoid : [],
             sceneHistory,
+            // 避開重複（V7.3）：面板只在連鎖推理＋開關開著時給；沒給就不送，跟 V7.2 一樣。
+            ...(Array.isArray(handHistory) ? { handHistory } : {}),
             reroll: Number(seed) > 0,
             limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
             exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude, ...castExclude(lex, settings, inUse)])],

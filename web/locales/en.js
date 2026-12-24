@@ -2788,6 +2788,8 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 偏向高人氣構圖、光影與氛圍詞（套用 v5 頂尖 3% 質感條件）|Favor popular composition, lighting, and atmosphere tags (v5 top-3% quality conditioning)
 連鎖推理|Chained
 逐張接龍推演：每補一張就放回池裡再推下一張，補多張更連貫不互撞|Step-by-step chaining: each added card feeds back into the next prediction for coherent multi-card fills
+避開重複|Avoid repeats
+連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。|Fewer near-identical sets in long runs, but cards may match a little less closely.
 風格|Style
 批次|Batch
 穩健|Classic
