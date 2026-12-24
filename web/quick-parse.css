@@ -120,16 +120,19 @@
   transition: opacity var(--dur-long) var(--ease-out);
 }
 
+/* 跟解析池的 .parse-scan 同一套：光是固定的畫面，只動 transform，不必每格重畫整張圖。 */
 .qp-scan {
+  bottom: auto;
+  height: 42%;
   background: linear-gradient(to bottom,
       transparent 0%,
-      color-mix(in oklch, var(--color-accent) 10%, transparent) 60%,
-      color-mix(in oklch, var(--color-accent) 42%, transparent) 96%,
-      oklch(97% 0.05 40 / 0.95) 99%,
-      transparent 100%) no-repeat;
-  background-size: 100% 42%;
-  background-position: 0 -60%;
-  mix-blend-mode: screen;
+      color-mix(in oklch, var(--color-accent) 7%, transparent) 38%,
+      color-mix(in oklch, var(--color-accent) 18%, transparent) 74%,
+      color-mix(in oklch, var(--color-accent) 46%, transparent) 94%,
+      oklch(97% 0.05 40 / 0.95) 98.6%,
+      color-mix(in oklch, var(--color-accent) 30%, transparent) 99.3%,
+      transparent 100%);
+  transform: translateY(-100%);
 }
 
 .qp-grain {
@@ -161,10 +164,10 @@
 
 @keyframes qp-scan {
   from {
-    background-position: 0 -60%;
+    transform: translateY(-100%);
   }
   to {
-    background-position: 0 175%;
+    transform: translateY(242%);
   }
 }
 
@@ -433,8 +436,9 @@
   content: "";
   width: 78px;
   aspect-ratio: 480 / 702;
-  border: 1.5px dashed var(--color-rule-2);
+  border: 1.5px dashed color-mix(in oklch, var(--color-accent) 45%, var(--color-rule-2));
   border-radius: 6px;
+  opacity: 0.45;
   animation: qp-slot 1.9s var(--ease-in-out) infinite;
 }
 
@@ -444,7 +448,7 @@
 
 @keyframes qp-slot {
   50% {
-    border-color: color-mix(in oklch, var(--color-accent) 60%, var(--color-rule-2));
+    opacity: 1;
   }
 }
 

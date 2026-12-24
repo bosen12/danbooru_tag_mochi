@@ -1,0 +1,532 @@
+/**
+ * 補牌慢動作的起手牌選擇器：從真的牌庫挑幾張、選分級／尺度／模式／種子，按開始交給外面推演。
+ * 獨立頁用，不載 app.js、cards.js（會一起帶進整套介面、翻譯和動畫）；牌庫、搜尋、卡面跟墨池同一份。
+ *
+ *   mountHand(root, async ({ tags, seed, rating, heat, mode }) => { ... }) → { open(), close() }
+ *
+ * rating／heat／mode 就是 /api/complete 收的值。分級降下來時，超過的牌留在手上但不送出，調回去就恢復。
+ */
+import { isCard, cardSuit, ratingTier, artFile, artSources, CARD_SUIT_INFO, CARD_SUITS } from "./card-art.js";
+import { miniSet, bindArt, artFallback } from "./card-images.js";
+import { searchCards, indexSearchNames } from "./card-search.js";
+import { ratingBlocked } from "./rules/rating.js";
+import { groups as GROUP_EN } from "./locales/groups.js";
+
+const SAMPLE = ["1girl", "rain", "night"];
+const DEFAULTS = { rating: "general", heat: "tease", mode: "balanced", seed: 1234 };
+const SEED_MAX = 2147483647;
+const PAGE = 48;
+
+// 每一級點得到的尺度，跟 engine.js 的 aiHeatOf 一致：全年齡只送 tease；敏感沒有性愛的牌。
+const HEATS_OF = {
+  general: ["tease"],
+  sensitive: ["tease", "flash", "mixed"],
+  explicit: ["tease", "flash", "sex", "mixed"],
+  free: ["tease", "flash", "sex", "mixed"],
+};
+
+const TEXT = {
+  zh: {
+    title: "起手牌",
+    count: (n) => `${n} 張`,
+    open: "展開選牌",
+    close: "收起",
+    sample: "雨夜範例",
+    clear: "清空",
+    empty: "還沒有牌，從下面的牌庫點一張。",
+    emptyShut: "還沒有牌，展開選牌挑一張。",
+    remove: (n) => `拿掉「${n}」`,
+    handList: "手上的牌",
+    rating: "分級",
+    heat: "尺度",
+    mode: "模式",
+    ratings: { general: "全年齡", sensitive: "敏感", explicit: "色情", free: "不限制" },
+    heats: { tease: "誘惑", flash: "走光", sex: "性愛", mixed: "混合" },
+    modes: { safe: "穩健", balanced: "平衡", context: "語境" },
+    modeTips: { safe: "補最穩、百搭的基本牌", balanced: "基本牌與情境細節各半", context: "專補這組牌專屬的細節" },
+    heatOff: "這個分級沒有這種牌",
+    suits: "花色",
+    all: "全部",
+    search: "找牌：中文或英文",
+    group: "分類",
+    anyGroup: "全部分類",
+    grid: "牌庫",
+    loading: "正在攤開牌庫…",
+    loadFail: "讀不到牌庫。",
+    retry: "再試一次",
+    none: "這裡沒有牌。",
+    noHit: (q) => `找不到「${q}」。`,
+    any: (terms) => `沒有一張同時有「${terms.join("」「")}」，分別找到這些`,
+    guess: (q) => `找不到「${q}」，你是不是要找這幾張？`,
+    near: (q, near) => `找不到「${q}」，照「${near}」找到這些`,
+    seed: "種子",
+    dice: "換一顆種子",
+    run: "開始",
+    running: "推演中…",
+    needCard: "先挑至少一張牌",
+    over: (n) => `${n} 張超過這個分級，這次不送出`,
+    fail: "沒有跑成功，再按一次試試。",
+  },
+  en: {
+    title: "Opening hand",
+    count: (n) => `${n} ${n === 1 ? "card" : "cards"}`,
+    open: "Choose cards",
+    close: "Collapse",
+    sample: "Rainy night",
+    clear: "Clear",
+    empty: "No cards yet. Pick one from the library below.",
+    emptyShut: "No cards yet. Open the library to pick one.",
+    remove: (n) => `Remove “${n}”`,
+    handList: "Cards in hand",
+    rating: "Rating",
+    heat: "Content level",
+    mode: "Mode",
+    ratings: { general: "General", sensitive: "Sensitive", explicit: "Explicit", free: "No limit" },
+    heats: { tease: "Tease", flash: "Flash", sex: "Sex", mixed: "Mixed" },
+    modes: { safe: "Classic", balanced: "Balanced", context: "Context" },
+    modeTips: { safe: "Dependable basics that go with anything", balanced: "Half basics, half scene details", context: "Details specific to this hand" },
+    heatOff: "This rating has no such cards",
+    suits: "Suits",
+    all: "All",
+    search: "Search cards, English or Chinese",
+    group: "Category",
+    anyGroup: "All categories",
+    grid: "Card library",
+    loading: "Laying out the library…",
+    loadFail: "Could not load the library.",
+    retry: "Try again",
+    none: "No cards here.",
+    noHit: (q) => `Nothing found for “${q}”.`,
+    any: (terms) => `No single card matches ${terms.map((x) => `“${x}”`).join(" and ")}; showing each separately`,
+    guess: (q) => `Nothing found for “${q}”. Did you mean one of these?`,
+    near: (q, near) => `Nothing found for “${q}”; showing matches for “${near}”`,
+    seed: "Seed",
+    dice: "Roll a new seed",
+    run: "Start",
+    running: "Working…",
+    needCard: "Pick at least one card first",
+    over: (n) => `${n} ${n === 1 ? "card is" : "cards are"} above this rating and won’t be sent`,
+    fail: "That didn’t work. Try again.",
+  },
+};
+const SUIT_EN = { cast: "Cast", chara: "Characters", look: "Looks", wear: "Outfits", pose: "Poses", scene: "Scenes", style: "Style" };
+const SUIT_GLYPH_EN = { cast: "C", chara: "R", look: "A", wear: "W", pose: "P", scene: "S", style: "F" };
+
+let mounted = 0;
+
+function h(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? "" : v);
+  }
+  node.append(...kids.filter((x) => x != null));
+  return node;
+}
+
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const preload = (name) => document.querySelector(`link[rel="preload"][href^="${name}"]`)?.href || name;
+
+async function loadLibrary(en) {
+  const [data, manifest] = await Promise.all([
+    fetch(preload("lexicon.json")).then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    }),
+    // 沒有卡面清單照樣能挑：牌面改用字。
+    fetch(preload("cards/manifest.json")).then((r) => (r.ok ? r.json() : {})).catch(() => ({})),
+  ]);
+  const banned = new Set((data.characterBan || []).map((x) => String(x).toLowerCase()));
+  const cards = [];
+  for (const item of data.tags) {
+    if (!isCard(item) || banned.has(item.tag.toLowerCase())) continue;
+    const group = item.sub || item.group;
+    const groupZh = data.groupZh?.[group] || group;
+    const groupEn = GROUP_EN[group] || data.groupEn?.[group] || String(group).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const zh = item.zh || item.tag;
+    // zh、tag、suit、groupZh、item 是 card-search.js 要讀的欄位。
+    cards.push({ tag: item.tag, zh, name: en ? item.tag : zh, suit: cardSuit(item), group, groupZh, groupName: en ? groupEn : groupZh, tier: ratingTier(item, ratingBlocked), item });
+  }
+  // 花色 → 細分類（subOrder），跟墨池字盒同一個順序。
+  const sub = new Map();
+  for (const [section, ids] of Object.entries(data.subOrder || {})) for (const id of ids) sub.set(`${section}:${id}`, sub.size);
+  const rank = new Map(cards.map((c) => [c, CARD_SUITS.indexOf(c.suit) * 100000 + (sub.get(`${c.item.section}:${c.group}`) ?? 99999)]));
+  cards.sort((a, b) => rank.get(a) - rank.get(b));
+  indexSearchNames(cards);
+  return { cards, byTag: new Map(cards.map((c) => [c.tag, c])), manifest: manifest || {}, entries: data.tags };
+}
+
+export function mountHand(root, onRun) {
+  const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
+  const T = en ? TEXT.en : TEXT.zh;
+  const uid = `rh${++mounted}`;
+  const state = { ...DEFAULTS, hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, error: "" };
+  let lib = null;
+  let shown = [];
+  let drawn = 0;
+  const cells = new Map(); // 牌格裡畫出來的牌：tag → 按鈕
+  const chips = new Map(); // 手上的牌：tag → 按鈕
+
+  const suitName = (s) => (en ? SUIT_EN[s] : CARD_SUIT_INFO[s].zh);
+  const suitGlyph = (s) => (en ? SUIT_GLYPH_EN[s] : CARD_SUIT_INFO[s].glyph);
+  const allowed = (card) => !ratingBlocked(card.item, state.rating === "free" ? "explicit" : state.rating);
+  // 牌庫還沒讀到時照名字送（一開始那三張本來就在詞庫裡）。
+  const sendable = () => state.hand.filter((tag) => !lib || (lib.byTag.has(tag) && allowed(lib.byTag.get(tag))));
+
+  /* ---------- 骨架 ---------- */
+
+  const count = h("span", { class: "rh-count" });
+  const summary = h("span", { class: "rh-summary" });
+  const toggle = h("button", { class: "rh-btn rh-toggle", type: "button", "aria-controls": `${uid}-drawer`, onclick: () => setOpen(!state.open) });
+  const chipBox = h("div", { class: "rh-chips", role: "group", "aria-label": T.handList });
+  const emptyLine = h("p", { class: "rh-empty" });
+  const sampleBtn = h("button", { class: "rh-btn", type: "button", onclick: () => setHand([...SAMPLE]) }, T.sample);
+  const clearBtn = h("button", { class: "rh-btn", type: "button", onclick: () => setHand([]) }, T.clear);
+  const tray = h("div", { class: "rh-tray" }, h("div", { class: "rh-chipwrap" }, chipBox, emptyLine), h("div", { class: "rh-tools" }, sampleBtn, clearBtn));
+
+  const seg = (key, label, options, tips = {}) => {
+    const inputs = new Map();
+    const box = h("fieldset", { class: "rh-seg" }, h("legend", {}, label));
+    const row = h("div", { class: "rh-seg-row" });
+    for (const [value, text] of Object.entries(options)) {
+      const input = h("input", { type: "radio", name: `${uid}-${key}`, value, onchange: () => pickOption(key, value) });
+      inputs.set(value, input);
+      row.append(h("label", { title: tips[value] }, input, h("span", {}, text)));
+    }
+    box.append(row);
+    return { box, inputs };
+  };
+  const segs = { rating: seg("rating", T.rating, T.ratings), heat: seg("heat", T.heat, T.heats), mode: seg("mode", T.mode, T.modes, T.modeTips) };
+
+  const tabs = new Map();
+  const tabRow = h("div", { class: "rh-tabs", role: "group", "aria-label": T.suits });
+  for (const s of ["all", ...CARD_SUITS]) {
+    const num = h("small", {});
+    const btn = h("button", { class: "rh-tab", type: "button", "data-suit": s, onclick: () => pickSuit(s) }, s === "all" ? null : h("i", { "aria-hidden": "true" }, suitGlyph(s)), s === "all" ? T.all : suitName(s), num);
+    tabs.set(s, { btn, num });
+    tabRow.append(btn);
+  }
+  const search = h("input", { class: "rh-input rh-search", type: "search", placeholder: T.search, "aria-label": T.search, autocomplete: "off", spellcheck: "false", enterkeyhint: "search" });
+  const groupSel = h("select", { class: "rh-input rh-group", "aria-label": T.group, onchange: () => ((state.group = groupSel.value), renderGrid()) });
+  const note = h("p", { class: "rh-note", role: "status" });
+  const grid = h("div", { class: "rh-grid", role: "group", "aria-label": T.grid });
+  const more = h("div", { class: "rh-more", "aria-hidden": "true" });
+  const scroller = h("div", { class: "rh-scroll", tabindex: "-1" }, grid, more);
+  const drawer = h(
+    "div",
+    { class: "rh-drawer", id: `${uid}-drawer` },
+    h("div", { class: "rh-drawer-in" }, tabRow, h("div", { class: "rh-find" }, search, groupSel), note, scroller, h("div", { class: "rh-opts" }, segs.rating.box, segs.heat.box, segs.mode.box))
+  );
+
+  const seed = h("input", { class: "rh-input rh-seed", id: `${uid}-seed`, type: "number", inputmode: "numeric", min: "0", max: String(SEED_MAX), step: "1", value: String(state.seed) });
+  const dice = h("button", { class: "rh-btn rh-dice", type: "button", title: T.dice, "aria-label": T.dice, onclick: () => setSeed(1 + Math.floor(Math.random() * SEED_MAX)) }, "↻");
+  const hint = h("p", { class: "rh-hint", role: "status" });
+  const error = h("p", { class: "rh-error", role: "alert" });
+  const runBtn = h("button", { class: "rh-run", type: "button", onclick: run });
+  const seedBox = h("div", { class: "rh-seedbox" }, h("label", { for: `${uid}-seed` }, T.seed), seed, dice);
+
+  const panel = h(
+    "section",
+    { class: "rh", lang: en ? "en" : "zh-Hant", "aria-labelledby": `${uid}-title` },
+    h("header", { class: "rh-head" }, h("h2", { id: `${uid}-title` }, T.title), count, summary, toggle),
+    tray,
+    drawer,
+    h("footer", { class: "rh-bar" }, seedBox, h("div", { class: "rh-msg" }, hint, error), runBtn)
+  );
+  root.replaceChildren(panel);
+
+  /* ---------- 卡面 ---------- */
+
+  function artOf(card, kind) {
+    const box = h("span", { class: "rh-art", "aria-hidden": "true" }, h("span", { class: "rh-glyph" }, en ? card.tag.slice(0, 2).toUpperCase() : [...card.zh][0]));
+    const entry = lib.manifest[card.tag];
+    if (!entry) return box;
+    // 字墊在圖底下：圖還沒到、或原圖也讀不到（拿掉 <img>）時露出來。
+    const img = h("img", { alt: "", decoding: "async", draggable: "false" });
+    img.addEventListener("load", () => (img.dataset.ready = "1"));
+    img.addEventListener("error", () => artFallback(img) || img.remove());
+    const file = { ...entry, file: artFile(card.tag) };
+    bindArt(img, miniSet(file), artSources(file), kind);
+    box.append(img);
+    return box;
+  }
+
+  function spineOf(card) {
+    if (en) return h("span", { class: "rh-name" }, card.tag);
+    const short = card.zh.replace(/\s*[（(][^（()）]+[)）]$/u, "");
+    const chars = [...(/\p{Script=Han}/u.test(short) ? short : card.zh)];
+    // 九個字以上從中間切成兩行直書，跟墨池的書脊一樣。
+    const wrap = chars.length >= 9;
+    const half = wrap ? Math.ceil(chars.length / 2) : chars.length;
+    return h("span", { class: "rh-name", "data-wrap": wrap, style: `--len:${half}` }, chars.slice(0, half).join(""), wrap ? h("br") : null, chars.slice(half).join(""));
+  }
+
+  function cellOf(card, i) {
+    const label = en ? card.tag : `${card.zh}（${card.tag}）`;
+    const tier = card.tier === "general" ? null : h("span", { class: "rh-tier", "data-r": card.tier }, en ? card.tier[0].toUpperCase() : card.tier === "explicit" ? "色" : "敏");
+    return h(
+      "button",
+      { class: "rh-card", type: "button", "data-suit": card.suit, title: label, "aria-label": `${label}・${suitName(card.suit)}${tier ? "・" + T.ratings[card.tier] : ""}`, "aria-pressed": String(state.hand.includes(card.tag)), style: `--i:${Math.min(i, 20)}`, onclick: () => toggleCard(card.tag) },
+      h("span", { class: "rh-spine", "aria-hidden": "true" }, h("span", { class: "rh-suit" }, suitGlyph(card.suit)), spineOf(card), tier),
+      artOf(card, "card")
+    );
+  }
+
+  /* ---------- 牌庫 ---------- */
+
+  function renderGrid() {
+    if (!lib) return;
+    const base = lib.cards.filter(allowed);
+    const res = state.q ? searchCards(base, state.q) : { list: base, mode: "all" };
+    const nums = new Map();
+    for (const c of res.list) nums.set(c.suit, (nums.get(c.suit) || 0) + 1);
+    for (const [s, { btn, num }] of tabs) {
+      const n = s === "all" ? res.list.length : nums.get(s) || 0;
+      num.textContent = String(n);
+      btn.setAttribute("aria-pressed", String(state.suit === s));
+      btn.toggleAttribute("data-none", !n);
+    }
+    let list = state.suit === "all" ? res.list : res.list.filter((c) => c.suit === state.suit);
+    const names = new Map(list.map((c) => [c.group, c.groupName]));
+    if (!names.has(state.group)) state.group = "";
+    groupSel.replaceChildren(h("option", { value: "" }, T.anyGroup), ...[...names].map(([value, text]) => h("option", { value }, text)));
+    groupSel.value = state.group;
+    groupSel.disabled = state.suit === "all" || names.size < 2;
+    if (state.group) list = list.filter((c) => c.group === state.group);
+
+    note.textContent = res.mode === "any" ? T.any(res.terms) : res.mode === "guess" ? T.guess(state.q) : res.mode === "near" ? T.near(state.q, res.near) : "";
+    shown = list;
+    drawn = 0;
+    cells.clear();
+    grid.replaceChildren();
+    scroller.scrollTop = 0;
+    if (!list.length) grid.append(h("p", { class: "rh-void" }, state.q && !res.list.length ? T.noHit(state.q) : T.none));
+    drawMore();
+  }
+
+  // 一次接一頁，捲到底附近才接下一頁；圖本身也是 lazy，不會把整盒卡面抓下來。
+  const watcher = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && drawMore(), { root: scroller, rootMargin: "320px" });
+  function drawMore() {
+    watcher.unobserve(more);
+    const page = shown.slice(drawn, drawn + PAGE);
+    const nodes = page.map((card, i) => {
+      const node = cellOf(card, i);
+      cells.set(card.tag, node);
+      return node;
+    });
+    drawn += page.length;
+    grid.append(...nodes);
+    // 重新觀察一次：接完還看得到底，才會再通知。
+    if (drawn < shown.length) watcher.observe(more);
+  }
+
+  function pickSuit(s) {
+    state.suit = s;
+    state.group = "";
+    renderGrid();
+  }
+
+  let typing = 0;
+  function applySearch() {
+    clearTimeout(typing);
+    const q = search.value.trim();
+    if (q === state.q) return;
+    // 開始打字就整盒找，再用花色縮小。
+    if (q && !state.q) state.suit = "all";
+    state.q = q;
+    renderGrid();
+  }
+  search.addEventListener("input", (e) => {
+    clearTimeout(typing);
+    if (!e.isComposing) typing = setTimeout(applySearch, 140);
+  });
+  search.addEventListener("compositionend", () => {
+    clearTimeout(typing);
+    typing = setTimeout(applySearch, 140);
+  });
+  search.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    applySearch();
+    if (state.q && shown[0] && !state.hand.includes(shown[0].tag)) toggleCard(shown[0].tag);
+  });
+
+  /* ---------- 手上的牌 ---------- */
+
+  function toggleCard(tag) {
+    setHand(state.hand.includes(tag) ? state.hand.filter((x) => x !== tag) : [...state.hand, tag]);
+  }
+
+  function setHand(next) {
+    if (state.busy) return;
+    state.hand = next;
+    state.error = "";
+    paint();
+  }
+
+  function removeChip(tag) {
+    const order = [...state.hand];
+    const next = order[order.indexOf(tag) + 1] || order[order.indexOf(tag) - 1];
+    const focused = chips.get(tag) === document.activeElement;
+    toggleCard(tag);
+    if (focused) (chips.get(next) || sampleBtn).focus();
+  }
+
+  function chipOf(tag) {
+    const card = lib?.byTag.get(tag);
+    const name = card ? card.name : tag;
+    const node = h("button", { class: "rh-chip", type: "button", "data-suit": card?.suit, title: T.remove(name), "aria-label": T.remove(name), onclick: () => removeChip(tag) }, card ? artOf(card, "hand") : null, h("span", { class: "rh-chip-name" }, name), h("span", { class: "rh-x", "aria-hidden": "true" }, "×"));
+    return node;
+  }
+
+  function leaveChip(node) {
+    if (calm() || !node.animate) return node.remove();
+    node.inert = true;
+    const width = node.offsetWidth;
+    // 負的右邊界把 gap 一起收掉，後面的牌才不會最後跳一下。
+    const gap = parseFloat(getComputedStyle(chipBox).columnGap) || 0;
+    node.style.minWidth = "0";
+    node
+      .animate([{ width: `${width}px`, opacity: 1 }, { width: "0px", paddingInline: "0px", borderInlineWidth: "0px", marginRight: `${-gap}px`, opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.4, 0, 1, 1)" })
+      .finished.catch(() => {})
+      .then(() => node.remove());
+  }
+
+  function paintChips() {
+    for (const [tag, node] of chips) {
+      if (state.hand.includes(tag)) continue;
+      chips.delete(tag);
+      leaveChip(node);
+    }
+    for (const tag of state.hand) {
+      let node = chips.get(tag);
+      if (!node) {
+        node = chipOf(tag);
+        chips.set(tag, node);
+        chipBox.append(node);
+      }
+      const card = lib?.byTag.get(tag);
+      node.toggleAttribute("data-over", !!card && !allowed(card));
+    }
+  }
+
+  /* ---------- 設定 ---------- */
+
+  function pickOption(key, value) {
+    if (state.busy) return paint();
+    state[key] = value;
+    state.error = "";
+    if (key === "rating") {
+      if (!HEATS_OF[value].includes(state.heat)) state.heat = "tease";
+      renderGrid();
+    }
+    paint();
+  }
+
+  function setSeed(value) {
+    const n = Math.trunc(Number(value));
+    state.seed = String(value).trim() !== "" && Number.isFinite(n) ? Math.min(SEED_MAX, Math.max(0, n)) : DEFAULTS.seed;
+    seed.value = String(state.seed);
+  }
+  seed.addEventListener("change", () => setSeed(seed.value));
+  seed.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") run();
+  });
+
+  function setOpen(on) {
+    if (!on && drawer.contains(document.activeElement)) toggle.focus();
+    state.open = on;
+    paint();
+  }
+
+  /* ---------- 畫面跟著狀態 ---------- */
+
+  function paint() {
+    const n = state.hand.length;
+    const ready = sendable().length;
+    panel.dataset.open = String(state.open);
+    panel.toggleAttribute("data-busy", state.busy);
+    panel.setAttribute("aria-busy", String(state.busy));
+    count.textContent = T.count(n);
+    summary.textContent = [T.ratings[state.rating], T.heats[state.heat], T.modes[state.mode]].join(en ? " · " : "・");
+    toggle.textContent = state.open ? T.close : T.open;
+    toggle.setAttribute("aria-expanded", String(state.open));
+    drawer.inert = !state.open || state.busy;
+    tray.inert = state.busy;
+    seedBox.inert = state.busy;
+
+    paintChips();
+    emptyLine.hidden = n > 0;
+    emptyLine.textContent = state.open ? T.empty : T.emptyShut;
+    clearBtn.disabled = !n;
+    sampleBtn.disabled = n === SAMPLE.length && SAMPLE.every((tag) => state.hand.includes(tag));
+    for (const [tag, node] of cells) node.setAttribute("aria-pressed", String(state.hand.includes(tag)));
+
+    for (const [key, { inputs }] of Object.entries(segs)) for (const [value, input] of inputs) input.checked = state[key] === value;
+    for (const [value, input] of segs.heat.inputs) {
+      input.disabled = !HEATS_OF[state.rating].includes(value);
+      input.parentElement.title = input.disabled ? T.heatOff : "";
+    }
+
+    hint.textContent = state.error || state.busy ? "" : n > ready ? T.over(n - ready) : ready ? "" : T.needCard;
+    error.textContent = state.error;
+    runBtn.textContent = state.busy ? T.running : T.run;
+    // 用 aria-disabled：真的 disabled 會把鍵盤焦點弄丟。擋重複按在 run() 裡。
+    runBtn.setAttribute("aria-disabled", String(state.busy || !ready));
+  }
+
+  async function run() {
+    if (state.busy) return;
+    setSeed(seed.value);
+    const tags = sendable();
+    if (!tags.length) return;
+    state.busy = true;
+    state.error = "";
+    paint();
+    let ok = false;
+    try {
+      if (!lib) throw Error(T.loading);
+      const exclude = lib.entries.filter(item => ratingBlocked(item, state.rating === "free" ? "explicit" : state.rating)).map(item => item.tag);
+      await onRun({ tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude });
+      ok = true;
+    } catch (err) {
+      state.error = (typeof err === "string" ? err : err?.message) || T.fail;
+    }
+    state.busy = false;
+    if (ok) setOpen(false);
+    else paint();
+  }
+
+  async function load() {
+    grid.replaceChildren(h("p", { class: "rh-void", role: "status" }, T.loading));
+    try {
+      lib = await loadLibrary(en);
+    } catch (err) {
+      console.error(err);
+      grid.replaceChildren(h("div", { class: "rh-void", role: "alert" }, h("p", {}, T.loadFail), h("button", { class: "rh-btn", type: "button", onclick: load }, T.retry)));
+      return;
+    }
+    // 讀到之前先用英文名頂著的牌，換成有卡面的。
+    for (const [tag, old] of chips) {
+      const node = chipOf(tag);
+      const focused = old === document.activeElement;
+      old.replaceWith(node);
+      chips.set(tag, node);
+      if (focused) node.focus();
+    }
+    renderGrid();
+    paint();
+  }
+
+  paint();
+  load();
+  return {
+    open: () => setOpen(true),
+    close: () => setOpen(false),
+    image(tag) {
+      const card = lib?.byTag.get(tag);
+      return card ? artOf(card, "card").querySelector("img") : null;
+    },
+  };
+}

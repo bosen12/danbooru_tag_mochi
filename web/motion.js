@@ -1136,6 +1136,38 @@ export function dropAnimated(node) {
   for (const a of anims) a.cancel();
 }
 
+/**
+ * 裝飾用的漣漪、浮動：CSS 只播幾輪就停。滑鼠移到 host 上再動起來，移開時把這一輪播完才停（不會一格不見）。
+ * 不能一直播：無限動畫只要在畫面上，頁面放著不動顯示卡也得每一格重新合成。
+ * 演完的 CSS 動畫 getAnimations() 就找不到了，所以開播時先記著。
+ */
+export function restingWaves(host, names = /-(ripple|breathe)$/) {
+  if (!host?.getAnimations || reducedMotion()) return;
+  const waves = new Set();
+  const collect = () => {
+    for (const a of host.getAnimations({ subtree: true })) if (names.test(a.animationName || "")) waves.add(a);
+    for (const a of waves) if (a.playState === "idle") waves.delete(a);
+  };
+  collect();
+  host.addEventListener("animationstart", collect);
+  host.addEventListener("pointerenter", () => {
+    collect();
+    if (reducedMotion()) return;
+    // 全停了才從頭來（各圈的先後靠 delay，一起歸零才錯得開）；還有在播的就接著播。
+    const resting = [...waves].every((a) => a.playState === "finished");
+    for (const a of waves) {
+      a.effect.updateTiming({ iterations: Infinity });
+      if (resting) a.currentTime = 0;
+    }
+  });
+  host.addEventListener("pointerleave", () => {
+    for (const a of waves) {
+      const { duration, delay } = a.effect.getTiming();
+      a.effect.updateTiming({ iterations: Math.max(1, Math.ceil(((a.currentTime || 0) - delay) / duration)) });
+    }
+  });
+}
+
 /** 一個東西離場：縮一點、淡掉，結束後才真的拿掉（done 裡做 DOM 移除，通常配 flip）。 */
 export function leave(node, done, { duration = DUR.short } = {}) {
   if (!node || reducedMotion()) {

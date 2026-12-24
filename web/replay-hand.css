@@ -1,0 +1,1020 @@
+@import url("fonts.css");
+
+/* 補牌慢動作的起手牌選擇器（replay-hand.js）。只管 .rh 裡面；有 tokens.css 就跟著它，沒有就用後面的深墨色。 */
+
+.rh {
+  --rh-paper: var(--color-paper, oklch(15.5% 0.012 250));
+  --rh-paper-2: var(--color-paper-2, oklch(19% 0.014 250));
+  --rh-paper-3: var(--color-paper-3, oklch(23.5% 0.016 250));
+  --rh-ink: var(--color-ink, oklch(94% 0.012 90));
+  --rh-ink-2: var(--color-ink-2, oklch(81% 0.012 240));
+  --rh-muted: var(--color-muted, oklch(66% 0.014 240));
+  --rh-rule: var(--color-rule, oklch(34% 0.016 250));
+  --rh-rule-2: var(--color-rule-2, oklch(27% 0.014 250));
+  --rh-stock: var(--color-stock, oklch(93.5% 0.024 86));
+  --rh-stock-2: var(--color-stock-2, oklch(88.5% 0.028 84));
+  --rh-stock-3: var(--color-stock-3, oklch(82% 0.03 80));
+  --rh-stock-ink: var(--color-stock-ink, oklch(24% 0.02 50));
+  --rh-accent: var(--color-accent, oklch(60% 0.19 33));
+  --rh-accent-2: var(--color-accent-2, oklch(52% 0.17 32));
+  --rh-accent-3: var(--color-accent-3, oklch(46% 0.16 31));
+  --rh-accent-ink: var(--color-accent-ink, oklch(97% 0.012 80));
+  --rh-accent-text: var(--color-accent-text, oklch(68% 0.17 35));
+  --rh-pool: var(--color-pool, oklch(62% 0.09 225));
+  --rh-warn: var(--color-warn, oklch(80% 0.13 80));
+  --rh-focus: var(--color-focus, oklch(80% 0.12 220));
+  --rh-shade: var(--color-shade, oklch(6% 0.01 250 / 0.6));
+  --rh-display: var(--font-display, "Chiron Hei HK", "PingFang TC", "Microsoft JhengHei", sans-serif);
+  --rh-heading: var(--font-heading, "Chiron Sung HK", "PingFang TC", "Microsoft JhengHei", serif);
+  --rh-mono: var(--font-mono, "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace);
+  --rh-out: var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  --rh-settle: var(--ease-settle, cubic-bezier(0.2, 0.9, 0.3, 1.2));
+  --rh-micro: var(--dur-micro, 120ms);
+  --rh-short: var(--dur-short, 220ms);
+  --rh-medium: var(--dur-medium, 320ms);
+  --rh-suit: var(--rh-muted);
+
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 16px 0;
+  border: 1px solid var(--rh-rule-2);
+  border-radius: 14px;
+  background: var(--rh-paper);
+  box-shadow: 0 24px 60px -30px var(--rh-shade);
+  color: var(--rh-ink);
+  font: 400 14px/1.5 var(--font-body, var(--rh-display));
+  text-align: left;
+}
+
+.rh *,
+.rh *::before,
+.rh *::after {
+  box-sizing: border-box;
+}
+
+.rh [hidden] {
+  display: none !important;
+}
+
+.rh :is(h2, p, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rh :is(button, input, select):focus-visible,
+.rh .rh-seg label:has(:focus-visible) {
+  outline: 2px solid var(--rh-focus);
+  outline-offset: 2px;
+}
+
+.rh [data-suit="cast"] { --rh-suit: var(--suit-cast, oklch(72% 0.07 250)); }
+.rh [data-suit="chara"] { --rh-suit: var(--suit-chara, oklch(74% 0.09 205)); }
+.rh [data-suit="look"] { --rh-suit: var(--suit-look, oklch(68% 0.11 8)); }
+.rh [data-suit="wear"] { --rh-suit: var(--suit-wear, oklch(66% 0.1 305)); }
+.rh [data-suit="pose"] { --rh-suit: var(--suit-pose, oklch(68% 0.09 165)); }
+.rh [data-suit="scene"] { --rh-suit: var(--suit-scene, oklch(72% 0.1 72)); }
+.rh [data-suit="style"] { --rh-suit: var(--suit-style, oklch(74% 0.09 115)); }
+
+/* ---------- 標頭 ---------- */
+
+.rh .rh-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.rh .rh-head h2 {
+  color: var(--rh-ink);
+  font: 700 20px/1.3 var(--rh-heading);
+  letter-spacing: 0.02em;
+}
+
+.rh .rh-count {
+  color: var(--rh-ink-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 收起來才說現在的設定；展開時下面就看得到。 */
+.rh .rh-summary {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--rh-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: opacity var(--rh-short) var(--rh-out);
+}
+
+.rh[data-open="true"] .rh-summary {
+  opacity: 0;
+}
+
+.rh .rh-btn {
+  flex: none;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 12px;
+  border: 1px solid var(--rh-rule);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--rh-ink-2);
+  font: 600 13px/1.4 var(--rh-display);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--rh-micro), border-color var(--rh-micro), color var(--rh-micro), opacity var(--rh-micro);
+}
+
+.rh .rh-toggle {
+  margin-left: auto;
+}
+
+.rh .rh-btn:hover:not(:disabled) {
+  border-color: var(--rh-ink-2);
+  background: var(--rh-paper-3);
+  color: var(--rh-ink);
+}
+
+.rh .rh-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+/* ---------- 手上的牌：泡在池裡，跟回放上緣同一片水 ---------- */
+
+.rh .rh-tray {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid color-mix(in oklch, var(--rh-pool) 26%, transparent);
+  border-radius: 10px;
+  background:
+    radial-gradient(60% 150% at 16% 110%, color-mix(in oklch, var(--rh-pool) 34%, transparent), transparent 72%),
+    radial-gradient(44% 130% at 90% -20%, color-mix(in oklch, var(--rh-pool) 20%, transparent), transparent 74%),
+    var(--rh-paper-2);
+}
+
+.rh .rh-chipwrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 100px;
+}
+
+/* 四邊留 5px：這裡會裁切，焦點框和牌影才畫得完整。 */
+.rh .rh-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 200px;
+  padding: 5px;
+  overflow: hidden auto;
+  scrollbar-color: var(--rh-rule) transparent;
+  scrollbar-width: thin;
+}
+
+.rh .rh-chips:empty {
+  display: none;
+}
+
+.rh .rh-empty {
+  padding-left: 8px;
+  color: var(--rh-ink-2);
+  font-size: 14px;
+  line-height: 100px;
+}
+
+.rh .rh-tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+/* 小一號的牌：左邊書脊寫牌名，右邊牌面。 */
+.rh .rh-chip {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template: minmax(0, 1fr) / 22px minmax(0, 1fr);
+  width: 70px;
+  height: 90px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: var(--rh-stock);
+  box-shadow: 0 5px 12px var(--rh-shade);
+  color: var(--rh-stock-ink);
+  font: 700 13px/1.05 var(--rh-display);
+  text-align: left;
+  cursor: pointer;
+  transition: translate var(--rh-short) var(--rh-out), box-shadow var(--rh-short) var(--rh-out), opacity var(--rh-short);
+  animation: rh-chip-in var(--rh-medium) var(--rh-settle);
+}
+
+.rh .rh-chip .rh-art {
+  grid-area: 1 / 2;
+}
+
+.rh .rh-chip .rh-glyph {
+  font-size: 22px;
+}
+
+.rh .rh-chip-name {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  min-height: 0;
+  padding: 7px 0 3px;
+  overflow: hidden;
+  border-top: 4px solid var(--rh-suit);
+  overflow-wrap: anywhere;
+  writing-mode: vertical-rl;
+}
+
+.rh .rh-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: oklch(16% 0.012 250 / 0.78);
+  color: oklch(96% 0.01 90);
+  font-size: 14px;
+  line-height: 1;
+  transition: background-color var(--rh-micro), scale var(--rh-short) var(--rh-settle);
+}
+
+.rh .rh-chip:is(:hover, :focus-visible) .rh-x {
+  background: var(--rh-accent-2);
+  scale: 1.12;
+}
+
+/* 英文名橫著讀，放到牌的底下。 */
+.rh:lang(en) .rh-chip {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  width: 82px;
+}
+
+.rh:lang(en) .rh-chip .rh-art {
+  grid-area: 1 / 1;
+}
+
+.rh:lang(en) .rh-chip-name {
+  display: -webkit-box;
+  grid-area: 2 / 1;
+  max-height: 34px;
+  padding: 3px 5px 0;
+  border-top-width: 3px;
+  font-size: 12px;
+  line-height: 14px;
+  writing-mode: horizontal-tb;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 超過現在的分級：留在手上，這次不送出。 */
+.rh .rh-chip[data-over] {
+  outline: 1px dashed var(--rh-warn);
+  outline-offset: 1px;
+  opacity: 0.55;
+}
+
+.rh .rh-chip[data-over]:focus-visible {
+  outline: 2px solid var(--rh-focus);
+  opacity: 1;
+}
+
+.rh .rh-chip[data-over] .rh-chip-name {
+  text-decoration: line-through;
+}
+
+@keyframes rh-chip-in {
+  from {
+    opacity: 0;
+    scale: 0.86;
+    translate: 0 -14px;
+  }
+}
+
+/* ---------- 收放 ---------- */
+
+.rh .rh-drawer {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--rh-medium) var(--rh-out), opacity var(--rh-short) var(--rh-out), visibility 0s;
+}
+
+.rh .rh-drawer-in {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.rh[data-open="false"] .rh-drawer {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows var(--rh-medium) var(--rh-out), opacity var(--rh-short) var(--rh-out), visibility 0s var(--rh-medium);
+}
+
+.rh[data-busy] :is(.rh-drawer, .rh-tray, .rh-seedbox) {
+  opacity: 0.55;
+}
+
+.rh :is(.rh-tray, .rh-seedbox) {
+  transition: opacity var(--rh-short) var(--rh-out);
+}
+
+/* ---------- 花色、搜尋 ---------- */
+
+.rh .rh-tabs {
+  display: flex;
+  gap: 2px;
+  margin-top: 12px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--rh-rule-2);
+  scrollbar-width: none;
+}
+
+.rh .rh-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.rh .rh-tab {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--rh-ink-2);
+  font: 600 13px/1.3 var(--rh-display);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--rh-micro), border-color var(--rh-short), color var(--rh-micro), opacity var(--rh-micro);
+}
+
+.rh .rh-tab:focus-visible {
+  outline-offset: -2px;
+}
+
+.rh .rh-tab[data-suit="all"] {
+  --rh-suit: var(--rh-ink-2);
+}
+
+.rh .rh-tab i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--rh-suit);
+  color: var(--rh-stock-ink);
+  font: 800 12px/1 var(--rh-display);
+}
+
+.rh .rh-tab small {
+  color: var(--rh-muted);
+  font: 500 11px/1 var(--rh-mono);
+}
+
+.rh .rh-tab:hover {
+  background: var(--rh-paper-2);
+  color: var(--rh-ink);
+}
+
+.rh .rh-tab[aria-pressed="true"] {
+  border-bottom-color: var(--rh-suit);
+  background: color-mix(in oklch, var(--rh-suit) 12%, transparent);
+  color: var(--rh-ink);
+}
+
+.rh .rh-tab[data-none]:not([aria-pressed="true"]) {
+  opacity: 0.45;
+}
+
+.rh .rh-find {
+  display: flex;
+  gap: 8px;
+  /* 左右各留 3px：外層會裁切，焦點框才畫得完整。 */
+  padding: 10px 3px 0;
+}
+
+.rh .rh-input {
+  min-width: 0;
+  height: 36px;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid var(--rh-rule);
+  border-radius: 6px;
+  background: var(--rh-paper-2);
+  color: var(--rh-ink);
+  color-scheme: inherit;
+  font: 400 14px/1.4 var(--rh-display);
+}
+
+.rh .rh-input::placeholder {
+  color: var(--rh-muted);
+  opacity: 1;
+}
+
+.rh .rh-input:disabled {
+  opacity: 0.45;
+}
+
+.rh .rh-search {
+  flex: 1;
+}
+
+.rh .rh-group {
+  flex: 0 1 200px;
+}
+
+.rh .rh-group option {
+  background: var(--rh-paper-2);
+  color: var(--rh-ink);
+}
+
+.rh .rh-note {
+  padding: 8px 3px 0;
+  color: var(--rh-ink-2);
+  font-size: 13px;
+}
+
+.rh .rh-note:empty {
+  display: none;
+}
+
+/* ---------- 牌格 ---------- */
+
+.rh .rh-scroll {
+  height: clamp(300px, calc(100vh - 550px), 760px);
+  margin-top: 10px;
+  padding: 8px;
+  overflow: hidden auto;
+  border-radius: 8px;
+  background: var(--rh-paper-2);
+  outline: none;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--rh-rule) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.rh .rh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+}
+
+.rh .rh-more {
+  height: 1px;
+}
+
+.rh .rh-void {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 72px 12px;
+  color: var(--rh-muted);
+  text-align: center;
+}
+
+.rh .rh-card {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / 26% minmax(0, 1fr);
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 480 / 702;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  background: var(--rh-stock);
+  box-shadow: 0 4px 10px var(--rh-shade);
+  color: var(--rh-stock-ink);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: translate var(--rh-short) var(--rh-out), scale var(--rh-short) var(--rh-settle), box-shadow var(--rh-short) var(--rh-out);
+  animation: rh-deal var(--rh-medium) var(--rh-out) calc(var(--i, 0) * 12ms) backwards;
+}
+
+@keyframes rh-deal {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.rh .rh-spine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25em;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.3em 0 0.35em;
+  border-right: 1px solid var(--rh-stock-3);
+  background: var(--rh-stock);
+  font-family: var(--rh-display);
+  font-size: 12.5cqw;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.rh .rh-suit {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.45em;
+  height: 1.45em;
+  border-radius: 50%;
+  background: var(--rh-suit);
+  font-size: 0.95em;
+}
+
+/* 字級照書脊剩下的高度 ÷ 字數，跟 card.css 的 .card-name 同一套算法。 */
+.rh .rh-name {
+  --rh-room: 8.85em;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  font-size: min(1.12em, calc(var(--rh-room) / var(--len, 4)));
+  letter-spacing: 0.02em;
+  text-orientation: upright;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
+
+.rh .rh-name:has(+ .rh-tier) {
+  --rh-room: 7.9em;
+}
+
+.rh .rh-name[data-wrap] {
+  font-size: min(0.92em, calc(var(--rh-room) / var(--len, 4)));
+  letter-spacing: 0;
+  line-height: 1.04;
+}
+
+.rh .rh-tier {
+  flex: none;
+  padding: 0.12em 0.18em;
+  border-radius: 2px;
+  background: var(--rh-warn);
+  color: var(--rh-stock-ink);
+  font-size: 0.75em;
+}
+
+.rh .rh-tier[data-r="explicit"] {
+  background: var(--rh-accent-3);
+  color: var(--rh-accent-ink);
+}
+
+.rh .rh-art {
+  position: relative;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--rh-stock-2);
+}
+
+.rh .rh-card .rh-art {
+  font-size: 12.5cqw;
+}
+
+.rh .rh-glyph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: color-mix(in oklch, var(--rh-suit) 70%, var(--rh-stock-ink));
+  font-family: var(--rh-display);
+  font-size: 2.9em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.rh .rh-art img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--rh-short) var(--rh-out);
+}
+
+.rh .rh-art img[data-ready] {
+  opacity: 1;
+}
+
+/* 英文名橫著讀：書脊改成底下一條。 */
+.rh:lang(en) .rh-card {
+  grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+
+.rh:lang(en) .rh-spine {
+  flex-direction: row;
+  order: 2;
+  min-height: 2.9em;
+  padding: 0.25em 0.35em;
+  border-top: 1px solid var(--rh-stock-3);
+  border-right: 0;
+}
+
+.rh:lang(en) .rh-suit {
+  font-size: 0.8em;
+}
+
+.rh:lang(en) .rh-name {
+  display: -webkit-box;
+  min-width: 0;
+  font-size: 0.95em;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  writing-mode: horizontal-tb;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 在手上：描一圈池水色，右上角一個勾。 */
+.rh .rh-card[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--rh-pool), 0 4px 10px var(--rh-shade);
+}
+
+.rh .rh-card::after {
+  content: "✓";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--rh-pool);
+  color: oklch(16% 0.02 240);
+  font: 800 13px/1 var(--rh-display);
+  opacity: 0;
+  pointer-events: none;
+  scale: 0.5;
+  transition: opacity var(--rh-micro) var(--rh-out), scale var(--rh-short) var(--rh-settle);
+}
+
+.rh .rh-card[aria-pressed="true"]::after {
+  opacity: 1;
+  scale: 1;
+}
+
+.rh .rh-card:active {
+  scale: 0.97;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rh .rh-card:hover {
+    z-index: 1;
+    translate: 0 -3px;
+  }
+}
+
+/* ---------- 分級、尺度、模式 ---------- */
+
+.rh .rh-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  padding: 12px 3px 3px;
+}
+
+.rh .rh-seg {
+  min-width: 0;
+}
+
+.rh .rh-seg legend {
+  margin-bottom: 4px;
+  color: var(--rh-muted);
+  font-size: 12px;
+}
+
+.rh .rh-seg-row {
+  display: flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--rh-paper-3);
+}
+
+.rh .rh-seg label {
+  position: relative;
+  display: block;
+  flex: 1 0 auto;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.rh .rh-seg input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.rh .rh-seg span {
+  display: block;
+  padding: 5px 11px;
+  border-radius: 6px;
+  color: var(--rh-ink-2);
+  font: 600 13px/1.5 var(--rh-display);
+  text-align: center;
+  white-space: nowrap;
+  transition: background-color var(--rh-short) var(--rh-out), color var(--rh-short) var(--rh-out), opacity var(--rh-short) var(--rh-out);
+}
+
+.rh .rh-seg input:not(:disabled, :checked):hover + span {
+  color: var(--rh-ink);
+}
+
+.rh .rh-seg input:checked + span {
+  background: var(--rh-ink);
+  color: var(--rh-paper);
+}
+
+.rh .rh-seg label:has(:disabled) {
+  cursor: not-allowed;
+}
+
+.rh .rh-seg input:disabled + span {
+  opacity: 0.38;
+}
+
+/* ---------- 種子、開始 ---------- */
+
+.rh .rh-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px -16px 0;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rh-rule-2);
+  border-radius: 0 0 13px 13px;
+  background: var(--rh-paper-2);
+}
+
+/* 推演中：池水在開始列上緣來回，知道還在跑。 */
+.rh[data-busy] .rh-bar::before {
+  content: "";
+  position: absolute;
+  inset: -2px 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--rh-pool), transparent) 0 0 / 40% 100% no-repeat;
+  animation: rh-flow 1800ms ease-in-out infinite alternate;
+}
+
+@keyframes rh-flow {
+  from {
+    background-position: -20% 0;
+  }
+
+  to {
+    background-position: 120% 0;
+  }
+}
+
+.rh .rh-seedbox {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.rh .rh-seedbox label {
+  color: var(--rh-muted);
+  font-size: 13px;
+}
+
+.rh .rh-seed {
+  width: 118px;
+  font-family: var(--rh-mono);
+  appearance: textfield;
+}
+
+.rh .rh-seed::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.rh .rh-dice {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 17px;
+}
+
+.rh .rh-msg {
+  flex: 1;
+  min-width: 0;
+  color: var(--rh-ink-2);
+  font-size: 13px;
+  text-align: right;
+}
+
+.rh .rh-error {
+  color: var(--rh-accent-text);
+  overflow-wrap: anywhere;
+}
+
+.rh .rh-run {
+  flex: none;
+  min-width: 148px;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--rh-accent-2);
+  color: var(--rh-accent-ink);
+  font: 700 17px/1.4 var(--rh-heading);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color var(--rh-micro), opacity var(--rh-short), scale var(--rh-micro);
+}
+
+.rh .rh-run:hover:not([aria-disabled="true"]) {
+  background: var(--rh-accent-3);
+}
+
+.rh .rh-run:active:not([aria-disabled="true"]) {
+  scale: 0.98;
+}
+
+.rh .rh-run[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.rh[data-busy] .rh-run {
+  opacity: 1;
+  cursor: progress;
+  animation: rh-breathe var(--dur-breath, 1400ms) ease-in-out infinite alternate;
+}
+
+@keyframes rh-breathe {
+  to {
+    opacity: 0.6;
+  }
+}
+
+/* ---------- 手機、手指 ---------- */
+
+@media (max-width: 640px) {
+  .rh {
+    padding: 10px 12px 0;
+    border-radius: 10px;
+  }
+
+  .rh .rh-tray {
+    flex-direction: column;
+    gap: 6px;
+    padding: 5px;
+  }
+
+  .rh .rh-chipwrap {
+    flex: none;
+    width: 100%;
+    min-height: 92px;
+  }
+
+  /* 手機只留一列，多的往旁邊滑，牌庫才看得到。 */
+  .rh .rh-chips {
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .rh .rh-chip {
+    height: 82px;
+  }
+
+  .rh .rh-empty {
+    line-height: 1.6;
+    padding: 24px 8px;
+  }
+
+  .rh .rh-tools {
+    padding: 0 5px 3px;
+  }
+
+  .rh .rh-scroll {
+    height: clamp(280px, 50vh, 480px);
+    padding: 6px;
+  }
+
+  .rh .rh-grid {
+    grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+    gap: 8px;
+  }
+
+  .rh .rh-group {
+    flex-basis: 38%;
+  }
+
+  .rh .rh-seg {
+    width: 100%;
+  }
+
+  .rh .rh-seg span {
+    padding-inline: 6px;
+  }
+
+  .rh .rh-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 10px;
+    margin-inline: -12px;
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+    border-radius: 0 0 9px 9px;
+  }
+
+  .rh .rh-msg {
+    flex: 1 0 100%;
+    order: -1;
+    text-align: left;
+  }
+
+  .rh .rh-msg:not(:has(p:not(:empty))) {
+    display: none;
+  }
+
+  .rh .rh-seed {
+    width: 104px;
+  }
+
+  .rh .rh-run {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .rh .rh-btn,
+  .rh .rh-tab,
+  .rh .rh-input {
+    min-height: 42px;
+  }
+
+  .rh .rh-dice {
+    width: 42px;
+  }
+
+  .rh .rh-seg span {
+    padding-block: 9px;
+  }
+
+  /* 16px 以下，iPhone 點進輸入框會把整頁放大。 */
+  .rh .rh-input {
+    font-size: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rh,
+  .rh *,
+  .rh *::before,
+  .rh *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

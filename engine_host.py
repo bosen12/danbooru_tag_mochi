@@ -19,11 +19,13 @@ from __future__ import annotations
 import json
 import os
 import platform
+import random
 import re
 import socket
 import subprocess
 import threading
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -36,8 +38,14 @@ RUNTIME_READY = ".ready"
 
 # 引擎開好要多久：載入 torch、CUDA，第一次約 10～20 秒
 START_TIMEOUT = float(os.environ.get("ENGINE_START_TIMEOUT") or 120)
-# ComfyUI 連不上多久才開引擎（伺服器剛啟動時 ComfyUI 可能也正在啟動）
+# 那個埠根本沒人接：隔 0.3 秒連敲 5 次（約 1.5 秒）都沒人就開引擎（2026-12-24 專案主：以前固定等 8 秒，像愣住）。
+# 正在一起開的 ComfyUI 好了，照 pick 的規則換回去。
+KNOCKS = int(os.environ.get("ENGINE_KNOCKS") or 5)
+KNOCK_GAP = 0.3
+# 接得上、只是沒回話（ComfyUI 在忙、正在載節點）：它在，多等一下才開引擎
 DOWN_GRACE = float(os.environ.get("ENGINE_DOWN_GRACE") or 8)
+# 引擎自己開到一半掛掉：這麼久之後才自己再試一次（送圖還是馬上再開）。以前每次 ping 都重開一次，一直失敗、一直占顯示卡
+RETRY_AFTER = 60.0
 # 引擎最後一次用過多久之後，ComfyUI 回來了才換回去
 STICKY = float(os.environ.get("ENGINE_STICKY") or 60)
 # ComfyUI 連不連得上，記幾秒
@@ -53,16 +61,35 @@ STAGE_RE = re.compile(rb"^\[mochi-stage\] ([a-z]+)\s*$", re.M)
 DEFAULT_STARTUP = {"launch": 0.0, "python": 0.2, "torch": 0.3, "nodes": 12.0, "server": 14.5, "ready": 15.0}
 
 
-def startup_progress(stage: str, since_stage: float, startup: dict | None = None) -> float:
-    """這一段開始後過了 since_stage 秒，整體到幾成（0～1）。
-
-    每段照上次量到的長度走；超過預計時間就越走越慢、停在這一段的盡頭前面，不會跑到 100% 又卡住。"""
+def startup_timeline(startup: dict | None = None) -> dict:
+    """每一段從第幾秒開始：上次量到的；沒量過或不合理就用預設。"""
     at = dict(DEFAULT_STARTUP)
     if isinstance(startup, dict):
         got = {k: float(v) for k, v in startup.items() if k in at and isinstance(v, (int, float)) and v >= 0}
         # 每段都要有、而且照順序遞增，不然整組不用
         if all(k in got for k in STAGES) and all(got[a] <= got[b] for a, b in zip(STAGES, STAGES[1:])) and got["ready"] > 0:
             at = got
+    return at
+
+
+def startup_eta(stage: str, since_stage: float, startup: dict | None = None) -> float:
+    """大概還要幾秒。網頁照這個勻速往前走（web6/engine-warm.js），不必每次問到才跳一格。
+    這一段已經超過預計：當作還要再等超過的四分之一，數字不會停住、也不會一直說「快好了」。"""
+    at = startup_timeline(startup)
+    if stage not in at:
+        return at["ready"]
+    if stage == "ready":
+        return 0.0
+    nxt = STAGES[STAGES.index(stage) + 1]
+    span, since = at[nxt] - at[stage], max(0.0, since_stage)
+    return max(span - since, since * 0.25, 0.1) + at["ready"] - at[nxt]
+
+
+def startup_progress(stage: str, since_stage: float, startup: dict | None = None) -> float:
+    """這一段開始後過了 since_stage 秒，整體到幾成（0～1）。
+
+    每段照上次量到的長度走；超過預計時間就越走越慢、停在這一段的盡頭前面，不會跑到 100% 又卡住。"""
+    at = startup_timeline(startup)
     total = max(at["ready"], 0.1)
     if stage not in at or stage == "ready":
         return 1.0 if stage == "ready" else 0.0
@@ -209,6 +236,22 @@ def _answers(base: str, timeout: float) -> bool:
         return False
 
 
+def _knock(base: str) -> str:
+    """敲一次 ComfyUI 的門："up" 有回話；"silent" 接得上、沒回（在忙、正在載節點）；"refused" 沒人接。
+
+    Windows 連一個沒人聽的本機埠，要過 2 秒才說「拒絕連線」（2026-12-24 量），所以不等它說：
+    本機有人在聽的話不到 1 毫秒就接上，0.25 秒還沒接上就是沒開。"""
+    try:
+        at = urllib.parse.urlsplit(base)
+        host = at.hostname or "127.0.0.1"
+        port = at.port or (443 if at.scheme == "https" else 80)
+        local = host in ("127.0.0.1", "localhost", "::1")
+        socket.create_connection((host, port), timeout=0.25 if local else 0.8).close()
+    except (OSError, ValueError):
+        return "refused"
+    return "up" if _answers(base, 0.8) else "silent"
+
+
 def python_candidates(comfy_root: Path) -> list[Path]:
     """ComfyUI 會用哪個 Python：免安裝版的 python_embeded、自己建的 venv／.venv（ComfyUI Desktop 也是 .venv）。"""
     root = Path(comfy_root)
@@ -236,19 +279,26 @@ def _has_torch(python: Path) -> bool:
 
 
 def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    """系統給的隨機埠；給到 Windows 不准用的那一段（WinError 10013，開著網路共用的電腦會有）就自己在低一點的範圍找。"""
+    for port in (0, 0, *random.sample(range(21000, 45000), 40)):
+        try:
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", port))
+                return s.getsockname()[1]
+        except OSError:
+            continue
+    raise OSError("這台電腦現在沒有可以用的連線埠")
 
 
 class EngineHost:
     def __init__(self, cfg=None, *, state_path: Path = STATE_PATH, output_dir: Path = OUTPUT_DIR,
-                 log_path: Path = LOG_PATH, answers=_answers, clock=time.monotonic, spawn=None):
+                 log_path: Path = LOG_PATH, answers=_answers, clock=time.monotonic, spawn=None, knock=None):
         self._cfg = cfg or (lambda key, env, default=None: os.environ.get(env) or default)
         self.state_path = Path(state_path)
         self.output_dir = Path(output_dir)
         self.log_path = Path(log_path)
         self._answers = answers
+        self._knock = knock or (_knock if answers is _answers else lambda base: "up" if answers(base, 0.8) else "silent")
         self._clock = clock
         self._spawn = spawn or self._spawn_process
         self._lock = threading.RLock()
@@ -259,7 +309,11 @@ class EngineHost:
         self.started_at = 0.0
         self.last_used = 0.0
         self.down_since = None
-        self._probe = {"base": None, "t": -1e9, "ok": False}
+        self._probe = {"base": None, "t": -1e9, "got": ""}
+        self.failed_at = None
+        # 正在連敲 ComfyUI：敲了幾下（0＝沒在敲）。round 換了代表這一輪作廢（關掉開關、停掉引擎）
+        self.knocks = 0
+        self._round = 0
         self._busy = (-1e9, False)
         self._remembering = False
         # 預熱進度：開程序的時刻（真的時間）、看到的每一段、讀到紀錄檔第幾個 byte
@@ -358,8 +412,8 @@ class EngineHost:
             if rt is None:
                 self.state, self.error = "failed", "找不到可以跑內建引擎的 Python（先開一次 ComfyUI 讓墨池記下來）"
                 return False
-            self.port = _free_port()
             try:
+                self.port = _free_port()
                 self.proc = self._spawn(rt, self.port)
             except OSError as exc:
                 self.proc, self.port = None, None
@@ -380,6 +434,7 @@ class EngineHost:
                 with self._lock:
                     if self.proc is proc:
                         self.state = "failed"
+                        self.failed_at = self._clock()
                         self.error = f"內建引擎啟動失敗（結束碼 {code}），紀錄在 data/engine.log"
                         self.proc, self.port = None, None
                 return
@@ -401,6 +456,7 @@ class EngineHost:
         with self._lock:
             if self.proc is proc:
                 self.state, self.error = "failed", f"內建引擎 {int(START_TIMEOUT)} 秒還沒開好，紀錄在 data/engine.log"
+                self.failed_at = self._clock()
         self._kill(proc)
 
     def _read_stages(self) -> None:
@@ -449,16 +505,17 @@ class EngineHost:
             pass
 
     def progress(self) -> dict | None:
-        """開到一半時的預熱進度 {pct, stage}；沒在開回 None。"""
+        """開到一半時的預熱進度 {pct, stage, eta}（eta：大概還要幾秒）；沒在開回 None。"""
         if self.state != "starting":
             return None
         self._read_stages()
         boot = self._boot
         stage = boot["stage"]
         since = self._now() - boot["t0"] - boot["seen"].get(stage, 0.0)
-        pct = startup_progress(stage, since, self._saved().get("startup"))
+        startup = self._saved().get("startup")
+        pct = startup_progress(stage, since, startup)
         boot["pct"] = max(boot["pct"], pct)  # 不倒退
-        return {"pct": round(boot["pct"], 3), "stage": stage}
+        return {"pct": round(boot["pct"], 3), "stage": stage, "eta": round(startup_eta(stage, since, startup), 2)}
 
     @staticmethod
     def _kill(proc) -> None:
@@ -481,6 +538,8 @@ class EngineHost:
         with self._lock:
             proc = self.proc
             self.proc, self.port, self.state = None, None, "off"
+            self.failed_at = None
+            self._round += 1
         self._kill(proc)
 
     def wait_ready(self, timeout: float) -> bool:
@@ -514,10 +573,46 @@ class EngineHost:
         now = self._clock()
         p = self._probe
         if p["base"] == base and now - p["t"] < PROBE_TTL:
-            return p["ok"]
-        ok = self._answers(base, 0.8)
-        self._probe = {"base": base, "t": now, "ok": ok}
-        return ok
+            return p["got"] == "up"
+        got = self._knock(base)
+        self._probe = {"base": base, "t": now, "got": got}
+        return got == "up"
+
+    def comfy_down(self, base: str) -> bool:
+        """剛剛才敲過、那個埠沒人接：不必再去連一次（Windows 要等 2 秒才說拒絕連線）。"""
+        p = self._probe
+        return p["base"] == base and p["got"] == "refused" and self._clock() - p["t"] < PROBE_TTL
+
+    def _knock_on(self, base: str) -> None:
+        """第一下沒人接：在背景接著敲，連 KNOCKS 下都沒人就開引擎。不等下一次有人問（ping 斷著時 6 秒才一次）。"""
+        with self._lock:
+            if self.knocks:
+                return
+            self.knocks = 1
+            mine = self._round
+        threading.Thread(target=self._knock_loop, args=(base, mine), name="engine-knock", daemon=True).start()
+
+    def _knock_loop(self, base: str, mine: int) -> None:
+        try:
+            began = time.monotonic()
+            while self.knocks < KNOCKS:
+                time.sleep(max(0.0, KNOCK_GAP - (time.monotonic() - began)))
+                began = time.monotonic()
+                got = self._knock(base)
+                with self._lock:
+                    if mine != self._round or self.running():
+                        return
+                    self._probe = {"base": base, "t": self._clock(), "got": got}
+                    if got == "up":
+                        self.down_since = None
+                    if got != "refused":  # 接得上只是沒回：照 DOWN_GRACE 等它
+                        return
+                    self.knocks += 1
+            with self._lock:
+                if mine == self._round and not self.running():
+                    self.start()
+        finally:
+            self.knocks = 0
 
     def pick(self, base: str, *, wait: float = 0.0) -> str:
         """自動模式：ComfyUI 連得上用它；連不上用內建引擎（需要時開）。wait>0：引擎正在開就等它開好。"""
@@ -536,8 +631,12 @@ class EngineHost:
             return base
         if self.down_since is None:
             self.down_since = now
-        if not self.running() and (wait > 0 or now - self.down_since >= DOWN_GRACE):
-            self.start()
+        if not self.running():
+            resting = self.failed_at is not None and now - self.failed_at < RETRY_AFTER
+            if wait > 0 or (not resting and now - self.down_since >= DOWN_GRACE):
+                self.start()
+            elif self.state != "failed" and self.comfy_down(base):
+                self._knock_on(base)
         if self.state == "starting" and wait > 0:
             self.wait_ready(wait)
         if self.state == "ready" and self.url:
@@ -548,7 +647,8 @@ class EngineHost:
     def status(self) -> dict:
         rt = self.runtime()
         return {
-            "state": self.state,
+            # knocking：ComfyUI 沒人接，正在連敲確認（1.5 秒左右），接著就會開引擎
+            "state": "knocking" if self.knocks and rt is not None and self.state == "off" else self.state,
             "error": self.error,
             "url": self.url if self.state == "ready" else None,
             "available": rt is not None,

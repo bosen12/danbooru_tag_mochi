@@ -154,6 +154,101 @@ clock4.t += engine_host.DOWN_GRACE + 1
 ok("沒有能跑引擎的 Python：照舊回 ComfyUI、不開", host4.pick(COMFY) == COMFY and spawned4 == [])
 ok("沒有 Python 的說明", "Python" in host4.error, host4.error)
 
+# ---------- 沒人接：連敲 5 次就開，不等 8 秒（2026-12-24 專案主：沒偵測到會愣一下） ----------
+class Door:
+    """ComfyUI 的門：照順序回答每一次敲門，問完之後一直重複最後一個。"""
+
+    def __init__(self, *got):
+        self.got = list(got)
+        self.count = 0
+
+    def __call__(self, base):
+        self.count += 1
+        return self.got.pop(0) if len(self.got) > 1 else self.got[0]
+
+
+def quiet_down(host, limit=4.0):
+    end = time.time() + limit
+    while time.time() < end and host.knocks:
+        time.sleep(0.02)
+
+
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("refused")
+t0 = time.time()
+ok("沒人接：第一下先不開，狀態說正在敲", hk.pick(COMFY) == COMFY and sk == [] and hk.status()["state"] == "knocking", hk.status()["state"])
+hk.pick(COMFY)
+quiet_down(hk)
+took = time.time() - t0
+ok("沒人接：連敲 5 次就開引擎，不用等下一次有人問", len(sk) == 1 and hk.state == "starting" and hk._knock.count == 5, f"{len(sk)} {hk.state} {hk._knock.count}")
+ok("沒人接：大約 1.2 秒，不是 8 秒", 0.9 < took < 2.5, f"{took:.2f}")
+
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("refused", "refused", "up")
+hk.pick(COMFY)
+quiet_down(hk)
+ok("敲到一半 ComfyUI 開好了：不開引擎", sk == [] and hk.state == "off" and hk.pick(COMFY) == COMFY and hk.down_since is None)
+
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("refused", "silent")
+hk.pick(COMFY)
+quiet_down(hk)
+ok("接得上、沒回話（ComfyUI 在忙）：不算沒人接", sk == [] and hk._knock.count == 2, f"{len(sk)} {hk._knock.count}")
+ck.t += engine_host.DOWN_GRACE + 1
+hk.pick(COMFY)
+ok("一直沒回話：過了寬限還是會開", len(sk) == 1)
+
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("refused")
+hk.pick(COMFY)
+hk.stop()  # 設定裡把內建引擎關掉
+quiet_down(hk)
+ok("敲到一半關掉開關：不開", sk == [] and hk.state == "off")
+
+hk, ck, sk = make({COMFY: False, "engine": False})
+hk._knock = Door("refused")
+hk.pick(COMFY)
+quiet_down(hk)
+sk[0][2].code = 1
+settle(hk, "failed")
+for _ in range(3):
+    ck.t += 12
+    hk.pick(COMFY)
+ok("引擎自己掛掉：一分鐘內不重開（以前每次 ping 都再開一次）", len(sk) == 1 and hk.state == "failed", f"{len(sk)}")
+hk.pick(COMFY, wait=0.01)
+ok("引擎掛掉後送圖：馬上再試一次", len(sk) == 2)
+
+t0 = time.time()
+got = engine_host._knock(f"http://127.0.0.1:{engine_host._free_port()}")
+ok("真的敲一個沒人聽的埠：很快就知道（Windows 自己要 2 秒才說）", got == "refused" and time.time() - t0 < 0.8, f"{got} {time.time() - t0:.2f}")
+import socket  # noqa: E402
+from unittest.mock import patch  # noqa: E402
+
+with socket.socket() as mute:
+    mute.bind(("127.0.0.1", engine_host._free_port()))
+    mute.listen(1)
+    ok("真的敲一個接得上、不回話的埠：silent", engine_host._knock(f"http://127.0.0.1:{mute.getsockname()[1]}") == "silent")
+
+
+
+class NoDynamic(socket.socket):
+    """系統隨機給的埠剛好都在 Windows 不准用的那一段。"""
+
+    def bind(self, at):
+        if at[1] == 0:
+            raise PermissionError(10013, "denied")
+        super().bind(at)
+
+
+with patch.object(engine_host.socket, "socket", NoDynamic):
+    ok("隨機埠被 Windows 擋掉：換一段自己找，引擎照樣開得起來", 21000 <= engine_host._free_port() < 45000)
+
+eta = engine_host.startup_eta
+line = {"launch": 0, "python": 1, "torch": 2, "nodes": 12, "server": 14, "ready": 15}
+ok("還要幾秒：照上次的時間倒數", abs(eta("torch", 4, line) - 9) < 0.01 and abs(eta("launch", 0, line) - 15) < 0.01, str(eta("torch", 4, line)))
+ok("還要幾秒：這段超過預計，就再多估一點、不會歸零", eta("torch", 20, line) == 5 + 3, str(eta("torch", 20, line)))
+ok("還要幾秒：開好是 0", eta("ready", 0, line) == 0)
+
 # ---------- 記下 ComfyUI 的 Python ----------
 croot = TMP / "portable" / "ComfyUI"
 croot.mkdir(parents=True)

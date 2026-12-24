@@ -12,7 +12,7 @@ import { buildLibrary, createAssets, cardNode, CARD_SUITS } from "./cards.js";
 import { ratingBlocked } from "./rules/rating.js";
 import { mulberry32 } from "./engine.js";
 import { el } from "./ui.js";
-import { reducedMotion } from "./motion.js";
+import { reducedMotion, restingWaves } from "./motion.js";
 import { DISCORD_URL, GITHUB_URL, GITHUB_SHORT, discordIcon, githubIcon, inviteRow } from "./community.js";
 
 const $ = (id) => document.getElementById(id);
@@ -31,6 +31,7 @@ function fillLinks() {
   $("top-cta").replaceChildren(githubButton("btn-small btn-ghost"), joinButton("btn-small"));
   $("hero-cta").replaceChildren(joinButton("ab-big"), githubButton("ab-big"), el("a", { class: "btn ab-big", href: "./" }, "打開墨池"));
   $("discord-mark").innerHTML = discordIcon().innerHTML;
+  restingWaves($("discord-mark").parentElement);
   $("discord-invite").replaceChildren(inviteRow());
   $("discord-go").replaceChildren(joinButton("ab-big"));
   $("gh-mark").replaceChildren(githubIcon());
@@ -110,6 +111,7 @@ function buildHero() {
   // 視差：滑鼠在開場那一塊，牌和漣漪跟著偏一點。
   const art = $("hero-art");
   const hero = art.closest(".ab-hero");
+  restingWaves(hero);
   hero.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
     const r = hero.getBoundingClientRect();

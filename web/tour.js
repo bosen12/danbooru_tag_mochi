@@ -288,6 +288,7 @@ export function mountTour(room) {
     const arch = document.querySelector('.mast-extra[href="arch.html"]');
     (intro && intro.parentElement === learn.parentElement ? intro : learn).before(links);
     const items = [intro, learn, b, arch].filter(n => n && n.parentElement === links.parentElement);
+    items.push(el("a", { class: "mast-extra", href: "replay.html", target: "_blank", rel: "noopener" }, "補牌慢動作"));
     const community = communityButton();
     if (!("showPopover" in HTMLElement.prototype)) links.append(...items, community);
     else {

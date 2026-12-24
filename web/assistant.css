@@ -1306,9 +1306,18 @@ html[lang^="en"] .ai-sort[data-kind="unknown"][data-state="look"]::before {
   outline: 2px solid var(--ai-glow);
   outline-offset: 3px;
   box-shadow: 0 0 0 6px var(--ai-glow-soft), 0 12px 28px var(--color-shade);
-  animation:
-    ai-cand-in 560ms var(--ease-out) calc(var(--ai-cand-i, 0) * 120ms) backwards,
-    ai-cand-breathe 2.2s var(--ease-in-out) calc(560ms + var(--ai-cand-i, 0) * 120ms) infinite;
+  animation: ai-cand-in 560ms var(--ease-out) calc(var(--ai-cand-i, 0) * 120ms) backwards;
+}
+/* 牌緣往裡暈的光一呼一吸：光畫好不變、只動透明度。以前動整張牌的 box-shadow，六張牌就每格重畫六張插畫。 */
+.ai-cand-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--ai-glow), inset 0 0 18px var(--ai-glow);
+  opacity: 0;
+  pointer-events: none;
+  animation: ai-cand-breathe 2.2s var(--ease-in-out) calc(560ms + var(--ai-cand-i, 0) * 120ms) infinite;
 }
 #lib-grid .card.ai-cand::after {
   content: attr(data-ai-cand);
@@ -1337,7 +1346,7 @@ html[lang^="en"] .ai-sort[data-kind="unknown"][data-state="look"]::before {
 }
 @keyframes ai-cand-breathe {
   50% {
-    box-shadow: 0 0 0 10px transparent, 0 12px 28px var(--color-shade);
+    opacity: 0.8;
   }
 }
 @keyframes ai-badge-in {
@@ -1348,7 +1357,8 @@ html[lang^="en"] .ai-sort[data-kind="unknown"][data-state="look"]::before {
 }
 @media (prefers-reduced-motion: reduce) {
   #lib-grid .card.ai-cand,
-  #lib-grid .card.ai-cand::after {
+  #lib-grid .card.ai-cand::after,
+  .ai-cand-glow {
     animation: none;
   }
   .ai-sort {

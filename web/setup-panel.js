@@ -8,6 +8,8 @@
 import { el } from "./ui.js";
 import { t } from "./i18n.js";
 import { DUR, CURVE, css, reducedMotion } from "./motion.js";
+import { engineWarm, onEngineWarm } from "./engine-warm.js";
+import { onWarmStage, warmStageHolds, warmStageShows } from "./warm-stage.js";
 
 const POLL_MS = 2500;
 // 有東西在動（偵測中、帶進度條的預熱）：問快一點，進度條才跟得上
@@ -58,12 +60,18 @@ let collapsed = stored(COLLAPSED_KEY) === "1";
 // 這個分頁自己按過收合／展開：照按的，不再自動收合或打開。
 let chosen = stored(COLLAPSED_KEY) !== "";
 let finishedAt = 0;
+let last = null; // 最近一次拿到的：中間的預熱畫面讓開時，馬上照它補一列
 
 function render(snap) {
+  last = snap;
   if (!snap || !snap.started) return hide();
   // 這一頁打開時就已經好了的不列：連「下載好了，重新整理就有圖」也不列 —— 這一頁本來就載到新圖了。
   if (!quiet) quiet = new Set(snap.items.filter((it) => it.state === "done" || it.state === "skip").map((it) => it.id));
-  const shown = snap.items.filter((it) => !quiet.has(it.id) && it.state !== "idle");
+  // 引擎預熱在畫面中間演（warm-stage.js）的時候，這裡不重複列；人一動手它讓開，才落到這裡來
+  const centre = warmStageHolds();
+  const shown = snap.items
+    .filter((it) => !quiet.has(it.id) && it.state !== "idle" && !(centre && it.id === "engine_warm" && it.state !== "error"))
+    .map(inStep);
   const reload = shown.some((it) => it.reload);
   if (!snap.active && !reload) {
     if (!shown.length) return hide();
@@ -71,6 +79,8 @@ function render(snap) {
     finishedAt ||= Date.now();
     if (Date.now() - finishedAt > 6000) return hide();
   }
+  // 什麼都還沒有：中間那一池正在講（或剛打開、馬上就要講）時，角落不要先冒出一張空的「偵測中…」
+  if (!shown.length && !snap.restart && (warmStageShows() || centre)) return hide();
   // 只剩在等（ComfyUI 沒開）：沒有要按的、也沒有進度可看，只留一行標題
   //（以前列八行一模一樣的「等 ComfyUI 開起來」，在電腦上蓋住半個字盒）。ComfyUI 一開、開始跑就自己打開。
   const pending = shown.filter((it) => it.state !== "done" && it.state !== "skip");
@@ -97,6 +107,9 @@ function render(snap) {
         : "偵測中…";
   // 還沒有任何一項有結果（伺服器剛開、開著內建引擎的寬限那幾秒）：標題流光，看得出正在查
   box.dataset.scanning = shown.length ? "" : "1";
+  // 標題已顯示預熱名稱與百分比，單項時只需在下方補上階段和進度條。
+  box.dataset.soloWarm = warm && shown.length === 1 ? "1" : "";
+  box.dataset.phase = !snap.active ? "ready" : waiting ? "waiting" : "active";
   box.dataset.collapsed = collapsed ? "true" : "false";
   // 一列一列比：只有進度字變了（卡面下載 40% → 45%）就只換那行字，不重做整列 ——
   // 以前整個清單重建，旁邊詢問列的「安裝／這次不要」跟著換新，手指按下去的那顆已經不在了。
@@ -287,8 +300,9 @@ function mount() {
       chosen = true;
       setCollapsed(!collapsed);
     } },
+    el("span", { class: "setup-drop", "aria-hidden": "true" }),
     el("b", { class: "setup-title" }),
-    el("span", { class: "setup-chev", "aria-hidden": "true" }, "▾")
+    el("span", { class: "setup-chev", "aria-hidden": "true" })
   );
   box = el("section", { class: "setup-panel", id: "setup-panel", "aria-label": "第一次使用的準備" }, head, list, note, foot);
   document.body.append(box);
@@ -319,6 +333,15 @@ function restart() {
   send("restart", "");
   note.textContent = "ComfyUI 重開中，大約半分鐘";
 }
+
+/** 預熱那一列的數字跟燈號用同一個（engine-warm.js 自己勻速走的），不要兩個地方差幾趴。 */
+function inStep(it) {
+  const w = it.id === "engine_warm" && it.state === "run" ? engineWarm() : null;
+  return w?.label ? { ...it, progress: w.pct, text: w.label } : it;
+}
+onEngineWarm(() => box && last && render(last));
+// 換人講的那一刻手上的可能是兩秒前的（開到一半失敗，還寫著預熱中）：先畫，馬上再問一次
+onWarmStage(() => last && (render(last), schedule(100)));
 
 // 連續幾次問不到伺服器（重開、一下子斷線）。
 let misses = 0;

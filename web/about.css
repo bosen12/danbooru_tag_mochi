@@ -229,7 +229,8 @@ html[lang="en"] .ab-hero h1 em {
   border-radius: 50%;
   border: 1.5px solid color-mix(in oklch, var(--color-pool) 70%, transparent);
   opacity: 0;
-  animation: ab-ripple calc(var(--dur-develop) * 4) var(--ease-out) infinite;
+  /* 播三輪就停，滑鼠過來再動（motion.js restingWaves）：一直播的話，頁面放著不動顯示卡也得每格合成。 */
+  animation: ab-ripple calc(var(--dur-develop) * 4) var(--ease-out) 3;
 }
 
 .ab-ripples i:nth-child(2) {
@@ -267,7 +268,7 @@ html[lang="en"] .ab-hero h1 em {
   transition:
     translate var(--dur-long) var(--ease-out),
     opacity var(--dur-long) var(--ease-exit);
-  animation: ab-breathe calc(var(--dur-story) * 8) var(--ease-in-out) infinite;
+  animation: ab-breathe calc(var(--dur-story) * 8) var(--ease-in-out) 3;
 }
 
 .ab-fan.is-leaving {

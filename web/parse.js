@@ -23,7 +23,7 @@ import { mountKeysHelp } from "./keys-help.js";
 import { mountTour } from "./tour.js";
 import { mountScreensaver } from "./screensaver.js";
 import { mountGenStatus } from "./gen-status.js";
-import { initMotion, settleMotion, confirmButton, seat, refuse, flight, lightMotion, reducedMotion, CURVE, DUR, css } from "./motion.js";
+import { initMotion, settleMotion, confirmButton, seat, refuse, flight, restingWaves, lightMotion, reducedMotion, CURVE, DUR, css } from "./motion.js";
 import { pingLoop } from "./ping.js";
 import { getSfx } from "./sfx.js";
 import { attachTilt } from "./card-tilt.js";
@@ -118,6 +118,7 @@ function saveTagger(next) {
 
 async function boot() {
   initMotion();
+  restingWaves($("parse-drop"));
   mountKeysHelp("parse");
   mountTour("parse");
   mountScreensaver();

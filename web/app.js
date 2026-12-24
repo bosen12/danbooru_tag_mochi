@@ -84,9 +84,10 @@ import { mountQuickParse } from "./quick-parse.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive, stepWeight } from "./weights.js";
 import { favButton } from "./album-save.js";
 import { createDrag, inkRing } from "./drag.js";
-import { cue, initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
+import { cue, initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, settle, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
 import { cloneCard } from "./card-images.js";
 import { createHand } from "./hand.js";
+import { paintRing, endRing } from "./shot-ring.js";
 import { handStore } from "./hand-store.js";
 import { createTrashPanel } from "./trash-panel.js";
 import { createGenerator, comfyOnline, viewSrc, tabTitle, markGenLog } from "./gen.js";
@@ -344,7 +345,7 @@ async function boot() {
     linkNow = st;
     renderOffline();
   });
-  // 內建引擎預熱中：「ComfyUI 沒開」那一行改寫進度（每 0.3 秒一次，只換字和 --warm，不重建節點）
+  // 內建引擎預熱中：「ComfyUI 沒開」那一行改寫進度（數字變了才來一次，只換字，不重建節點）
   onEngineWarm(renderOffline);
 
   renderRating();
@@ -2290,12 +2291,22 @@ function slideBelow(anchor) {
   const was = new Map(nodes.map((n) => [n, n.getBoundingClientRect().top]));
   return {
     done(skip = 0) {
+      let rising = null;
       for (const [n, top] of was) {
         if (!n.isConnected || n.hidden) continue;
         const d = top - n.getBoundingClientRect().top + skip;
         if (Math.abs(d) < 1) continue;
-        n.animate([{ transform: `translateY(${d.toFixed(1)}px)` }, { transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
+        const a = n.animate([{ transform: `translateY(${d.toFixed(1)}px)` }, { transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
+        if (d > 0) rising = a;
       }
+      // 合成池變矮：面板（overflow: hidden）一格就縮好，還在往上滑的抽牌列會被它的下緣切掉一截。滑完再裁。
+      const panel = rising && anchor.closest(".pool");
+      if (!panel) return;
+      const mark = (panel._sliding = rising);
+      panel.classList.add("is-sliding");
+      settle(rising, DUR.medium + 80).then(() => {
+        if (panel._sliding === mark) panel.classList.remove("is-sliding");
+      });
     },
   };
 }
@@ -2475,13 +2486,19 @@ function fadeOutPoolEmpty(well) {
   return () => {
     old.classList.add("is-leaving");
     old.inert = true;
-    Object.assign(old.style, { position: "absolute", left: at.left + "px", top: at.top + "px", width: at.width + "px", margin: "0", pointerEvents: "none", animation: "none" });
+    // 墊在新牌底下（z-index -1 只在框自己的層裡往下疊，不會掉到頁面後面），超出框的裁掉：
+    // 以前蓋在牌上面，點起手組那 0.2 秒字和牌疊成一團，還壓到「已選詞」那行（2026-12-24）。
+    well.style.isolation = "isolate";
+    Object.assign(old.style, { position: "absolute", left: at.left + "px", top: at.top + "px", width: at.width + "px", maxHeight: `calc(100% - ${at.top}px)`, overflow: "hidden", zIndex: "-1", margin: "0", pointerEvents: "none", animation: "none" });
     well.append(old);
-    const a = old.animate([{ opacity: 1 }, { opacity: 0, transform: "translateY(-4px)" }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards" });
-    const drop = () => dropAnimated(old);
+    const a = old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.micro, easing: css(CURVE.out), fill: "forwards" });
+    const drop = () => {
+      dropAnimated(old);
+      if (!well.querySelector(":scope > .is-leaving")) well.style.isolation = "";
+    };
     a.onfinish = drop;
     a.oncancel = drop;
-    setTimeout(drop, DUR.short + 150);
+    setTimeout(drop, DUR.micro + 150);
   };
 }
 
@@ -2694,6 +2711,55 @@ function setPoolFreeEnabled(next) {
   poolType?.render();
 }
 
+/** 字盒候選牌的記號拿掉（編號、牌緣的光）。 */
+function unmarkCand(n) {
+  n.classList.remove("ai-cand");
+  delete n.dataset.aiCand;
+  n.querySelector(":scope > .ai-cand-glow")?.remove();
+}
+
+/**
+ * 換掉的那一塊留在原位淡出（不佔位置），跟新的交叉淡化：以前一格就不見，合成池空一拍才換上新的。
+ * 用原本的節點，不複製：它的 hidden 照樣是 true，只是 .is-mode-leaving 讓它多留在畫面上一下。
+ */
+function leaveInPlace(node, next) {
+  next?._modeLeave?.();
+  node?._modeLeave?.();
+  if (!node || node.hidden || !node.offsetWidth) return null;
+  const box = { left: node.offsetLeft, top: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight };
+  return () => {
+    for (const k in box) node.style[k] = box[k] + "px";
+    node.classList.add("is-mode-leaving");
+    node.inert = true;
+    const a = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.micro, easing: css(CURVE.exit), fill: "forwards" });
+    const end = () => {
+      if (node._modeLeave !== end) return;
+      node._modeLeave = null;
+      node.classList.remove("is-mode-leaving");
+      for (const k in box) node.style[k] = "";
+      node.inert = false;
+      node._modeTrim?.cancel();
+      a.cancel();
+    };
+    node._modeLeave = end;
+    settle(a, DUR.micro + 120).then(end);
+  };
+}
+
+/**
+ * 兩塊不一樣高，下面那一列正滑過差的那一段：高的那塊照同樣的速度裁到那一列為止，
+ * 不然起手組的底部會跟設定列疊在一起。
+ */
+function trimToRow(from, to) {
+  if (!from?.classList.contains("is-mode-leaving") || !to) return;
+  const d = from.offsetTop + from.offsetHeight - (to.offsetTop + to.offsetHeight);
+  if (Math.abs(d) < 1) return;
+  const cut = [{ clipPath: "inset(0px)" }, { clipPath: `inset(0px 0px ${Math.abs(d)}px 0px)` }];
+  const opts = { duration: DUR.medium, easing: css(CURVE.out) };
+  if (d > 0) from._modeTrim = from.animate(cut, opts);
+  else to.animate(cut.reverse(), opts);
+}
+
 function setPoolMode(nextMode, { animate = true, focus = false } = {}) {
   const target = nextMode === "type" ? "type" : "cards";
   const changed = poolMode !== target;
@@ -2702,6 +2768,7 @@ function setPoolMode(nextMode, { animate = true, focus = false } = {}) {
   const fromEl = poolMode === "type" ? typeEl : well;
   const toEl = target === "type" ? typeEl : well;
   const below = changed && animate && !reducedMotion() && typeEl ? slideBelow(typeEl) : null;
+  const swap = changed && animate && !reducedMotion() ? leaveInPlace(fromEl, toEl) : null;
 
   poolMode = target;
   try {
@@ -2715,11 +2782,17 @@ function setPoolMode(nextMode, { animate = true, focus = false } = {}) {
       b.setAttribute("aria-pressed", b.dataset.mode === poolMode ? "true" : "false");
     });
   }
+  // 先讓舊的留在原位，再標 hidden：中間不會真的消失過，裡面的進場動畫不會重來。
+  swap?.();
+  // 空池說明是跟著整塊淡進來的，不必再演一次自己的進場（它還會先等 0.3 秒，框裡空一拍）。
+  const intro = target === "cards" && well?.querySelector(":scope > .pool-empty");
+  if (intro) intro.style.animation = "none";
   if (well) well.hidden = poolMode === "type";
   if (typeEl) typeEl.hidden = poolMode !== "type";
   poolType?.setActive(poolMode === "type");
   if (data && lib) renderPinPreview();
   below?.done();
+  if (swap) trimToRow(fromEl, toEl);
 
   if (changed && animate && !reducedMotion() && toEl) {
     const dx = target === "type" ? 10 : -10;
@@ -3747,7 +3820,8 @@ function renderOffline() {
   if (!bar) return;
   // 實驗功能「內建生圖引擎」正在預熱（engine-warm.js）：講預熱到哪、百分比（進度條在左下的準備面板，這裡不重複一條）。開好那一下寫「開好了」，
   // 下一次 ping 換成 ok 這行就收掉。關著時 engineWarm() 一直是 null，這段不會走到。
-  const warm = engineWarm();
+  const engine = engineWarm();
+  const warm = engine && engine.stage !== "find" && engine.stage !== "found" ? engine : null;
   // 連上了（ComfyUI 或內建引擎）：頂欄燈號旁放顯存小鈕（vram-meter.js）；斷了就收掉、這裡寫原因
   if (linkNow === "ok" && !warm) mountVram({ busy: busyNow });
   else unmountVram();
@@ -3781,7 +3855,6 @@ function renderWarm(bar, warm) {
   const pct = `${Math.round(warm.pct * 100)}%`;
   const b = line.querySelector(".warm-pct");
   if (b.textContent !== pct) b.textContent = pct;
-  line.style.setProperty("--warm", String(warm.pct));
 }
 
 function renderGoBar() {
@@ -4384,7 +4457,7 @@ function assistantCtx() {
       q.closest(".lib-search").dataset.typing = ui.query ? "true" : "false";
       libBackToTop();
       renderLibrary();
-      grid.querySelectorAll(".card.ai-cand").forEach((n) => (n.classList.remove("ai-cand"), delete n.dataset.aiCand));
+      grid.querySelectorAll(".card.ai-cand").forEach(unmarkCand);
       // 候選照順序編號（牌角一個小號碼），一張接一張亮起來。
       tags.forEach((t, i) => {
         const n = libCardNode(t);
@@ -4392,6 +4465,7 @@ function assistantCtx() {
         n.classList.add("ai-cand");
         n.dataset.aiCand = String(i + 1);
         n.style.setProperty("--ai-cand-i", String(i));
+        n.append(el("span", { class: "ai-cand-glow", "aria-hidden": "true" }));
       });
       return true;
     },
@@ -4399,7 +4473,7 @@ function assistantCtx() {
       const saved = libPeekSaved;
       libPeekSaved = null;
       libPeekTaken = false;
-      $("lib-grid").querySelectorAll(".card.ai-cand").forEach((n) => (n.classList.remove("ai-cand"), delete n.dataset.aiCand));
+      $("lib-grid").querySelectorAll(".card.ai-cand").forEach(unmarkCand);
       if (!saved) return;
       const q = $("lib-q");
       if (q.value !== saved.mine) return;
@@ -5506,10 +5580,10 @@ function paintShot(node, shot) {
     const tenth = String(Math.floor((shot.progress || 0) * 10) * 10);
     if (bar.getAttribute("aria-valuenow") !== tenth) bar.setAttribute("aria-valuenow", tenth);
     // 外框一圈光照進度走（照 obscura 的暗房：一條光沿著框走一圈當進度）。
-    frame.style.setProperty("--ring-p", String(shot.progress || 0));
+    paintRing(frame, shot);
   } else {
     bar?.remove();
-    frame.style.removeProperty("--ring-p");
+    endRing(frame, shot.status === "done");
   }
   const status = node.querySelector(".shot-meta .status");
   status.dataset.kind = shot.status === "failed" ? "err" : "";
@@ -6388,7 +6462,19 @@ function showShot(shot, { focus } = {}) {
     const ghost = motion && oldBox ? el("div", { class: "sd-ghost", "aria-hidden": "true" }, ...[...oldBox.children].filter((n) => !n.classList.contains("sd-nav") && !n.classList.contains("sd-ghost") && !n.classList.contains("pz-pill"))) : null;
     for (const n of ghost ? ghost.children : []) n.style.transform = "";
     const fresh = shotDetailBody(next, { deal: false });
+    // 右邊的字也留一份在原位淡掉：以前先整塊清空、等 0.17 秒新的才出現，連著翻就一直閃（2026-12-24）。
+    const oldSide = motion ? body.querySelector(".sd-side:not(.is-leaving)") : null;
+    const at = oldSide && { left: oldSide.offsetLeft, top: oldSide.offsetTop, width: oldSide.offsetWidth };
     body.replaceWith(fresh);
+    if (oldSide) {
+      oldSide.classList.add("is-leaving");
+      oldSide.inert = true;
+      oldSide.setAttribute("aria-hidden", "true");
+      for (const k in at) oldSide.style[k] = at[k] + "px";
+      oldSide.style.maxHeight = `calc(100% - ${at.top}px)`; // 舊的比較長時不要把彈窗撐出捲軸
+      fresh.append(oldSide);
+      settle(oldSide.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: `translateX(${-dir * 8}px)` }], { duration: DUR.short, easing: css(CURVE.out), fill: "forwards" })).then(() => dropAnimated(oldSide));
+    }
     const box = fresh.querySelector(".sd-image");
     box?.append(prevBtn, nextBtn);
     const h2 = sheet.sheet.querySelector("h2");
@@ -6418,13 +6504,13 @@ function showShot(shot, { focus } = {}) {
         { duration: DUR.xl, easing: css(CURVE.out), fill: "backwards" }
       );
     }
-    [h2, ...fresh.querySelectorAll(".sd-side > *")].forEach((n, i) =>
+    [h2, ...fresh.querySelectorAll(".sd-side:not(.is-leaving) > *")].forEach((n, i) =>
       n.animate(
         [
           { transform: `translateX(${dir * 16}px)`, opacity: 0 },
           { transform: "none", opacity: 1 },
         ],
-        { duration: DUR.long, delay: 60 + Math.min(i, 5) * 45, easing: css(CURVE.out), fill: "backwards" }
+        { duration: DUR.medium, delay: Math.min(i, 5) * 20, easing: css(CURVE.out), fill: "backwards" }
       )
     );
   }

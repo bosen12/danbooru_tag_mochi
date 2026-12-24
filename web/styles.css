@@ -992,15 +992,7 @@ body #wf-pick-btn.has {
 }
 
 /* 內建引擎預熱中（engine-warm.js）：頂欄燈號的紅叉換成一圈慢慢填滿的墨環，名字旁寫百分比。
- * 每 0.3 秒報一次進度，--warm 用 @property 補間，環一路滑過去不跳格；填滿那一下亮一次。 */
-@property --warm {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-.ping[data-warm] {
-  transition: --warm var(--dur-medium) linear;
-}
+ * 數字走一格、環才動 3.6 度，12px 的環看不出跳：不補間，不然預熱全程每格都在重算樣式、重畫。填滿那一下亮一次。 */
 .ping[data-warm] .ping-name {
   color: var(--color-pool);
 }
@@ -1008,7 +1000,7 @@ body #wf-pick-btn.has {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: conic-gradient(var(--color-pool) calc(var(--warm) * 360deg), color-mix(in oklch, var(--color-pool) 18%, transparent) 0);
+  background: conic-gradient(var(--color-pool) calc(var(--warm, 0) * 360deg), color-mix(in oklch, var(--color-pool) 18%, transparent) 0);
   -webkit-mask: radial-gradient(circle, transparent 3px, #000 3.5px);
   mask: radial-gradient(circle, transparent 3px, #000 3.5px);
   box-shadow: none;
@@ -1031,8 +1023,9 @@ body #wf-pick-btn.has {
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
 }
+/* 只動透明度：以前動 filter，預熱那幾十秒每格都在重畫，正好是模型在載入的時候。 */
 @keyframes warm-breathe {
-  50% { filter: drop-shadow(0 0 3px color-mix(in oklch, var(--color-pool) 55%, transparent)); }
+  50% { opacity: 0.55; }
 }
 @keyframes warm-done {
   0% { transform: scale(1); }
@@ -1043,7 +1036,6 @@ body #wf-pick-btn.has {
 /* 墨池「ComfyUI 沒開」那一行（app.js renderOffline）：預熱中改寫預熱到哪、百分比（進度條在左下的準備面板）。 */
 #go-offline[data-warm] {
   color: var(--color-ink-2);
-  transition: --warm var(--dur-medium) linear;
 }
 #go-offline .warm-pct {
   margin-inline-start: 0.4em;
@@ -1648,6 +1640,22 @@ body #wf-pick-btn.has {
   position: relative;
   overflow: hidden;
 }
+/* 底下那幾列正往上滑（app.js slideBelow）：先不裁，不然抽牌列會被面板已經縮好的下緣切掉。 */
+.pool.is-sliding {
+  display: flow-root;
+  overflow: visible;
+}
+/* 換「卡牌／打字」：舊的那塊留在原位淡出，不佔位置（app.js leaveInPlace）。 */
+.is-mode-leaving {
+  position: absolute !important;
+  box-sizing: border-box;
+  min-height: 0 !important;
+  margin: 0 !important;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pool-well.is-mode-leaving { display: flex !important; }
+.pool-type.is-mode-leaving { display: block !important; }
 
 /* 合成池是一塊排版臺，不是上傳框：不畫整圈虛線，只在四角放套準角線（印刷品裁切邊那種 L 形記號）。
  * 牌放進來就排在臺上；拖過來時角線變亮、臺面微微染上池水的顏色。 */
@@ -3221,6 +3229,8 @@ html[data-go-float] .wall-busy {
   gap: var(--space-xs) var(--space-md);
   /* 「成品」跟上面「合成池」同一條線：合成池的標題在面板裡縮進 space-md，以前成品貼著欄邊，差 16px。 */
   padding-inline: var(--space-md);
+  /* 跟第一排成品隔開（成品之間也是 12px）：以前「每排自動」的下框貼著圖。 */
+  padding-bottom: var(--space-sm);
 }
 
 /* 說明緊跟標題，工具靠右 —— 以前 space-between 讓說明浮在整列正中間，對不到任何東西。 */
@@ -3852,39 +3862,57 @@ html[data-go-float] .wall-busy {
 }
 
 /* 畫的時候：一條光沿著畫框走一圈當進度（照 obscura 的暗房），底下那條進度線收起來。 */
-@property --ring-p {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-.shot-frame::before {
-  content: "";
+/* 兩個半圈（裁在自己那一半裡轉）加一個帶尾巴的亮點，都只轉、不重畫（shot-ring.js）。 */
+.shot-ring {
   position: absolute;
   inset: 0;
   z-index: 2;
   padding: 2px;
+  overflow: hidden;
   border-radius: inherit;
-  background: conic-gradient(from 0deg, color-mix(in oklch, var(--color-accent) 55%, #fff), var(--color-accent) calc(var(--ring-p) * 360deg), transparent calc(var(--ring-p) * 360deg));
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
-  opacity: 0;
   pointer-events: none;
-  /* 光跟百分比同一拍：以前 420ms 慢慢追，一步快過 0.4 秒時字寫 64%、光還在後面。 */
-  transition: opacity var(--dur-long) var(--ease-out), --ring-p var(--dur-short) var(--ease-out);
 }
-.shot[data-status="running"] > .shot-frame::before {
-  opacity: 1;
+.sr-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  overflow: hidden;
+}
+.sr-half.is-right { left: 50%; }
+.sr-half.is-left { left: 0; }
+.sr-fill {
+  position: absolute;
+  top: calc(50% - var(--diag) / 2);
+  width: calc(var(--diag) / 2);
+  height: var(--diag);
+  background: var(--color-accent);
+  transform: rotate(-180deg);
+}
+.sr-half.is-right > .sr-fill {
+  left: 0;
+  transform-origin: left center;
+}
+.sr-half.is-left > .sr-fill {
+  right: 0;
+  transform-origin: right center;
+}
+.sr-head {
+  position: absolute;
+  top: calc(50% - var(--diag) / 2);
+  left: calc(50% - var(--diag) / 2);
+  width: var(--diag);
+  height: var(--diag);
+  /* 尖端不用純白：白底的圖上會看不見，光像短了一截。 */
+  background: conic-gradient(transparent 338deg, color-mix(in oklch, var(--color-accent) 50%, #ffd9a0) 357deg, color-mix(in oklch, var(--color-accent) 50%, #ffd9a0) 359.5deg, transparent 360deg);
 }
 .shot[data-status="running"] > .shot-frame > .shot-progress {
   display: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .shot-frame::before {
-    transition: none;
-  }
 }
 /* 疊在暗底上：淺色字、深一點的半透明底（不用毛玻璃，見下面「毛玻璃」那段）。 */
 /* 選擇器寫到 .btn.btn-ghost.btn-small，是要比電腦版那條「.btn.btn-ghost：透明底、跟主題走的字色」強：
@@ -4492,8 +4520,13 @@ body[data-dragging="true"] .library[data-over="true"] {
   border-radius: var(--radius-md);
   background: var(--color-paper-2);
   border: 1px solid var(--color-rule);
-  box-shadow: 0 30px 80px var(--color-shade);
+  box-shadow: 0 1px 0 color-mix(in oklch, var(--color-shine) 65%, transparent) inset, 0 30px 80px var(--color-shade);
   animation: sheet-in var(--dur-long) var(--ease-out);
+}
+/* 彈窗的亮邊用上面的 inset 陰影畫，不用 .edge-lit 的 ::before：兩邊留了捲軸的位置，
+ * ::before 只能鋪在中間，往內縮 10px 看起來像兩層框；它還會跟著內容一起捲走。 */
+.sheet.edge-lit::before {
+  content: none;
 }
 
 .sheet-wide {
@@ -5886,6 +5919,16 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   min-width: 0;
 }
 
+/* 換張時舊的那份留在原位淡掉（app.js swapTo）。 */
+.shot-detail {
+  position: relative;
+}
+.sd-side.is-leaving {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 /* 成品詳情：印壞、中斷的原因寫完整（有預覽圖時左邊只看得到半成品）。 */
 .sd-fail {
   margin: 0;
@@ -6822,12 +6865,8 @@ html[data-scrolling] .done-pill {
 
 .shot[data-status="queued"] .status,
 .shot[data-status="running"] .status {
+  /* 字不呼吸：排隊時牌緣在呼吸、開始畫之後外框的光在走，一處在動就夠了；兩處一起動，主執行緒每格都得重算樣式。 */
   opacity: 0.85;
-  animation: ink-working var(--dur-breath) var(--ease-in-out) infinite alternate;
-}
-
-@keyframes ink-working {
-  to { opacity: 0.5; }
 }
 
 .shot[data-status="done"] .status {
@@ -8532,6 +8571,17 @@ img.img-wait {
   .ping[data-ok="0"]:has(> span) .ping-name {
     display: none;
   }
+  /* 內建引擎預熱中：只留「內建 42%」和小圓環。整句「預熱中：載入 PyTorch…」太長，會壓到旁邊的分級。 */
+  .ping[data-ok="0"][data-warm] span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ping[data-ok="0"][data-warm] .ping-name {
+    display: inline;
+  }
 }
 
 /* ---------- 開版進場之前：要演的那幾塊先藏著（各頁 <head> 掛 html[data-entering]，motion.js playPageEntrance 拿掉） ----------
@@ -9412,8 +9462,12 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
   margin-left: 0;
 }
 @media (max-width: 40rem) {
+  /* 英文版六個連結在 360px 以下放不下一排：換行，不然最後的「社群」會被推出畫面點不到。 */
   .mast-links {
+    flex-wrap: wrap;
+    max-width: 100%;
     margin-left: auto;
+    row-gap: 14px;
   }
   .mast-links .mast-extra {
     margin-left: 0;
@@ -9495,6 +9549,7 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
 /* ---------- 第一次使用的準備面板（setup-panel.js） ----------
  * 左下角，跟導覽邀請卡同一種卡片。準備還在進行時邀請卡先不出來（兩張疊在同一個角落）。 */
 .setup-panel {
+  --setup-ink: color-mix(in oklch, var(--color-pool) 74%, var(--color-ink));
   position: fixed;
   left: calc(var(--space-md) + env(safe-area-inset-left));
   bottom: var(--space-md);
@@ -9504,34 +9559,121 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
   width: min(23rem, calc(100vw - 2 * var(--space-md)));
   max-height: min(70dvh, 34rem);
   overflow: auto;
-  padding: var(--space-sm) var(--space-md) var(--space-md);
+  padding: 0 var(--space-md);
   border: 1px solid var(--color-rule-2);
   border-radius: var(--radius-md);
   background: var(--color-paper-2);
   box-shadow: var(--shadow-lift);
   animation: fade-in var(--dur-medium) var(--ease-out);
 }
-html[data-setup] .tour-offer {
+html:is([data-setup], [data-warm-stage]) .tour-offer {
   display: none;
 }
+
+/* ---------- 剛打開時，預熱那一張放在畫面中間（warm-stage.js） ----------
+ * 就是準備面板的樣子，只換位置：不壓暗、不擋滑鼠。讓開時滑回準備面板的位置（data-docked）。 */
+.warm-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 340;
+  display: grid;
+  place-content: center;
+  /* 比正中間高一點：看起來才在中間，也離抽牌列遠一點 */
+  padding-bottom: 7vh;
+  pointer-events: none;
+}
+.warm-stage .warm-card {
+  position: relative;
+  inset: auto;
+  overflow: hidden;
+  animation: none;
+}
+.warm-stage[data-docked] {
+  place-content: end start;
+  padding: var(--space-md) calc(var(--space-md) + env(safe-area-inset-left));
+}
+.warm-card .setup-bar > i {
+  transition: none; /* 勻速的那一段由 warm-stage.js 排 */
+}
+.warm-card[data-scanning="1"] .setup-meter,
+.warm-card[data-phase="ready"] .setup-bar > i::after {
+  visibility: hidden;
+}
+/* 數字在中間那一張：頂欄、抽牌列那行先不重複報同一個數字（位置留著，不會推擠） */
+html[data-warm-stage] :is(.ping-pct, .warm-pct) {
+  visibility: hidden;
+}
 .setup-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 14px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  min-height: 32px;
-  padding: 0;
+  min-height: 52px;
+  margin-inline: calc(-1 * var(--space-md));
+  padding: 9px var(--space-md);
   border: 0;
-  background: none;
+  background: linear-gradient(115deg, color-mix(in oklch, var(--color-pool) 12%, transparent), transparent 88%), var(--color-paper-2);
   color: var(--color-ink);
   font: inherit;
   font-size: var(--text-sm);
   text-align: left;
   cursor: pointer;
 }
+.setup-title {
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* 一滴墨落在池面。初查時只有來回的光，收到數字才畫有刻度意義的進度。 */
+.setup-drop {
+  display: grid;
+  justify-items: center;
+  color: var(--setup-ink);
+}
+.setup-drop::before {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border-radius: 1px 80% 70% 80%;
+  transform: rotate(45deg);
+  background: radial-gradient(circle at 36% 66%, var(--color-paper-2) 9%, transparent 15%), currentColor;
+}
+.setup-drop::after {
+  content: "";
+  width: 22px;
+  height: 6px;
+  margin-top: -1px;
+  border: 1.5px solid;
+  border-top-color: transparent;
+  border-radius: 50%;
+}
+.setup-panel[data-phase="ready"] .setup-drop { color: var(--color-good); }
+.setup-panel[data-phase="waiting"] .setup-drop { color: var(--color-ink-2); }
+.setup-panel[data-scanning="1"] .setup-head::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: linear-gradient(90deg, transparent 30%, var(--setup-ink) 50%, transparent 70%) 50% 0 / 200% 100%;
+  animation: setup-shimmer var(--dur-breath) var(--ease-in-out) infinite alternate;
+}
+.setup-list:empty { display: none; }
 .setup-chev {
+  width: 8px;
+  height: 8px;
+  justify-self: center;
+  transform: rotate(45deg);
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  color: var(--color-ink-2);
   transition: rotate var(--dur-short) var(--ease-out);
 }
+.setup-head:hover .setup-chev { color: var(--color-ink); }
 .setup-panel[data-collapsed="true"] .setup-chev {
   rotate: -90deg;
 }
@@ -9540,15 +9682,15 @@ html[data-setup] .tour-offer {
 }
 .setup-list {
   display: grid;
-  gap: var(--space-xs);
   margin: 0;
-  padding: 0;
+  padding: 0 0 6px;
   list-style: none;
 }
 .setup-item {
   display: grid;
-  grid-template-columns: 1.25rem minmax(0, 1fr);
-  gap: var(--space-xs);
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding-block: 10px;
   align-items: start;
   font-size: var(--text-sm);
 }
@@ -9558,21 +9700,35 @@ html[data-setup] .tour-offer {
   width: 1.25rem;
   height: 1.25rem;
   margin-top: 1px;
+  justify-self: center;
+  background: color-mix(in oklch, var(--color-ink) 7%, transparent);
   border-radius: 50%;
   color: var(--color-ink-2);
   font-size: var(--text-xs);
   font-weight: 700;
 }
-.setup-item[data-state="done"] .setup-icon { color: var(--color-good); }
-.setup-item[data-state="error"] .setup-icon { color: var(--color-accent); }
+.setup-item + .setup-item { border-top: 1px solid var(--color-rule-2); }
+.setup-item[data-state="done"] .setup-icon {
+  color: var(--color-good);
+  background: color-mix(in oklch, var(--color-good) 13%, transparent);
+}
+.setup-item:is([data-state="done"], [data-state="skip"], [data-state="wait"]) .setup-body > b { color: var(--color-ink-2); }
+.setup-item[data-state="error"] .setup-icon,
 .setup-item:is([data-state="ask"], [data-state="restart"]) .setup-icon {
   background: var(--color-accent);
   color: var(--color-accent-ink);
 }
+.setup-item:is([data-state="ask"], [data-state="restart"], [data-state="error"]) {
+  margin: 4px -8px;
+  padding-inline: 8px;
+  border-top-color: transparent;
+  background: color-mix(in oklch, var(--color-accent) 8%, transparent);
+}
 /* 進行中：一圈轉動的弧（減少動態時就是靜止的弧）。 */
 .setup-item[data-state="run"] .setup-icon {
-  border: 2px solid var(--color-rule-2);
-  border-top-color: var(--color-ink);
+  background: none;
+  border: 2px solid color-mix(in oklch, var(--color-pool) 24%, transparent);
+  border-top-color: var(--setup-ink);
   animation: setup-spin var(--dur-develop) linear infinite;
 }
 @keyframes setup-spin {
@@ -9639,14 +9795,11 @@ html[data-setup] .tour-offer {
 }
 
 /* 帶進度的列（內建引擎預熱）：一道墨線跟著走滿，線頭有一點光；右邊百分比用等寬數字不跳動。
- * 每 0.6 秒才來一次新數字：--setup-p 補間（--dur-xl），線一路滑過去。 */
+ * 線和線頭的光都只移動（transform 的過渡，交給合成器）：以前補間 --setup-p，預熱那十幾秒每格都在重算樣式、重畫。 */
 @property --setup-p {
   syntax: "<number>";
   inherits: true;
   initial-value: 0;
-}
-.setup-item {
-  transition: --setup-p var(--dur-xl) linear;
 }
 .setup-meter {
   display: flex;
@@ -9657,7 +9810,7 @@ html[data-setup] .tour-offer {
 .setup-bar {
   position: relative;
   flex: 1;
-  height: 4px;
+  height: 6px;
   border-radius: 4px;
   overflow: hidden;
   background: color-mix(in oklch, var(--color-pool) 14%, transparent);
@@ -9666,21 +9819,21 @@ html[data-setup] .tour-offer {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  transform-origin: left;
-  transform: scaleX(var(--setup-p));
-  background: linear-gradient(90deg, color-mix(in oklch, var(--color-pool) 50%, transparent), var(--color-pool));
+  transform: translateX(calc((var(--setup-p) - 1) * 100%));
+  background: linear-gradient(90deg, var(--color-pool), var(--setup-ink));
+  transition: transform var(--dur-xl) linear;
 }
-.setup-bar::after {
+/* 線頭的光：長在線的尾端，跟著線走 */
+.setup-bar > i::after {
   content: "";
   position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--setup-p) * 100% - 28px);
+  inset: 0 0 0 auto;
   width: 28px;
-  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--color-pool) 35%, #fff));
-  animation: warm-sheen var(--dur-breath) var(--ease-in-out) infinite;
+  /* 往字的顏色靠：深色版是亮的線頭，淺色版是深的線頭（以前一律偏白，淺色版看起來像線尾褪掉） */
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--setup-ink) 45%, var(--color-ink)));
+  border-radius: inherit;
 }
-.setup-meter[data-done="1"] .setup-bar::after {
+.setup-meter[data-done="1"] .setup-bar > i::after {
   content: none;
 }
 .setup-pct {
@@ -9690,21 +9843,27 @@ html[data-setup] .tour-offer {
   font-style: normal;
   font-variant-numeric: tabular-nums;
   text-align: right;
-  color: var(--color-pool);
+  color: var(--setup-ink);
 }
+.setup-panel[data-solo-warm="1"] .setup-item { display: block; padding-block: 2px 10px; }
+.setup-panel[data-solo-warm="1"] :is(.setup-icon, .setup-body > b, .setup-pct) { display: none; }
+.setup-panel[data-solo-warm="1"] .setup-meter { margin-top: 8px; }
+.setup-panel[data-solo-warm="1"] .setup-bar { height: 8px; }
 .setup-body {
   display: grid;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .setup-body small {
   color: var(--color-ink-2);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
-/* 等同一件事的併成一行：名字用間隔號隔開（名字裡本身有頓號，例如「敏感、色情卡面」），一個名字不折成兩行。 */
+/* 等同一件事的併成一行，用間隔號隔開。單一名稱超過手機欄寬才換行。 */
 .setup-names > span {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 .setup-names > span + span::before {
   content: "·";
@@ -9720,10 +9879,12 @@ html[data-setup] .tour-offer {
   margin-top: 4px;
 }
 .setup-note {
-  margin: 0;
+  margin: 0 0 12px;
   color: var(--color-ink-2);
   font-size: var(--text-xs);
 }
+.setup-foot { margin-bottom: 12px; }
+.setup-foot[hidden] { display: none; }
 .setup-note:empty {
   display: none;
 }
@@ -9739,6 +9900,7 @@ html[data-setup] .tour-offer {
   /* 收起來只剩標題列：縮成一顆，少蓋一點頁首。 */
   .setup-panel[data-collapsed="true"] {
     width: auto;
+    max-width: calc(100vw - 16px);
   }
   /* 面板在的時候頁面往下讓一格：收起來那一顆不再蓋住標誌和「墨池／疊印台」頁籤（第一次用的人點不到）。 */
   html[data-setup] body {
@@ -9746,11 +9908,11 @@ html[data-setup] .tour-offer {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .setup-panel[data-scanning="1"] .setup-head::after,
   .setup-item[data-state="run"] .setup-icon,
   .setup-item:is([data-state="check"], [data-scan]) .setup-icon,
   .setup-item[data-state="check"] .setup-body small,
-  .setup-panel[data-scanning="1"] .setup-title,
-  .setup-bar::after {
+  .setup-panel[data-scanning="1"] .setup-title {
     animation: none;
   }
   .setup-item[data-scan]::after {
@@ -10440,7 +10602,8 @@ html:not([lang="en"]) :is(.wordmark, .panel-head h2, #wall-title, #pool-title, #
   border-radius: 50%;
   border: 1.5px solid oklch(66% 0.17 274 / 0.6);
   opacity: 0;
-  animation: community-ripple calc(var(--dur-breath) * 2) var(--ease-out) infinite;
+  /* 播三輪就停：一直播的話，頁面放著不動顯示卡也得每格合成（motion.js restingWaves）。 */
+  animation: community-ripple calc(var(--dur-breath) * 2) var(--ease-out) 3;
 }
 .community-badge i:nth-child(2) {
   animation-delay: calc(var(--dur-breath) * 2 / 3);

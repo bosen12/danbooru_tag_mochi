@@ -142,6 +142,7 @@ def cfg(path: str, env: str = "", default=None):
 WEB = (ROOT / str(cfg("paths.webDir", "WEB_DIR", "web"))).resolve()
 # AI補牌的挑牌規則：預設 V7；config.json 的 smartFill.version（或環境變數 SMART_FILL）填 "v6.5" 就換回 V6.5。
 SMART_FILL_V65 = str(cfg("smartFill.version", "SMART_FILL", "v7")).strip().lower().lstrip("v").startswith("6")
+_REPLAY_SLOT = threading.BoundedSemaphore(1)
 SHARED = (ROOT / "web").resolve()
 CKPT = str(cfg("comfy.ckpt", "COMFY_CKPT", r"illurtrious\waiIllustriousSDXL_v170.safetensors"))
 # 沒設定就是 None，不要退回 Path("")：那會變成專案根目錄，然後被當成
@@ -835,6 +836,9 @@ def ping() -> dict:
     if _PING["val"] is not None and now - _PING["t"] < 2:
         return _PING["val"]
     try:
+        # 開著內建引擎、剛剛才敲過門沒人接：直接說沒開。Windows 連沒人聽的埠要 2 秒才回拒絕，燈號就慢 2 秒
+        if engine_enabled() and ENGINE.comfy_down(comfy_base()):
+            raise ConnectionError("連不到 ComfyUI")
         stats = api("GET", "/system_stats", timeout=8)
         ver = ""
         if isinstance(stats, dict):
@@ -8120,6 +8124,45 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": True, **card_groups.save_picks(payload)})
             except card_groups.GroupError as exc:
                 self._json(400, {"ok": False, "error": str(exc), "code": "invalid"})
+            return
+        if path == "/api/complete/replay":
+            # 教學用的觀測程式只在獨立行程載入，不改正在服務其他分頁的模型。
+            tags = payload.get("tags")
+            exclude = payload.get("exclude", [])
+            seed = payload.get("seed", 1234)
+            opts = {"mode": ("balanced", "safe", "context"), "rating": ("general", "sensitive", "explicit", "free"),
+                    "heat": ("tease", "flash", "sex", "mixed")}
+            args = {k: payload.get(k, choices[0]) for k, choices in opts.items()}
+            if (not isinstance(tags, list) or not tags or len(tags) > 256 or
+                    not isinstance(exclude, list) or len(exclude) > 30000 or
+                    not all(isinstance(t, str) and len(t) <= 512 for t in exclude) or
+                    not all(isinstance(t, str) and 0 < len(t) <= 512 for t in tags) or
+                    type(seed) is not int or not 0 <= seed <= 0xffffffff or
+                    any(args[k] not in choices for k, choices in opts.items())):
+                self._json(400, {"ok": False, "error": "invalid_input"})
+                return
+            if not _REPLAY_SLOT.acquire(blocking=False):
+                self._json(429, {"ok": False, "error": "busy"})
+                return
+            try:
+                run = subprocess.run(
+                    [sys.executable, "-B", str(ROOT / "scripts" / "fill_replay.py")],
+                    input=json.dumps(dict(args, tags=tags, seed=seed, exclude=exclude)).encode("utf-8"),
+                    cwd=ROOT, capture_output=True, timeout=60,
+                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                )
+                if run.returncode and b"[record] no_model_input" in run.stderr:
+                    self._json(422, {"ok": False, "error": "no_model_input"})
+                    return
+                result = json.loads(run.stdout) if run.returncode == 0 else None
+            except (subprocess.TimeoutExpired, OSError, ValueError):
+                result = None
+            finally:
+                _REPLAY_SLOT.release()
+            if result is None:
+                self._json(500, {"ok": False, "error": "replay_failed"})
+            else:
+                self._json(200, {"ok": True, "replay": result})
             return
         if path == "/api/complete":
             tags = payload.get("tags") if isinstance(payload.get("tags"), list) else []

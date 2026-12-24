@@ -33,7 +33,7 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname === '/') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end('<!doctype html><html><head><script src="/language.js"></script><link rel="stylesheet" href="/styles.css"></head><body><script type="module" src="/i18n.js"></script><script type="module" src="/setup-panel.js"></script></body></html>'); return;
+    res.end('<!doctype html><html><head><script src="/language.js"></script><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/styles.css"></head><body><script type="module" src="/i18n.js"></script><script type="module" src="/setup-panel.js"></script></body></html>'); return;
   }
   const name = decodeURIComponent(url.pathname).replace(/^\//, '');
   let file = resolve(root, frontend, name);
@@ -120,6 +120,23 @@ try {
     await context.close();
   }
   console.log('Setup panel: waiting for ComfyUI stays one collapsed line and opens when work starts');
+  {
+    snap = { started: true, active: true, items: [{ id: 'engine_warm', state: 'run', title: '內建引擎預熱', text: '載入模型', progress: 0.62 }] };
+    const { context, page, panel, errors } = await openPage('zh-TW');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await panel.locator('.setup-bar').waitFor();
+    assert.equal((await panel.innerText()).match(/62%/g)?.length, 1);
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth));
+    snap.items[0].progress = 0.82;
+    await page.waitForFunction(() => document.querySelector('.setup-title')?.textContent.includes('82%'));
+    assert.equal(await panel.locator('.setup-item').evaluate(el => el.style.getPropertyValue('--setup-p')), '0.82');
+    await panel.locator('.setup-head').click();
+    assert.match(await panel.innerText(), /82%/);
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  console.log('Setup panel: mobile warmup progress stays visible without duplicate percentages');
 } finally {
   await browser?.close();
   await new Promise(r => server.close(r));

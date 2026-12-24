@@ -6,6 +6,7 @@
 import { watchLink, LINK_LABEL, linkEngine } from "./gen.js";
 import { openEnginePanel } from "./engine-lab.js";
 import { watchEngineWarm, onEngineWarm } from "./engine-warm.js";
+import "./warm-stage.js"; // 剛打開時，預熱在畫面中間講
 import { seat, refuse } from "./motion.js";
 import { el } from "./ui.js";
 import { t } from "./i18n.js";
@@ -39,7 +40,7 @@ function hookEnginePanel(p) {
 }
 
 /**
- * 內建引擎預熱中：紅叉換成一圈慢慢填滿的小圓環，名字寫「內建」、旁邊百分比（engine-warm.js 每 0.3 秒報一次）。
+ * 內建引擎預熱中：紅叉換成一圈慢慢填滿的小圓環，名字寫「內建」、旁邊百分比（engine-warm.js 報）。
  * 開好了圓環填滿、交給下一次 ping 換成綠點和「內建」。
  */
 let warmHooked = false;
@@ -51,7 +52,8 @@ function hookWarm() {
     if (!p) return;
     dress(p);
     let pct = p.querySelector(".ping-pct");
-    if (!w) {
+    // 還在找 ComfyUI（1.5 秒左右）：燈號照舊，不要先寫「內建」
+    if (!w || w.stage === "find" || w.stage === "found") {
       delete p.dataset.warm;
       p.style.removeProperty("--warm");
       pct?.remove();
@@ -90,10 +92,13 @@ export function pingLoop(onChange) {
     const failed = st === "comfy" && eng?.state === "failed";
     viaEngineNow = viaEngine;
     if (p) hookEnginePanel(p);
-    if (starting) {
+    const knocking = st === "comfy" && eng?.state === "knocking";
+    if (starting || knocking) {
       hookWarm();
       watchEngineWarm();
     }
+    // 伺服器正在連敲 ComfyUI 的門（1.5 秒左右就有答案）：先不要亮紅叉、寫「沒開」，免得一閃就換成預熱
+    if (knocking) return;
     const key = st + (viaEngine ? ":engine" : starting ? ":starting" : failed ? ":failed:" + (eng.error || "") : "");
     if (!p || key === prevKey) return;
     prevKey = key;

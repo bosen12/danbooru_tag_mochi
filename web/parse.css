@@ -153,7 +153,8 @@
   border-radius: 50%;
   opacity: 0;
   pointer-events: none;
-  animation: parse-ripple 3.6s var(--ease-out) infinite;
+  /* 播三輪就停，滑鼠過來再動（motion.js restingWaves）：一直播的話，頁面放著不動顯示卡也得每格合成。 */
+  animation: parse-ripple 3.6s var(--ease-out) 3;
 }
 
 .parse-drop-ring::after {
@@ -225,17 +226,32 @@
   transition: opacity var(--dur-long) var(--ease-out);
 }
 
+/* 光是一條固定的畫面，只動 transform（以前動 background-position，每一格都整張圖重畫，辨識時跟模型搶資源）。
+ * 高度是框的 42%，translateY 的百分比照自己的高度算。 */
 .parse-scan {
-  background:
-    linear-gradient(to bottom,
+  bottom: auto;
+  height: 42%;
+  background: linear-gradient(to bottom,
       transparent 0%,
-      color-mix(in oklch, var(--color-accent) 10%, transparent) 60%,
-      color-mix(in oklch, var(--color-accent) 42%, transparent) 96%,
-      oklch(97% 0.05 40 / 0.95) 99%,
-      transparent 100%) no-repeat;
-  background-size: 100% 42%;
-  background-position: 0 -60%;
-  mix-blend-mode: screen;
+      color-mix(in oklch, var(--color-accent) 7%, transparent) 38%,
+      color-mix(in oklch, var(--color-accent) 18%, transparent) 74%,
+      color-mix(in oklch, var(--color-accent) 46%, transparent) 94%,
+      oklch(97% 0.05 40 / 0.95) 98.6%,
+      color-mix(in oklch, var(--color-accent) 30%, transparent) 99.3%,
+      transparent 100%);
+  transform: translateY(-100%);
+}
+
+/* 框內一圈朱光，辨識中一明一暗：陰影畫好不動，只動透明度。 */
+.parse-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--color-accent) 60%, transparent), inset 0 0 34px color-mix(in oklch, var(--color-accent) 38%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-long) var(--ease-out);
 }
 
 .parse-grain {
@@ -257,6 +273,10 @@
 
 .parse-plate[data-state="loading"] .parse-frame {
   border-color: color-mix(in oklch, var(--color-accent) 55%, var(--color-rule-2));
+}
+
+.parse-plate[data-state="loading"] .parse-frame::after {
+  opacity: 0.25;
   animation: parse-breathe 1.9s var(--ease-in-out) infinite;
 }
 
@@ -268,10 +288,10 @@
 
 @keyframes parse-sweep {
   from {
-    background-position: 0 -60%;
+    transform: translateY(-100%);
   }
   to {
-    background-position: 0 175%;
+    transform: translateY(242%);
   }
 }
 
@@ -286,7 +306,7 @@
 
 @keyframes parse-breathe {
   50% {
-    box-shadow: 0 0 0 4px color-mix(in oklch, var(--color-accent) 16%, transparent), 0 18px 40px -22px var(--color-shade);
+    opacity: 1;
   }
 }
 
@@ -1090,7 +1110,7 @@
   .parse-drop-ring,
   .parse-drop-ring::after,
   .parse-plate[data-state="loading"] .parse-scan,
-  .parse-plate[data-state="loading"] .parse-frame,
+  .parse-plate[data-state="loading"] .parse-frame::after,
   .parse-bar,
   .pixai-meter-wrap[data-active="true"] .pixai-meter-sheen,
   .pixai-meter-wrap[data-active="true"] .pixai-meter-dot::after {
@@ -1103,7 +1123,7 @@
   }
 
   .parse-plate[data-state="loading"] .parse-scan {
-    background-position: 0 50%;
+    transform: translateY(69%);
   }
 }
 

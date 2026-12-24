@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>補牌慢動作 · 墨池</title>
+  <script src="language.js"></script>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="replay-hand.css">
+  <link rel="stylesheet" href="replay.css">
+</head>
+<body>
+  <header class="rp-head">
+    <a href="index.html"><img alt="" src="favicon.svg" width="30" height="30"><span data-en="Mochi">墨池</span></a>
+    <span class="rp-title" data-en="Fill replay">補牌慢動作</span>
+    <button id="rp-back" hidden data-en="Edit hand">重新選牌</button>
+    <button id="rp-return" hidden data-en="Resume replay">回到回放</button>
+  </header>
+  <main id="rp-start">
+    <div class="rp-intro">
+      <h1 data-en="What happens after you pick a hand?">選好牌，看看下一張怎麼來。</h1>
+      <p data-en="Choose a hand or try the rainy night example. Run V7.1 once, then step through its predictions, filters and draws. Nothing changes in your workbench.">自己挑牌，或直接用雨夜範例開始。V7.1 會實際補一手牌，你可以暫停、倒回，查看每張牌的機率、篩選和抽樣。這裡的操作不會改動墨池裡的牌。</p>
+    </div>
+    <div id="rp-hand"></div>
+  </main>
+  <iframe id="rp-view" title="V7.1" hidden></iframe>
+  <script type="module" src="replay.js"></script>
+</body>
+</html>

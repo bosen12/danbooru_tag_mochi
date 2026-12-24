@@ -741,10 +741,11 @@ def _wait_comfy(keys: list[str], *, offer_engine=False) -> str:
     while not comfy_up():
         # 正在用內建引擎（開關開著、有環境可跑）：ComfyUI 可能永遠不開，不要一直掛「等 ComfyUI 開起來」
         # （2026-12-03 專案主：左下角一直顯示等 ComfyUI 開起來）。先把引擎預熱好，回傳 "engine" 讓後面走引擎。
-        # 跟 engine_host 一樣先寬限幾秒：墨池和 ComfyUI 常常一起開，ComfyUI 可能正在起來。
+        # 什麼時候開由 engine_host 決定（連敲 5 次沒人接就開，comfy_up 問網址時就會開始敲）；它還沒開的話，寬限過了這裡自己叫。
         # 只試一次：開不起來（面板那一項寫了原因）就照舊等 ComfyUI，不要每秒重開一次引擎
         using = not warm_tried and _engine_in_use()
-        if using and time.monotonic() - began >= engine_host.DOWN_GRACE:
+        opened = getattr(_engine_host, "state", "") in ("starting", "ready")
+        if using and (opened or time.monotonic() - began >= engine_host.DOWN_GRACE):
             warm_tried = True
             if _warm_engine():
                 return "engine"
@@ -757,7 +758,7 @@ def _wait_comfy(keys: list[str], *, offer_engine=False) -> str:
         if offer_engine and time.monotonic() >= deadline:
             offer_engine = False
             _engine()
-        time.sleep(1 if using else 5)
+        time.sleep(0.4 if using else 5)
     with _lock:
         if _state["engine"]["state"] not in ("idle", "run", "done"):
             _state["engine"] = {"state": "idle", "text": ""}

@@ -38,7 +38,7 @@
  * 群組（2026-12-04，hand-groups.js、fav-groups.js）：標頭那行說明字換成一排群組膠囊，可複選、有「全部」「未分組」。
  * 選了群組，托盤只擺那幾組的牌（混在一起照花色排）。牌的右鍵／長按選單放進群組；牌拖到膠囊上也是。
  */
-import { reducedMotion, flight, CURVE, DUR, css } from "./motion.js";
+import { reducedMotion, flight, settle, dropAnimated, CURVE, DUR, css } from "./motion.js";
 import { cloneCard } from "./card-images.js";
 import { setCardFlag, CARD_SUITS, CARD_SUIT_INFO } from "./cards.js";
 import { mountHandGroups } from "./hand-groups.js";
@@ -252,12 +252,20 @@ export function createHand({
     shownH = h;
     onSpace();
   }
+  // 寫 --fav-h。提示（toast）是照它往上讓的：正顯示著就從原位置滑過去，不要一格跳走。
+  function writeSpace(next) {
+    const note = reduced() ? null : document.querySelector('.toast[data-show="true"]');
+    const top = note?.getBoundingClientRect().top;
+    document.documentElement.style.setProperty("--fav-h", next);
+    const d = note ? top - note.getBoundingClientRect().top : 0;
+    if (Math.abs(d) > 1) note.animate([{ translate: `0 ${d.toFixed(1)}px` }, { translate: "0 0" }], { duration: DUR.medium, easing: css(CURVE.out), composite: "add" });
+  }
   function syncSpace() {
     const cur = document.documentElement.style.getPropertyValue("--fav-h");
     // 托盤收著：高度就是 0，樣式表的後備值已經是 0。這時去量、再寫上 0px，
     // 會把整頁弄髒，同一格裡接著量滑塊又排一次。
     if (el.dataset.hidden === "true") {
-      if (cur && cur !== "0px") document.documentElement.style.setProperty("--fav-h", "0px");
+      if (cur && cur !== "0px") writeSpace("0px");
       return tellSpace(0);
     }
     const r = el.getBoundingClientRect();
@@ -270,7 +278,7 @@ export function createHand({
     // 這格已經量過了。立刻寫 --fav-h 會弄髒 body 的底邊，同一格後面的讀尺寸再排整頁。
     requestAnimationFrame(() => {
       if (document.documentElement.style.getPropertyValue("--fav-h") !== next) {
-        document.documentElement.style.setProperty("--fav-h", next);
+        writeSpace(next);
         onRoom();
       }
     });
@@ -1017,11 +1025,14 @@ export function createHand({
     }
     const cs = before ? getComputedStyle(el) : null;
     const pinned = cs ? { padding: cs.padding, radius: cs.borderRadius } : null;
+    // 沒有牌：收起來就整個不見（不留標籤）。留一份原樣的淡出；用本尊的話，字和按鈕會先換成收起來的樣子才淡。
+    const sinking = before && !open && !keepTab && !tags.length ? el.cloneNode(true) : null;
     el.classList.add("is-morphing");
     change();
     const after = el.dataset.hidden === "true" ? null : el.getBoundingClientRect();
     if (!after) {
       el.classList.remove("is-morphing");
+      if (sinking) sink(sinking);
       return;
     }
     if (!before) {
@@ -1087,6 +1098,23 @@ export function createHand({
         sunk.push(c.animate([{ translate: "0 0", opacity: 1 }, { translate: "0 22px", opacity: 0 }], { duration: DUR.micro, delay: Math.round((mid - d) * 18), easing: css(CURVE.exit), fill: "forwards" }));
       });
     } else riseCards(90);
+  }
+
+  /** 收起後整個不見的托盤：照打開的反方向沉下去、淡掉，只動位移和透明度。 */
+  function sink(ghost) {
+    ghost.removeAttribute("id");
+    ghost.inert = true;
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.classList.add("is-morphing"); // 毛玻璃關掉
+    Object.assign(ghost.style, { pointerEvents: "none", viewTransitionName: "none" });
+    el.after(ghost);
+    const a = ghost.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(16px)" }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards", id: "fav-morph" });
+    const drop = () => {
+      if (morphEnd === drop) morphEnd = null;
+      dropAnimated(ghost);
+    };
+    morphEnd = drop;
+    settle(a, DUR.short + 120).then(drop);
   }
 
   /** 牌從底下一張一張浮上來（由中間往兩旁）。 */

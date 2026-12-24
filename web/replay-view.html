@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="language.js"></script>
+<script type="module" src="i18n.js"></script>
+<title>墨池 V7.1 補牌慢動作</title>
+<meta name="description" content="把墨池真的跑過的一次補牌拆成一格一格：模型算了什麼、程式擋掉哪些牌、最後為什麼是這張。">
+<link rel="stylesheet" href="replay-view.css">
+</head>
+<body>
+<a class="skip" href="#stage">跳到畫面內容</a>
+
+<header class="top">
+  <h1>墨池 V7.1 補牌慢動作</h1>
+  <p id="run"></p>
+  <button type="button" id="codeBtn" class="ghost" aria-pressed="false" aria-controls="code">看程式碼</button>
+</header>
+
+<section class="pool" aria-label="手上的牌">
+  <p id="poolN"></p>
+  <ol id="hand"></ol>
+</section>
+
+<main id="stage" tabindex="-1">
+  <div class="desk">
+    <article class="frame" id="frame"></article>
+    <aside class="code" id="code" aria-label="這一格對應的程式碼" hidden></aside>
+  </div>
+</main>
+
+<nav class="dock" aria-label="播放控制">
+  <div class="reel" id="reel"></div>
+  <div class="keys">
+    <div class="jump">
+      <label for="jump">跳到</label>
+      <select id="jump"></select>
+    </div>
+    <div class="transport">
+      <button type="button" id="prevC" aria-label="上一張牌" title="上一張牌（Shift + ←）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>
+      <button type="button" id="prev" class="wide" title="上一格（←）">上一格</button>
+      <button type="button" id="play" class="play" title="播放或暫停（空白鍵）"><span id="playT">慢速播放</span><i id="tick" aria-hidden="true"></i></button>
+      <button type="button" id="next" class="wide" title="下一格（→）">下一格</button>
+      <button type="button" id="nextC" aria-label="下一張牌" title="下一張牌（Shift + →）"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M5 5l9 7-9 7z"/></svg></button>
+    </div>
+    <div class="pace">
+      <label for="speed">速度</label>
+      <select id="speed"><option value="1">慢</option><option value="0.55">普通</option><option value="0.28">快</option></select>
+      <output id="count"></output>
+    </div>
+  </div>
+</nav>
+
+<dialog id="peek" aria-labelledby="peekT"><div id="peekBody"></div></dialog>
+<p id="say" class="sr" aria-live="polite"></p>
+
+<section id="missing" class="missing">
+  <h2>請先選擇起手牌</h2>
+  <a href="replay.html" target="_top">前往補牌慢動作</a>
+</section>
+<script src="replay-source.js"></script>
+<script src="replay-view.js"></script>
+</body>
+</html>

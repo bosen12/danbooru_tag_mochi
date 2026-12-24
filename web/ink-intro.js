@@ -188,7 +188,7 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
 
     let gl, prog, canvas, U = {};
     let last = 0; const gaps = [];
-    let start = 0, from = 0, hold = Infinity, end = 6, light = 0, done = false, raf = 0, slow = 0, frames = 0, scaled = false;
+    let start = 0, from = 0, hold = Infinity, end = 6, ebb = Infinity, ebbed = false, light = 0, done = false, raf = 0, slow = 0, frames = 0, scaled = false;
     const post = scope.postMessage ? (m) => scope.postMessage(m) : scope.onMessage;
     const now = () => performance.now() / 1000;
 
@@ -235,6 +235,7 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
       from = opts.from || 0;
       hold = opts.hold ?? Infinity;
       end = opts.end;
+      ebb = opts.ebb ?? Infinity;
       start = now();
       raf = scope.requestAnimationFrame(frame);
     }
@@ -263,6 +264,10 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
           canvas.height = Math.max(180, Math.round(canvas.height / 2));
           post({ type: "scaled" });
         }
+      }
+      if (!ebbed && t >= ebb) {
+        ebbed = true;
+        post({ type: "ebb" }); // 墨退開一個洞了：中間的預熱（warm-stage.js）從洞裡登場
       }
       if (t >= hold) post({ type: "held" });
       if (from + el >= end) {
@@ -387,16 +392,18 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
       hint?.remove();
       removeEventListener("keydown", keys, true);
       delete root.dataset.intro;
+      dispatchEvent(new Event("mochi:intro-done"));
       on.done?.();
     };
     const fail = () => finish();
     const onMessage = (m) => {
       if (m.type === "first") delete root.dataset.intro; // 畫布畫出第一格了：先前蓋住網頁的那層底色可以拿掉
+      else if (m.type === "ebb") dispatchEvent(new Event("mochi:intro-ebb"));
       else if (m.type === "held") on.held?.();
       else if (m.type === "done") ((globalThis.__inkStats = m.stats), finish());
       else if (m.type === "fail") fail();
     };
-    const opts = { light, from: mode === "reveal" ? TR - 0.05 : 0, hold: mode === "splash" ? HOLD : undefined, end: END };
+    const opts = { light, from: mode === "reveal" ? TR - 0.05 : 0, hold: mode === "splash" ? HOLD : undefined, end: END, ebb: TR + 0.3 };
     // 字型（fonts.css 宣告的 Noto Serif TC）在 <head> 後面才宣告：等它宣告、載好再畫字，最多等 2.6 秒
     const declared = () => document.fonts && [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Noto Serif TC");
     const fontReady = new Promise((resolve) => {
