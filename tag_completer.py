@@ -214,8 +214,18 @@ def _compute_is_person(tag_norm: str, section: str, group: str, gate: str, needs
     return False
 
 
+_NORM_CACHE: dict[str, str] = {}  # 補一手牌會問同一批牌名六萬多次
+
+
 def _norm(tag: str) -> str:
-    return " ".join(str(tag or "").strip().lower().replace("_", " ").split())
+    if type(tag) is str:
+        hit = _NORM_CACHE.get(tag)
+        if hit is not None:
+            return hit
+    out = " ".join(str(tag or "").strip().lower().replace("_", " ").split())
+    if type(tag) is str and len(tag) <= 200 and len(_NORM_CACHE) < 100_000:  # 外面送來的怪字串不讓它無限長大
+        _NORM_CACHE[tag] = out
+    return out
 
 
 def _content_words(tag_norm: str) -> set[str]:
@@ -539,10 +549,10 @@ def _load_model(path: Path) -> dict[str, Any] | None:
             ffn = int(z["ffn"])
             layers = []
             for li in range(n_layers):
-                qkv = (z[f"l{li}_qkv_q"].astype(np.float32) * z[f"l{li}_qkv_s"].astype(np.float32)).T.copy()
+                qkv = np.asfortranarray((z[f"l{li}_qkv_q"].astype(np.float32) * z[f"l{li}_qkv_s"].astype(np.float32)).T)
                 proj = (z[f"l{li}_proj_q"].astype(np.float32) * z[f"l{li}_proj_s"].astype(np.float32)).T.copy()
-                w12 = (z[f"l{li}_w12_q"].astype(np.float32) * z[f"l{li}_w12_s"].astype(np.float32)).T.copy()
-                w3 = (z[f"l{li}_w3_q"].astype(np.float32) * z[f"l{li}_w3_s"].astype(np.float32)).T.copy()
+                w12 = np.asfortranarray((z[f"l{li}_w12_q"].astype(np.float32) * z[f"l{li}_w12_s"].astype(np.float32)).T)
+                w3 = np.asfortranarray((z[f"l{li}_w3_q"].astype(np.float32) * z[f"l{li}_w3_s"].astype(np.float32)).T)
                 layers.append(
                     (
                         z[f"l{li}_ln1_w"].astype(np.float32),
@@ -661,9 +671,13 @@ def _ln(x, w, b):
 def _ln2d(x, w, b):
     import numpy as np
 
-    m = x.mean(axis=-1, keepdims=True)
-    v = ((x - m) ** 2).mean(axis=-1, keepdims=True)
-    return (x - m) / np.sqrt(v + 1e-5) * w + b
+    n = x.shape[-1]
+    d = x - np.add.reduce(x, axis=-1, keepdims=True) / n
+    v = np.add.reduce(d * d, axis=-1, keepdims=True) / n
+    d /= np.sqrt(v + 1e-5)
+    d *= w
+    d += b
+    return d
 
 
 def _gelu(x):
@@ -698,8 +712,13 @@ def _run_transformer_layers(x, m: dict[str, Any]):
         gu = h2 @ w12_wT
         gate = gu[:, :ffn]
         up = gu[:, ffn:]
-        silu_gate = gate / (1.0 + np.exp(-np.clip(gate, -20.0, 20.0)))
-        x = x + ((silu_gate * up) @ w3_wT)
+        s = np.clip(gate, -20.0, 20.0)
+        np.negative(s, out=s)
+        np.exp(s, out=s)
+        s += 1.0
+        np.divide(gate, s, out=s)
+        s *= up
+        x = x + (s @ w3_wT)
     return x
 
 
@@ -715,7 +734,7 @@ def _run_transformer_layers_batch(x, m: dict[str, Any]):
 
     for ln1_w, ln1_b, qkv_wT, proj_wT, ln2_w, ln2_b, w12_wT, w3_wT in m["layers"]:
         h = _ln2d(x, ln1_w, ln1_b)
-        qkv = (h @ qkv_wT).reshape(B, S, 3, H, HD)
+        qkv = (h.reshape(B * S, D) @ qkv_wT).reshape(B, S, 3, H, HD)
         q = qkv[:, :, 0].transpose(0, 2, 1, 3)
         k = qkv[:, :, 1].transpose(0, 2, 1, 3)
         v = qkv[:, :, 2].transpose(0, 2, 1, 3)
@@ -723,15 +742,20 @@ def _run_transformer_layers_batch(x, m: dict[str, Any]):
         att -= att.max(axis=-1, keepdims=True)
         w = np.exp(att)
         w /= w.sum(axis=-1, keepdims=True)
-        out = np.matmul(w, v).transpose(0, 2, 1, 3).reshape(B, S, D)
-        x = x + (out @ proj_wT)
+        out = np.matmul(w, v).transpose(0, 2, 1, 3).reshape(B * S, D)
+        x = x + (out @ proj_wT).reshape(B, S, D)
 
         h2 = _ln2d(x, ln2_w, ln2_b)
-        gu = h2 @ w12_wT
-        gate = gu[:, :, :ffn]
-        up = gu[:, :, ffn:]
-        silu_gate = gate / (1.0 + np.exp(-np.clip(gate, -20.0, 20.0)))
-        x = x + ((silu_gate * up) @ w3_wT)
+        gu = h2.reshape(B * S, D) @ w12_wT
+        gate = gu[:, :ffn]
+        up = gu[:, ffn:]
+        s = np.clip(gate, -20.0, 20.0)
+        np.negative(s, out=s)
+        np.exp(s, out=s)
+        s += 1.0
+        np.divide(gate, s, out=s)
+        s *= up
+        x = x + (s @ w3_wT).reshape(B, S, D)
     return x
 
 
