@@ -17,6 +17,7 @@ const LAST_KEY = "mochi.import.lastPath";
 export const IMPORT_ITEM_ZH = {
   cards: "卡面",
   fav_chars: "偏好角色",
+  ai_fill_skip: "補牌跳過清單",
   fav_hand: "偏好卡牌",
   fav_groups: "偏好卡牌的群組",
   groups: "卡片群組（含每段勾的群組）",
@@ -45,6 +46,7 @@ export function importSummary(it) {
       if (it.replace) return `換掉 ${it.replace} 張新版還是舊提示詞的卡面（${MB(it.bytes)} MB），舊版已經照新詞庫烘好`;
       return it.add ? `補 ${it.add} 張新版沒有的卡面（${MB(it.bytes)} MB），已有的不動` : "新版都有了，不用補";
     case "fav_chars":
+    case "ai_fill_skip":
     case "fav_hand":
       return `${it.total} 張，新的 ${it.add} 張`;
     case "groups":

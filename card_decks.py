@@ -29,6 +29,7 @@ DECKS_PATH = Path(os.environ.get("CARD_DECKS_PATH") or ROOT / "data" / "card_dec
 
 FAV_CHARS_PATH = Path(os.environ.get("CARD_FAV_CHARS_PATH") or ROOT / "data" / "fav_chars.json")
 FAV_HAND_PATH = Path(os.environ.get("CARD_FAV_HAND_PATH") or ROOT / "data" / "fav_hand.json")
+AI_FILL_SKIP_PATH = Path(os.environ.get("CARD_AI_FILL_SKIP_PATH") or FAV_HAND_PATH.parent / "ai_fill_skip.json")
 
 MAX_DECKS = 200
 MAX_FAV_CHARS = 3000
@@ -235,7 +236,7 @@ def save(payload: dict) -> dict:
 # ---------- 偏好角色 ----------
 
 
-def _clean_fav(raw) -> list[str]:
+def _clean_fav(raw, limit=MAX_FAV_CHARS) -> list[str]:
     out, seen = [], set()
     for t in raw if isinstance(raw, list) else []:
         if not isinstance(t, str):
@@ -244,7 +245,7 @@ def _clean_fav(raw) -> list[str]:
         if t and len(t) <= 200 and t not in seen:
             seen.add(t)
             out.append(t)
-    return out[:MAX_FAV_CHARS]
+    return out[:limit]
 
 
 def _read_list(path: Path, label: str) -> dict | None:
@@ -261,15 +262,15 @@ def _read_list(path: Path, label: str) -> dict | None:
     return data
 
 
-def _load_list(path: Path, label: str) -> dict:
+def _load_list(path: Path, label: str, *, clean=_clean_fav) -> dict:
     with _LOCK, file_lock.locked(path):
         data = _read_list(path, label)
         if data is None:
             return {"tags": [], "saved": False, "at": 0}
-        return {"tags": _clean_fav(data["tags"]), "saved": True, "at": int(data.get("at") or 0)}
+        return {"tags": clean(data["tags"]), "saved": True, "at": int(data.get("at") or 0)}
 
 
-def _save_list(path: Path, label: str, payload: dict) -> dict:
+def _save_list(path: Path, label: str, payload: dict, *, clean=_clean_fav) -> dict:
     """兩種：
     - {"add": [...], "remove": [...], "order": [...]?}：套在伺服器現在那份上（新加的放最前面）。手機、電腦同時改，
       兩邊的都留著；以前只有整份換掉，後送的那台把先送的那台加的蓋掉。
@@ -281,7 +282,7 @@ def _save_list(path: Path, label: str, payload: dict) -> dict:
     ops = isinstance(payload.get("add"), list) or isinstance(payload.get("remove"), list) or isinstance(payload.get("order"), list)
     if not ops and not isinstance(payload.get("tags"), list):
         raise DeckError("tags 要是陣列")
-    if not ops and payload["tags"] and not _clean_fav(payload["tags"]):
+    if not ops and payload["tags"] and not clean(payload["tags"]):
         # 整份換掉卻一個能用的牌名都沒有（送成物件、數字）：多半是送錯東西，不能拿它把名單清空。
         # 要清空就送空陣列。
         raise DeckError("tags 裡沒有一個是牌名")
@@ -292,18 +293,31 @@ def _save_list(path: Path, label: str, payload: dict) -> dict:
             current = _read_list(path, label)
             # 原本沒有名單（換了一份資料夾、檔案被刪掉）卻只收到改動：回 fresh，網頁會把它那整份合起來再送一次。
             fresh = current is None
-            have = [] if fresh else _clean_fav(current["tags"])
-            gone = set(_clean_fav(payload.get("remove")))
-            added = [t for t in _clean_fav(payload.get("add")) if t not in gone]
-            tags = _clean_fav(added + [t for t in have if t not in gone])
-            order = _clean_fav(payload.get("order")) if isinstance(payload.get("order"), list) else None
+            have = [] if fresh else clean(current["tags"])
+            gone = set(clean(payload.get("remove")))
+            added = [t for t in clean(payload.get("add")) if t not in gone]
+            tags = clean(added + [t for t in have if t not in gone])
+            order = clean(payload.get("order")) if isinstance(payload.get("order"), list) else None
             if order:
                 rank = {t: i for i, t in enumerate(order)}
                 tags = [t for t in tags if t not in rank] + sorted((t for t in tags if t in rank), key=rank.get)
         else:
-            tags = _clean_fav(payload["tags"])
+            tags = clean(payload["tags"])
         file_lock.write_text(path, json.dumps({"v": 1, "at": now, "tags": tags}, ensure_ascii=False, separators=(",", ":")))
     return {"tags": tags, "saved": True, "at": now, **({"fresh": True} if fresh else {})}
+
+
+# 排除清單可跨整份詞庫，不能用偏好角色的張數上限截斷舊資料。
+def _clean_skip(raw) -> list[str]:
+    return _clean_fav(raw, limit=None)
+
+
+def load_ai_fill_skip() -> dict:
+    return _load_list(AI_FILL_SKIP_PATH, "補牌跳過清單", clean=_clean_skip)
+
+
+def save_ai_fill_skip(payload: dict) -> dict:
+    return _save_list(AI_FILL_SKIP_PATH, "補牌跳過清單", payload, clean=_clean_skip)
 
 
 def load_fav_chars() -> dict:

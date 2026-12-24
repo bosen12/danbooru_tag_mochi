@@ -39,13 +39,6 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
 
   let tags = read();
   const emit = () => listeners.forEach((f) => f(tags));
-  // 另一個分頁改了名單：這一頁跟著換。
-  addEventListener("storage", (e) => {
-    if (e.key === key) {
-      tags = read();
-      emit();
-    }
-  });
 
   /* ---------- 伺服器那份 ---------- */
   let server = false; // 伺服器有這個功能（舊伺服器、測試的假伺服器沒有：只用這台的）
@@ -175,15 +168,18 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
         if (dirty && j.saved) dirty = false;
         if (dirty) return push();
         if (!j.saved) {
-          if (!tags.length) return markSynced();
+          if (!tags.length && !pending(readOps())) return markSynced();
           dirty = true;
           return push();
         }
         if (!synced()) {
           // 第一次：伺服器的在前，這台多出來的接在後面（兩邊都不丟）。
-          const merged = [...new Set([...j.tags, ...tags])];
+          // 初次 GET 還沒回來就移除的牌，也可能已經在伺服器上（例如預先匯入的排除清單）。
+          const ops = readOps();
+          const removed = new Set(ops.remove);
+          const merged = [...new Set([...j.tags, ...tags])].filter((t) => !removed.has(t));
           adopt(merged);
-          return merged.length !== j.tags.length ? push() : markSynced();
+          return pending(ops) || merged.length !== j.tags.length ? push() : markSynced();
         }
         // 這台還有沒送出去的：先送（伺服器套上去之後回完整名單），不要被伺服器那份蓋掉。
         if (pending(readOps())) return push();
@@ -196,7 +192,14 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
     return pulling;
   }
   // 在瀏覽器裡才連伺服器（引擎測試在 Node 裡載這些檔，那邊只用名單本身）。
-  if (typeof document !== "undefined") {
+  if (typeof document !== "undefined" && typeof addEventListener === "function") {
+    // 另一個分頁改了名單：這一頁跟著換。
+    addEventListener("storage", (e) => {
+      if (e.key === key) {
+        tags = read();
+        emit();
+      }
+    });
     pull();
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) pull();

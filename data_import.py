@@ -41,6 +41,7 @@ ROOT = Path(__file__).resolve().parent
 ITEMS = [
     {"key": "cards", "src": ["web/cards"], "kind": "cards", "on": True},
     {"key": "fav_chars", "src": ["data/fav_chars.json"], "kind": "taglist", "on": True},
+    {"key": "ai_fill_skip", "src": ["data/ai_fill_skip.json"], "kind": "taglist", "on": True},
     {"key": "fav_hand", "src": ["data/fav_hand.json"], "kind": "taglist", "on": True},
     # 偏好卡牌的群組（托盤上方的膠囊，2026-12-04）：照 id 合併。
     {"key": "fav_groups", "src": ["data/fav_groups.json"], "kind": "favgroups", "on": True},

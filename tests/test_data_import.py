@@ -62,6 +62,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # ---- 舊版
     w(old / "data" / "fav_chars.json", {"v": 1, "at": 1, "tags": ["makima", "yor briar"]})
+    w(old / "data" / "ai_fill_skip.json", {"v": 1, "tags": ["snow", "rain"]})
+    w(new / "data" / "ai_fill_skip.json", {"v": 1, "tags": ["rain", "sky"]})
     w(old / "data" / "fav_hand.json", {"v": 1, "at": 1, "tags": ["smile", "1girl"]})
     w(old / "data" / "fav_groups.json", {"v": 1, "at": 1, "groups": [
         {"id": "fg-same", "name": "舊夏天", "color": "jade", "tags": ["smile"]},
@@ -140,6 +142,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     d = new / "data"
     ok("偏好角色：聯集、舊版順序在前", r(d / "fav_chars.json")["tags"] == ["makima", "yor briar", "maomao (kusuriya no hitorigoto)"])
+    ok("補牌跳過清單：保留原順序、合併去重", r(d / "ai_fill_skip.json")["tags"] == ["snow", "rain", "sky"])
     ok("偏好卡牌：新版沒有就整份搬來", r(d / "fav_hand.json")["tags"] == ["smile", "1girl"])
     fg = r(d / "fav_groups.json")["groups"]
     ok("偏好卡牌的群組：照 id 合併、同 id 用舊版、舊版獨有的加在後面", [(x["id"], x["name"]) for x in fg] == [("fg-same", "舊夏天"), ("fg-old", "只有舊版")])

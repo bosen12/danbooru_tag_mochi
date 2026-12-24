@@ -3022,6 +3022,23 @@ finally:
     server._GPU_LOAD.clear()
     server._GPU_LOAD.update(_saved7)
 
+# 只寫測試目錄，確認排除清單不會沿用偏好角色的張數上限。
+with _env_tmp.TemporaryDirectory() as tmp_skip:
+    decks = server.card_decks
+    skip_path = decks.AI_FILL_SKIP_PATH
+    try:
+        decks.AI_FILL_SKIP_PATH = Path(tmp_skip) / "skip.json"
+        ok("skip: empty", not decks.load_ai_fill_skip()["saved"])
+        cards = [f"tag{i}" for i in range(3005)]
+        decks.save_ai_fill_skip({"add": cards + cards[:1]})
+        ok("skip: migrate without truncation", decks.load_ai_fill_skip()["tags"] == cards)
+        decks.save_ai_fill_skip({"add": ["sky"], "remove": cards[1:]})
+        ok("skip: delta", decks.load_ai_fill_skip()["tags"] == ["sky", "tag0"])
+        decks.save_ai_fill_skip({"remove": ["sky", "tag0"]})
+        ok("skip: saved empty", decks.load_ai_fill_skip()["saved"] and not decks.load_ai_fill_skip()["tags"])
+    finally:
+        decks.AI_FILL_SKIP_PATH = skip_path
+
 if failed:
     print(f"\n{failed} failed")
     sys.exit(1)

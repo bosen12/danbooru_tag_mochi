@@ -8,6 +8,7 @@
  */
 import { el, growPop, isNetError } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
+import { createSyncedList } from "./synced-list.js";
 import { t, english } from "./i18n.js";
 
 export const AI_FILL_MAX = 50;
@@ -22,68 +23,33 @@ const REPLY_MS = 15000;
 // 算超過這麼久才把「補入」畫淡：多半這之前就回來了，淡一下又亮回來像閃爍。
 const DIM_MS = 120;
 const STORE_KEY = "mochi.aiFill.v1";
-const SKIP_STORE_KEY = "mochi.aiFillSkip.v1";
-
-const skipListeners = new Set();
+// 沿用舊鍵，首次連線會把這台原有的排除牌合併到伺服器。只影響 AI 補牌。
+const skipStore = createSyncedList({
+  key: "mochi.aiFillSkip.v1",
+  syncedKey: "mochi.aiFillSkip.synced",
+  opsKey: "mochi.aiFillSkip.ops",
+  url: "/api/ai-fill-skip",
+  order: true,
+});
 let skipEditingActive = false;
 let activeSkipSetEditor = null;
 
-export function readAiSkip() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(SKIP_STORE_KEY) || "[]");
-    if (Array.isArray(raw)) {
-      const seen = new Set();
-      const out = [];
-      for (const x of raw) {
-        const s = String(x || "").trim();
-        if (s && !seen.has(s)) {
-          seen.add(s);
-          out.push(s);
-        }
-      }
-      return out;
-    }
-  } catch {}
-  return [];
-}
-
-function writeAiSkip(list) {
-  try {
-    localStorage.setItem(SKIP_STORE_KEY, JSON.stringify(list));
-  } catch {}
-  for (const fn of skipListeners) {
-    try {
-      fn(list);
-    } catch {}
-  }
-}
-
-export function hasAiSkip(tag) {
-  return readAiSkip().includes(tag);
-}
+export const readAiSkip = skipStore.list;
+export const hasAiSkip = skipStore.has;
+export const onAiSkipChange = skipStore.onChange;
 
 export function toggleAiSkip(tag) {
   const clean = String(tag || "").trim();
   if (!clean) return false;
-  const cur = readAiSkip();
-  const idx = cur.indexOf(clean);
-  if (idx >= 0) {
-    cur.splice(idx, 1);
-    writeAiSkip(cur);
+  if (skipStore.has(clean)) {
+    skipStore.remove(clean);
     return false;
   }
-  cur.unshift(clean);
-  writeAiSkip(cur);
-  return true;
+  return skipStore.add(clean);
 }
 
 export function clearAiSkip() {
-  writeAiSkip([]);
-}
-
-export function onAiSkipChange(fn) {
-  skipListeners.add(fn);
-  return () => skipListeners.delete(fn);
+  skipStore.set([]);
 }
 
 export function isAiSkipEditing() {
@@ -110,14 +76,6 @@ export function markAiSkipGrid(gridEl) {
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
     if (e.key === STORE_KEY) notePrefs();
-    if (e.key === SKIP_STORE_KEY) {
-      const list = readAiSkip();
-      for (const fn of skipListeners) {
-        try {
-          fn(list);
-        } catch {}
-      }
-    }
   });
 }
 
