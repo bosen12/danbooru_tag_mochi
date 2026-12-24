@@ -5561,7 +5561,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   }
   // 使用者自己關過活動＝不要（2026-12-24）：自由補時不再特地補一張活動。只是沒亮的照舊補：預設本來就沒亮，
   // 一起拿掉會讓所有人的抽法都變。空出來的位置由後面的姿勢補滿。
-  const activityOff = !poseSel && !zeroSections.has("pose") && activityTurnedOff(settings);
+  const activityOff = !poseSel && !zeroSections.has("pose") && aiActivityShut(settings);
   // 方向＝挑到的尺度格和池中姿勢牌（過了 hardban、分級）裡最高的一級。都沒有＝不帶方向（heatDir null），
   // 過濾牌的時候照「活動」的規則（不露骨），但不強制補活動姿勢。
   let dirIdx = Math.max(-1, ...pickedHeatCells.map((c) => SHOWN_HEAT_ORDER.indexOf(c)), legacyDir ? SHOWN_HEAT_ORDER.indexOf(legacyDir) : -1);
@@ -10403,7 +10403,7 @@ export function defaultSettings(data) {
     ratingFree: false,
     // 姿勢 0 時尺度那排的「隨機」：AI補牌每張（每換一批）從亮著的尺度挑一個。
     aiHeatRandom: false,
-    // 使用者自己關過「活動」。預設本來就沒亮，光看 offGroups 分不出是沒指定還是不要（activityTurnedOff）。
+    // 使用者自己關過「活動」。預設本來就沒亮，光看 offGroups 分不出是沒指定還是不要（aiActivityShut）。
     aiActivityOff: false,
     samePerson: false,
     // 放牌的兩個開關（2026-10-25，墨池合成池、疊印台）：
@@ -10578,19 +10578,12 @@ function ratingWallOf(lex, rating) {
 /**
  * 使用者不要活動：活動沒亮，而且自己關過（aiActivityOff）。
  * 預設活動就沒亮，沒動過的（和舊設定，沒有這個欄位）是「沒指定」，不算不要。
- * 姿勢 0 時AI補牌照這個（aiActivityShut），自由補（姿勢 ≥ 5）時引擎抽牌也照這個（2026-12-24）。
- */
-function activityTurnedOff(settings) {
-  return settings?.aiActivityOff === true && !heatCellsLit(settings).includes("activity");
-}
-
-/**
- * 姿勢 0 時，AI補牌是不是不補活動牌（activityTurnedOff）。沒指定的，只亮一格、開了隨機也照樣補得到（V6.5 也沒擋）。
- * 姿勢有張數時活動由引擎決定，AI補牌不另外擋。
+ * 沒指定的，只亮一格、開了隨機也照樣補得到（V6.5 也沒擋）。
+ * AI補牌不管姿勢幾張都照這個；自由補（姿勢 ≥ 5）時引擎抽牌也照這個。以前姿勢有張數時AI補牌不看它，
+ * 引擎不抽活動、補牌又補回來，等於沒關（2026-12-24）。
  */
 export function aiActivityShut(settings) {
-  if (Number(settings?.counts?.pose) > 0) return false;
-  return activityTurnedOff(settings);
+  return settings?.aiActivityOff === true && !heatCellsLit(settings).includes("activity");
 }
 
 /**
@@ -10608,7 +10601,15 @@ export function aiActivityShut(settings) {
 export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   const rating = ratingOf(settings);
   const wall = ratingWallOf(lex, rating);
-  if (rating === "general") return { heat: "tease", exclude: wall };
+  const noPose = !(Number(settings?.counts?.pose) > 0);
+  const teaseSubs = heatSubsOf(settings, "tease");
+  const quiet = aiActivityShut(settings) && !pins.some((t) => shownHeatOfItem(lex.byTag.get(t), teaseSubs) === "activity");
+  // 全年齡不看尺度，只看活動是不是自己關掉的；姿勢 0 那時整排鎖著、點不回來，就不看。
+  if (rating === "general") {
+    if (!quiet || noPose) return { heat: "tease", exclude: wall };
+    const acts = lex.data.tags.filter((it) => shownHeatOfItem(it, teaseSubs) === "activity").map((it) => it.tag);
+    return { heat: "tease", exclude: [...new Set([...wall, ...acts])] };
+  }
   // 敏感分級的性愛格點得亮，但一張牌都不會有：不算進來，熄掉它才不會改到結果。
   const cells = rating === "sensitive" ? ["tease", "flash"] : ["tease", "flash", "sex"];
   let free = posePickFree(settings) || !(Number(settings?.counts?.pose) > 0);
@@ -10620,10 +10621,7 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
     picked = cells.filter((c) => !off.includes(`pose:${c}`));
     free = true;
   }
-  const noPose = !(Number(settings?.counts?.pose) > 0);
   const lit = ["activity", ...cells].filter((c) => picked.includes(c));
-  const teaseSubs = heatSubsOf(settings, "tease");
-  const quiet = aiActivityShut(settings) && !pins.some((t) => shownHeatOfItem(lex.byTag.get(t), teaseSubs) === "activity");
   if (noPose && lit.length === 1) level = lit[0];
   if (roll && settings?.aiHeatRandom && noPose) {
     level = lit[Math.floor(mulberry32((Number(roll) ^ 0x5b8d21) >>> 0)() * lit.length)];

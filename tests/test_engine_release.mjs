@@ -162,6 +162,19 @@ const lex = indexLexicon(data);
     assert.equal(again.aiActivityOff, false);
     assert.equal(aiActivityShut(again), false);
     assert.deepEqual(aiHeatOf(lex, again), { heat: 'mixed', exclude: [] });
+    // 姿勢有張數、全年齡也照自己關掉的（2026-12-24）：以前只有姿勢 0 才看，引擎不抽、補牌又補回來。沒關過的一字不變。
+    for (const pose of [2, 5, 6]) for (const rating of ['general', 'sensitive', 'explicit']) {
+      const at = (s) => ({ ...s, rating, counts: { ...s.counts, pose } });
+      const now = aiHeatOf(lex, at(shut));
+      const before = aiHeatOf(lex, at({ ...shut, aiActivityOff: false }));
+      assert.ok(noActivity(at(shut)), `pose ${pose} ${rating}`);
+      assert.deepEqual([now.heat, now.need], [before.heat, before.need]);
+      assert.ok(now.exclude.every(t => before.exclude.includes(t) || activities.includes(t)), 'Only activity cards are added');
+      assert.deepEqual(aiHeatOf(lex, at(start())), before, 'Untouched settings are not limited');
+      assert.ok(anyActivity(at(shut), ['fishing']), 'A pinned activity card still allows more');
+      assert.ok(anyActivity(at(tap(shut, 'activity'))), 'Lit again');
+    }
+    assert.ok(anyActivity({ ...shut, rating: 'general' }), 'General with pose 0 is locked and ignores the row');
     // 姿勢 1 換掉活動只是換格，不是不要。
     {
       const step = (s, n) => sanitizeSettings({ ...s, ...stepSkeletonKeepHeat(s, 'pose', n) }, data);
@@ -173,9 +186,9 @@ const lex = indexLexicon(data);
       assert.equal(back.aiActivityOff, false);
       assert.ok(anyActivity(back));
     }
-    // 姿勢 6 時關的，調到 0 照樣算；姿勢有張數時由引擎決定，不受影響。
+    // 姿勢 6 時關的，當下就算，調到 0 也照樣算。
     const at6 = tap(start({ counts: { ...d.counts, pose: 6 } }), 'activity', 'activity');
-    assert.deepEqual(aiHeatOf(lex, at6), { heat: 'mixed', exclude: [] });
+    assert.ok(noActivity(at6));
     assert.ok(noActivity(sanitizeSettings({ ...at6, ...stepSkeletonKeepHeat(at6, 'pose', 0) }, data)));
     // 起手自己放了活動牌：活動照樣補得到，選定的尺度也照樣保證。
     for (const aiHeatRandom of [false, true]) for (const roll of [0, 7]) {
