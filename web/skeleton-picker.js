@@ -342,7 +342,7 @@ export function skeletonPicker({ settings, save, groupKeys = null }) {
     return b;
   }
 
-  const node = el("div", { class: "skel-picker" }, el("p", { class: "skel-guide" }, "長相、服裝、姿勢設 1–4，場景設 1–3，可選擇補抽種類；更高的數字為自由補抽。釘選、指定必抽與必要附帶照樣保留。", " ", "種類仍受分級與場景限制；沒有相容牌時留空。"), ORDER.map((s) => rows[s]));
+  const node = el("div", { class: "skel-picker" }, el("p", { class: "skel-guide" }, "長相、服裝、姿勢設 1–4，場景設 1–3，可選擇補抽種類；更高的數字為自由補抽。釘選、指定必抽與必要附帶照樣保留。", " ", "種類仍受分級與場景限制；沒有相容牌時留空。", ...(groupKeys ? [" ", "每一格從哪幾類抽、抽幾張：點每段張數旁邊的疊牌圖示。"] : [])), ORDER.map((s) => rows[s]));
   for (const s of ORDER) syncRow(s);
   // 第一次畫出來就開著的（重新整理前設過）不要播展開。
   for (const s of ORDER) rows[s].classList.remove("is-opening");

@@ -112,6 +112,22 @@ const copy = String.raw`
 勾的小分類全部一起隨機抽：牌多的小分類比較常中，可能兩張同一種。|All ticked sub-categories are drawn together at random: larger ones come up more often, and two cards may share one.
 一格抽好幾張時|When a level draws several cards
 一格抽好幾張時怎麼挑|How to pick several cards in one level
+每一格的小分類和張數|Sub-categories and counts per slot
+點開一格，勾要從哪幾類抽、每張抽幾張；沒動的照原本抽。合成池的牌也算進張數，牌互相衝突時會少抽。|Open a slot to tick which sub-categories to draw from and how many cards per image. Untouched slots draw as before. Pinned cards count too, and conflicting cards mean fewer are drawn.
+每一格從哪幾類抽、抽幾張：點每段張數旁邊的疊牌圖示。|To choose sub-categories and counts per slot, click the stacked-cards icon next to each section count.
+從哪幾類抽|Draw from
+整格|Whole slot
+改回整格|Use whole slot
+這格不抽|This slot is not drawn
+這組不抽|This group is not drawn
+自動：照原本的抽法，不指定|Auto: draws as before
+自動：這格亮著時 1 張|Auto: 1 card when this slot is lit
+自動：不指定，照原本的抽法|Auto: draws as before
+場景設「正常」時不抽|Not drawn in Normal scenes
+現在的設定下抽不到（分級、人物、時代）|Not available with the current rating, cast or era
+勾的群組在這格有牌，可是它的小分類沒勾：這格不會用到群組的牌。|Your groups have cards for this slot, but their sub-categories are not ticked, so none of them will be used here.
+一格抽好幾張時，先挑還沒出現的小分類，挑不到才同一種。|When a slot draws several cards, it picks sub-categories not yet used first and repeats one only when nothing else fits.
+這組的小分類也一起勾上了|Also ticked this group’s sub-categories
 自動：姿勢設 0，這一格不抽|Auto: pose count is 0, so this level is not drawn
 姿勢設 0，這一格不抽|Pose count is 0, so this level is not drawn
 現在的設定下抽不到（分級、人物、時代）|Not available with the current rating, cast or era
@@ -3579,6 +3595,17 @@ Hires 好了：{0}×{1}|Upscale ready · {0}×{1}
 已送 {0}・失敗 {1}|Sent {0} · failed {1}
 已送 {0}|Sent {0}
 {0}搜尋結果|{0} results
+{0}每一格的小分類和張數|{0}: sub-categories and counts per slot
+{0}設 0：這一段不抽，這裡設的也不會用到。|{0} is set to 0: this section is not drawn, so these settings have no effect.
+{0}設 0：這一段不抽|{0} is set to 0: not drawn
+指定的加起來至少 {0} 張，比{1}每張抽 {2} 個多：照指定的抽。|These add up to at least {0} cards, more than the {2} set for {1}. Your numbers here win.
+{0}（這格的牌互相衝突，最多 1 張）|{0} (cards here exclude each other, 1 at most)
+每張 {0} 張|{0} per image
+每張隨機 {0}～{1} 張|{0}–{1} per image at random
+{0}～{1} 張|{0}–{1} cards
+這組每張抽 {0} 張，衝突的會少抽|{0} from this group per image, fewer if cards conflict
+這組每張隨機抽 {0}～{1} 張，衝突的會少抽|{0}–{1} from this group per image at random, fewer if cards conflict
+{0}（小分類或張數有調過）|{0} (sub-categories or counts customized)
 {0}的小分類|{0} sub-categories
 自動：姿勢 {0} 個（自由補），張數不限|Auto: {0} poses (free draw), no limit
 自動：姿勢 {0} 個（選格），挑到這格時 1 張|Auto: {0} poses (slot picks), 1 card when this level is picked
@@ -4290,7 +4317,7 @@ ComfyUI 不收：{0}|ComfyUI rejected it: {0!}
 「{0}」也調成每張抽 1 個|{0} is now set to 1 per image
 {0}設 0：這一段不抽，群組也不會用到。|{0} is set to 0: nothing is drawn here, so the groups aren't used.
 共 {0} 格；{1}每張抽 {2} 個，名額先給群組的格子，可能輪不到群組外的。|{0} slots in all; {1} draws {2} per image, and group slots come first, so there may be no room for others.
-共 {0} 格；{1}每張抽 {2} 個：群組的 {0} 格從群組抽，其他 {3} 個照常抽。|{0} slots in all; {1} draws {2} per image: {0} come from the groups, the other {3} draw as usual.
+共 {0} 格；{1}每張抽 {2} 個：群組的 {3} 格從群組抽，其他 {4} 個照常抽。|{0} slots in all; {1} draws {2} per image: {3} come from the groups, the other {4} draw as usual.
 每張只用其中一組（一組管 {0} 格）；{1}每張抽 {2} 個，其他照常抽。|Each image uses one group ({0} slots per group); {1} draws {2} per image, the rest as usual.
 {0}：打開 AI 聊天室，帶上這一塊|{0}: open the AI chat with this attached
 字盒搜尋「{0}」|Library search “{0!}”

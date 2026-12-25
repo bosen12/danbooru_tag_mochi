@@ -5640,6 +5640,27 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   }
   // 尺度格補足時另外加進來的牌（連它帶上來的字）：自由補算「姿勢每段抽幾個」時不算它們，多抽的才是另外加。
   const heatExtraTags = new Set();
+  // 長相、服裝、場景的每一格（2026-12-25 專案主：小分類和張數要像姿勢那樣）：勾的小分類、這張抽幾張；
+  // 勾的群組各抽幾張。這張的張數先擲好，之後每個補牌階段都照它當上限、不夠的由 slotTopUp／groupTopUp 補。
+  // 跟尺度格不同：最少可以是 0，補進來的算在「每段抽幾個」裡。用自己的亂數，沒設定時完全不跑。
+  const slotSubs = new Map();
+  const slotTargets = new Map();
+  const groupTargets = [];
+  {
+    const slotRand = mulberry32(((Number(seed) >>> 0) ^ 0x51a7c3e9) >>> 0);
+    const roll = ([lo, hi]) => (lo === hi ? lo : lo + Math.floor(slotRand() * (hi - lo + 1)));
+    for (const key of SLOT_KEYS) {
+      const subs = slotSubsOf(settings, key);
+      if (subs) slotSubs.set(key, subs);
+      const range = slotCountOf(settings, key);
+      if (range) slotTargets.set(key, roll(range));
+    }
+    for (const g of Array.isArray(settings.groupCounts) ? settings.groupCounts : []) {
+      if (g && Array.isArray(g.tags) && Array.isArray(g.range)) groupTargets.push({ section: g.section, tags: new Set(g.tags), n: roll(g.range) });
+    }
+  }
+  const slotRules = slotSubs.size > 0 || slotTargets.size > 0;
+  const topUpRand = mulberry32(((Number(seed) >>> 0) ^ 0x3be91d47) >>> 0);
   // 驗附帶字（牌帶上來的 implies）時是 true：小分類、張數上限只管主牌，附帶字不歸它們管
   // （「3P」帶「性交」，只勾「多人」時不能因為「性交」不屬於多人就連 3P 一起擋掉，GPT Sol 審查）。
   let heatDepCheck = false;
@@ -5712,6 +5733,24 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     const hit = recall(used, key);
     if (hit !== undefined) return hit;
     return remember(used, key, heatCellCards(lex, used, cell, teaseSubs, heatOf).filter((it) => !heatGeneric(it)));
+  };
+  const slotHave = (key) => {
+    const hit = recall(used, "_slotHave_" + key);
+    return hit !== undefined ? hit : remember(used, "_slotHave_" + key, slotCellCards(lex, used, key).length);
+  };
+  const groupHave = (g) => [...g.tags].reduce((n, t) => n + (used.has(t) ? 1 : 0), 0);
+  /** 引擎自己補的這張牌，過不過得了「勾的小分類」「這格幾張」「這組幾張」。附帶字不看小分類；跟主牌同一格的不另算張數。 */
+  const slotAllows = (it) => {
+    if (commitMeta.source !== SOURCES.random && commitMeta.source !== SOURCES.era_anchor || commitMeta.safety) return true;
+    const key = slotRules ? slotKeyOf(it) : null;
+    if (key) {
+      const subs = slotSubs.get(key);
+      if (subs && !heatDepCheck && !subs.has(it.sub)) return false;
+      const n = slotTargets.get(key);
+      if (n !== undefined && slotHave(key) >= n && !(heatDepCheck && heatRootTag && slotKeyOf(lex.byTag.get(heatRootTag)) === key)) return false;
+    }
+    if (!heatDepCheck) for (const g of groupTargets) if (g.tags.has(it.tag) && groupHave(g) >= g.n) return false;
+    return true;
   };
   const offKeysOf = (it) => {
     const keys = supplementKindKeys(it);
@@ -6095,6 +6134,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     for (const g of extraMutex(item)) {
       if (mutexTaken.has(g)) return false;
     }
+    if ((slotRules || groupTargets.length) && !slotAllows(item)) return false;
     if (SUPPORT_CANDIDATE_TAGS.has(item.tag) && !supportCandidateAllowed({
       used,
       candidate: item.tag,
@@ -8255,6 +8295,53 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 每段最多放「每段抽幾個」那麼多張。有角色時，角色自己帶的長相（髮長、髮色、髮型、眼睛、種族）交給角色；
   // 其他長相（胸部、體型、膚色、妝…）照群組 —— 群組是使用者明講要的（2026-11-16 專案主：有角色時體型群組完全沒抽到）。
   // 用種子派生的獨立亂數挑，主亂數不多吃。
+  // 選格模式一格只收一張：指定的張數要放第二張時，把那一格暫時打開（跟尺度格補足同一道門）。
+  const commitInto = (key, tag) => {
+    const prev = heatExtraKey;
+    heatExtraKey = key;
+    try {
+      return commit(tag);
+    } finally {
+      heatExtraKey = prev;
+    }
+  };
+  /** 指定了張數的群組：先從那一組補到這張的數字。選格模式只放亮著的格；互斥、分級、場景擋掉的就少抽。 */
+  const groupTopUp = () => {
+    for (const g of groupTargets) {
+      if (zeroSections.has(g.section)) continue;
+      const selected = selectedSlots.get(g.section);
+      const own = [...g.tags].map((t) => lex.byTag.get(t)).filter((it) => it && it.section === g.section && (!selected || offKeysOf(it).some((k) => selected.has(k))));
+      const need = g.n - groupHave(g);
+      if (need > 0) takeFromPool(mPool(own), need, topUpRand, (tag) => commitInto(offKeysOf(lex.byTag.get(tag))[0], tag), null, allow, mPre);
+    }
+  };
+  /**
+   * 長相、服裝、場景設了張數的格：不夠的補到這張的數字（群組的牌優先，再來詞庫）。
+   * only：只補這幾格（連身要在上衣之前、背景要在地點之前，先搶到位子）。
+   */
+  const slotTopUp = (section, only = null) => {
+    if (!slotTargets.size || zeroSections.has(section)) return;
+    const selected = selectedSlots.get(section);
+    const gp = groupGate && groupGate.get(section);
+    const spread = slotSpreadOf(settings, section) === "spread";
+    const charaHas = section === "feature" && someUsed((it) => isCharacter(it));
+    for (const [key, n] of slotTargets) {
+      if (!key.startsWith(section + ":") || (only && !only.includes(key)) || (selected && !selected.has(key)) || slotHave(key) >= n) continue;
+      const fits = (it) => slotKeyOf(it) === key &&
+        !(charaHas && (CHARACTER_LOOK_GROUPS.has(it.group) || CHARACTER_LOOK_SUBS.has(it.sub) || it.mutex === "breast_size"));
+      const own = gp ? gp.items.filter(fits) : [];
+      const all = mPool(lex.bySection[section]).filter(fits);
+      // 每一輪只放一張、張數重算：放進來的牌可能帶著同一格的別張。
+      for (let guard = 0; slotHave(key) < n && guard < 8; guard += 1) {
+        const seen = new Set(slotCellCards(lex, used, key).map((it) => it.sub));
+        const fresh = (pool) => pool.filter((it) => !seen.has(it.sub));
+        const pick = (pool) => takeFromPool(pool, 1, topUpRand, (tag) => commitInto(key, tag), section === "clothing" ? clothingPrefer : null, allow, mPre) > 0;
+        const tries = spread && seen.size ? [fresh(own), own, fresh(all), all] : [own, all];
+        if (!tries.some((pool) => pool.length && pick(pool))) break;
+      }
+    }
+  };
+  if (groupTargets.length) groupTopUp();
   if (groupGate) {
     const groupRand = mulberry32(((Number(seed) >>> 0) ^ 0x6b1d3c9f) >>> 0);
     for (const [section, g] of groupGate) {
@@ -8362,6 +8449,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   if (!activityOff && heat !== "sex" && !someUsed((it) => it.mutex === "sex_act" || it.tag === "sex")) {
     fillSlot("pose", "activity", sportActivityPrefer() || undefined);
   }
+  slotTopUp("feature");
   fill("feature", (item) => {
     // 同上：一般補牌也要看 group，否則傘狀的 monster boy 會自己被補進來。
     // 具體人種由上面的 fillSlot("feature", "race") 負責，它會連帶 implies 出父標籤。
@@ -8371,6 +8459,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     return true;
   });
 
+  slotTopUp("clothing", ["clothing:nude", "clothing:onepiece", "clothing:top", "clothing:bottom"]);
   const clothingPinned = someUsed((it, t) => it.section === "clothing" && pinned.has(t));
   const garmentPinned = someUsed(
     (it, t) => pinned.has(t) && it.section === "clothing" && it.layer === "garment"
@@ -8426,6 +8515,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       return isBodyGarment(it);
     });
   if (gotNude) {
+    slotTopUp("clothing");
     fill("clothing", (item) => {
       if (!(item.layer === "accessory" || item.layer === "skin")) return false;
       if (!lockOn) return true;
@@ -8444,6 +8534,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       );
       takeFromPool(pool, 1, rand, commit, clothingPrefer, allow, mPre);
     }
+    slotTopUp("clothing");
     fill("clothing", (item) => {
       if (item.layer === "skin") return !!selectedSlots.get("clothing")?.has("clothing:nude");
       // 自己佔腿襪、鞋這種格子，卻會帶出連身（泳裝裡的褲襪 → swimsuit；布料卡 fur-trimmed dress → dress）：上衣、下著已經穿了就不抽，
@@ -8696,6 +8787,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 再往上加幾乎沒有用：二十五比一也只到 24.1%，因為剩下的中性場地多半是
   // 情境規則塞進來的（做愛要私密場地、泡澡要浴場），不是這一格抽出來的。
   // 要再往下就得去查「為什麼時代專屬場地在那些情境被擋掉」，那是另一件事。
+  slotTopUp("env", ["env:background"]);
   // 背景格（BACKGROUND_CHANCE）：排在場地前面，抽到就佔住 place／in_out／day_night，
   // 場地那一格看到 place 被佔就直接跳過。要配場地的圖不走這條：活動、有專屬場地的職業
   // （消防員在街上、偵探在辦公室 —— 釘職業的性愛圖「一定有場地」那幾條測試守著）、
@@ -9014,6 +9106,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // fill() 算的是 want - countSection()，骨架已經達標時本來就不會多塞，
   // 所以預設值 4 的畫面幾乎不變；使用者拉到 10 才會拿到額外的環境細節，
   // 而且每一個都還是要過 allow() 的時代、室內外、場地與日夜這幾關。
+  slotTopUp("env");
   fill("env");
   stampActProps();
 
@@ -9379,6 +9472,12 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 尺度格張數的快照：收尾階段（情境清理、最後整理）開始前的牌池。最後補牌照它比，收尾任何一步拿掉了已算的牌都看得到
   // （GPT Sol 第十六輪審查：情境清理拿掉沒戴眼鏡的「調整眼鏡」，最後整理前後都少一張，沒補）。
   const heatBeforeFinish = pickedHeatCells.some((c) => heatTargets[c] > 0) ? new Set(used) : null;
+  // 指定的張數：場景規則（泡澡脫衣服…）拿掉的，收尾前照現在的場面再補一次，最後整理又拿掉的在下面補。
+  const refillSlots = () => {
+    if (groupTargets.length) groupTopUp();
+    for (const section of SLOT_SECTIONS) slotTopUp(section);
+  };
+  refillSlots();
   // ===========================================================================
   // 收尾階段：全部填完、reconcile() 之前。
   //
@@ -9874,6 +9973,26 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       kept = finishPass();
       // 補不進新的牌（群組和詞庫都沒有了）：停，留著現在整理好的。
       if (!added) break;
+    }
+  }
+
+  // 指定張數的格、群組：最後整理拿掉的這張不再用，換別張補。試三趟就停（泡澡時的飾品大多會再被拿掉）。
+  if (slotTargets.size || groupTargets.length) {
+    const short = () => [...slotTargets].some(([key, n]) => n > slotCellCards(lex, kept, key).length) || groupTargets.some((g) => [...g.tags].filter((t) => kept.has(t)).length < g.n);
+    for (let round = 0; round < 3 && short(); round += 1) {
+      const lost = [...used].filter((t) => !kept.has(t));
+      if (!lost.length) break;
+      for (const t of lost) {
+        banned.add(t);
+        used.delete(t);
+        for (const g of extraMutex(lex.byTag.get(t) || {})) if (mutexTaken.get(g) === t) mutexTaken.delete(g);
+      }
+      const before = used.size;
+      groupReleaseExhausted = true;
+      refillSlots();
+      groupReleaseExhausted = false;
+      if (used.size === before) break;
+      kept = finishPass();
     }
   }
 
@@ -10543,6 +10662,8 @@ export function sanitizeSettings(raw, data) {
     ...(Array.isArray(raw.posePickKeys) ? { posePickKeys: raw.posePickKeys.filter((k) => typeof k === "string" && k.startsWith("pose:")) } : {}),
     skelRandom: sanitizeSkelRandom(raw.skelRandom),
     skelCands: sanitizeSkelCands(raw.skelCands),
+    // 長相、服裝、場景每一格的小分類和張數、群組的張數：沒設定過就不放。
+    ...sanitizeSlotSettings(raw, data),
     heatCellsV: 1,
   };
 }
@@ -10996,6 +11117,142 @@ function migrateHeatCells(raw, offGroups) {
   if (!old.length && offGroups.some((k) => k.startsWith("pose:"))) return offGroups;
   const on = old.length ? old : ["tease", "flash", "sex"];
   return sanitizeOffGroups([...offGroups.filter((k) => !HEAT_CELL_KEYS.includes(k)), ...HEAT_CELLS.filter((c) => !on.includes(c)).map((c) => `pose:${c}`)]);
+}
+
+/**
+ * 長相、服裝、場景每一格的小分類和張數（2026-12-25 專案主：像姿勢的尺度格那樣）。格子就是選格那幾格（SKELETON）。
+ *   settings.slotSubs   = { "clothing:acc": ["acc_head", …] }  這一格只從這幾類補；沒列、空的＝整格
+ *   settings.slotCount  = { "clothing:acc": [最少, 最多] }      0～SLOT_COUNT_MAX；沒列＝自動（原本的抽法）
+ *   settings.slotSpread = { clothing: "pool" }                 一格抽好幾張時整池隨機；沒列＝不同小分類優先
+ *   settings.groupCount = { 群組 id: [最少, 最多] }             勾了那一組時每張從它抽幾張；沒列＝自動
+ * 只管引擎自己隨機補的；合成池的牌、附帶字、必抽、分級要的最低限度衣服照舊。合成池裡的算進張數。
+ */
+export const SLOT_SECTIONS = ["feature", "clothing", "env"];
+export const SLOT_COUNT_MAX = 4;
+export const GROUP_COUNT_MAX = 10;
+const SLOT_KEYS = SLOT_SECTIONS.flatMap(skeletonKeys);
+const SLOT_KEY_SET = new Set(SLOT_KEYS);
+
+/** 這張牌屬於哪一格（長相、服裝、場景）；不屬於任何一格回 null。 */
+export function slotKeyOf(item) {
+  if (!item || !SLOT_SECTIONS.includes(item.section)) return null;
+  return supplementKindKeys(item).find((k) => SLOT_KEY_SET.has(k)) || null;
+}
+
+/** 一張圖裡這一格有幾張：被同一格的牌帶上來的上層字不另外算（貓耳帶獸耳，算一張）。 */
+export function slotCellCards(lex, tags, key) {
+  const mine = [];
+  for (const t of tags) {
+    const it = lex.byTag.get(t);
+    if (it && slotKeyOf(it) === key) mine.push(it);
+  }
+  if (mine.length < 2) return mine;
+  const implied = new Set();
+  for (const it of mine) for (const p of implyChain(lex, it.tag)) if (p !== it.tag) implied.add(p);
+  return mine.filter((it) => !implied.has(it.tag));
+}
+
+/**
+ * 面板要的資料：{ 格: { subs: [小分類…], counts: { 小分類: 幾張 }, items: { 小分類: [牌…] }, max: 一張圖最多放幾張 } }。
+ * 不到 minCount 張的小分類不列；只剩一種就不用勾（subs 是空的）。max：互斥的佔同一個位子，髮色、地點這種只有 1。
+ */
+const slotOptionsCache = new WeakMap();
+export function slotOptionsOf(data, minCount = 5) {
+  if (!data?.tags) return {};
+  let out = slotOptionsCache.get(data);
+  if (out) return out;
+  out = Object.fromEntries(SLOT_KEYS.map((k) => [k, { subs: [], counts: {}, items: {}, max: 1, seats: {}, free: 0 }]));
+  for (const t of data.tags) {
+    const cell = out[slotKeyOf(t)];
+    if (!cell) continue;
+    cell.counts[t.sub] = (cell.counts[t.sub] || 0) + 1;
+    (cell.items[t.sub] ||= []).push(t);
+    if (t.mutex) cell.seats[t.mutex] = (cell.seats[t.mutex] || 0) + 1;
+    else cell.free += 1;
+  }
+  for (const [key, cell] of Object.entries(out)) {
+    const order = data.subOrder?.[key.split(":")[0]] || [];
+    const rank = (s) => { const i = order.indexOf(s); return i < 0 ? 1e9 : i; };
+    const subs = Object.keys(cell.counts).filter((s) => cell.counts[s] >= minCount).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+    cell.subs = subs.length > 1 ? subs : [];
+    // 零星幾張的位子（連身 676 張裡 16 張沒有互斥、光線裡一張剪影）不算：指定兩張幾乎湊不到。
+    const total = Object.values(cell.counts).reduce((a, b) => a + b, 0);
+    cell.max = Math.max(1, Math.min(SLOT_COUNT_MAX, Object.values(cell.seats).filter((n) => n >= Math.max(3, total * 0.05)).length + (cell.free >= Math.max(5, total * 0.12) ? SLOT_COUNT_MAX : 0)));
+    delete cell.seats;
+    delete cell.free;
+  }
+  slotOptionsCache.set(data, out);
+  return out;
+}
+
+/** 這一格勾的小分類 Set；null＝整格。 */
+export function slotSubsOf(settings, key) {
+  const list = settings?.slotSubs?.[key];
+  return Array.isArray(list) && list.length ? new Set(list) : null;
+}
+
+const cleanRange = (v, max) => {
+  if (!Array.isArray(v) || !v.length) return null;
+  const lo = Math.max(0, Math.min(max, Math.round(Number(v[0]) || 0)));
+  return [lo, Math.max(lo, Math.min(max, Math.round(Number(v[1]) || 0)))];
+};
+/** 改範圍的一端，另一端跟著讓。 */
+const stepRange = (range, end, value, max) => {
+  let [lo, hi] = range;
+  const v = Math.max(0, Math.min(max, Math.round(Number(value) || 0)));
+  if (end === "min") { lo = v; hi = Math.max(hi, v); } else { hi = v; lo = Math.min(lo, v); }
+  return [lo, hi];
+};
+const omit = (obj, key) => {
+  const next = { ...(obj || {}) };
+  delete next[key];
+  return Object.keys(next).length ? next : undefined;
+};
+
+export const slotCountOf = (settings, key) => cleanRange(settings?.slotCount?.[key], SLOT_COUNT_MAX);
+export const groupCountOf = (settings, id) => cleanRange(settings?.groupCount?.[id], GROUP_COUNT_MAX);
+export const slotSpreadOf = (settings, section) => (settings?.slotSpread?.[section] === "pool" ? "pool" : "spread");
+
+/** 勾／取消一個小分類；全部取消＝整格。回傳要存的 { slotSubs }（沒有任何設定時是 undefined）。 */
+export function toggleSlotSub(settings, key, sub) {
+  const next = slotSubsOf(settings, key) || new Set();
+  if (!next.delete(sub)) next.add(sub);
+  return { slotSubs: next.size ? { ...(settings?.slotSubs || {}), [key]: [...next] } : omit(settings?.slotSubs, key) };
+}
+export const clearSlotSubs = (settings, key) => ({ slotSubs: omit(settings?.slotSubs, key) });
+export const setSlotCount = (settings, key, end, value, max = SLOT_COUNT_MAX) =>
+  ({ slotCount: { ...(settings?.slotCount || {}), [key]: stepRange(slotCountOf(settings, key) || [1, 1], end, value, max) } });
+export const clearSlotCount = (settings, key) => ({ slotCount: omit(settings?.slotCount, key) });
+export const setSlotSpread = (settings, section, mode) =>
+  ({ slotSpread: mode === "pool" ? { ...(settings?.slotSpread || {}), [section]: "pool" } : omit(settings?.slotSpread, section) });
+export const setGroupCount = (settings, id, end, value) =>
+  ({ groupCount: { ...(settings?.groupCount || {}), [id]: stepRange(groupCountOf(settings, id) || [1, 1], end, value, GROUP_COUNT_MAX) } });
+export const clearGroupCount = (settings, id) => ({ groupCount: omit(settings?.groupCount, id) });
+
+/** 這一段有沒有調過小分類或張數（膠囊上的小點）。 */
+export function slotTuned(settings, section) {
+  return [settings?.slotSubs, settings?.slotCount].some((o) => Object.keys(o || {}).some((k) => k.startsWith(section + ":")));
+}
+
+/** 存檔讀進來：只留真的格子、真的小分類。沒有設定的欄位整個不放，舊存檔和抽牌結果都不變。 */
+function sanitizeSlotSettings(raw, data) {
+  const out = {};
+  const plain = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+  const put = (name, entries) => {
+    const kept = entries.filter(([, v]) => v);
+    if (kept.length) out[name] = Object.fromEntries(kept);
+  };
+  const options = slotOptionsOf(data);
+  put("slotSubs", SLOT_KEYS.map((key) => {
+    const list = plain(raw.slotSubs)[key];
+    const ok = options[key]?.counts;
+    const subs = Array.isArray(list) ? [...new Set(list.filter((s) => typeof s === "string" && (ok ? ok[s] : /^[a-z_]{1,40}$/.test(s))))] : [];
+    return [key, subs.length ? subs : null];
+  }));
+  put("slotCount", SLOT_KEYS.map((key) => [key, cleanRange(plain(raw.slotCount)[key], options[key]?.max || SLOT_COUNT_MAX)]));
+  put("slotSpread", SLOT_SECTIONS.map((s) => [s, plain(raw.slotSpread)[s] === "pool" ? "pool" : null]));
+  put("groupCount", Object.entries(plain(raw.groupCount)).filter(([id]) => id && id.length <= 40).slice(0, 200).map(([id, v]) => [id, cleanRange(v, GROUP_COUNT_MAX)]));
+  return out;
 }
 
 const WEIGHT_STEPS = [10, 11, 12, 13, 14, 15, 6, 7, 8, 9];

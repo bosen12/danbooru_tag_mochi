@@ -6,26 +6,29 @@
  * 底下：把合成池裡這一段的牌存成一組（存好自動勾上）、到卡冊管理群組（編輯、加牌都在卡冊）。
  *
  * 姿勢那一段另外有「尺度格的小分類」（heat-subs.js）：四個尺度格各自勾抽哪些小分類。
+ * 長相、服裝、場景（2026-12-25）：每一格一樣能勾小分類、設抽幾張（slot-subs.js）。四段勾了的群組都能設「每張抽幾張」。
  * 角色（2026-12-03）：規則的角色那排一顆同樣的膠囊。清單第一個是「偏好角色」（愛心名單，保留 id fav-chars，
  *   在偏好角色彈窗管，不在卡冊編）；抽法一樣兩種，整組一起挑哪一組由引擎照種子決定（fav-chars.js withFavChars）。
  *
  * 每段抽 0 張時群組用不到：膠囊變淡、說明寫清楚；這時勾上群組，順便把這一段調成每張抽 1 個（2026-12-16：以前膠囊照樣亮著，
  *   抽了四次一張群組的牌都沒有，看不出為什麼）。
  *
- * 用法：mountGroupPicks({ settings, setSettings, setCount, cardOf, poolTags, blocked, heatSubs }) → { pill(section) }
+ * 用法：mountGroupPicks({ settings, setSettings, setCount, cardOf, poolTags, blocked, heatSubs, slotOptions, subLabel }) → { pill(section) }
  *   setCount(section, n)：調這一段每張抽幾個（規則上的數字跟著換）
  *   settings()：目前的墨池設定；setSettings(patch)：存設定（不重畫規則區）
  *   cardOf(tag)：字盒那張牌（zh、item）；poolTags()：合成池現在的牌
  *   blocked(tag)：這張牌在目前的設定下一定抽不到的原因（分級、性別…），沒有就 null
  *   heatSubs()：尺度格能勾的小分類 { list, counts }（沒給就不顯示小分類那一區）
+ *   slotOptions()：其他三段每一格的小分類（engine.js slotOptionsOf）；subLabel(sub)：小分類的名字
  */
 import { el, openSheet, toast, friendlyError } from "./ui.js";
 import { reducedMotion, DUR, CURVE, css, swapIn, enter } from "./motion.js";
 import { cachedGroups, loadGroups, onGroupsChange, pickOf, saveGroup, CHARACTER_SECTION, FAV_GROUP_ID } from "./card-groups.js";
 import { favChars, heartIcon } from "./fav-chars.js";
-import { groupSlotKey, heatGroupCellsOf } from "./engine.js";
+import { groupSlotKey, heatGroupCellsOf, SLOT_SECTIONS, slotKeyOf, slotSubsOf, slotTuned, GROUP_COUNT_MAX, groupCountOf, setGroupCount, clearGroupCount } from "./engine.js";
 import { english, t } from "./i18n.js";
 import { heatSubsBox, heatSubsTuned } from "./heat-subs.js";
+import { slotBox, rangeControl } from "./slot-subs.js";
 
 export const SECTION_ZH = { feature: "長相", clothing: "服裝", pose: "姿勢", env: "場景", character: "角色" };
 export const SECTION_SUIT = { feature: "look", clothing: "wear", pose: "pose", env: "scene", character: "chara" };
@@ -36,7 +39,7 @@ const inSection = (item, section) => !!item && (section === CHARACTER_SECTION ? 
 const STACK_ICON =
   '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4.75" y="1.75" width="6.5" height="9.5" rx="1.3" transform="rotate(-20 8 14)"/><rect x="4.75" y="1.75" width="6.5" height="9.5" rx="1.3" transform="rotate(20 8 14)"/><rect x="4.75" y="1.25" width="6.5" height="9.5" rx="1.3"/></svg>';
 
-export function mountGroupPicks({ settings, setSettings, setCount = null, cardOf, poolTags, blocked, heatSubs }) {
+export function mountGroupPicks({ settings, setSettings, setCount = null, cardOf, poolTags, blocked, heatSubs, slotOptions, subLabel }) {
   const pills = new Map();
 
   // 角色的「偏好角色」：愛心名單當成一組（不存在伺服器的群組裡，名單一變就是最新的）。
@@ -116,10 +119,12 @@ export function mountGroupPicks({ settings, setSettings, setCount = null, cardOf
       : idle ? `${SECTION_ZH[section]}設 0：這一段不抽，群組也不會用到。`
       : on ? `${SECTION_ZH[section]}群組：${(groups || []).map((g) => (g.fav ? t(g.name) : g.name)).join("、") || text}` : `${SECTION_ZH[section]}群組：沒有勾`;
     // 姿勢：尺度格的小分類或張數調過，膠囊右上角一個小點（關掉面板也看得出來）。
-    const tuned = section === "pose" && !!heatSubs && heatSubsTuned(settings());
+    // 其他三段：小分類或張數調過；四段都算：勾的群組有設張數。
+    const counted = section !== CHARACTER_SECTION && ids.some((id) => groupCountOf(settings(), id));
+    const tuned = counted || (section === "pose" ? !!heatSubs && heatSubsTuned(settings()) : slotTuned(settings(), section));
     p.btn.dataset.tuned = String(tuned);
     p.btn.title = label;
-    p.btn.setAttribute("aria-label", tuned ? `${label}（尺度格有調過）` : label);
+    p.btn.setAttribute("aria-label", !tuned ? label : section === "pose" ? `${label}（尺度格有調過）` : `${label}（小分類或張數有調過）`);
     swapIn(p.name, text);
     swapIn(p.more, more);
   }
@@ -233,7 +238,16 @@ export function mountGroupPicks({ settings, setSettings, setCount = null, cardOf
     };
     const subsBox = section === "pose" && heatSubs
       ? heatSubsBox({ settings, setSettings: (patch) => { setSettings(patch); paint("pose"); }, options: heatSubs, group: poseGroup })
-      : null;
+      : SLOT_SECTIONS.includes(section) && slotOptions
+        ? slotBox({
+            section,
+            settings,
+            setSettings: (patch) => { setSettings(patch); paint(section); },
+            options: slotOptions,
+            label: subLabel,
+            groupTags: () => (pickedOf(section).groups || []).flatMap((g) => g.tags).map((t) => cardOf(t)?.item).filter(Boolean),
+          })
+        : null;
     const sheetBody = el("div", { class: "gp-sheet", dataset: { suit: SECTION_SUIT[section] } }, lead, sum, list, seg.box, subsBox?.box || null, saveBox);
 
     const render = (fresh = null) => {
@@ -300,8 +314,52 @@ export function mountGroupPicks({ settings, setSettings, setCount = null, cardOf
         // 勾的群組換了：尺度格哪幾格歸群組、哪幾類是群組的跟著換。
         subsBox?.sync();
       });
-      if (!reducedMotion()) enter(r, { delay: fresh ? 0 : Math.min(i, 8) * 35 });
-      return r;
+      const count = chara ? null : groupCount(g.id);
+      if (count) count.box.hidden = !on;
+      box.addEventListener("change", () => {
+        if (!count) return;
+        count.box.hidden = !box.checked;
+        if (box.checked && !reducedMotion()) count.box.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
+        if (box.checked) includeSubs(g);
+      });
+      const item = el("div", { class: "gp-item" }, r, count?.box);
+      if (!reducedMotion()) enter(item, { delay: fresh ? 0 : Math.min(i, 8) * 35 });
+      return item;
+    }
+
+    /** 勾了的群組：每張從這組抽幾張（自動＝原本的抽法）。 */
+    function groupCount(id) {
+      const save = (patch) => { setSettings(patch); paint(section); };
+      const c = rangeControl({
+        get: () => groupCountOf(settings(), id),
+        set: (end, v) => save(setGroupCount(settings(), id, end, v)),
+        setAuto: (on) => save(on ? clearGroupCount(settings(), id) : setGroupCount(settings(), id, "max", 1)),
+        max: GROUP_COUNT_MAX,
+        hint: (r) => !r ? "自動：不指定，照原本的抽法"
+          : !r[1] ? "這組不抽"
+          : (r[0] === r[1] ? `這組每張抽 ${r[0]} 張` : `這組每張隨機抽 ${r[0]}～${r[1]} 張`) + "，衝突的會少抽",
+      });
+      c.box.classList.add("gp-count");
+      return c;
+    }
+
+    /** 新勾的群組在某一格有牌、那一格卻只勾了別的小分類：把群組的類也勾上，不然勾了沒作用。 */
+    function includeSubs(g) {
+      if (!SLOT_SECTIONS.includes(section)) return;
+      const next = { ...(settings().slotSubs || {}) };
+      let added = false;
+      for (const tag of g.tags) {
+        const it = cardOf(tag)?.item;
+        const key = slotKeyOf(it);
+        const subs = key && slotSubsOf({ slotSubs: next }, key);
+        if (!subs || subs.has(it.sub) || !slotOptions?.()[key]?.subs.includes(it.sub)) continue;
+        next[key] = [...subs, it.sub];
+        added = true;
+      }
+      if (!added) return;
+      setSettings({ slotSubs: next });
+      subsBox?.sync();
+      toast("這組的小分類也一起勾上了");
     }
 
     function renderSave() {

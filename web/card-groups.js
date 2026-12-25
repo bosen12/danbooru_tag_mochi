@@ -155,6 +155,7 @@ const SECTION_SALT = { feature: 0x0c4a7d11, clothing: 0x1b93e5a7, pose: 0x2f6c0b
  * 整組一起：每一段各自用 (seed ^ 段落的鹽) 挑一組，同一顆種子永遠挑同一組。
  * keep（{ section: [id] }）：這幾段直接用這幾組，不再挑 —— 「同一個人」第 2 張起沿用第 1 張挑中的長相群組。
  * options.only：只用該張圖原本的群組，忽略目前勾選；沒列的段落不使用群組。
+ * 勾的組有設張數的（settings.groupCount）：這張真的用到的那幾組列在 groupCounts，引擎照它抽。
  * options.usable：整組一起先排除沒有任何可用牌的群組；舊的第四參數仍可直接傳 keep。
  */
 export function resolveGroupPools(settings, groups, seed, options = null) {
@@ -165,6 +166,7 @@ export function resolveGroupPools(settings, groups, seed, options = null) {
   const groupIds = {};
   // 所有勾的群組的牌（不管這張挑到哪一組）：尺度格的群組格照這份算，跟面板同一份（engine.js heatGroupCellsOf）。
   const groupPoolsAll = {};
+  const groupCounts = [];
   for (const section of GROUP_SECTIONS) {
     const pick = pickOf(settings, section);
     const ids = only != null ? only[section] || [] : pick.ids;
@@ -184,14 +186,18 @@ export function resolveGroupPools(settings, groups, seed, options = null) {
     groupPoolsAll[section] = [...new Set(chosen.flatMap((g) => g.tags))];
     groupNames[section] = use.map((g) => g.name);
     groupIds[section] = use.map((g) => g.id);
+    for (const g of use) {
+      const range = settings.groupCount?.[g.id];
+      if (range) groupCounts.push({ section, tags: [...g.tags], range });
+    }
   }
-  return { groupPools, groupNames, groupIds, groupPoolsAll };
+  return { groupPools, groupNames, groupIds, groupPoolsAll, groupCounts };
 }
 
 /** 給引擎的 settings：多了這一張的 groupPools／groupNames／groupIds。沒勾群組就原封不動回傳同一個物件。 */
 export function withGroupPools(settings, groups, seed, options = null) {
   if (!settings?.groups && options?.only == null) return settings;
-  const { groupPools, groupNames, groupIds, groupPoolsAll } = resolveGroupPools(settings, groups, seed, options);
+  const { groupPools, groupNames, groupIds, groupPoolsAll, groupCounts } = resolveGroupPools(settings, groups, seed, options);
   if (!Object.keys(groupPools).length && options?.only == null) return settings;
-  return { ...settings, groupPools, groupNames, groupIds, groupPoolsAll };
+  return { ...settings, groupPools, groupNames, groupIds, groupPoolsAll, ...(groupCounts.length ? { groupCounts } : {}) };
 }

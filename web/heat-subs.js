@@ -88,6 +88,12 @@ const TICK = '<svg viewBox="0 0 12 12" aria-hidden="true" focusable="false"><cir
 // 開著的面板（墨池的群組面板、疊印台的規則）：別的分頁改了設定時 syncHeatSubsBoxes() 叫它們重畫，
 // 不然畫面還是舊數字，按一下 ＋ 就從看不到的新值往上加（2026-12-01 GPT Sol 審查）。
 const liveBoxes = new Set();
+/** 登記一塊開著的面板（slot-subs.js 也用）：補上 dispose，面板關掉時叫。 */
+export function keepSynced(handle) {
+  handle.dispose = () => liveBoxes.delete(handle);
+  liveBoxes.add(handle);
+  return handle;
+}
 export function syncHeatSubsBoxes() {
   for (const b of liveBoxes) {
     if (b.box.isConnected) b.sync();
@@ -480,8 +486,5 @@ export function heatSubsBox({ settings, setSettings, options, group }) {
     syncSpread();
   };
   sync();
-  // dispose：面板關掉時從登錄表拿掉（不然關掉的面板一直留在記憶體裡）。
-  const handle = { box, sync, dispose: () => liveBoxes.delete(handle) };
-  liveBoxes.add(handle);
-  return handle;
+  return keepSynced({ box, sync });
 }

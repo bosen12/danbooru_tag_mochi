@@ -37,6 +37,7 @@ import {
   shownHeatOfPrompt,
   maxShownHeat,
   heatSubsOf,
+  slotOptionsOf,
 } from "./engine.js";
 import { heatSubOptionsOf, syncHeatSubsBoxes } from "./heat-subs.js";
 import { skeletonPicker, poseHeatCellsLit, stepPickerSkeleton, settingsWithHeatCells } from "./skeleton-picker.js";
@@ -3504,6 +3505,9 @@ function groupPicks() {
     // 這張牌在目前的設定下一定抽不到（抽牌途中才決定的，例如場景、互斥，不算）。
     blocked: (t) => groupCardBlocked(t, settings),
     heatSubs: () => heatSubOptionsOf(data),
+    slotOptions: () => slotOptionsOf(data),
+    // 格子的名字已經寫在列上，小分類只留後半：「飾品・帽子頭飾」→「帽子頭飾」。
+    subLabel: (sub) => t(data?.groupZh?.[sub] || sub).split(/\s*[・·:]\s*/).pop(),
   }));
 }
 

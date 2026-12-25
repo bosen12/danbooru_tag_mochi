@@ -362,3 +362,63 @@
 .hs-src[hidden],
 .hs-chip[hidden] { display: none; }
 .hs-row[data-group="true"] .hs-chip[data-src="lexicon"][aria-pressed="false"] { border-style: dashed; }
+
+/* 長相、服裝、場景的每一格（slot-subs.js）：平常收成一行，點開才是膠囊和張數。顏色跟著那一段（面板的 data-suit）。 */
+.hs.slot { --gp-suit: inherit; --hs-mix: 45%; }
+[data-suit="look"] > .hs.slot { --gp-suit: var(--suit-look); }
+[data-suit="wear"] > .hs.slot { --gp-suit: var(--suit-wear); }
+[data-suit="scene"] > .hs.slot { --gp-suit: var(--suit-scene); }
+.slot-rows { gap: 4px; }
+.slot-row { gap: 0; }
+.slot-row[data-tuned="true"] { --hs-mix: 85%; }
+.slot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 2px 6px 2px 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+.slot-head:focus-visible { outline: 2px solid var(--gp-suit); outline-offset: 1px; }
+.slot-chevron { display: inline-grid; flex: none; width: 14px; height: 14px; color: var(--color-muted); transition: transform var(--dur-short) var(--ease-out); }
+.slot-chevron svg { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.slot-row[data-open="true"] .slot-chevron { transform: rotate(90deg); }
+/* 沒調過的只是淡淡的「整格」，調過的才上色：一眼看出動了哪幾格。 */
+.slot-row .hs-state { background: transparent; color: var(--color-muted); }
+.slot-row[data-whole="false"] .hs-state,
+.slot-row .slot-amount { background: color-mix(in oklch, var(--gp-suit) 34%, transparent); color: var(--color-ink); }
+.slot-row .hs-state[hidden], .slot-row .hs-note[hidden] { display: none; }
+.slot-row .hs-note { margin-left: auto; }
+.slot-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows var(--dur-medium) cubic-bezier(0.33, 1, 0.68, 1), visibility 0s linear var(--dur-medium);
+}
+.slot-row[data-open="true"] .slot-body { grid-template-rows: 1fr; visibility: visible; transition-delay: 0s; }
+.slot-inner { display: grid; gap: 6px; min-height: 0; overflow: hidden; }
+.slot-inner::after { content: ""; height: 4px; }
+.slot-subs-head { display: flex; align-items: center; min-height: 26px; padding: 4px 3px 0; color: var(--color-muted); font-size: var(--text-xs); }
+.slot-inner .hs-chips { padding: 1px 3px; }
+.slot-total { color: var(--color-ink); }
+.slot-total[hidden] { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .slot-head:hover { background: color-mix(in oklch, var(--gp-suit) 10%, transparent); }
+}
+@media (pointer: coarse) { .slot-head { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .slot-body, .slot-chevron, .slot-head { transition: none; } }
+
+/* 勾了的群組底下：這組每張抽幾張 */
+.gp-count { --hs-ink: color-mix(in oklch, var(--gp-suit) 60%, var(--color-paper-3)); margin: 2px 0 6px 38px; }
+.gp-count[hidden] { display: none; }
+.gp-count .hs-count-hint { flex-basis: auto; }
+@media (max-width: 40rem) { .gp-count { margin-left: 8px; } .gp-count .hs-count-hint { flex-basis: 100%; } }

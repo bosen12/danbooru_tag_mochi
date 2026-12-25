@@ -63,7 +63,7 @@ class Node {
   click() { return this.onclick?.({ currentTarget: this }); }
   removeAttribute(key) { delete this[key]; }
   get className() { return this.class || ""; }
-  get classList() { return { contains: (c) => this.className.split(" ").includes(c) }; }
+  get classList() { return { contains: (c) => this.className.split(" ").includes(c), add: (c) => { this.class = (this.className + " " + c).trim(); } }; }
   get childElementCount() { return this.children.filter(c => c instanceof Node).length; }
   // 內容一樣就一樣（事件處理器不算）：標頭拿它判斷哪一塊要換。
   get outerHTML() {
@@ -232,10 +232,14 @@ const panelGroups = [
   { id: "g-a", section: "feature", name: "原樣組名", tags: ["blue_eyes", "missing"] },
   { id: "g-e", section: "feature", name: "空組", tags: [] },
 ];
+const slotEngine = await import("../web/engine.js").then(({ SLOT_SECTIONS, slotKeyOf, slotSubsOf, slotTuned, GROUP_COUNT_MAX, groupCountOf, setGroupCount, clearGroupCount }) =>
+  ({ SLOT_SECTIONS, slotKeyOf, slotSubsOf, slotTuned, GROUP_COUNT_MAX, groupCountOf, setGroupCount, clearGroupCount }));
 const panelContext = {
   ...context, english: true, cachedGroups: () => panelGroups, pickOf,
   onGroupsChange() {}, openSheet: (title, node) => { sheet = node; },
   requestAnimationFrame: fn => fn(),
+  // 每張抽幾張、每格的小分類（slot-subs.js 自己的畫面由 test_slot_subs_browser 檢查）
+  ...slotEngine, rangeControl: () => ({ box: new Node("div"), sync() {} }),
 };
 const panelSource = readFileSync(new URL("../" + W + "/group-picks.js", import.meta.url), "utf8")
   .replace(/^import .*;\r?$/gm, "").replaceAll("export const", "const").replace("export function", "function");
