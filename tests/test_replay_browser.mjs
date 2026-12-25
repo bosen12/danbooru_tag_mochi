@@ -139,8 +139,8 @@ async function visit(page, path) {
     }
   }
 }
-async function open({ width = 1280, height = 800, mobile = false, lang = "zh-Hant", from = null } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, locale: lang === "en" ? "en-US" : "zh-TW", reducedMotion: "reduce" });
+async function open({ width = 1280, height = 800, mobile = false, lang = "zh-Hant", from = null, moving = false } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, locale: lang === "en" ? "en-US" : "zh-TW", reducedMotion: moving ? "no-preference" : "reduce" });
   await context.route(/^https:|\/api\/(?:gen|interrupt)(?:\?|$)/, (r) => r.abort());
   await context.addInitScript((l) => localStorage.setItem("mochi.language.v1", l), lang);
   const page = await context.newPage();
@@ -383,6 +383,46 @@ try {
       assert.deepEqual([await more.getAttribute("aria-expanded"), await seen()], ["false", { cards: true, extra: 0 }]);
       assert.match(await page.locator(".rh-now").textContent(), lang === "en" ? /Instruments/ : /樂器/);
       if (lang === "en") assert.deepEqual(await page.locator(".rh-drawer *").evaluateAll((all) => all.flatMap((x) => [x.getAttribute("aria-label"), x.title, x.children.length ? "" : x.textContent]).filter((x) => x && /[㐀-鿿]/.test(x))), []);
+      await page.context().close();
+    });
+
+  for (const [w, h] of [[1280, 800], [390, 844]])
+    await check(`motion ${w}px: quick taps and quick switching end where they should, nothing left behind`, async () => {
+      const page = await open({ width: w, height: h, mobile: w < 700, moving: true });
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const hand = () => page.locator(".rh-chip:not([inert])").evaluateAll((all) => all.map((x) => x.dataset.seed));
+      const [first, start] = [await hand(), page.locator(".rh-card:not([aria-pressed='true'])")];
+      const added = await start.evaluateAll((all) => all.slice(0, 4).map((x) => (x.click(), x.title)));
+      assert.equal(added.length, 4);
+      // 飛到一半就拿掉最後兩張。
+      await page.waitForTimeout(150);
+      await page.locator(".rh-chip:not([inert])").evaluateAll((all) => all.slice(-2).forEach((x) => x.click()));
+      await page.waitForTimeout(1600);
+      const now = await hand();
+      assert.deepEqual([now.length, now.slice(0, first.length)], [first.length + 2, first]);
+      assert.equal(await page.locator(".rh-chip").count(), now.length);
+      // 換畫面換到一半又換回來。
+      for (const [open, pane] of [["#rp-odds-run", "rp-odds"], ["#rp-compare", "rp-series"], [".rh-run", "rp-view"]]) {
+        await page.locator(open).click();
+        await page.locator("#rp-back").waitFor();
+        for (const wait of [100, 0, 260]) {
+          await page.locator("#rp-back").click();
+          await page.waitForTimeout(wait);
+          await page.locator("#rp-return").click();
+          await page.waitForTimeout(wait);
+        }
+        const settled = () => page.waitForFunction(() => !document.querySelector("[data-leaving], [data-ink], .rp-rim, .rp-fly > *"), null, { timeout: 5000 });
+        const shown = () => page.evaluate(() => [...document.querySelectorAll("#rp-start, #rp-view, #rp-series, #rp-odds")].filter((x) => !x.hidden).map((x) => [x.id, x.inert, getComputedStyle(x).position === "fixed"]));
+        await settled();
+        assert.deepEqual(await shown(), [[pane, false, false]]);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+        await page.locator("#rp-back").click();
+        await settled();
+        assert.deepEqual(await shown(), [["rp-start", false, false]]);
+        assert.deepEqual(await hand(), now);
+      }
+      assert.deepEqual(errors, []);
       await page.context().close();
     });
 

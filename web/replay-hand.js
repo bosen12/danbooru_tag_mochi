@@ -14,6 +14,7 @@ import { miniSet, bindArt, artFallback } from "./card-images.js";
 import { searchCards, indexSearchNames } from "./card-search.js";
 import { groupChips } from "./sub-groups.js";
 import { ratingBlocked } from "./rules/rating.js";
+import { calm, rise, leave, swap, count as roll, flip, ripple, fly, drop, EASE, DUR } from "./replay-motion.js";
 import { groups as GROUP_EN } from "./locales/groups.js";
 
 const SAMPLE = ["1girl", "rain", "night"];
@@ -172,7 +173,17 @@ function h(tag, attrs, ...kids) {
   return node;
 }
 
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** 上一次還沒滑完就又重排：先收掉舊的滑動，新位置才量得準。飛行中「先藏起來」的透明度不動。 */
+const halt = (nodes) => {
+  for (const node of nodes) for (const a of node.getAnimations?.() || []) if (!(a instanceof CSSAnimation) && !(a instanceof CSSTransition) && a.effect?.getKeyframes().some((k) => "translate" in k)) a.cancel();
+};
+/** 高度長到新的樣子（三排 ↔ 全部、作品收合）。收成三排時 max-height 也要一起放開，不然一開始就被切短。 */
+function stretch(node, before) {
+  const after = node.offsetHeight;
+  if (calm() || !before || Math.abs(before - after) < 2) return;
+  const at = (v) => ({ height: `${v}px`, maxHeight: `${v}px`, overflow: "hidden" });
+  node.animate([at(before), at(after)], { duration: DUR.medium, easing: EASE.out });
+}
 const preload = (name) => document.querySelector(`link[rel="preload"][href^="${name}"]`)?.href || name;
 
 async function loadLibrary(en) {
@@ -214,6 +225,7 @@ export function mountHand(root, onRun) {
   let drawn = 0;
   const cells = new Map(); // 牌格裡畫出來的牌：tag → 按鈕
   const chips = new Map(); // 手上的牌：tag → 按鈕
+  const old = new Map(); // 上一次畫的牌：重新篩選時還在的直接拿來用，圖不會閃
 
   const suitName = (s) => (en ? SUIT_EN[s] : CARD_SUIT_INFO[s].zh);
   const suitGlyph = (s) => (en ? SUIT_GLYPH_EN[s] : CARD_SUIT_INFO[s].glyph);
@@ -239,8 +251,22 @@ export function mountHand(root, onRun) {
   const emptyLine = h("p", { class: "rh-empty" });
   const sampleBtn = h("button", { class: "rh-btn", type: "button", onclick: () => setHand([...SAMPLE]) }, T.sample);
   const clearBtn = h("button", { class: "rh-btn", type: "button", onclick: () => setHand([]) }, T.clear);
+  // 飛行中的牌和沉下去的牌都畫在這層，不佔位置、點不到。
+  const air = h("div", { class: "rh-air", "aria-hidden": "true" });
   const tray = h("div", { class: "rh-tray" }, h("div", { class: "rh-chipwrap" }, chipBox, emptyLine), h("div", { class: "rh-tools" }, sampleBtn, clearBtn));
 
+  /** 把亮底／底線放到 node 底下。第一次、或版面變動時不演。 */
+  function putUnder(mark, node, still = false) {
+    still ||= !mark.dataset.on;
+    if (still) mark.style.transition = "none";
+    mark.style.width = `${node.offsetWidth}px`;
+    mark.style.translate = `${node.offsetLeft}px 0`;
+    mark.dataset.on = "1";
+    if (still) {
+      void mark.offsetWidth;
+      mark.style.transition = "";
+    }
+  }
   const seg = (key, label, options, tips = {}) => {
     const inputs = new Map();
     const box = h("fieldset", { class: "rh-seg" }, h("legend", {}, label));
@@ -250,8 +276,16 @@ export function mountHand(root, onRun) {
       inputs.set(value, input);
       row.append(h("label", { title: tips[value] }, input, h("span", {}, text)));
     }
+    const thumb = h("i", { class: "rh-thumb", "aria-hidden": "true" });
+    row.prepend(thumb);
     box.append(row);
-    return { box, inputs };
+    // 選中的亮底是一塊會滑的牌子；版面寬度變了就直接到位。
+    const slide = (still) => {
+      const label = [...inputs.values()].find((x) => x.checked)?.parentElement;
+      if (label?.offsetWidth) putUnder(thumb, label, still);
+    };
+    new ResizeObserver(() => slide(true)).observe(row);
+    return { box, inputs, slide };
   };
   const segs = { rating: seg("rating", T.rating, T.ratings), heat: seg("heat", T.heat, T.heats), mode: seg("mode", T.mode, T.modes, T.modeTips) };
 
@@ -263,21 +297,32 @@ export function mountHand(root, onRun) {
     tabs.set(s, { btn, num });
     tabRow.append(btn);
   }
+  const line = h("i", { class: "rh-line", "aria-hidden": "true" });
+  tabRow.append(line);
+  const slideLine = (still) => {
+    const { btn } = tabs.get(state.suit);
+    line.dataset.suit = state.suit;
+    if (btn.offsetWidth) putUnder(line, btn, still);
+  };
+  new ResizeObserver(() => slideLine(true)).observe(tabRow);
   const search = h("input", { class: "rh-input rh-search", type: "search", placeholder: T.search, "aria-label": T.search, autocomplete: "off", spellcheck: "false", enterkeyhint: "search" });
   // 小分類跟字盒一樣攤開、跟牌一起捲。高到看不見牌時（手機）先收成三排，按「更多小分類」才全部攤開。
   const subs = h("div", { class: "rh-subs", id: `${uid}-subs`, role: "group", "aria-label": T.group });
-  const subsMore = h("button", { class: "rh-submore", type: "button", hidden: true, "aria-controls": `${uid}-subs`, onclick: () => ((subsOpen = !subsOpen), fitSubs()) });
+  const subsMore = h("button", { class: "rh-submore", type: "button", hidden: true, "aria-controls": `${uid}-subs`, onclick: () => unfold(() => ((subsOpen = !subsOpen), fitSubs())) });
   let subsOpen = false;
   const famOpen = new Map(); // 角色的「動漫 105 ▸」：使用者開過、收過的照他的
   // 捲過小分類之後，浮在牌格上緣的「住家 ×」。
   const now = h("button", { class: "rh-now", type: "button", hidden: true, onclick: () => pickGroup("") });
   let subsSeen = true;
+  let nowOn = false;
+  let subsSuit = "";
   const note = h("p", { class: "rh-note", role: "status" });
   const grid = h("div", { class: "rh-grid", role: "group", "aria-label": T.grid });
   const more = h("div", { class: "rh-more", "aria-hidden": "true" });
   const scroller = h("div", { class: "rh-scroll", tabindex: "-1" }, h("div", { class: "rh-nowrow" }, now), subs, subsMore, grid, more);
+  const gone = h("div", { class: "rh-gone", "aria-hidden": "true" }); // 被換掉的那幾排牌，淡掉就收
   const opts = h("div", { class: "rh-opts" }, segs.rating.box, segs.heat.box, segs.mode.box);
-  const drawerIn = h("div", { class: "rh-drawer-in" }, tabRow, h("div", { class: "rh-find" }, search), note, scroller);
+  const drawerIn = h("div", { class: "rh-drawer-in" }, tabRow, h("div", { class: "rh-find" }, search), note, scroller, gone);
   const drawer = h("div", { class: "rh-drawer", id: `${uid}-drawer` }, drawerIn);
 
   const seed = h("input", { class: "rh-input rh-seed", id: `${uid}-seed`, type: "number", inputmode: "numeric", min: "0", max: String(SEED_MAX), step: "1", value: String(state.seed) });
@@ -318,7 +363,8 @@ export function mountHand(root, onRun) {
     guide,
     tray,
     drawer,
-    bar
+    bar,
+    air
   );
   root.replaceChildren(panel);
 
@@ -348,12 +394,12 @@ export function mountHand(root, onRun) {
     return h("span", { class: "rh-name", "data-wrap": wrap, style: `--len:${half}` }, chars.slice(0, half).join(""), wrap ? h("br") : null, chars.slice(half).join(""));
   }
 
-  function cellOf(card, i) {
+  function cellOf(card) {
     const label = en ? card.tag : `${card.zh}（${card.tag}）`;
     const tier = card.tier === "general" ? null : h("span", { class: "rh-tier", "data-r": card.tier }, en ? card.tier[0].toUpperCase() : card.tier === "explicit" ? "色" : "敏");
     return h(
       "button",
-      { class: "rh-card", type: "button", "data-suit": card.suit, title: label, "aria-label": `${label}・${suitName(card.suit)}${tier ? "・" + T.ratings[card.tier] : ""}`, "aria-pressed": String(state.hand.includes(card.tag)), style: `--i:${Math.min(i, 20)}`, onclick: () => toggleCard(card.tag) },
+      { class: "rh-card", type: "button", "data-suit": card.suit, title: label, "aria-label": `${label}・${suitName(card.suit)}${tier ? "・" + T.ratings[card.tier] : ""}`, "aria-pressed": String(state.hand.includes(card.tag)), onclick: (e) => toggleCard(card.tag, e.currentTarget) },
       h("span", { class: "rh-spine", "aria-hidden": "true" }, h("span", { class: "rh-suit" }, suitGlyph(card.suit)), spineOf(card), tier),
       artOf(card, "card")
     );
@@ -369,23 +415,72 @@ export function mountHand(root, onRun) {
     for (const c of res.list) nums.set(c.suit, (nums.get(c.suit) || 0) + 1);
     for (const [s, { btn, num }] of tabs) {
       const n = s === "all" ? res.list.length : nums.get(s) || 0;
-      num.textContent = String(n);
+      roll(num, n);
       btn.setAttribute("aria-pressed", String(state.suit === s));
       btn.toggleAttribute("data-none", !n);
     }
     let list = state.suit === "all" ? res.list : res.list.filter((c) => c.suit === state.suit);
+    slideLine();
     if (state.suit === "chara" && state.gender) list = list.filter((c) => c.item.gate === state.gender);
     renderSubs(list);
     if (state.group) list = list.filter((c) => c.group === state.group);
 
     note.textContent = res.mode === "any" ? T.any(res.terms) : res.mode === "guess" ? T.guess(state.q) : res.mode === "near" ? T.near(state.q, res.near) : "";
+    const view = scroller.getBoundingClientRect();
+    const was = new Map();
+    if (!calm()) for (const [tag, node] of cells) {
+      const r = node.getBoundingClientRect();
+      if (r.bottom > view.top && r.top < view.bottom) was.set(tag, { node, r });
+    }
     shown = list;
     drawn = 0;
+    old.clear();
+    for (const [tag, node] of cells) old.set(tag, node);
+    halt(old.values());
     cells.clear();
     grid.replaceChildren();
     scroller.scrollTop = 0;
     if (!list.length) grid.append(h("p", { class: "rh-void" }, state.q && !res.list.length ? T.noHit(state.q) : T.none));
     drawMore();
+    old.clear();
+    if (!calm()) shuffle(was, view);
+  }
+
+  /** 換一批牌：不要的整排一起淡掉，還在的滑到新位置，新的一排一排浮上來。只演看得到的。 */
+  function shuffle(was, view) {
+    const out = [...was].filter(([tag]) => !cells.has(tag));
+    if (out.length) {
+      for (const kid of [...gone.children]) drop(kid);
+      Object.assign(gone.style, { left: `${scroller.offsetLeft}px`, top: `${scroller.offsetTop}px`, width: `${scroller.clientWidth}px`, height: `${scroller.clientHeight}px` });
+      const sheet = h("div", {});
+      sheet.inert = true;
+      for (const [, { node, r }] of out) {
+        node.style.cssText = `position:absolute;left:${r.left - view.left}px;top:${r.top - view.top}px;width:${r.width}px;height:${r.height}px`;
+        sheet.append(node);
+      }
+      gone.append(sheet);
+      leave(sheet, { y: 10, duration: 170 });
+    }
+    const rects = [];
+    for (const [tag, node] of cells) {
+      const r = node.getBoundingClientRect();
+      if (r.top > view.bottom) break;
+      rects.push([tag, node, r]);
+    }
+    const first = rects[0]?.[2];
+    for (const [tag, node, r] of rects) {
+      const from = was.get(tag)?.r;
+      if (from) {
+        const [dx, dy] = [from.left - r.left, from.top - r.top];
+        if (dx || dy) node.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: DUR.long, easing: EASE.travel });
+        continue;
+      }
+      const row = Math.round((r.top - first.top) / (r.height + 8));
+      const col = Math.round((r.left - first.left) / r.width);
+      node.animate([{ opacity: 0, translate: "0 26px", rotate: `${col % 2 ? 1.6 : -1.6}deg`, scale: ".95" }, { opacity: 1, translate: "0 0", rotate: "0deg", scale: "1" }], { duration: DUR.long, delay: 50 + Math.min(row * 60 + col * 14, 300), easing: EASE.out, fill: "backwards" });
+    }
+    const empty = grid.querySelector(".rh-void");
+    if (empty) rise([empty], { delay: 80 });
   }
 
   function renderSubs(list) {
@@ -394,6 +489,8 @@ export function mountHand(root, onRun) {
     const picked = items.find((i) => i.g === state.group);
     if (!picked) state.group = "";
     const chara = state.suit === "chara";
+    const lit = new Map(calm() || subs.hidden ? [] : [...subs.querySelectorAll('[aria-pressed="true"]')].map((n) => [n.dataset.k[0], { k: n.dataset.k, r: n.getBoundingClientRect() }]));
+    const before = new Set([...subs.querySelectorAll("[data-k]")].map((n) => n.dataset.k));
     // 重畫之後焦點放回同一顆，鍵盤才能接著按。
     const had = subs.contains(document.activeElement) ? document.activeElement.dataset.k : null;
     const chip = (k, on, text, onclick, full) => h("button", { class: "rh-sub", type: "button", "data-k": k, "aria-pressed": String(on), "aria-label": full === text ? null : full, onclick }, text);
@@ -407,7 +504,7 @@ export function mountHand(root, onRun) {
       if (!r.fam) return item(r.items[0], true);
       if (!chara) return h("span", { class: "rh-run-of" }, h("span", { class: "rh-fam", "aria-hidden": "true" }, seal(r.seal), r.fam), ...r.items.map((i) => item(i)));
       const open = famOpen.get(r.fam) ?? r.items.includes(picked);
-      const fold = h("button", { class: "rh-sub rh-fold", type: "button", "data-k": `f:${r.fam}`, "aria-expanded": String(open), "data-has": r.items.includes(picked), onclick: () => (famOpen.set(r.fam, !open), (subsOpen ||= !open), renderSubs(list)) }, r.fam, h("small", {}, String(r.items.length)), h("i", { "aria-hidden": "true" }, "▸"));
+      const fold = h("button", { class: "rh-sub rh-fold", type: "button", "data-k": `f:${r.fam}`, "aria-expanded": String(open), "data-has": r.items.includes(picked), onclick: () => unfold(() => (famOpen.set(r.fam, !open), (subsOpen ||= !open), renderSubs(list)), `f:${r.fam}`) }, r.fam, h("small", {}, String(r.items.length)), h("i", { "aria-hidden": "true" }, "▸"));
       return h("span", { class: "rh-run-of" }, fold, ...(open ? r.items.map((i) => item(i)) : []));
     };
     subs.hidden = !chara && items.length < 2;
@@ -423,6 +520,42 @@ export function mountHand(root, onRun) {
       now.title = T.ungroup(picked.zh);
     }
     fitSubs();
+    if (calm() || subs.hidden) return;
+    const kids = [...subs.querySelectorAll("[data-k]")];
+    const added = kids.filter((n) => !before.has(n.dataset.k));
+    // 整批換掉（換花色）就一串一串浮上來；只多幾顆（攤開作品）才一顆一顆。
+    const whole = subsSuit !== state.suit;
+    subsSuit = state.suit;
+    if (whole) rise(subs.children, { y: 8, step: 26, duration: DUR.medium });
+    else rise(added, { y: 6, step: 4, duration: DUR.medium });
+    for (const node of kids) {
+      const from = node.getAttribute("aria-pressed") === "true" && lit.get(node.dataset.k[0]);
+      if (from && from.k !== node.dataset.k && kids.length - added.length > 2) slideLit(node, from.r);
+    }
+  }
+
+  /** 選中的亮底從上一顆滑到這一顆，不是一顆熄一顆亮。 */
+  function slideLit(node, from) {
+    const to = node.getBoundingClientRect();
+    const box = subs.getBoundingClientRect();
+    if (!to.width || to.top > box.bottom) return;
+    const lamp = h("i", { class: "rh-lamp", "aria-hidden": "true", style: `left:${to.left - box.left}px;top:${to.top - box.top}px;width:${to.width}px;height:${to.height}px` });
+    subs.append(lamp);
+    node.dataset.sliding = "";
+    const end = () => (drop(lamp), delete node.dataset.sliding);
+    node.animate([{ color: "var(--rh-ink-2)" }, { color: "var(--rh-stock-ink)" }], { duration: 200, easing: "ease-in" });
+    lamp.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})` }, { transform: "none" }], { duration: 300, easing: EASE.travel }).finished.then(end, end);
+  }
+
+  /** 展開／收合：高度長過去，下面的牌跟著移，不是跳。 */
+  function unfold(change, k) {
+    const h0 = subs.offsetHeight;
+    change();
+    stretch(subs, h0);
+    if (!k || calm()) return;
+    const arrow = [...subs.querySelectorAll("[data-k]")].find((n) => n.dataset.k === k)?.querySelector("i");
+    const open = arrow?.parentElement.getAttribute("aria-expanded") === "true";
+    arrow?.animate([{ rotate: open ? "0deg" : "90deg" }, { rotate: open ? "90deg" : "0deg" }], { duration: DUR.short, easing: EASE.out });
   }
 
   /** 攤開後底下剩不到半排牌，就先收成三排。 */
@@ -455,17 +588,31 @@ export function mountHand(root, onRun) {
   function paintNow() {
     const on = state.group ? subs.querySelector('[aria-pressed="true"][data-k^="g:"]') : null;
     const cut = on && "short" in subs.dataset && on.getBoundingClientRect().top >= subs.getBoundingClientRect().bottom - 8;
-    now.hidden = !state.group || (subsSeen && !cut);
+    const show = !!state.group && (!subsSeen || !!cut);
+    if (show === nowOn) return;
+    nowOn = show;
+    for (const a of now.getAnimations()) a.cancel();
+    now.inert = false;
+    if (show) {
+      now.hidden = false;
+      rise([now], { y: -14, duration: DUR.medium, scale: 0.9 });
+    } else if (!now.hidden) {
+      leave(now, { y: -10, done: () => {
+        if (nowOn) return;
+        now.hidden = true;
+        for (const a of now.getAnimations()) a.cancel();
+      } });
+    }
   }
-  new IntersectionObserver(([e]) => ((subsSeen = e.isIntersecting), paintNow()), { root: scroller, rootMargin: "-40px 0px 0px" }).observe(subs);
+  new IntersectionObserver((all) => ((subsSeen = all.at(-1).isIntersecting), paintNow()), { root: scroller, rootMargin: "-40px 0px 0px" }).observe(subs);
 
   // 一次接一頁，捲到底附近才接下一頁；圖本身也是 lazy，不會把整盒卡面抓下來。
   const watcher = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && drawMore(), { root: scroller, rootMargin: "320px" });
   function drawMore() {
     watcher.unobserve(more);
     const page = shown.slice(drawn, drawn + PAGE);
-    const nodes = page.map((card, i) => {
-      const node = cellOf(card, i);
+    const nodes = page.map((card) => {
+      const node = old.get(card.tag) || cellOf(card);
       cells.set(card.tag, node);
       return node;
     });
@@ -505,20 +652,81 @@ export function mountHand(root, onRun) {
     if (e.key !== "Enter" || e.isComposing) return;
     e.preventDefault();
     applySearch();
-    if (state.q && shown[0] && !state.hand.includes(shown[0].tag)) toggleCard(shown[0].tag);
+    if (state.q && shown[0] && !state.hand.includes(shown[0].tag)) toggleCard(shown[0].tag, cells.get(shown[0].tag));
   });
 
   /* ---------- 手上的牌 ---------- */
 
-  function toggleCard(tag) {
-    setHand(state.hand.includes(tag) ? state.hand.filter((x) => x !== tag) : [...state.hand, tag]);
+  function toggleCard(tag, from) {
+    setHand(state.hand.includes(tag) ? state.hand.filter((x) => x !== tag) : [...state.hand, tag], from);
   }
 
-  function setHand(next) {
+  /** from：從牌庫的哪一張飛過來。拿掉的沉進水裡，其他牌滑過來補。 */
+  function setHand(next, from) {
     if (state.busy) return;
+    const added = next.filter((tag) => !state.hand.includes(tag));
+    const removed = state.hand.filter((tag) => !next.includes(tag));
     state.hand = next;
     state.error = "";
-    paint();
+    if (calm()) {
+      paint();
+      if (added.length) toEnd();
+      return;
+    }
+    const start = from?.isConnected && added.length === 1 ? from.getBoundingClientRect() : null;
+    const ghost = start && from.cloneNode(true);
+    const sinking = removed.map((tag) => chips.get(tag)).filter(Boolean).map((node) => [node, node.getBoundingClientRect()]);
+    flip(chipBox, ".rh-chip", () => {
+      halt(chipBox.children);
+      paint();
+      if (added.length) toEnd();
+    }, { key: (n) => n.dataset.seed });
+    sinking.forEach(([node, r], i) => sink(node, r, i));
+    const landing = added.map((tag) => chips.get(tag));
+    if (!landing.length) return void (!next.length && rise([emptyLine], { delay: 160 }));
+    if (!ghost) return landing.forEach((node, i) => splash(node, i));
+    const to = landing[0].getBoundingClientRect();
+    ghost.removeAttribute("title");
+    ghost.dataset.fly = "";
+    fly(air, [[ghost, start, to, landing[0]]], { duration: 620 });
+    setTimeout(() => landing[0].isConnected && ripple(tray, { ...middle(landing[0]), size: 300, color: "color-mix(in oklch, var(--rh-pool) 60%, white)" }), 440);
+  }
+
+  const middle = (node) => {
+    const r = node.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  };
+
+  /** 手機只有一列、電腦最多兩列多：新牌要看得到。還在飛的牌跟著盤子一起移。 */
+  function toEnd() {
+    const [x, y] = [chipBox.scrollLeft, chipBox.scrollTop];
+    chipBox.scrollLeft = chipBox.scrollWidth;
+    chipBox.scrollTop = chipBox.scrollHeight;
+    const [dx, dy] = [chipBox.scrollLeft - x, chipBox.scrollTop - y];
+    if (dx || dy) for (const node of air.children) {
+      node.dataset.x = Number(node.dataset.x || 0) - dx;
+      node.dataset.y = Number(node.dataset.y || 0) - dy;
+      node.style.margin = `${node.dataset.y}px 0 0 ${node.dataset.x}px`;
+    }
+  }
+
+  /** 沒有從牌庫飛過來的（雨夜範例）：從上面放進水裡。 */
+  function splash(node, i) {
+    const delay = i * 70;
+    node.animate([{ opacity: 0, translate: "0 -46px", rotate: "-6deg", scale: "1.08" }, { opacity: 1, offset: 0.5 }, { opacity: 1, translate: "0 0", rotate: "0deg", scale: "1" }], { duration: DUR.xl, delay, easing: EASE.out, fill: "backwards" });
+    if (i < 6) setTimeout(() => node.isConnected && ripple(tray, { ...middle(node), size: 220, color: "color-mix(in oklch, var(--rh-pool) 60%, white)" }), delay + 180);
+  }
+
+  /** 拿掉的牌沉下去：往下、變小、被水蓋掉。 */
+  function sink(node, r, i) {
+    if (i >= 14) return;
+    node.removeAttribute("data-seed");
+    node.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    node.inert = true;
+    air.append(node);
+    const end = () => drop(node);
+    node.animate([{ opacity: 1, translate: "0 0", scale: "1", filter: "brightness(1)" }, { opacity: 0, translate: "0 22px", scale: ".8", filter: "brightness(.35)" }], { duration: 300, delay: i * 26, easing: EASE.exit, fill: "both" }).finished.then(end, end);
+    if (i < 4) ripple(tray, { x: r.left + r.width / 2, y: r.top + r.height / 2, size: 150 });
   }
 
   function removeChip(tag) {
@@ -532,28 +740,15 @@ export function mountHand(root, onRun) {
   function chipOf(tag) {
     const card = lib?.byTag.get(tag);
     const name = card ? card.name : tag;
-    const node = h("button", { class: "rh-chip", type: "button", "data-suit": card?.suit, title: T.remove(name), "aria-label": T.remove(name), onclick: () => removeChip(tag) }, card ? artOf(card, "hand") : null, h("span", { class: "rh-chip-name" }, name), h("span", { class: "rh-x", "aria-hidden": "true" }, "×"));
+    const node = h("button", { class: "rh-chip", type: "button", "data-seed": tag, "data-suit": card?.suit, title: T.remove(name), "aria-label": T.remove(name), onclick: () => removeChip(tag) }, card ? artOf(card, "hand") : null, h("span", { class: "rh-chip-name" }, name), h("span", { class: "rh-x", "aria-hidden": "true" }, "×"));
     return node;
-  }
-
-  function leaveChip(node) {
-    if (calm() || !node.animate) return node.remove();
-    node.inert = true;
-    const width = node.offsetWidth;
-    // 負的右邊界把 gap 一起收掉，後面的牌才不會最後跳一下。
-    const gap = parseFloat(getComputedStyle(chipBox).columnGap) || 0;
-    node.style.minWidth = "0";
-    node
-      .animate([{ width: `${width}px`, opacity: 1 }, { width: "0px", paddingInline: "0px", borderInlineWidth: "0px", marginRight: `${-gap}px`, opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.4, 0, 1, 1)" })
-      .finished.catch(() => {})
-      .then(() => node.remove());
   }
 
   function paintChips() {
     for (const [tag, node] of chips) {
       if (state.hand.includes(tag)) continue;
       chips.delete(tag);
-      leaveChip(node);
+      node.remove();
     }
     for (const tag of state.hand) {
       let node = chips.get(tag);
@@ -616,7 +811,7 @@ export function mountHand(root, onRun) {
     panel.dataset.open = String(state.open);
     panel.toggleAttribute("data-busy", state.busy);
     panel.setAttribute("aria-busy", String(state.busy));
-    count.textContent = T.count(n);
+    swap(count, T.count(n));
     summary.textContent = [ratingText(), T.heats[state.heat], T.modes[state.mode]].join(en ? " · " : "・");
     toggle.textContent = state.open ? T.close : T.open;
     toggle.setAttribute("aria-expanded", String(state.open));
@@ -639,6 +834,7 @@ export function mountHand(root, onRun) {
     for (const [tag, node] of cells) node.setAttribute("aria-pressed", String(state.hand.includes(tag)));
 
     for (const [key, { inputs }] of Object.entries(segs)) for (const [value, input] of inputs) input.checked = state[key] === value;
+    for (const { slide } of Object.values(segs)) slide();
     for (const [value, input] of segs.heat.inputs) {
       input.disabled = !HEATS_OF[state.rating].includes(value);
       input.parentElement.title = input.disabled ? T.heatOff : "";
@@ -665,23 +861,21 @@ export function mountHand(root, onRun) {
     state.kind = kind;
     state.error = "";
     paint();
-    let ok = false;
     try {
       if (!lib) throw Error(T.loading);
       const exclude = lib.entries.filter(item => ratingBlocked(item, state.rating === "free" ? "explicit" : state.rating)).map(item => item.tag);
       const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude, ...(state.rating === "free" ? { pickedRating: state.picked } : {}) };
       await onRun(kind === "hand" ? request : { ...request, [kind]: true });
-      ok = true;
     } catch (err) {
       state.error = (typeof err === "string" ? err : err?.message) || T.fail;
     }
     state.busy = false;
-    if (ok) setOpen(false);
-    else paint();
+    paint(); // 牌庫留著不收：墨還在暈開，先收掉的話底下會先空一塊
   }
 
   async function load() {
-    grid.replaceChildren(h("p", { class: "rh-void", role: "status" }, T.loading));
+    // 牌還沒到：先擺一排排空牌，到了直接換上。
+    grid.replaceChildren(h("p", { class: "rh-wait", role: "status" }, T.loading), ...Array.from({ length: 33 }, (_, i) => h("span", { class: "rh-bone", "aria-hidden": "true", style: `--i:${i % 11}` })));
     try {
       lib = await loadLibrary(en);
     } catch (err) {
@@ -692,10 +886,9 @@ export function mountHand(root, onRun) {
     // 讀到之前先用英文名頂著的牌，換成有卡面的。
     for (const [tag, old] of chips) {
       const node = chipOf(tag);
-      const focused = old === document.activeElement;
-      old.replaceWith(node);
-      chips.set(tag, node);
-      if (focused) node.focus();
+      // 只換裡面：牌正落進水裡、或焦點在上面，都不會斷。
+      for (const name of ["data-suit", "title", "aria-label"]) if (node.hasAttribute(name)) old.setAttribute(name, node.getAttribute(name));
+      old.replaceChildren(...node.childNodes);
     }
     renderGrid();
     paint();
@@ -703,6 +896,11 @@ export function mountHand(root, onRun) {
 
   paint();
   load();
+  // 進場：水面先亮，牌落下，再來才是牌庫。全程可以操作。
+  rise([guide, tray], { y: 18, step: 60 });
+  if (!calm()) [...chips.values()].forEach((node, i) => splash(node, i + 1));
+  rise([tabRow, search.parentElement, scroller], { y: 16, step: 60, delay: 160 });
+  for (const btn of [runBtn, oddsBtn, compareBtn]) btn.addEventListener("pointerdown", (e) => btn.getAttribute("aria-disabled") !== "true" && ripple(btn, { x: e.clientX, y: e.clientY, size: 320, color: "currentColor" }));
   return {
     open() {
       // 只有「重新選牌」換種子，收合牌庫或回看舊結果不改這一手。

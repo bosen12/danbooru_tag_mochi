@@ -79,7 +79,7 @@
   const tiny = (x) => (x ? x.toFixed(7) : "0");
 
   const chip = (id) => (id ? `<button type="button" class="chip s-${sec(id)}" data-card="${id}">${esc(zh(id))}</button>` : `<span class="chip s-none">不列名稱</span>`);
-  const card = (id, i = 0, small) => `<button type="button" class="bc pop s-${sec(id)}" style="--i:${i}" data-card="${id}"><b>${esc(zh(id))}</b><small>${esc(small == null ? (zh(id) === en(id) ? "" : en(id)) : small)}</small></button>`;
+  const card = (id, i = 0, small, how = "pop") => `<button type="button" class="bc ${how} s-${sec(id)}" style="--i:${i}" data-card="${id}"><b>${esc(zh(id))}</b><small>${esc(small == null ? (zh(id) === en(id) ? "" : en(id)) : small)}</small></button>`;
   const src = (kind) => `<span class="src ${kind}">${{ real: "真實紀錄", calc: "由紀錄推算", none: "沒有記錄" }[kind]}</span>`;
   const blk = (title, kinds, html, note) =>
     `<section class="blk"><header><h3>${title}</h3>${kinds.split(" ").map(src).join("")}</header>${html}${note ? `<p class="note">${note}</p>` : ""}</section>`;
@@ -111,8 +111,8 @@
     });
     const x = (v) => ((v - lo) / (hi - lo || 1)) * 100;
     const bar = (a, b, neg, i) => `<span class="track"><i class="grow${neg ? " neg" : ""}" style="--i:${i};left:${x(Math.min(a, b))}%;width:${Math.abs(x(b) - x(a))}%"></i><b class="at" style="left:${x(0)}%"></b></span>`;
-    return `<ul class="rows r-fall">${rows.map((r, i) => `<li><span>${r.name}${r.hint ? `<small>${r.hint}</small>` : ""}</span>${bar(r.a, r.b, r.v < 0, i)}<span class="v">${sgn(r.v)}</span></li>`).join("")}
-      <li class="sum"><span>${totalName}</span>${bar(0, total, total < 0, rows.length)}<span class="v">${num(total)}</span></li></ul>`;
+    return `<ul class="rows r-fall">${rows.map((r, i) => `<li${r.v < 0 ? ` class="cost"` : ""} style="--i:${i}"><span>${r.name}${r.hint ? `<small>${r.hint}</small>` : ""}</span>${bar(r.a, r.b, r.v < 0, i)}<span class="v">${sgn(r.v)}</span></li>`).join("")}
+      <li class="sum" style="--i:${rows.length}"><span>${totalName}</span>${bar(0, total, total < 0, rows.length)}<span class="v">${num(total)}</span></li></ul>`;
   }
   function termFall(row) {
     const all = R.cols.terms.map((k, i) => [k, row[8][i]]);
@@ -194,8 +194,8 @@
     });
     const win = list[d.pick];
     const edge = d.u < 0.08 ? " l" : d.u > 0.92 ? " r" : "";
-    return `<div class="wheel">${list.map((s) => `<button type="button" class="s-${sec(s.id)}" style="left:${s.a * 100}%;width:${s.p * 100}%" data-card="${s.id}" aria-label="${esc(zh(s.id))}，${pct(s.p)}">${s.p > 0.085 ? esc(zh(s.id)) : ""}</button>`).join("")}
-        <span class="needle${edge}" style="--u:${d.u * 100}%"><b>${d.u.toFixed(4)}</b></span></div>
+    return `<div class="wheel">${list.map((s) => `<button type="button" class="s-${sec(s.id)}${s === win ? " hit" : ""}" style="left:${s.a * 100}%;width:${s.p * 100}%" data-card="${s.id}" aria-label="${esc(zh(s.id))}，${pct(s.p)}">${s.p > 0.085 ? esc(zh(s.id)) : ""}</button>`).join("")}
+        <span class="needle${edge}" style="--u:${d.u * 100}%;--over:${Math.min(100, d.u * 100 + 2.2)}%"><b>${d.u.toFixed(4)}</b></span></div>
       <ul class="rows r-draw"><li class="h"><span></span><span>牌</span><span class="v">分數</span><span class="v">中籤率</span><span class="v opt">佔的範圍</span></li>
       ${list.map((s) => `<li class="${s === win ? "win" : ""}"><span class="num">${s.i + 1}</span><span>${chip(s.id)} ${s === win ? `<span class="stamp">抽中</span>` : ""}</span><span class="v">${num(s.score)}</span><span class="v">${pct(s.p)}</span><span class="v opt">${s.a.toFixed(3)}–${Math.min(1, s.b).toFixed(3)}</span></li>`).join("")}</ul>
       <div class="eq" style="margin-top:18px"><span>e<small>自然底數</small></span><span class="op">^</span><span>( ${num(win.score)} − ${num(top)} ) ÷ ${d.temp}<small>跟第一名的差，除以溫度</small></span><span class="op">=</span><span>${win.e.toFixed(3)}<small>${nm(win.id)}的權重</small></span><span class="op">÷</span><span>${all.toFixed(3)}<small>全部權重</small></span><span class="op">=</span><span class="res">${pct(win.e / all)}<small>中籤率</small></span></div>`;
@@ -636,7 +636,7 @@
         if (c.best != null) return `${nm(c.t)}：${nm(c.best)}可以替代它，但一次最多換一張，這次先換改善更多的。`;
         return `${nm(c.t)}：替代牌至少要有 ${pct(c.need)}，可以放的牌都沒達到，所以留下。`;
       };
-      return blk(sw ? "結果換了一張" : "這次全部留下", "real", `<ul class="rows r-bar">${checks.map((c, i) => `<li><span>${chip(c.t)}<small>第 ${c.n + 1} 張${c.dup ? "，跟別張有重複字詞" : ""}</small></span><span class="track"><i class="grow" style="--i:${i * 3};left:0;width:${(c.loo / max) * 100}%"></i><b class="at cut" style="left:${(c.limit / max) * 100}%"></b></span><span class="v">${pct(c.loo)}<small>門檻 ${pct(c.limit)}，${c.keep ? "留下" : sw && sw.n === c.n ? "換掉" : "沒過，但留下"}</small></span></li>`).join("") || "<li>沒有需要檢查的牌。</li>"}</ul>`,
+      return blk(sw ? "結果換了一張" : "這次全部留下", "real", `<ul class="rows r-bar r-loo">${checks.map((c, i) => `<li style="--i:${i * 3}"><span>${chip(c.t)}<small>第 ${c.n + 1} 張${c.dup ? "，跟別張有重複字詞" : ""}</small></span><span class="track"><i class="grow" style="--i:${i * 3};left:0;width:${(c.loo / max) * 100}%"></i><b class="at cut" style="left:${(c.limit / max) * 100}%"></b></span><span class="v">${pct(c.loo)}<small>門檻 ${pct(c.limit)}，${c.keep ? "留下" : sw && sw.n === c.n ? "換掉" : "沒過，但留下"}</small></span></li>`).join("") || "<li>沒有需要檢查的牌。</li>"}</ul>`,
         "紅線是門檻。字詞重複的牌要證明自己還有用，所以門檻比較高。")
         + (sw ? `<p class="lead">第 ${sw.n + 1} 張換成${nm(sw.t)}。</p>` : "")
         + (low.length ? blk("沒過門檻的牌怎麼處理", "real", `<ul class="prov">${low.map((c) => `<li>${fate(c)}</li>`).join("")}</ul>`, "替代牌至少要 10%，還要達到原牌的 3 倍（字詞重複）或 6 倍（其他），免得為了小差距換牌。") : "")
@@ -649,7 +649,7 @@
     title: `${total} 張補完，看看最後的順序`, hand: [...pool, ...fin], code: ["reorder"], sec: 14,
     lead: `${nm(fin[0])}是第 ${R.final[0][3]} 個放進去的。${R.final[0][3] === 1 ? "最後它仍然排第一。" : "它是跟著主軸抽的第一張，也就是主題牌，所以交出結果時排第一。"}`,
     take: R.final[0][3] === 1 ? "看每張牌的「第幾個放」：順序跟放進去時一樣，沒有重排。" : "看每張牌的「第幾個放」：只有主題牌移到最前面，其他照放進去的先後。",
-    body: () => blk("交出來的順序", "real", `<div class="final">${R.final.map((x, i) => card(x[0], i * 0.5, `第 ${x[3]} 個放　${pct(x[1])}${x[2] ? "　自檢換過" : ""}`)).join("")}</div>`, "百分比是放進去當下的模型機率。點一張牌，看它在每一輪的遭遇。"),
+    body: () => blk("交出來的順序", "real", `<div class="final">${R.final.map((x, i) => card(x[0], i * 0.5, `第 ${x[3]} 個放　${pct(x[1])}${x[2] ? "　自檢換過" : ""}`, "deal")).join("")}</div>`, "百分比是放進去當下的模型機率。點一張牌，看它在每一輪的遭遇。"),
   });
   add("source", "紀錄範圍", {
     title: "哪些是真的，哪些沒有留下", hand: [...pool, ...fin], sec: 14,
@@ -667,82 +667,361 @@
   });
 
   // ---------- 播放 ----------
-  const el = { frame: $("#frame"), stage: $("#stage"), hand: $("#hand"), code: $("#code"), reel: $("#reel"), jump: $("#jump"), play: $("#play"), tick: $("#tick"), peek: $("#peek"), body: $("#peekBody") };
+  const el = { frame: $("#frame"), stage: $("#stage"), hand: $("#hand"), pool: $(".pool"), desk: $(".desk"), code: $("#code"), reel: $("#reel"), jump: $("#jump"), play: $("#play"), tick: $("#tick"), peek: $("#peek"), body: $("#peekBody") };
   let cur = -1;
   let timer = 0;
   let speed = 1;
+  // 外層的 replay-motion.js；拿不到就全部直接到位。
+  const M2 = window.parent !== window && window.parent.replayMotion;
+  const calm = () => !M2 || M2.calm();
   const last = (c) => (chapters[c + 1] ? chapters[c + 1].start : frames.length) - 1;
 
   $("#run").textContent = `${R.meta.when} 錄製　起手：${inputNames.join(document.documentElement.lang === "en" ? ", " : "、")}　補 ${total} 張　種子 ${args.seed}`;
-  el.reel.innerHTML = chapters.map((c, i) => `<button type="button" class="s-${c.sec}" data-ch="${i}" title="${esc(c.name)}" aria-label="${esc(c.name)}"><i></i>${esc(c.label)}</button>`).join("");
+  el.reel.innerHTML = chapters.map((c, i) => `<button type="button" class="s-${c.sec}" data-ch="${i}" title="${esc(c.name)}" aria-label="${esc(c.name)}"><i><u></u></i>${esc(c.label)}</button>`).join("") + `<b class="now" aria-hidden="true"></b>`;
+  const reel = [...el.reel.querySelectorAll("button")];
   el.jump.innerHTML = chapters.map((c, i) => `<option value="${i}">${esc(c.name)}</option>`).join("");
 
+  /** 亮底滑到這一顆下面。用 clip-path 移，籤本身不動。 */
+  function slide(mark, at) {
+    if (!mark || !at) return;
+    mark.style.width = "0";
+    const w = mark.parentElement.scrollWidth;
+    mark.style.width = `${w}px`;
+    mark.style.clipPath = `inset(0 ${w - at.offsetLeft - at.offsetWidth}px 0 ${at.offsetLeft}px round 5px)`;
+  }
+  const marks = () => {
+    slide($(".tabs .now", el.frame), $(".tabs [aria-current]", el.frame));
+    slide($(".now", el.reel), $("[aria-current]", el.reel));
+  };
+  // 英文晚一點才換上、字型晚一點才到、視窗變寬：籤的寬度變了，亮底跟著。
+  const sized = new ResizeObserver(marks);
+  sized.observe(el.reel);
+
+  const WORD = /(#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(def|return|if|elif|else|for|in|not|and|or|is|None|True|False|continue|break|while|lambda|with|as|import|from|nonlocal)\b|\b(\d[\d_.]*(?:e-?\d+)?)\b/g;
+  const paint = (t) => {
+    let out = "";
+    let at = 0;
+    for (const m of t.matchAll(WORD)) {
+      out += esc(t.slice(at, m.index)) + `<span class="${m[1] ? "c" : m[2] ? "s" : m[3] ? "k" : "n"}">${esc(m[0])}</span>`;
+      at = m.index + m[0].length;
+    }
+    return out + esc(t.slice(at));
+  };
   function codeBox(c) {
     const ind = Math.min(...c.text.filter((t) => t.trim()).map((t) => t.match(/^ */)[0].length));
-    return `<div class="src-code" data-no-i18n tabindex="0">${c.text.map((t, i) => `<div data-n="${c.line + i}" class="${t.trim().startsWith("#") ? "c" : ""}">${esc(t.slice(ind)) || " "}</div>`).join("")}</div>`;
+    return `<div class="src-code" data-no-i18n tabindex="0">${c.text.map((t, i) => { const s = t.slice(ind); return `<div data-n="${c.line + i}" style="--in:${s.match(/^ */)[0].length}">${paint(s.trimStart()) || " "}</div>`; }).join("")}</div>`;
   }
+  let codeKey = "";
   function paintCode(f) {
-    const on = document.body.classList.contains("show-code");
+    const parts = (f.code || []).filter((k) => R.code[k]).map((k) => `<section><h4>${esc(R.code[k].file)}:${R.code[k].line}</h4>${codeBox(R.code[k])}</section>`);
+    for (const line of f.deny || []) if (R.denyAt[line]) parts.push(`<section><h4>tag_completer.py:${line}　這一行擋下</h4>${codeBox(R.denyAt[line])}</section>`);
+    const wanted = document.body.classList.contains("show-code");
+    const on = wanted && parts.length > 0;
+    const btn = $("#codeBtn");
+    btn.setAttribute("aria-pressed", String(wanted));
+    // 這一格沒有程式：欄位收掉、紙放到中間，按鈕說明為什麼。
+    btn.setAttribute("aria-disabled", String(!parts.length));
+    btn.title = parts.length ? "" : "這一格沒有對應的程式片段";
+    const was = el.frame.getBoundingClientRect();
+    const had = !el.code.hidden;
     el.code.hidden = !on;
-    $("#codeBtn").setAttribute("aria-pressed", String(on));
-    if (!on) return;
-    const parts = (f.code || []).filter((k) => R.code[k]).map((k) => `<h4>${esc(R.code[k].file)}:${R.code[k].line}</h4>${codeBox(R.code[k])}`);
-    for (const line of f.deny || []) if (R.denyAt[line]) parts.push(`<h4>tag_completer.py:${line}　這一行擋下</h4>${codeBox(R.denyAt[line])}`);
-    el.code.innerHTML = `<h3>${parts.length ? "這一格執行的程式" : "這一格沒有對應的程式片段"}</h3>${parts.join("")}`;
+    el.desk.classList.toggle("with-code", on);
+    if (had !== on && was.width && !calm()) {
+      // 紙換寬度：排版一次到位，再從原來的左邊、原來的寬度展開。
+      const now = el.frame.getBoundingClientRect();
+      const side = Math.max(0, now.width - was.width);
+      el.frame.animate([{ translate: `${was.left - now.left}px 0`, clipPath: `inset(-20px ${side || -90}px -90px -90px)` }, { translate: "0 0", clipPath: "inset(-20px -90px -90px -90px)" }], { duration: 480, easing: M2.EASE.travel });
+      if (on) el.code.animate([{ opacity: 0, translate: "36px 0" }, { opacity: 1, translate: "0 0" }], { duration: 420, delay: 90, easing: M2.EASE.out, fill: "backwards" });
+    }
+    const key = on ? [f.code, f.deny].join("|") : "";
+    if (!on || key === codeKey) return void (codeKey = key);
+    codeKey = key;
+    el.code.innerHTML = `<h3>這一格執行的程式</h3>${parts.join("")}`;
+    el.code.scrollTop = 0;
+    if (had && !calm()) M2.rise(el.code.querySelectorAll("section"), { y: 10, step: 60 });
   }
-  function paintHand(f, still) {
-    const hand = f.hand || pool;
-    const slots = pool.length + total - hand.length;
-    el.hand.innerHTML = hand.map((id, i) => `<li class="${i < pool.length ? "own" : ""}${id === f.fresh && !still ? " new" : ""}"><button type="button" class="hc s-${sec(id)}${zh(id).length > 4 ? " long" : ""}" data-card="${id}" title="${esc(en(id))}">${esc(zh(id))}</button></li>`).join("") + `<li class="slot" aria-hidden="true"></li>`.repeat(Math.max(0, slots));
-    $("#poolN").innerHTML = `<b>${hand.length}</b>張在手上`;
-    // 剛進來的那張捲進畫面。後面還排著空格，捲到最右邊的話，窄一點的視窗只看得到空格（2026-12-24）；
-    // 右邊多留一格（60），看得到下一張要放哪。
-    if (f.fresh != null) {
-      const at = el.hand.children[hand.length - 1];
-      el.hand.scrollLeft = at.offsetLeft - el.hand.offsetLeft + at.offsetWidth + 60 - el.hand.clientWidth;
+
+  /* ---------- 手牌：一張牌一個節點，在手上的不重建 ---------- */
+
+  const held = new Map();
+  const fly = document.createElement("div");
+  fly.className = "fly";
+  fly.setAttribute("aria-hidden", "true");
+  document.body.append(fly);
+  let landing = null; // 還在飛的那張：換格時直接放好
+
+  function handCard(id, own) {
+    const li = document.createElement("li");
+    li.dataset.key = id;
+    if (own) li.className = "own";
+    li.innerHTML = `<button type="button" class="hc s-${sec(id)}${zh(id).length > 4 ? " long" : ""}" data-card="${id}"${own ? ` data-seed="${esc(en(id))}"` : ""} title="${esc(en(id))}">${esc(zh(id))}</button>`;
+    return li;
+  }
+
+  /** 水面蕩兩圈，從牌底下開始。 */
+  function wave(at) {
+    const box = el.pool.getBoundingClientRect();
+    for (const k of [0, 1]) {
+      const ring = document.createElement("i");
+      ring.className = "ring";
+      ring.style.left = `${at.left + at.width / 2 - box.left}px`;
+      ring.style.top = `${at.bottom - box.top}px`;
+      el.pool.append(ring);
+      const done = () => M2.drop(ring);
+      ring.animate([{ scale: "0.1", opacity: 0.9 }, { scale: "1", opacity: 0 }], { duration: 1100, delay: k * 190, easing: M2.EASE.out, fill: "both" }).finished.then(done, done);
     }
   }
 
+  /** 抽中的牌從紙上（from，畫面座標的中心點）飛進手牌；沒有來處就從上面落下。 */
+  function land(li, from) {
+    const to = li.getBoundingClientRect();
+    if (!to.width) return;
+    const face = li.firstElementChild;
+    const ms = (from ? 820 : 520) * speed + 260;
+    const wrap = document.createElement("div");
+    wrap.style.cssText = `left:${to.left}px;top:${to.top}px;width:${to.width}px;height:${to.height}px`;
+    const ghost = face.cloneNode(true);
+    ghost.removeAttribute("data-card");
+    ghost.inert = true;
+    wrap.append(ghost);
+    fly.append(wrap);
+    const dx = from ? from[0] - to.left - to.width / 2 : 0;
+    const dy = from ? from[1] - to.top - to.height / 2 : -to.height * 0.9;
+    const big = to.height < 60 ? 1.25 : 1.55;
+    const opts = { duration: ms, fill: "both" };
+    const hide = face.animate([{ opacity: 0 }, { opacity: 0 }], opts);
+    wrap.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], { ...opts, easing: M2.EASE.inout });
+    const fall = ghost.animate(from
+      ? [{ translate: `0 ${dy}px`, scale: "0.55", rotate: "-6deg", opacity: 0, easing: "ease-out" }, { offset: 0.2, translate: `0 ${dy - 22}px`, scale: String(big), rotate: "-3deg", opacity: 1, easing: "cubic-bezier(0.5, 0, 0.3, 1)" }, { offset: 0.86, translate: "0 -9px", scale: "1.06", rotate: "1.5deg", easing: "ease-in" }, { translate: "0 0", scale: "1", rotate: "0deg" }]
+      : [{ translate: `0 ${dy}px`, rotate: "-5deg", opacity: 0, easing: M2.EASE.out }, { translate: "0 0", rotate: "0deg", opacity: 1 }], opts);
+    const end = () => {
+      if (landing !== end) return;
+      landing = null;
+      li.classList.remove("due");
+      hide.cancel();
+      M2.drop(wrap);
+    };
+    landing = end;
+    li.classList.add("due"); // 還沒落下：先留一個亮著的空位
+    fall.finished.then(() => {
+      if (landing !== end) return;
+      end();
+      face.animate([{ translate: "0 0" }, { translate: "0 4px", offset: 0.35 }, { translate: "0 0" }], { duration: 420, easing: "ease-out" });
+      wave(li.getBoundingClientRect());
+    }, () => {});
+  }
+
+  function paintHand(f, still, from, quiet) {
+    const hand = f.hand || pool;
+    const slots = pool.length + total - hand.length;
+    landing?.();
+    let fresh = null;
+    const put = () => {
+      for (const li of el.hand.querySelectorAll(".new")) li.classList.remove("new");
+      // 先量完再動：拿掉一張，後面的就往前遞補了。
+      const gone = [...held].filter(([id]) => !hand.includes(id)).map(([id, li]) => [id, li, li.offsetLeft, li.offsetTop, li.offsetWidth, li.offsetHeight]);
+      for (const [id, li, x, y, w, h] of gone) {
+        held.delete(id);
+        if (calm()) { li.remove(); continue; }
+        // 退場的不佔位：原地沉下去，空位馬上補回來。
+        li.className = "gone";
+        li.inert = true;
+        li.style.cssText = `position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;margin:0`;
+        el.hand.append(li);
+        const done = () => M2.drop(li);
+        li.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: "0 16px" }], { duration: 200, easing: M2.EASE.exit, fill: "forwards" }).finished.then(done, done);
+      }
+      hand.forEach((id, i) => {
+        let li = held.get(id);
+        if (!li) held.set(id, (li = handCard(id, i < pool.length)));
+        if (id === f.fresh && !still) (fresh = li).classList.add("new");
+        if (el.hand.children[i] !== li) el.hand.insertBefore(li, el.hand.children[i] || null);
+      });
+      const empty = [...el.hand.querySelectorAll(".slot")];
+      for (const li of empty.splice(Math.max(0, slots))) li.remove();
+      for (let k = empty.length; k < slots; k++) {
+        const li = document.createElement("li");
+        li.className = "slot";
+        li.setAttribute("aria-hidden", "true");
+        el.hand.insertBefore(li, el.hand.querySelector(".gone"));
+      }
+      // 剛進來的那張捲進畫面。後面還排著空格，捲到最右邊的話，窄一點的視窗只看得到空格（2026-12-24）；
+      // 右邊多留一格（60），看得到下一張要放哪。
+      // 直接跳到別章：沒有「剛進來」的，就看最後一張。
+      const last = f.fresh ?? (hand.length > pool.length ? hand[hand.length - 1] : null);
+      if (last != null) {
+        const at = held.get(last);
+        el.hand.scrollLeft = at.offsetLeft + at.offsetWidth + 60 - el.hand.clientWidth;
+      }
+    };
+    if (calm() || !held.size) put();
+    else M2.flip(el.hand, "li[data-key]:not(.gone)", put, { duration: 460 });
+    let n = $("#poolN b");
+    if (!n) {
+      $("#poolN").innerHTML = "<b></b>張在手上";
+      n = $("#poolN b");
+    }
+    if (M2) M2.count(n, hand.length, undefined, 420);
+    else n.textContent = String(hand.length);
+    if (fresh && !quiet && !calm()) land(fresh, from);
+  }
+
+  /** 抽中的牌現在在紙上哪裡：抽籤條上那一段，或打著「抽中」「選中」的那顆。看不到就不從那裡飛。 */
+  function sourceOf(id, page) {
+    if (!page || id == null) return null;
+    const box = el.stage.getBoundingClientRect();
+    for (const sel of [".wheel .hit", ".win .chip", ".idea.on .chip", ".chip"]) {
+      const node = $(`${sel}[data-card="${id}"]`, page);
+      const r = node?.getBoundingClientRect();
+      if (r && r.bottom > box.top && r.top < box.bottom) return [r.left + r.width / 2, r.top + r.height / 2];
+    }
+    return [box.left + box.width / 2, box.top + 40];
+  }
+
+  /* ---------- 紙上的內容 ---------- */
+
+  // 每一段看得到了才開始演：往下捲到那裡，長條才長、籤才抽。
+  const seen = new IntersectionObserver((all) => {
+    for (const e of all) if (e.isIntersecting) {
+      e.target.classList.remove("wait");
+      seen.unobserve(e.target);
+    }
+  }, { root: el.stage, rootMargin: "0px 0px -7% 0px", threshold: 0.05 });
+
+  /** 換檢視選項：長條、墨水從原來的位置變到新的，不重演整段。 */
+  const barsOf = (page) => [...page.querySelectorAll(".track > i, .tank > i, .vec i, .st i")].map((n) => [n.style.left, n.style.width, n.style.backgroundColor, n.parentElement.style.getPropertyValue("--h")]);
+  function morph(page, was) {
+    const now = [...page.querySelectorAll(".track > i, .tank > i, .vec i, .st i")];
+    if (now.length !== was.length) return M2.rise(page.querySelectorAll(".blk"), { y: 8, step: 40, duration: 260 });
+    const opts = { duration: 420, easing: M2.EASE.out };
+    now.forEach((n, i) => {
+      const [left, width, bg, h] = was[i];
+      const to = n.parentElement.style.getPropertyValue("--h");
+      if (h && h !== to) n.animate([{ translate: `0 ${((parseFloat(to) - parseFloat(h)) / (parseFloat(to) || 1)) * 100}%` }, { translate: "0 0" }], opts);
+      else if (width && (width !== n.style.width || left !== n.style.left)) n.animate([{ left, width }, { left: n.style.left, width: n.style.width }], opts);
+      else if (bg && bg !== n.style.backgroundColor) n.animate([{ backgroundColor: bg }, { backgroundColor: n.style.backgroundColor }], opts);
+    });
+    M2.rise(page.querySelectorAll(".heads figure"), { y: 0, step: 20, duration: 260 });
+  }
+
+  function paintTabs(f, i) {
+    const c = chapters[f.ch];
+    const mine = frames.slice(c.start, last(f.ch) + 1);
+    let tabs = $(".tabs", el.frame);
+    if (tabs && tabs.dataset.ch !== String(f.ch)) {
+      sized.disconnect();
+      sized.observe(el.reel);
+      tabs.remove();
+      tabs = null;
+    }
+    if (mine.length < 2) return;
+    const fresh = !tabs;
+    if (fresh) {
+      tabs = document.createElement("div");
+      tabs.className = "tabs";
+      tabs.dataset.ch = f.ch;
+      tabs.innerHTML = mine.map((m, k) => `<button type="button" data-go="${c.start + k}">${m.tab}</button>`).join("") + `<b class="now" aria-hidden="true"></b>`;
+      el.frame.prepend(tabs);
+      if (!calm() && cur >= 0) M2.rise(tabs.querySelectorAll("button"), { y: 8, step: 24, duration: 320 });
+    }
+    [...tabs.querySelectorAll("button")].forEach((b, k) => {
+      const at = c.start + k;
+      if (at === i) b.setAttribute("aria-current", "step");
+      else b.removeAttribute("aria-current");
+      b.classList.toggle("done", at < i);
+      if (fresh) sized.observe(b);
+    });
+    const tab = $("[aria-current]", tabs);
+    slide($(".now", tabs), tab);
+    tabs.scrollTo({ left: tab.offsetLeft - 60, behavior: fresh || calm() ? "auto" : "smooth" });
+  }
+
+  let page = null;
+  let shownAt = 0;
+  let said = ""; // 上一次的「看這裡」：選項換了，那句變了才動
   /** still：不重播動畫（倒退、換檢視選項時）。keep：留在原本的捲動位置。 */
   function show(i, { still = false, keep = false, say = true } = {}) {
     const f = frames[i];
     const moved = i !== cur;
+    const first = cur < 0;
+    const dir = i < cur ? -1 : 1;
+    // 連續快按：每一格直接到位，不然紙上一直是空的。
+    const rush = moved && !first && performance.now() - shownAt < 240;
+    shownAt = performance.now();
+    const quiet = still || rush;
     const inside = el.frame.contains(document.activeElement) ? document.activeElement.dataset : null;
     const focusKey = inside && (inside.ui ? `[data-ui="${inside.ui}"]` : inside.go ? `[data-go="${inside.go}"]` : null);
     if (moved && (cur < 0 || frames[cur].ch !== f.ch)) delete ui.aq;
-    cur = i;
-    const c = chapters[f.ch];
-    const mine = frames.slice(c.start, last(f.ch) + 1);
     const take = typeof f.take === "function" ? f.take() : f.take;
     const after = frames[i + 1];
-    el.frame.className = `frame${still ? " still" : ""}`;
-    el.frame.innerHTML = `${mine.length > 1 ? `<div class="tabs">${mine.map((m, k) => `<button type="button" data-go="${c.start + k}"${c.start + k === i ? ` aria-current="step"` : ""}>${m.tab}</button>`).join("")}</div>` : ""}
-      <h2>${f.title}</h2><p class="lead">${f.lead}</p>${take ? `<p class="rp-takeaway"><b>看這裡</b><span>${take}</span></p>` : ""}${f.body()}
+    const from = moved && !still && f.fresh != null ? sourceOf(f.fresh, page) : null;
+    const was = !moved && still && page && !calm() ? barsOf(page) : null;
+    const wide = page?.offsetWidth; // 紙的寬度可能跟著換，讓開的那份照原來的寬度排
+    for (const old of el.frame.querySelectorAll(".going")) M2 ? M2.drop(old) : old.remove();
+    paintTabs(f, i);
+    cur = i;
+
+    const old = moved ? page : null;
+    if (moved || !page) {
+      page = document.createElement("div");
+      if (old) old.before(page);
+      else el.frame.append(page);
+    }
+    page.className = `page${quiet ? " still" : ""}`;
+    page.innerHTML = `<h2>${f.title}</h2><p class="lead">${f.lead}</p>${take ? `<p class="rp-takeaway"><b>看這裡</b><span>${take}</span></p>` : ""}${f.body()}
       ${after ? `<div class="seg rp-next"><button type="button" data-go="${i + 1}">${after.ch === f.ch ? `下一步：${after.tab}` : `接著看：${esc(chapters[after.ch].name)}`}</button></div>` : ""}`;
-    if (moved || !keep) paintHand(f, still);
-    for (const button of el.frame.querySelectorAll(".bc[data-card]")) {
+    for (const button of page.querySelectorAll(".bc[data-card]")) {
       const img = parent.replayCardImage?.(en(Number(button.dataset.card)));
       if (img) button.prepend(img);
     }
-    paintCode(f);
+    if (old) {
+      if (calm() || rush) old.remove();
+      else {
+        // 舊的內容往反方向讓開；捲動歸零時它留在眼前的位置。
+        old.classList.add("going");
+        old.inert = true;
+        old.setAttribute("aria-hidden", "true");
+        old.style.width = `${wide}px`;
+        old.style.top = `${page.offsetTop - (keep ? 0 : el.stage.scrollTop)}px`;
+        const done = () => M2.drop(old);
+        old.animate([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: `${dir * -44}px 0` }], { duration: dir < 0 ? 90 : 130, easing: M2.EASE.exit, fill: "forwards" }).finished.then(done, done);
+      }
+    }
     if (!keep) el.stage.scrollTop = 0;
+    paintCode(f);
+    if (moved || !keep) paintHand(f, still, from, rush);
+    seen.disconnect();
+    if (!calm()) {
+      if (!quiet) {
+        for (const b of page.querySelectorAll(".blk, .idea")) {
+          b.classList.add("wait");
+          seen.observe(b);
+        }
+      }
+      if (rush) { /* 已經到位 */ }
+      else if (moved && still) page.animate([{ opacity: 0, translate: `${dir * 30}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 260, delay: 85, easing: M2.EASE.out, fill: "backwards" });
+      else if (moved) [...page.children].forEach((n, k) => n.animate([{ opacity: 0, translate: first ? "0 16px" : `${34 + k * 7}px 0` }, { opacity: 1, translate: "0 0" }], { duration: 520, delay: (first ? 420 : 95) + Math.min(k * 65, 330), easing: M2.EASE.out, fill: "backwards" }));
+      else if (was) {
+        morph(page, was);
+        if (take !== said) $(".rp-takeaway > span", page)?.animate([{ opacity: 0, translate: "0 6px" }, { opacity: 1, translate: "0 0" }], { duration: 320, easing: M2.EASE.out });
+      }
+    }
+    said = take;
     if (focusKey) ($(focusKey, el.frame) || el.stage).focus({ preventScroll: true });
-    const tab = $(".tabs [aria-current]", el.frame);
-    if (tab) tab.parentElement.scrollLeft = tab.offsetLeft - tab.parentElement.offsetLeft - 60;
 
-    [...el.reel.children].forEach((b, k) => {
-      const ch = chapters[k];
-      const part = k < f.ch ? 1 : k > f.ch ? 0 : (i - ch.start + 1) / (last(k) - ch.start + 1);
-      b.style.setProperty("--f", `${part * 100}%`);
+    reel.forEach((b, k) => {
+      const part = k < f.ch ? 1 : k > f.ch ? 0 : (i - chapters[k].start + 1) / (last(k) - chapters[k].start + 1);
+      b.style.setProperty("--f", String(part));
       if (k === f.ch) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current");
     });
+    slide($(".now", el.reel), reel[f.ch]);
     el.jump.value = String(f.ch);
     $("#count").textContent = `${i + 1} / ${frames.length} 格`;
     $("#prev").disabled = $("#prevC").disabled = i === 0;
     $("#next").disabled = i === frames.length - 1;
     $("#nextC").disabled = f.ch === chapters.length - 1;
     // 格數和標題分成兩段字：英文版一段一段翻，接成一句會先對到標題自己的樣板、前半句留著中文（2026-12-24）。
-    if (moved && say && !timer) $("#say").replaceChildren(`第 ${i + 1} 格，`, $("h2", el.frame).textContent);
+    if (moved && say && !timer) $("#say").replaceChildren(`第 ${i + 1} 格，`, $("h2", page).textContent);
     if (moved) try { history.replaceState(null, "", `#${f.key}`); } catch (e) { /* 有些瀏覽器不讓本機檔案改網址 */ }
   }
   const go = (i) => {
@@ -757,6 +1036,22 @@
     else if (chapters[ch + d]) go(chapters[ch + d].start);
   };
 
+  let rolling = null; // 播放時，章節軌上這一章的進度也跟著走
+  function track(ms) {
+    rolling?.cancel();
+    rolling = null;
+    if (!ms || calm()) return;
+    const f = frames[cur];
+    const n = last(f.ch) - chapters[f.ch].start + 1;
+    const at = cur - chapters[f.ch].start;
+    rolling = $("u", reel[f.ch]).animate([{ scale: `${at / n} 1` }, { scale: `${(at + 1) / n} 1` }], { duration: ms, fill: "forwards" });
+  }
+  function label(on) {
+    if (el.play.getAttribute("aria-pressed") === String(on)) return;
+    el.play.setAttribute("aria-pressed", String(on));
+    $("#playT").textContent = on ? "暫停" : "慢速播放";
+    if (!calm()) $("#playT").animate([{ opacity: 0, translate: `0 ${on ? 8 : -8}px` }, { opacity: 1, translate: "0 0" }], { duration: 240, easing: M2.EASE.out });
+  }
   function run() {
     clearTimeout(timer);
     const ms = frames[cur].sec * 1000 * speed;
@@ -764,16 +1059,16 @@
     void el.tick.offsetWidth;
     el.tick.style.animationDuration = `${ms}ms`;
     el.tick.className = "go";
-    $("#play").setAttribute("aria-pressed", "true");
-    $("#playT").textContent = "暫停";
+    track(ms);
+    label(true);
     timer = setTimeout(() => (cur === frames.length - 1 ? stop() : go(cur + 1)), ms);
   }
   function stop() {
     clearTimeout(timer);
     timer = 0;
     el.tick.className = "";
-    $("#play").setAttribute("aria-pressed", "false");
-    $("#playT").textContent = "慢速播放";
+    track(0);
+    label(false);
   }
   function toggle() {
     if (timer) return stop();
@@ -872,7 +1167,8 @@
     document.documentElement.style.setProperty("--pace", String(speed));
     if (timer) run();
   });
-  $("#codeBtn").addEventListener("click", () => {
+  $("#codeBtn").addEventListener("click", (e) => {
+    if (e.currentTarget.getAttribute("aria-disabled") === "true") return;
     document.body.classList.toggle("show-code");
     paintCode(frames[cur]);
     if (!el.code.hidden && window.innerWidth < 1180) el.code.scrollIntoView({ block: "start" });
@@ -895,6 +1191,7 @@
   });
 
   const at = frames.findIndex((f) => `#${f.key}` === location.hash);
+  document.documentElement.dataset.motion = (window.parent !== window && parent.document.documentElement.dataset.motion) || "auto";
   if (window.innerWidth >= 1400) document.body.classList.add("show-code");
   show(at < 0 ? 0 : at, { say: false });
 })();

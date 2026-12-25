@@ -41,7 +41,9 @@
   border: 1px solid var(--rh-rule-2);
   border-radius: 14px;
   background: var(--rh-paper);
-  box-shadow: 0 24px 60px -30px var(--rh-shade);
+  /* 上緣一線光、裡面由上往下暗：桌面有厚度。 */
+  background: linear-gradient(180deg, color-mix(in oklch, var(--rh-pool) 7%, var(--rh-paper)), var(--rh-paper) 280px);
+  box-shadow: inset 0 1px 0 oklch(90% 0.03 225 / 0.12), 0 30px 80px -30px var(--rh-shade);
   color: var(--rh-ink);
   font: 400 14px/1.5 var(--font-body, var(--rh-display));
   text-align: left;
@@ -149,9 +151,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 2.1fr);
   margin-top: 10px;
-  padding: 10px 0;
-  border-radius: 8px;
-  background: linear-gradient(100deg, var(--rh-stock), var(--rh-stock-2));
+  padding: 13px 0;
+  border-radius: 6px;
+  background:
+    radial-gradient(120% 90% at 8% 0%, oklch(98% 0.018 88 / 0.75), transparent 60%),
+    linear-gradient(100deg, var(--rh-stock), var(--rh-stock-2));
+  /* 裡面一圈細線，像書籤的邊框。 */
+  box-shadow: inset 0 0 0 4px transparent, inset 0 0 0 5px color-mix(in oklch, var(--rh-stock-3) 70%, transparent), 0 10px 24px -12px var(--rh-shade);
   color: var(--rh-stock-ink);
   counter-reset: rh-step;
   list-style: none;
@@ -173,8 +179,16 @@
 .rh .rh-guide li::before {
   content: counter(rh-step, cjk-decimal);
   grid-row: 1 / span 3;
-  color: var(--rh-accent-2);
-  font: 700 26px/1.1 var(--rh-heading);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+  border-radius: 4px;
+  background: var(--rh-accent-2);
+  box-shadow: inset 0 0 0 1.5px var(--rh-accent-2), inset 0 0 0 2.5px oklch(97% 0.012 80 / 0.55);
+  color: var(--rh-accent-ink);
+  font: 700 16px/1 var(--rh-heading);
 }
 
 .rh:lang(en) .rh-guide li::before {
@@ -210,20 +224,52 @@
 /* ---------- 手上的牌：泡在池裡，跟回放上緣同一片水 ---------- */
 
 .rh .rh-tray {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  margin-top: 8px;
-  padding: 8px 12px 8px 8px;
-  border: 1px solid color-mix(in oklch, var(--rh-pool) 26%, transparent);
-  border-radius: 10px;
+  margin-top: 10px;
+  padding: 12px 14px 14px 12px;
+  overflow: clip;
+  border-radius: 12px;
   background:
-    radial-gradient(60% 150% at 16% 110%, color-mix(in oklch, var(--rh-pool) 34%, transparent), transparent 72%),
-    radial-gradient(44% 130% at 90% -20%, color-mix(in oklch, var(--rh-pool) 20%, transparent), transparent 74%),
-    var(--rh-paper-2);
+    radial-gradient(90% 60% at 50% -12%, oklch(82% 0.07 215 / 0.2), transparent 70%),
+    radial-gradient(48% 130% at 12% 118%, oklch(58% 0.1 225 / 0.42), transparent 72%),
+    radial-gradient(38% 120% at 92% 112%, oklch(50% 0.09 232 / 0.32), transparent 74%),
+    linear-gradient(180deg, oklch(25% 0.05 232), oklch(17% 0.035 238));
+  /* 盤子的邊：上緣內側的影子＝水面比桌面低，下緣一線反光。 */
+  box-shadow: inset 0 0 0 1px oklch(70% 0.08 222 / 0.26), inset 0 10px 22px -10px oklch(5% 0.02 240 / 0.85), inset 0 -1px 0 oklch(86% 0.05 215 / 0.28), 0 1px 0 oklch(80% 0.03 225 / 0.07);
+}
+
+/* 水面的光紋：右下一圈圈淡開，靜止的；牌那一側留乾淨。 */
+.rh .rh-tray::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-radial-gradient(ellipse 760px 230px at 78% 128%, transparent 0 11%, oklch(88% 0.07 212 / 0.2) 12.6% 12.8%, transparent 13.6% 18%);
+  -webkit-mask-image: radial-gradient(ellipse 760px 250px at 78% 118%, #000 25%, transparent 92%);
+  mask-image: radial-gradient(ellipse 760px 250px at 78% 118%, #000 25%, transparent 92%);
+  pointer-events: none;
+}
+
+.rh .rh-air {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.rh .rh-air [data-fly] {
+  animation: none;
+  box-shadow: 0 26px 44px -8px oklch(5% 0.02 240 / 0.7);
+  transition: none;
 }
 
 .rh .rh-chipwrap {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   min-height: 100px;
@@ -246,17 +292,40 @@
 }
 
 .rh .rh-empty {
-  padding-left: 8px;
-  color: var(--rh-ink-2);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 100px;
+  padding-left: 5px;
+  color: oklch(88% 0.03 220);
   font-size: 14px;
-  line-height: 100px;
+}
+
+/* 空盤：水面上三個放牌的位置。 */
+.rh .rh-empty::before {
+  content: "";
+  flex: none;
+  width: 70px;
+  height: 90px;
+  margin-right: 156px;
+  border-radius: 5px;
+  background: oklch(80% 0.07 218 / 0.05);
+  box-shadow: inset 0 0 0 1px oklch(84% 0.07 218 / 0.4), 78px 0 0 -1px oklch(22% 0.045 233), 78px 0 0 0 oklch(84% 0.07 218 / 0.26), 156px 0 0 -1px oklch(21% 0.042 234), 156px 0 0 0 oklch(84% 0.07 218 / 0.15);
 }
 
 .rh .rh-tools {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex: none;
   gap: 6px;
   padding-top: 4px;
+}
+
+.rh .rh-tools .rh-btn {
+  border-color: oklch(80% 0.05 220 / 0.3);
+  background: oklch(16% 0.03 238 / 0.55);
+  color: oklch(90% 0.02 220);
 }
 
 /* 小一號的牌：左邊書脊寫牌名，右邊牌面。 */
@@ -273,13 +342,22 @@
   border: 0;
   border-radius: 5px;
   background: var(--rh-stock);
-  box-shadow: 0 5px 12px var(--rh-shade);
+  /* 浮在水上：貼著的一道暗邊、底下拉長的影子、紙邊的光。 */
+  box-shadow: inset 0 1px 0 oklch(99% 0.01 88 / 0.7), 0 1px 1px oklch(5% 0.02 240 / 0.5), 0 14px 18px -6px oklch(5% 0.02 240 / 0.75);
   color: var(--rh-stock-ink);
   font: 700 13px/1.05 var(--rh-display);
   text-align: left;
   cursor: pointer;
-  transition: translate var(--rh-short) var(--rh-out), box-shadow var(--rh-short) var(--rh-out), opacity var(--rh-short);
-  animation: rh-chip-in var(--rh-medium) var(--rh-settle);
+  transition: rotate var(--rh-short) var(--rh-out), box-shadow var(--rh-short) var(--rh-out), opacity var(--rh-short);
+}
+
+/* 手放的牌不會排得筆直。 */
+.rh .rh-chips .rh-chip:nth-child(3n + 1) { rotate: -0.8deg; }
+.rh .rh-chips .rh-chip:nth-child(3n + 2) { rotate: 0.6deg; }
+
+.rh .rh-chips .rh-chip:is(:hover, :focus-visible) {
+  rotate: 0deg;
+  box-shadow: inset 0 1px 0 oklch(99% 0.01 88 / 0.7), 0 1px 1px oklch(5% 0.02 240 / 0.5), 0 20px 24px -6px oklch(5% 0.02 240 / 0.85);
 }
 
 .rh .rh-chip .rh-art {
@@ -362,14 +440,6 @@
   text-decoration: line-through;
 }
 
-@keyframes rh-chip-in {
-  from {
-    opacity: 0;
-    scale: 0.86;
-    translate: 0 -14px;
-  }
-}
-
 /* ---------- 收放 ---------- */
 
 .rh :is(.rh-drawer, .rh-guide) {
@@ -391,17 +461,22 @@
   transition: grid-template-rows var(--rh-medium) var(--rh-out), opacity var(--rh-short) var(--rh-out), visibility 0s var(--rh-medium);
 }
 
-.rh[data-busy] :is(.rh-drawer, .rh-tray, .rh-seedbox, .rh-sheet .rh-opts) {
-  opacity: 0.55;
+.rh[data-busy] :is(.rh-drawer, .rh-seedbox, .rh-sheet .rh-opts) {
+  opacity: 0.4;
 }
 
-.rh :is(.rh-tray, .rh-seedbox) {
+.rh[data-busy] .rh-tools {
+  opacity: 0;
+}
+
+.rh :is(.rh-tools, .rh-seedbox) {
   transition: opacity var(--rh-short) var(--rh-out);
 }
 
 /* ---------- 花色、搜尋 ---------- */
 
 .rh .rh-tabs {
+  position: relative;
   display: flex;
   gap: 2px;
   margin-top: 12px;
@@ -423,14 +498,13 @@
   margin: 0;
   padding: 4px 10px;
   border: 0;
-  border-bottom: 2px solid transparent;
   border-radius: 6px 6px 0 0;
   background: transparent;
   color: var(--rh-ink-2);
   font: 600 13px/1.3 var(--rh-display);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color var(--rh-micro), border-color var(--rh-short), color var(--rh-micro), opacity var(--rh-micro);
+  transition: background-color var(--rh-micro), color var(--rh-micro), opacity var(--rh-micro);
 }
 
 .rh .rh-tab:focus-visible {
@@ -463,9 +537,24 @@
 }
 
 .rh .rh-tab[aria-pressed="true"] {
-  border-bottom-color: var(--rh-suit);
-  background: color-mix(in oklch, var(--rh-suit) 12%, transparent);
   color: var(--rh-ink);
+}
+
+/* 選中的花色：底線連著往上暈的光，整塊滑過去。 */
+.rh .rh-line {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 100%;
+  border-bottom: 2px solid var(--rh-suit);
+  border-radius: 6px 6px 0 0;
+  background: linear-gradient(0deg, color-mix(in oklch, var(--rh-suit) 24%, transparent), transparent 90%);
+  pointer-events: none;
+  transition: translate var(--rh-medium) var(--ease-travel, var(--rh-out)), width var(--rh-medium) var(--rh-out), border-color var(--rh-medium);
+}
+
+.rh .rh-line[data-suit="all"] {
+  --rh-suit: var(--rh-ink-2);
 }
 
 .rh .rh-tab[data-none]:not([aria-pressed="true"]) {
@@ -507,6 +596,7 @@
 
 /* 小分類：跟字盒同一套（styles.css 的 .group-chips），換行攤開、跟牌一起捲。 */
 .rh .rh-subs {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -580,6 +670,24 @@
   border: 1px solid currentColor;
   border-radius: 2px;
   font: 700 11px/1 var(--rh-display);
+}
+
+/* 滑動的亮底：蓋在別顆上面經過，字在它上面。 */
+.rh .rh-lamp {
+  position: absolute;
+  z-index: 1;
+  border-radius: 4px;
+  background: var(--rh-stock);
+  box-shadow: 0 4px 14px oklch(5% 0.02 240 / 0.5);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.rh .rh-sub[data-sliding] {
+  position: relative;
+  z-index: 2;
+  border-color: transparent;
+  background: transparent;
 }
 
 /* 同一大類的收成一串，大類的名字只寫一次。 */
@@ -674,8 +782,9 @@
   margin-top: 10px;
   padding: 8px;
   overflow: hidden auto;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--rh-paper-2);
+  box-shadow: inset 0 0 0 1px var(--rh-rule-2), inset 0 14px 26px -18px oklch(5% 0.02 240 / 0.9);
   outline: none;
   overscroll-behavior: contain;
   scrollbar-color: var(--rh-rule) transparent;
@@ -691,6 +800,44 @@
 
 .rh .rh-more {
   height: 1px;
+}
+
+/* 被換掉的那幾排：疊在牌格上面淡掉。 */
+.rh .rh-drawer-in {
+  position: relative;
+}
+
+.rh .rh-gone {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.rh .rh-gone > div {
+  position: absolute;
+  inset: 0;
+}
+
+/* 牌庫還沒到：空的紙牌一排排亮過去。 */
+.rh .rh-wait {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.rh .rh-bone {
+  aspect-ratio: 480 / 702;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--rh-paper-3) 26%, color-mix(in oklch, var(--rh-paper-3) 60%, var(--rh-paper-2)) 26%);
+  animation: rh-bone 1100ms ease-in-out calc(var(--i) * 70ms) infinite alternate;
+}
+
+@keyframes rh-bone {
+  from {
+    opacity: 0.35;
+  }
 }
 
 .rh .rh-void {
@@ -724,14 +871,6 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: translate var(--rh-short) var(--rh-out), scale var(--rh-short) var(--rh-settle), box-shadow var(--rh-short) var(--rh-out);
-  animation: rh-deal var(--rh-medium) var(--rh-out) calc(var(--i, 0) * 12ms) backwards;
-}
-
-@keyframes rh-deal {
-  from {
-    opacity: 0;
-    translate: 0 8px;
-  }
 }
 
 .rh .rh-spine {
@@ -874,12 +1013,29 @@
 
 /* 在手上：描一圈池水色，右上角一個勾。 */
 .rh .rh-card[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px var(--rh-pool), 0 4px 10px var(--rh-shade);
+  box-shadow: 0 0 0 3px var(--rh-pool), 0 0 22px -2px color-mix(in oklch, var(--rh-pool) 70%, transparent);
+}
+
+/* 牌已經在水裡：留在原位，泡成池水的顏色。 */
+.rh .rh-card::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: linear-gradient(0deg, oklch(42% 0.09 228 / 0.76), oklch(50% 0.09 225 / 0.2));
+  clip-path: inset(100% 0 0);
+  pointer-events: none;
+  transition: clip-path var(--rh-medium) var(--rh-out);
+}
+
+.rh .rh-card[aria-pressed="true"]::before {
+  clip-path: inset(0);
 }
 
 .rh .rh-card::after {
   content: "✓";
   position: absolute;
+  z-index: 2;
   top: 5px;
   right: 5px;
   display: grid;
@@ -908,7 +1064,11 @@
 @media (hover: hover) and (pointer: fine) {
   .rh .rh-card:hover {
     z-index: 1;
-    translate: 0 -3px;
+    translate: 0 -5px;
+  }
+
+  .rh .rh-card:not([aria-pressed="true"]):hover {
+    box-shadow: 0 0 0 1.5px var(--rh-stock), 0 16px 22px -6px oklch(5% 0.02 240 / 0.85);
   }
 }
 
@@ -932,10 +1092,25 @@
 }
 
 .rh .rh-seg-row {
+  position: relative;
   display: flex;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--rh-paper-3);
+  padding: 3px;
+  border-radius: 9px;
+  background: oklch(10% 0.012 245 / 0.8);
+  box-shadow: inset 0 0 0 1px var(--rh-rule-2), inset 0 3px 8px -3px oklch(5% 0.02 240 / 0.9);
+}
+
+/* 選中的那塊牌子，換選項時滑過去。 */
+.rh .rh-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--rh-stock), var(--rh-stock-2));
+  box-shadow: inset 0 1px 0 oklch(99% 0.01 88 / 0.8), 0 3px 8px oklch(5% 0.02 240 / 0.6);
+  pointer-events: none;
+  transition: translate var(--rh-medium) var(--ease-travel, var(--rh-out)), width var(--rh-medium) var(--rh-out);
 }
 
 .rh .rh-seg label {
@@ -948,6 +1123,7 @@
 
 .rh .rh-seg input {
   position: absolute;
+  z-index: 1;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -964,7 +1140,7 @@
   font: 600 13px/1.5 var(--rh-display);
   text-align: center;
   white-space: nowrap;
-  transition: background-color var(--rh-short) var(--rh-out), color var(--rh-short) var(--rh-out), opacity var(--rh-short) var(--rh-out);
+  transition: color var(--rh-short) var(--rh-out), opacity var(--rh-short) var(--rh-out);
 }
 
 .rh .rh-seg input:not(:disabled, :checked):hover + span {
@@ -972,8 +1148,7 @@
 }
 
 .rh .rh-seg input:checked + span {
-  background: var(--rh-ink);
-  color: var(--rh-paper);
+  color: var(--rh-stock-ink);
 }
 
 .rh .rh-seg label:has(:disabled) {
@@ -997,27 +1172,8 @@
   padding: 10px 16px max(10px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--rh-rule-2);
   border-radius: 0 0 13px 13px;
-  background: var(--rh-paper-2);
-}
-
-/* 推演中：池水在開始列上緣來回，知道還在跑。 */
-.rh[data-busy] .rh-bar::before {
-  content: "";
-  position: absolute;
-  inset: -2px 0 auto;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, var(--rh-pool), transparent) 0 0 / 40% 100% no-repeat;
-  animation: rh-flow 1800ms ease-in-out infinite alternate;
-}
-
-@keyframes rh-flow {
-  from {
-    background-position: -20% 0;
-  }
-
-  to {
-    background-position: 120% 0;
-  }
+  background: linear-gradient(180deg, color-mix(in oklch, var(--rh-pool) 6%, var(--rh-paper-2)), var(--rh-paper-2));
+  box-shadow: 0 -18px 30px -18px oklch(5% 0.02 240 / 0.9);
 }
 
 .rh .rh-seedbox {
@@ -1074,24 +1230,44 @@
   flex: none;
   align-content: center;
   justify-items: center;
-  min-width: 136px;
-  min-height: 52px;
+  position: relative;
+  isolation: isolate;
+  min-width: 140px;
+  min-height: 56px;
   margin: 0;
   padding: 4px 20px;
-  border: 1px solid var(--rh-pool);
-  border-radius: 8px;
-  background: color-mix(in oklch, var(--rh-pool) 14%, transparent);
+  overflow: hidden;
+  border: 1px solid color-mix(in oklch, var(--rh-pool) 72%, transparent);
+  border-radius: 9px;
+  background: linear-gradient(180deg, oklch(32% 0.055 228), oklch(22% 0.04 234));
+  box-shadow: inset 0 1px 0 oklch(86% 0.06 215 / 0.28), 0 6px 14px -6px oklch(5% 0.02 240 / 0.9);
   color: var(--rh-ink);
   font: 700 17px/1.35 var(--rh-heading);
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: background-color var(--rh-micro), opacity var(--rh-short), scale var(--rh-micro);
+  transition: filter var(--rh-short), box-shadow var(--rh-short), translate var(--rh-short) var(--rh-out), opacity var(--rh-short), scale var(--rh-micro);
+}
+
+/* 錄製中：墨從底下漲上來，越漲越慢，留一點沒滿。 */
+.rh :is(.rh-run, .rh-odds, .rh-compare)[data-running]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -30% -30% 0;
+  border-radius: 44% 56% 0 0 / 16% 20% 0 0;
+  background: linear-gradient(180deg, oklch(66% 0.1 222), oklch(44% 0.09 228));
+  translate: 0 100%;
+}
+
+.rh .rh-compare[data-running]::before {
+  background: linear-gradient(180deg, oklch(40% 0.13 30), oklch(28% 0.09 28));
 }
 
 .rh .rh-compare {
   min-width: 164px;
   border-color: transparent;
-  background: var(--rh-accent-2);
+  background: radial-gradient(120% 140% at 20% 0%, oklch(62% 0.19 33), transparent 62%), var(--rh-accent-2);
+  box-shadow: inset 0 1px 0 oklch(90% 0.07 40 / 0.4), 0 8px 20px -6px oklch(42% 0.16 31 / 0.75);
   color: var(--rh-accent-ink);
 }
 
@@ -1100,12 +1276,11 @@
   letter-spacing: 0;
 }
 
-.rh :is(.rh-run, .rh-odds):hover:not([aria-disabled="true"]) {
-  background: color-mix(in oklch, var(--rh-pool) 28%, transparent);
-}
-
-.rh .rh-compare:hover:not([aria-disabled="true"]) {
-  background: var(--rh-accent-3);
+@media (hover: hover) and (pointer: fine) {
+  .rh :is(.rh-run, .rh-odds, .rh-compare):hover:not([aria-disabled="true"]) {
+    filter: brightness(1.14);
+    translate: 0 -2px;
+  }
 }
 
 .rh :is(.rh-run, .rh-odds, .rh-compare):active:not([aria-disabled="true"]) {
@@ -1120,12 +1295,75 @@
 .rh[data-busy] :is(.rh-run, .rh-odds, .rh-compare)[data-running] {
   opacity: 1;
   cursor: progress;
-  animation: rh-breathe var(--dur-breath, 1400ms) ease-in-out infinite alternate;
 }
 
-@keyframes rh-breathe {
+.rh[data-busy] [data-running]::before {
+  animation: rh-fill 6s cubic-bezier(0.1, 0.72, 0.2, 1) forwards, rh-slosh 1500ms ease-in-out infinite alternate;
+}
+
+@keyframes rh-fill {
   to {
-    opacity: 0.6;
+    translate: 0 16%;
+  }
+}
+
+@keyframes rh-slosh {
+  from {
+    rotate: -2.5deg;
+  }
+
+  to {
+    rotate: 2.5deg;
+  }
+}
+
+/* 等待中：牌在水上浮，盤子中間一圈圈水紋往外走。 */
+.rh[data-busy] .rh-chip {
+  animation: rh-bob 1700ms ease-in-out infinite alternate;
+}
+
+.rh[data-busy] .rh-chip:nth-child(3n + 2) { animation-delay: -560ms; }
+.rh[data-busy] .rh-chip:nth-child(3n) { animation-delay: -1130ms; }
+
+@keyframes rh-bob {
+  from {
+    translate: 0 2px;
+    rotate: -1.2deg;
+  }
+
+  to {
+    translate: 0 -5px;
+    rotate: 1.2deg;
+  }
+}
+
+.rh .rh-tray::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 150px;
+  width: 1100px;
+  height: 420px;
+  margin: -210px 0 0 -550px;
+  border: 1.5px solid oklch(84% 0.08 215);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rh[data-busy] .rh-tray::after {
+  animation: rh-wave 2100ms var(--rh-out) infinite;
+}
+
+@keyframes rh-wave {
+  from {
+    opacity: 0.8;
+    scale: 0.1;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1;
   }
 }
 
@@ -1208,7 +1446,7 @@
 
   .rh .rh-tray {
     gap: 6px;
-    padding: 5px;
+    padding: 7px 8px 9px 6px;
   }
 
   .rh .rh-chipwrap {
@@ -1228,8 +1466,16 @@
   }
 
   .rh .rh-empty {
-    line-height: 1.6;
-    padding: 12px 8px;
+    gap: 12px;
+    min-height: 92px;
+    line-height: 1.5;
+  }
+
+  .rh .rh-empty::before {
+    width: 46px;
+    height: 64px;
+    margin-right: 0;
+    box-shadow: inset 0 0 0 1px oklch(84% 0.07 218 / 0.4);
   }
 
   /* 疊在牌的右邊，不另外佔一列。 */
@@ -1280,9 +1526,6 @@
     padding-inline: 10px;
   }
 
-  .rh .rh-guide li::before {
-    font-size: 22px;
-  }
 
   /* 收著只有一排：設定、單手、連抽。 */
   .rh .rh-bar {
@@ -1386,6 +1629,12 @@
   .rh:lang(en) :is(.rh-run, .rh-odds, .rh-compare) {
     font-size: 15px;
     letter-spacing: 0;
+    line-height: 1.2;
+  }
+
+  /* 英文名折兩行，副標讓位。 */
+  .rh:lang(en) :is(.rh-run, .rh-odds, .rh-compare) small {
+    display: none;
   }
 }
 
@@ -1394,14 +1643,8 @@
     display: none;
   }
 
-  /* 英文按鈕名會折成兩行，副標讓位。 */
   .rh:lang(en) :is(.rh-run, .rh-odds, .rh-compare) {
     font-size: 14px;
-    line-height: 1.2;
-  }
-
-  .rh:lang(en) :is(.rh-run, .rh-odds, .rh-compare) small {
-    display: none;
   }
 }
 
@@ -1432,6 +1675,11 @@
   .rh .rh-input {
     font-size: 16px;
   }
+}
+
+html:is([data-motion="minimal"], [data-motion="off"]) .rh :is(*, *::before, *::after) {
+  animation: none !important;
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

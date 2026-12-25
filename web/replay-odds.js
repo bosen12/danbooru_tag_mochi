@@ -11,6 +11,7 @@
  * 開關真正的差別在整手牌會不會重複，另外放在「開和關差在哪」。
  */
 import { avoidRepeats, onAvoidChange } from "./hand-memory.js";
+import { calm, count, drop, DUR, EASE, flip, grow, leave, ripple, rise, swap } from "./replay-motion.js";
 
 const FIRST = 200; // 一開始抽幾手；「再抽」也是這麼多
 const DROP = 100; // 拿掉一張手牌之後各抽幾手
@@ -23,6 +24,8 @@ const PAIRS_MIN = 10; // 關、開都抽完幾串才比
 const TILES = 200; // 格子圖最多畫幾手
 const LIST_STEP = 60;
 const WANT_MAX = 6;
+const INVITES = 5; // 還沒挑牌時，舞台上擺幾張最常抽到的
+const LIST_EVERY = 650; // 抽牌中清單最快多久重排一次：比換位的動畫長，才不會抖
 const ALL = "*"; // 焦點是「全部同時有」
 const BUSY_WAIT = 1500;
 const BUSY_TRIES = 40;
@@ -224,6 +227,17 @@ function fill(node, attrs, kids) {
 const h = (tag, attrs, ...kids) => fill(document.createElement(tag), attrs, kids);
 const svg = (tag, attrs, ...kids) => fill(document.createElementNS("http://www.w3.org/2000/svg", tag), attrs, kids);
 
+/** 機率滾到新的值；字串（樣本不夠、在手牌裡）直接換。兩種共用一格時換一個節點，滾到一半的數字不會蓋掉字。 */
+function figure(node, value) {
+  const kind = typeof value;
+  if (node.dataset.kind !== kind) {
+    node.dataset.kind = kind;
+    node.replaceChildren(document.createElement("span"));
+  }
+  if (kind === "number") count(node.firstChild, value, pct, DUR.long);
+  else swap(node.firstChild, value);
+}
+
 /** hit／n 的 95% 範圍（Wilson）：只抽幾十手、機率接近 0 或 1 時也不會跑出界。 */
 export function range95(hit, n) {
   if (!n) return [0, 1];
@@ -281,6 +295,8 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
   const mine = () => (avoidRepeats() ? "on" : "off"); // 單張牌的數字算哪一邊：跟著使用者的開關
   const closest = { off: new Map(), on: new Map() }; // 一串 → 整手比對的結果；抽完的串不會再變，算一次就好
 
+  let holdUntil = 0;
+
   /* ---------- 骨架 ---------- */
 
   const button = (cls, text, onclick) => h("button", { class: `ro-btn ${cls}`, type: "button", onclick }, text);
@@ -299,18 +315,26 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
 
   const wantBox = h("div", { class: "ro-wants", role: "group", "aria-label": T.want });
   const wantNone = h("p", { class: "ro-none" }, T.wantNone);
+  const invites = h("div", { class: "ro-invites", role: "group", "aria-label": T.want });
+  const water = h("div", { class: "ro-water", "aria-hidden": "true" }, h("div", { class: "ro-level" }));
   const bigPic = h("div", { class: "ro-bigpic" });
   const bigName = h("h3", {});
-  const big = h("p", { class: "ro-big" });
+  const bigNum = h("span", {});
+  const bigUnit = h("span", { class: "ro-unit" });
+  const big = h("p", { class: "ro-big" }, bigNum, bigUnit);
   const bigOf = h("p", { class: "ro-of" });
   const bigNote = h("p", { class: "ro-small" });
   const tiles = h("div", { class: "ro-tiles", "aria-hidden": "true" });
   const hero = h("div", { class: "ro-hero" }, bigPic, h("div", { class: "ro-herotext" }, bigName, big, bigOf, bigNote), h("div", { class: "ro-tilebox" }, tiles, h("p", { class: "ro-small" }, T.tiles)));
 
-  const search = h("input", { class: "ro-input", type: "search", placeholder: T.find, "aria-label": T.find, autocomplete: "off", spellcheck: "false", oninput: () => ((limit = LIST_STEP), paintList()) });
+  const search = h("input", { class: "ro-input", type: "search", placeholder: T.find, "aria-label": T.find, autocomplete: "off", spellcheck: "false", oninput: () => ((limit = LIST_STEP), paintList(2)) });
   const list = h("ul", { class: "ro-list" });
+  const marker = h("div", { class: "ro-marker", "aria-hidden": "true" });
+  // 手指或滑鼠在清單上時不換名次：正要按的那一列不能跑掉。停下來一會兒、或離開之後才排。
+  const hold = (ms) => () => (holdUntil = performance.now() + ms);
+  const scroller = h("div", { class: "ro-scroll", onpointermove: hold(1200), onpointerdown: hold(1200), onpointerleave: hold(400) }, marker, list);
   const listNone = h("p", { class: "ro-none" });
-  const listMore = button("ro-more", T.listMore, () => ((limit += LIST_STEP), paintList()));
+  const listMore = button("ro-more", T.listMore, () => ((limit += LIST_STEP), paintList(2)));
   const rows = new Map(); // tag → 清單那一列：留著重用，數字變了不必重抓圖
 
   const whyText = h("p", { class: "ro-verdict" });
@@ -321,6 +345,7 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
   const afterLead = h("p", { class: "ro-small" });
   const goBtn = button("ro-main", T.go, () => !ctl && run(drawChains));
   const takes = h("span", { class: "ro-small" });
+  const mark = h("div", { class: "ro-mark", "aria-hidden": "true" }, h("i", {}));
   const plot = svg("svg", { class: "ro-plot", viewBox: "0 0 600 200", preserveAspectRatio: "none", "aria-hidden": "true", onclick: (e) => {
     const box = plot.getBoundingClientRect();
     setLook(Math.round(((e.clientX - box.left) / box.width) * depth));
@@ -329,26 +354,42 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
   const slider = h("input", { class: "ro-slider", type: "range", min: "0", step: "1", "aria-label": T.slider, oninput: () => setLook(Number(slider.value)) });
   const axisEnd = h("span", {});
   const readout = h("p", { class: "ro-readout" });
-  const facts = h("table", { class: "ro-facts" });
+  const factName = h("td", {});
+  const factSide = h("th", { scope: "col" });
+  const factRows = Array.from({ length: 4 }, (_, i) => ({ name: h("th", { scope: "row" }), value: h("td", {}), main: i === 1 }));
+  const facts = h("table", { class: "ro-facts" }, h("thead", {}, h("tr", {}, factName, factSide)), h("tbody", {}, ...factRows.map((x) => h("tr", { "data-main": x.main }, x.name, x.value))));
+  const readName = h("strong", {});
+  const readValue = h("b", {});
+  const readSide = h("span", {}, readValue);
+  readout.append(readName, readSide);
   const setting = h("p", { class: "ro-small" });
   const afterBody = h("div", { class: "ro-afterbody", hidden: true },
     h("div", {}, facts, setting),
-    h("div", { class: "ro-chart" }, readout, h("div", { class: "ro-plotbox" }, axisTop, plot), slider, h("div", { class: "ro-axis", "aria-hidden": "true" }, h("span", {}, "0"), h("span", {}, T.chart), axisEnd), h("p", { class: "ro-small" }, T.chartHelp, " ", T.tailNote)));
+    h("div", { class: "ro-chart" }, readout, h("div", { class: "ro-plotbox" }, axisTop, plot, mark), slider, h("div", { class: "ro-axis", "aria-hidden": "true" }, h("span", {}, "0"), h("span", {}, T.chart), axisEnd), h("p", { class: "ro-small" }, T.chartHelp, " ", T.tailNote)));
 
   const diffText = h("p", { class: "ro-verdict" });
   const diffBody = h("div", { class: "ro-diffbody", hidden: true });
 
+  // 三段說明都是左邊標題、右邊內容；還沒有內容時右邊不佔位置，只剩一行字。
+  const whySec = h("section", { class: "ro-box ro-whybox", "aria-label": T.why }, h("div", { class: "ro-side-head" }, h("h3", {}, T.why), whyText, whyNote), whyList);
+  const afterSec = h("section", { class: "ro-box ro-after", "aria-label": T.after }, h("div", { class: "ro-side-head" }, h("h3", {}, T.after), afterLead, h("div", { class: "ro-afterbar" }, h("label", { for: "ro-rounds" }, T.rounds), roundsIn, goBtn, takes)), afterBody);
+  const diffSec = h("section", { class: "ro-box ro-diff", "aria-label": T.diff }, h("div", { class: "ro-side-head" }, h("h3", {}, T.diff), h("p", { class: "ro-small" }, T.diffLead), diffText), diffBody);
+
   const panel = h("section", { class: "ro", lang: en ? "en" : "zh-Hant", "aria-labelledby": "ro-title" },
-    h("header", { class: "ro-head" }, h("h2", { id: "ro-title" }, T.title), h("div", { class: "ro-bar" }, moreBtn, stopBtn, status), button("ro-help", T.help, () => help.showModal())),
-    h("div", { class: "ro-hand", role: "group", "aria-label": T.hand }, h("span", { class: "ro-label" }, T.hand), ...request.tags.map((t) => h("span", { class: "ro-chip" }, art(t), nameOf(t)))),
+    h("header", { class: "ro-head" },
+      h("h2", { id: "ro-title" }, T.title),
+      h("div", { class: "ro-hand", role: "group", "aria-label": T.hand }, h("span", { class: "ro-label" }, T.hand), ...request.tags.map((t) => h("span", { class: "ro-chip", "data-seed": t }, art(t), nameOf(t)))),
+      h("div", { class: "ro-bar" }, moreBtn, stopBtn, status),
+      button("ro-help", T.help, () => help.showModal()),
+      h("div", { class: "ro-tide", "aria-hidden": "true" }, h("i", {}), h("b", {}))),
     errBox,
     h("div", { class: "ro-cols" },
       h("div", { class: "ro-left" },
-        h("section", { class: "ro-box ro-want", "aria-label": T.want }, h("h3", {}, T.want), wantBox, wantNone, hero),
-        h("section", { class: "ro-box", "aria-label": T.why }, h("h3", {}, T.why), whyText, whyList, whyNote),
-        h("section", { class: "ro-box ro-after", "aria-label": T.after }, h("h3", {}, T.after), afterLead, h("div", { class: "ro-afterbar" }, h("label", { for: "ro-rounds" }, T.rounds), roundsIn, goBtn, takes), afterBody),
-        h("section", { class: "ro-box ro-diff", "aria-label": T.diff }, h("h3", {}, T.diff), h("p", { class: "ro-small" }, T.diffLead), diffText, diffBody)),
-      h("section", { class: "ro-box ro-listbox", "aria-label": T.list }, h("h3", {}, T.list), search, listNone, list, listMore)),
+        h("section", { class: "ro-box ro-want", "aria-label": T.want }, water, h("div", { class: "ro-wanthead" }, h("h3", {}, T.want), wantBox), h("div", { class: "ro-stage" }, h("div", { class: "ro-invite" }, wantNone, invites), hero)),
+        whySec,
+        afterSec,
+        diffSec),
+      h("section", { class: "ro-box ro-listbox", "aria-label": T.list }, h("h3", {}, T.list), search, listNone, scroller, listMore)),
     help);
   root.replaceChildren(panel);
 
@@ -477,8 +518,13 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
 
   /* ---------- 選牌 ---------- */
 
-  function toggle(tag) {
+  let origin = null;
+  let asked = 0; // 1＝使用者剛按過：清單馬上更新，但名次照樣等手離開才換
+
+  function toggle(tag, from = null) {
     if (own.has(tag)) return;
+    asked = 1;
+    origin = from?.getBoundingClientRect() || null; // 舞台那張從按下去的小圖飛過來
     if (auto) want = [];
     auto = false;
     if (want.includes(tag)) want = want.filter((t) => t !== tag);
@@ -491,6 +537,7 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
   function setFocus(key) {
     focus = key;
     auto = false;
+    asked = 1;
     paint();
   }
 
@@ -511,11 +558,15 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     if (auto && base.length >= 20) {
       // 還沒選之前先看最常抽到的那張，這一頁一開始就有東西看。
       const top = ranked().find(([t]) => t !== "solo");
-      if (top) want = [(focus = top[0])];
+      // 名次還在跳：現在這張只差一點點就別換，舞台上的牌才不會換來換去。
+      const now = want[0] ? tally(base, want[0]).hit : -1;
+      if (top && (!want.length || (!ctl || plan?.kind !== "drawing") && top[1] > now)) want = [(focus = top[0])];
     }
     paintBar();
     paintWant();
-    paintList();
+    paintList(asked);
+    origin = null;
+    asked = 0;
     paintWhy();
     paintAfter();
     paintDiff();
@@ -531,42 +582,172 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     const text = !busy ? T.done(base.length) : waiting ? T.waiting : plan ? T[plan.kind](plan.got, plan.all) : T.drawing(0, FIRST);
     if (status.textContent !== text) status.textContent = text;
     panel.style.setProperty("--ro-done", plan ? plan.got / plan.all : busy ? 0 : 1);
-    errBox.hidden = !error;
+    if (errBox.hidden && error) {
+      errBox.hidden = false;
+      rise([errBox], { y: -8 });
+    } else errBox.hidden = !error;
     if (errText.textContent !== error) errText.textContent = error;
   }
 
-  let picShown = null;
-  function paintWant() {
-    wantNone.hidden = !!want.length;
-    hero.hidden = !want.length;
+  const picks = new Map(); // 上排那幾顆：留著重用，按下去的那顆焦點才不會掉
+  function paintPicks() {
     const keys = want.length > 1 ? [...want, ALL] : want;
-    const had = wantBox.contains(document.activeElement) ? document.activeElement.dataset.key : null;
-    wantBox.replaceChildren(...keys.map((key) =>
-      h("span", { class: "ro-pick", "data-all": key === ALL },
-        h("button", { class: "ro-pickname", type: "button", "data-key": key, "aria-pressed": String(focus === key), onclick: () => setFocus(key) }, key === ALL ? null : art(key), h("span", {}, label(key)), h("b", {}, base.length ? pct(tally(base, key).p) : "…")),
-        key === ALL ? null : h("button", { class: "ro-x", type: "button", title: T.drop(label(key)), "aria-label": T.drop(label(key)), onclick: () => toggle(key) }, "×"))));
-    if (had) [...wantBox.querySelectorAll("[data-key]")].find((n) => n.dataset.key === had)?.focus({ preventScroll: true });
-    if (!want.length) return;
-
-    const { hit, n, p } = tally(base);
-    if (picShown !== focus + want) {
-      picShown = focus + want;
-      bigPic.replaceChildren(...(focus === ALL ? want : [focus]).map(art));
+    const gone = [...picks].filter(([key]) => !keys.includes(key));
+    const fresh = keys.filter((key) => !picks.has(key));
+    const place = () => {
+      for (const [key, x] of gone) {
+        picks.delete(key);
+        // 離開的那顆不佔位置，旁邊的才能馬上靠過來。
+        x.node.style.cssText = `position:absolute;left:${x.node.offsetLeft}px;top:${x.node.offsetTop}px`;
+        leave(x.node);
+      }
+      for (const key of fresh) {
+        const value = h("b", {});
+        const btn = h("button", { class: "ro-pickname", type: "button", "data-key": key, onclick: () => setFocus(key) }, key === ALL ? null : art(key), h("span", {}, label(key)), value);
+        const node = h("span", { class: "ro-pick", "data-key": key, "data-all": key === ALL }, btn, key === ALL ? null : h("button", { class: "ro-x", type: "button", title: T.drop(label(key)), "aria-label": T.drop(label(key)), onclick: () => (toggle(key), ([...picks.values()][0]?.btn || invites.querySelector("button"))?.focus({ preventScroll: true })) }, "×"));
+        picks.set(key, { node, btn, value });
+      }
+      keys.forEach((key, i) => {
+        const { node } = picks.get(key);
+        if (wantBox.children[i] !== node) wantBox.insertBefore(node, wantBox.children[i] || null);
+      });
+    };
+    if (gone.length || fresh.length) {
+      flip(wantBox, ".ro-pick", place, { duration: DUR.medium });
+      rise(fresh.map((key) => picks.get(key).node), { y: 8 });
     }
-    bigName.textContent = label(focus);
-    big.textContent = n ? pct(p) : "…";
-    bigOf.textContent = !n ? "" : focus === ALL ? T.ofAll(hit, n) : T.of(hit, n);
-    const [lo, hi] = range95(hit, n);
-    const lost = known && (focus === ALL ? want : [focus]).some((t) => !known.has(t));
-    bigNote.textContent = !n ? "" : lost ? T.unknown : !hit ? T.never(n, pct(3 / n)) : `${T.range(pct(lo), pct(hi))}${p < 0.5 ? (en ? ". " : "，") + T.every(Math.round(1 / p)) : ""}`;
+    for (const key of keys) {
+      const { btn, value } = picks.get(key);
+      btn.setAttribute("aria-pressed", String(focus === key));
+      figure(value, base.length ? tally(base, key).p : "…");
+    }
+  }
 
+  const pics = new Map(); // 舞台上的大卡
+  function paintPics() {
+    const tags = focus === ALL ? want : [focus];
+    for (const [tag, node] of pics) {
+      if (tags.includes(tag)) continue;
+      pics.delete(tag);
+      if (calm()) drop(node);
+      else node.animate([{}, { opacity: 0, translate: "-38px 14px", rotate: "-9deg", scale: "0.94" }], { duration: 300, easing: EASE.exit, fill: "forwards" }).finished.then(() => drop(node), () => drop(node));
+    }
+    tags.forEach((tag, i) => {
+      let node = pics.get(tag);
+      const isNew = !node;
+      if (isNew) {
+        const pic = art(tag);
+        const img = pic.querySelector("img");
+        if (img?.sizes) img.sizes = "200px";
+        pics.set(tag, (node = h("div", { class: "ro-bigcard" }, pic)));
+      }
+      node.style.setProperty("--k", i - (tags.length - 1) / 2);
+      node.style.setProperty("--s", tags.length > 3 ? 0.68 : tags.length > 1 ? 0.8 : 1);
+      node.style.zIndex = i + 1;
+      if (!isNew) return;
+      bigPic.append(node);
+      if (calm()) return;
+      const pic = node.firstChild;
+      const to = pic.getBoundingClientRect();
+      const seen = origin && to.bottom > 0 && to.top < innerHeight;
+      if (seen && tag === focus) {
+        // 橫的、直的各走各的快慢，路線自然是弧。
+        const s = origin.height / to.height;
+        const dx = origin.left + origin.width / 2 - (to.left + to.width / 2);
+        const dy = origin.top + origin.height / 2 - (to.top + to.height / 2);
+        node.animate([{ translate: `${dx}px 0` }, { translate: "0 0" }], { duration: 680, easing: EASE.inout });
+        pic.animate([{ translate: `0 ${dy}px`, scale: String(s), rotate: "0deg" }, { rotate: `${Math.sign(dx) * 7}deg`, offset: 0.4 }, { translate: "0 0", scale: "1", rotate: "0deg" }], { duration: 680, easing: EASE.travel }).finished.then(() => ripple(bigPic, { size: 420 }), () => {});
+      } else {
+        // 沒有來處：像發牌一樣翻過來。
+        pic.animate([{ transform: "perspective(900px) rotateY(-82deg) translateY(18px)", opacity: 0 }, { opacity: 1, offset: 0.35 }, { transform: "perspective(900px) rotateY(0deg) translateY(0)", opacity: 1 }], { duration: 620, delay: i * 50, easing: EASE.out, fill: "backwards" });
+      }
+    });
+  }
+
+  let tilesFor = "";
+  function paintTiles(turned) {
     const ok = test(focus);
-    const hands = base.slice(-TILES);
-    while (tiles.children.length < Math.max(FIRST, hands.length)) tiles.append(h("i"));
+    // 超過兩百手就從第一格蓋過去：每次只有新的那幾格會變。
+    const hands = Array(Math.min(TILES, base.length));
+    for (let i = Math.max(0, base.length - TILES); i < base.length; i++) hands[i % TILES] = base[i];
+    while (tiles.children.length < TILES) tiles.append(h("i"));
+    const cols = turned && !calm() ? getComputedStyle(tiles).gridTemplateColumns.split(" ").length : 0;
+    let n = 0;
     [...tiles.children].forEach((node, i) => {
       const state = !hands[i] ? "" : ok(hands[i]) ? "hit" : "miss";
-      if ((node.dataset.s || "") !== state) node.dataset.s = state;
+      const was = node.dataset.s || "";
+      if (was === state) return;
+      // 換一張牌：由左上到右下翻過去。新抽的：各自亮一下。
+      const delay = cols ? ((i % cols) + Math.floor(i / cols)) * 16 : Math.min(n++ * 14, 160);
+      node.style.transitionDelay = `${delay}ms`;
+      node.dataset.s = state;
+      if (calm()) return;
+      node.animate(was ? [{ transform: "none" }, { transform: "scaleY(0.1)", offset: 0.45 }, { transform: "none" }] : [{ transform: "scale(0.2)" }, { transform: `scale(${state === "hit" ? 1.35 : 1})`, offset: 0.5 }, { transform: "none" }], { duration: was ? 300 : 420, delay, easing: EASE.out, fill: "backwards" });
     });
+  }
+
+  let dealt = []; // 舞台上邀請的那幾張
+  function paintInvites() {
+    const tags = auto ? [] : ranked().filter(([t]) => t !== "solo").slice(0, INVITES).map(([t]) => t);
+    // 還沒抽到牌：先蓋著，忙的時候輕輕起伏。
+    const next = tags.length ? tags : Array(INVITES).fill("");
+    if (next.join() !== dealt.join()) {
+      dealt = next;
+      invites.replaceChildren(...next.map((t) => (t ? h("button", { class: "ro-invitecard", type: "button", "data-tag": t, onclick: (e) => toggle(t, e.currentTarget.firstChild) }, art(t), h("span", {}, nameOf(t)), h("b", {})) : h("span", { class: "ro-facedown" }))));
+      if (!hero.hidden || tags.length) rise(invites.children, { y: 22, step: 55 });
+    }
+    for (const node of invites.children) if (node.dataset.tag) figure(node.lastChild, tally(base, node.dataset.tag).p);
+  }
+
+  let shown = ""; // 舞台上現在是哪一張（或哪幾張）
+  function paintWant() {
+    const invite = !want.length;
+    paintPicks();
+    const flipped = hero.hidden !== invite;
+    hero.hidden = invite;
+    wantNone.parentNode.hidden = !invite;
+    if (invite) {
+      paintInvites();
+      if (flipped) rise([wantNone], { y: 10 });
+      for (const node of pics.values()) drop(node);
+      pics.clear();
+      shown = tilesFor = "";
+      setLevel(0);
+      return;
+    }
+
+    const { hit, n, p } = tally(base);
+    const key = [focus, ...(focus === ALL ? want : [])].join();
+    const turned = shown !== key;
+    if (turned) {
+      shown = key;
+      paintPics();
+    }
+    swap(bigName, label(focus));
+    if (n) {
+      count(bigNum, p, (v) => pct(v).slice(0, -1), turned ? 760 : DUR.xl);
+      bigUnit.textContent = "%";
+    } else bigUnit.textContent = "…";
+    setLevel(p);
+    const [lo, hi] = range95(hit, n);
+    const lost = known && (focus === ALL ? want : [focus]).some((t) => !known.has(t));
+    const of = !n ? "" : focus === ALL ? T.ofAll(hit, n) : T.of(hit, n);
+    const note = !n ? "" : lost ? T.unknown : !hit ? T.never(n, pct(3 / n)) : `${T.range(pct(lo), pct(hi))}${p < 0.5 ? (en ? ". " : "，") + T.every(Math.round(1 / p)) : ""}`;
+    // 換牌才演；抽牌中數字一直變，直接換字。
+    for (const [node, text] of [[bigOf, of], [bigNote, note]]) turned && !flipped ? swap(node, text) : node.textContent !== text && (node.textContent = text);
+    if (flipped) rise([bigName, big, bigOf, bigNote, tiles.parentNode], { delay: 90, step: 45 });
+    paintTiles(tilesFor && tilesFor !== key);
+    tilesFor = key;
+  }
+
+  /** 舞台的水位就是機率。變了就晃一次。 */
+  let level = -1;
+  function setLevel(p) {
+    if (level === p) return;
+    const big = Math.abs(level - p) > 0.04;
+    level = p;
+    water.style.setProperty("--level", p);
+    if (big && !calm()) water.firstChild.animate([{ transform: "translateX(0)" }, { transform: "translateX(-600px)" }], { duration: 2200, easing: EASE.out, pseudoElement: "::before" });
   }
 
   function counts() {
@@ -580,25 +761,44 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     let row = rows.get(tag);
     if (!row) {
       const value = h("b", {});
-      const node = h("li", {}, h("button", { class: "ro-row", type: "button", title: en ? tag : `${nameOf(tag)}（${tag}）`, onclick: () => toggle(tag) }, art(tag), h("span", { class: "ro-name" }, nameOf(tag)), h("span", { class: "ro-meter", "aria-hidden": "true" }, h("i", {})), value));
+      const node = h("li", { "data-key": tag }, h("button", { class: "ro-row", type: "button", title: en ? tag : `${nameOf(tag)}（${tag}）`, onclick: (e) => toggle(tag, want.includes(tag) ? null : e.currentTarget.firstChild) }, art(tag), h("span", { class: "ro-name" }, nameOf(tag)), h("span", { class: "ro-meter", "aria-hidden": "true" }, h("i", {})), value));
       rows.set(tag, (row = { node, value, btn: node.firstChild }));
     }
     return row;
   }
 
-  function paintList() {
+  let listAt = -LIST_EVERY;
+  let listDue = 0;
+  /** force：2＝打字找、再列一些，馬上重排；1＝按了一張，馬上更新但名次等手離開。抽牌中自己更新的（0），隔一段時間才一次。 */
+  function paintList(force = 0) {
+    const clock = performance.now();
+    const wait = force || !ctl ? 0 : listAt + LIST_EVERY - clock;
+    if (wait > 0) return void (listDue ||= setTimeout(() => paintList(), wait));
+    clearTimeout(listDue);
+    listDue = 0;
+    listAt = clock;
+    const held = force < 2 && list.children.length > 0 && clock < holdUntil;
+    if (held) listDue = setTimeout(() => paintList(), holdUntil - clock + 30);
+
     const q = search.value.trim();
-    const count = counts();
+    const all = counts();
     // 找牌時沒抽到的也列出來（0%）；同機率照找到的順序。
-    const tags = q ? find(q).map((c) => c.tag).map((t, i) => [t, i]).sort((a, b) => (count.get(b[0]) || 0) - (count.get(a[0]) || 0) || a[1] - b[1]).map(([t]) => t) : ranked().map(([t]) => t);
+    let tags = q ? find(q).map((c) => c.tag).map((t, i) => [t, i]).sort((a, b) => (all.get(b[0]) || 0) - (all.get(a[0]) || 0) || a[1] - b[1]).map(([t]) => t) : ranked().map(([t]) => t);
+    if (held) {
+      const old = [...list.children].map((n) => n.dataset.key);
+      const has = new Set(old);
+      tags = [...old, ...tags.filter((t) => !has.has(t))];
+    }
     listNone.textContent = tags.length ? "" : q ? T.listNone(q) : T.listWait;
     listNone.hidden = !!tags.length;
     listMore.hidden = tags.length <= limit;
+    const fresh = [];
     const nodes = tags.slice(0, limit).map((tag) => {
       const { node, value, btn } = rowOf(tag);
+      if (!node.isConnected) fresh.push(node);
       const mine = own.has(tag);
-      const p = base.length ? (count.get(tag) || 0) / base.length : 0;
-      value.textContent = mine ? T.inHand : base.length ? pct(p) : "…";
+      const p = base.length ? (all.get(tag) || 0) / base.length : 0;
+      figure(value, mine ? T.inHand : base.length ? p : "…");
       btn.style.setProperty("--v", mine ? 1 : p);
       btn.toggleAttribute("data-own", mine);
       btn.setAttribute("aria-disabled", String(mine));
@@ -608,18 +808,44 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     // 順序沒變就不動節點：鍵盤焦點和捲動位置才留得住。
     if (nodes.length !== list.children.length || nodes.some((n, i) => list.children[i] !== n)) {
       const on = list.contains(document.activeElement) ? document.activeElement : null;
-      const top = list.scrollTop;
-      list.replaceChildren(...nodes);
-      list.scrollTop = top;
+      const top = scroller.scrollTop;
+      const place = () => {
+        // 還在滑的先收掉，不然新位置會量錯。
+        for (const a of list.getAnimations({ subtree: true })) if (a.effect.target.parentNode === list) a.cancel();
+        const keep = new Set(nodes);
+        for (const node of [...list.children]) if (!keep.has(node)) node.remove();
+        nodes.forEach((node, i) => list.children[i] !== node && list.insertBefore(node, list.children[i] || null));
+        scroller.scrollTop = top;
+      };
+      flip(list, "li", place);
+      if (fresh.length < 60 || force === 2) rise(fresh.slice(0, 24), { y: 10, step: 22 });
       on?.isConnected && on.focus({ preventScroll: true });
     }
+    // 看的那一張：底色滑過去。
+    const at = rows.get(focus)?.node;
+    const on = !!at?.isConnected;
+    if (on) {
+      const from = marker.dataset.on ? "" : "none"; // 剛出現時直接到位，不從最上面滑下來
+      marker.style.transition = from;
+      marker.style.height = `${at.offsetHeight}px`;
+      marker.style.translate = `0 ${at.offsetTop}px`;
+      if (from) void marker.offsetWidth;
+      marker.style.transition = "";
+    }
+    marker.toggleAttribute("data-on", on);
+    if (on) marker.dataset.on = "1";
   }
 
+  const whyRows = new Map();
   function paintWhy() {
     const ready = dropped.filter((t) => without.get(t).length >= 20);
+    const before = whySec.offsetHeight;
     if (!dropped.length || !want.length || !ready.length) {
-      whyText.textContent = !dropped.length ? T.whyOne : !want.length ? T.whyPick : T.whyWait;
+      swap(whyText, !dropped.length ? T.whyOne : !want.length ? T.whyPick : T.whyWait);
+      const had = whyRows.size;
+      whyRows.clear();
       whyList.replaceChildren();
+      if (had) grow(whySec, before);
       return;
     }
     const now = tally(base);
@@ -629,9 +855,33 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     const matters = (gap) => gap >= 0.1 || (gap > 0 && gap >= now.p / 2);
     // 掉得跟最多的那張差不多的也算：少哪一張都抽不到時，不能只說是其中一張帶來的。
     const main = got.filter((x) => x.real && matters(x.gap) && !differs(x.hit, x.n, got[0].hit, got[0].n));
-    whyText.textContent = main.length > 1 ? T.whyBoth(main.map((x) => nameOf(x.t))) : main.length ? T.whyMain(nameOf(main[0].t)) : now.hit || got.some((x) => x.real) ? T.whyNone : T.whyNever;
-    const row = (name, p, note, kind) => h("li", { "data-kind": kind, style: `--v:${p}` }, h("span", { class: "ro-name" }, name), h("span", { class: "ro-meter", "aria-hidden": "true" }, h("i", {})), h("b", {}, pct(p)), h("span", { class: "ro-gap" }, note));
-    whyList.replaceChildren(row(T.now, now.p, "", "now"), ...got.map((x) => row(T.without(nameOf(x.t)), x.p, !x.real ? T.even : x.gap > 0 ? T.less(pct(x.gap)) : T.extra(pct(-x.gap)), main.includes(x) ? "main" : "")));
+    swap(whyText, main.length > 1 ? T.whyBoth(main.map((x) => nameOf(x.t))) : main.length ? T.whyMain(nameOf(main[0].t)) : now.hit || got.some((x) => x.real) ? T.whyNone : T.whyNever);
+    const fresh = [];
+    const row = (key, name, p, note, kind) => {
+      let x = whyRows.get(key);
+      if (!x) {
+        const [value, gap] = [h("b", {}), h("span", { class: "ro-gap" })];
+        const node = h("li", { "data-key": key || "now" }, h("span", { class: "ro-name" }, key ? art(key) : null, name), h("span", { class: "ro-meter", "aria-hidden": "true" }, h("u", {}), h("i", {})), value, gap);
+        whyRows.set(key, (x = { node, value, gap }));
+        fresh.push(node);
+      }
+      x.node.dataset.kind = kind;
+      x.node.style.setProperty("--v", p);
+      x.node.style.setProperty("--now", now.p);
+      figure(x.value, p);
+      swap(x.gap, note);
+      return x.node;
+    };
+    const nodes = [row("", T.now, now.p, "", "now"), ...got.map((x) => row(x.t, T.without(nameOf(x.t)), x.p, !x.real ? T.even : x.gap > 0 ? T.less(pct(x.gap)) : T.extra(pct(-x.gap)), main.includes(x) ? "main" : ""))];
+    if (nodes.some((n, i) => whyList.children[i] !== n)) flip(whyList, "li", () => whyList.replaceChildren(...nodes));
+    if (!fresh.length) return;
+    grow(whySec, before);
+    rise(fresh, { step: 60 });
+    // 先跟「現在」一樣長，再縮到拿掉之後的長度：少掉多少看得見。
+    if (!calm()) fresh.forEach((node, i) => {
+      if (node.dataset.kind === "now") node.querySelector("i").animate([{ transform: "scaleX(0)" }, {}], { duration: DUR.xl, easing: EASE.out });
+      else node.querySelector("i").animate([{ transform: `scaleX(${now.p})` }, {}], { duration: 900, delay: 320 + i * 90, easing: EASE.inout, fill: "backwards" });
+    });
   }
 
   /* ---------- 連抽之後 ---------- */
@@ -661,24 +911,41 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
 
   function paintAfter() {
     const n = rounds();
-    afterLead.textContent = T.afterLead(n);
-    goBtn.textContent = depth === n && chains.on.length ? T.goMore : T.go;
+    if (afterLead.textContent !== T.afterLead(n)) afterLead.textContent = T.afterLead(n);
+    swap(goBtn, depth === n && chains.on.length ? T.goMore : T.go);
     const secs = speed ? (CHAINS * 2 * (n + 1)) / speed : 0;
-    takes.textContent = !secs ? "" : T.takes(secs < 90 ? T.secs(Math.max(5, Math.round(secs / 5) * 5)) : T.mins(Math.round(secs / 60)));
+    const time = !secs ? "" : T.takes(secs < 90 ? T.secs(Math.max(5, Math.round(secs / 5) * 5)) : T.mins(Math.round(secs / 60)));
+    if (takes.textContent !== time) takes.textContent = time;
     const side = mine();
-    const ready = depth && want.length && chains[side].length;
+    const ready = !!(depth && want.length && chains[side].length);
+    const [before, was] = [afterSec.offsetHeight, afterBody.hidden];
     afterBody.hidden = !ready;
-    if (!ready) return;
-    const cell = (x, min = 1) => (x.n >= min ? pct(x.p) : T.few);
+    if (!ready) {
+      drawn = "";
+      if (!was) grow(afterSec, before);
+      return;
+    }
+    const cell = (x, min = 1) => (x.n >= min ? x.p : T.few);
     const got = chainFacts(side);
-    const line = (name, value, main) => h("tr", { "data-main": main }, h("th", { scope: "row" }, name), h("td", { "data-side": side }, value));
-    facts.replaceChildren(
-      h("thead", {}, h("tr", {}, h("td", {}, label(focus)), h("th", { scope: "col", "data-side": side }, T.sideLong[side]))),
-      h("tbody", {}, line(T.fresh, cell(tally(base))), line(T.later(depth), cell(smooth(side, depth)), true), line(T.once(depth + 1), cell(got.once)), line(T.again, cell(got.again, 15))));
-    setting.textContent = T.setting[side];
+    swap(factName, label(focus));
+    swap(factSide, T.sideLong[side]);
+    factSide.dataset.side = side;
+    [[T.fresh, cell(tally(base))], [T.later(depth), cell(smooth(side, depth))], [T.once(depth + 1), cell(got.once)], [T.again, cell(got.again, 15)]].forEach(([name, value], i) => {
+      const x = factRows[i];
+      swap(x.name, name);
+      x.value.dataset.side = side;
+      figure(x.value, value);
+    });
+    swap(setting, T.setting[side]);
     paintChart();
+    if (was) {
+      grow(afterSec, before);
+      rise([...facts.querySelectorAll("tr"), setting, afterBody.lastChild], { step: 50, delay: 80 });
+    }
   }
 
+  let drawn = ""; // 描過線的是哪一張、哪一邊、幾輪：同一條只描一次，抽牌中直接更新
+  let curve = null;
   function paintChart() {
     if (afterBody.hidden) return;
     const side = mine();
@@ -688,20 +955,41 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     const top = [0.1, 0.2, 0.3, 0.5, 0.75, 1].find((v) => v >= most) || 1;
     const x = (i) => (i / depth) * 600;
     const y = (p) => 196 - (p / top) * 188;
-    axisTop.textContent = pct(top);
-    axisEnd.textContent = String(depth);
-    plot.replaceChildren(
-      ...[0, 0.5, 1].map((v) => svg("line", { class: "ro-grid", x1: 0, x2: 600, y1: y(v * top), y2: y(v * top), "vector-effect": "non-scaling-stroke" })),
-      svg("line", { class: "ro-at", x1: x(look), x2: x(look), y1: 0, y2: 200, "vector-effect": "non-scaling-stroke" }),
+    curve = { flat, top, side };
+    swap(axisTop, pct(top));
+    if (axisEnd.textContent !== String(depth)) axisEnd.textContent = String(depth);
+    const soft = flat.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean);
+    const last = soft.length ? soft.at(-1).split(",")[0] : 0;
+    const lines = svg("g", { class: "ro-curves" },
+      svg("polygon", { class: "ro-under", "data-side": side, points: `0,196 ${soft.join(" ")} ${last},196` }),
       // 點用長度 0 的圓頭線畫：圖會被拉寬，圓形會變扁。
       svg("polyline", { class: "ro-thin", "data-side": side, points: raw.map((v, i) => (v.n ? `${x(i)},${y(v.p)}` : null)).filter(Boolean).join(" "), "vector-effect": "non-scaling-stroke" }),
       ...raw.map((v, i) => (v.n ? svg("path", { class: "ro-dot", "data-side": side, d: `M${x(i)} ${y(v.p)}h0.01`, "vector-effect": "non-scaling-stroke" }) : null)).filter(Boolean),
-      svg("polyline", { class: "ro-line", "data-side": side, points: flat.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(" "), "vector-effect": "non-scaling-stroke" }));
+      svg("polyline", { class: "ro-line", "data-side": side, points: soft.join(" "), "vector-effect": "non-scaling-stroke" }));
+    plot.replaceChildren(...[0, 0.5, 1].map((v) => svg("line", { class: "ro-grid", x1: 0, x2: 600, y1: y(v * top), y2: y(v * top), "vector-effect": "non-scaling-stroke" })), lines);
+    const now = [focus, side, depth].join("/");
+    // 還在連抽時線一直在長，不描；抽完（或換一張牌、換一邊）從左描到右。
+    if (drawn !== now && plan?.kind !== "chaining") {
+      drawn = now;
+      if (!calm()) lines.animate([{ clipPath: "inset(-20% 101% -20% -2%)" }, { clipPath: "inset(-20% -2% -20% -2%)" }], { duration: 1100, easing: EASE.inout });
+    }
+    paintLook();
+  }
+
+  /** 滑桿停在哪一輪：只搬標記和數字，線不重畫。 */
+  function paintLook() {
+    if (!curve) return;
+    const { flat, top, side } = curve;
+    const p = flat[look];
+    mark.style.setProperty("--x", look / depth);
+    mark.style.setProperty("--y", (196 - ((p ?? 0) / top) * 188) / 200);
+    mark.dataset.side = side;
     slider.max = String(depth);
     slider.value = String(look);
-    const value = flat[look] == null ? "…" : pct(flat[look]);
-    readout.replaceChildren(h("strong", {}, T.chartNow(look)), h("span", { "data-side": side }, h("b", {}, value)));
-    slider.setAttribute("aria-valuetext", `${T.chartNow(look)}${en ? ": " : "："}${value}`);
+    swap(readName, T.chartNow(look));
+    readSide.dataset.side = side;
+    figure(readValue, p ?? "…");
+    slider.setAttribute("aria-valuetext", `${T.chartNow(look)}${en ? ": " : "："}${p == null ? "…" : pct(p)}`);
   }
 
   /* ---------- 開和關差在哪 ---------- */
@@ -740,12 +1028,16 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
   }
 
   let diffShown = "";
+  let diffSeen = null; // 捲到看得見才演一次
   function paintDiff() {
     const all = depth ? pairs() : [];
+    const before = diffSec.offsetHeight;
+    const was = diffBody.hidden;
     if (all.length < PAIRS_MIN) {
-      diffText.textContent = chains.off.length || chains.on.length ? T.diffFew(PAIRS_MIN) : T.diffWait;
+      swap(diffText, chains.off.length || chains.on.length ? T.diffFew(PAIRS_MIN) : T.diffWait);
       diffBody.hidden = true;
       diffShown = "";
+      if (!was) grow(diffSec, before);
       return;
     }
     if (diffShown === `${depth}/${all.length}`) return; // 沒有新抽完的串就不重畫
@@ -753,7 +1045,7 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     const same = all.every(([, a, b]) => a.every((x, i) => x.join() === b[i].join()));
     diffBody.hidden = same;
     if (same) {
-      diffText.textContent = depth < 3 ? T.diffSoon : T.diffSame;
+      swap(diffText, depth < 3 ? T.diffSoon : T.diffSame);
       return;
     }
     const got = all.map(([c, a, b]) => ({ off: likeness("off", c, a), on: likeness("on", c, b) }));
@@ -761,8 +1053,9 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     const gaps = got.map((x) => x.off.half - x.on.half);
     const mean = gaps.reduce((s, x) => s + x, 0) / gaps.length;
     const err = Math.sqrt(gaps.reduce((s, x) => s + (x - mean) ** 2, 0) / (gaps.length - 1) / gaps.length);
-    diffText.textContent = Math.abs(mean) <= 1.96 * err ? T.diffEven : mean > 0 ? T.diffLess : T.diffExtra;
+    swap(diffText, Math.abs(mean) <= 1.96 * err ? T.diffEven : mean > 0 ? T.diffLess : T.diffExtra);
     const n = all.length * depth;
+    const rates = [];
     diffBody.replaceChildren(...["off", "on"].map((side) => {
       const hit = got.reduce((s, x) => s + x[side].half, 0);
       const top = got.map((x) => x[side]).reduce((m, x) => (x.same > m.same ? x : m));
@@ -774,13 +1067,29 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
         pic.toggleAttribute("data-same", i < shared.length);
         return pic;
       })));
+      const rate = h("p", { class: "ro-rate", "data-side": side }, pct(hit / n));
+      rates.push([rate, hit / n]);
       return h("div", { class: "ro-side", "data-kind": side },
         h("h4", { "data-side": side }, T.sideLong[side]),
-        h("p", { class: "ro-rate", "data-side": side }, pct(hit / n)),
+        rate,
         h("p", {}, T.diffBig),
         h("p", { class: "ro-small" }, T.diffOf(hit, n)),
         h("div", { class: "ro-closest" }, h("h5", {}, T.closest[side]), h("p", {}, T.sameN(top.same, top.b.length)), strip(top.from, top.a, b), strip(top.to, top.b, a), h("p", { class: "ro-small" }, shared.length ? T.sameList(shared.map(nameOf)) : T.sameNone)));
     }));
+    if (was) grow(diffSec, before);
+    diffSeen?.disconnect();
+    if (calm() || (ctl && !was)) return; // 還在抽、已經在畫面上的，直接換數字
+    diffSeen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      diffSeen.disconnect();
+      for (const [node, p] of rates) {
+        count(node, 0, pct);
+        count(node, p, pct, 900);
+      }
+      // 上下兩手同一格一起亮。
+      for (const row of diffBody.querySelectorAll(".ro-strip")) [...row.children].forEach((pic, i) => pic.animate([{ opacity: pic.hasAttribute("data-same") ? 0.3 : 0, scale: "0.86" }, {}], { duration: DUR.long, delay: 260 + i * 38, easing: EASE.out, fill: "backwards" }));
+    }, { threshold: 0.25 });
+    diffSeen.observe(diffBody);
   }
 
   // 在墨池（別的分頁）切開關：單張牌的數字跟著換。這一頁換成新的一份之後就不再聽。

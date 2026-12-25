@@ -32,7 +32,19 @@
 /* ---------- 標頭、控制列 ---------- */
 
 .rs .rs-head { display:flex; align-items:center; gap:clamp(12px, 2vw, 32px); }
-.rs .rs-head h2 { font-size:clamp(20px, 2vw, 28px); }
+.rs .rs-head h2 { flex:none; font-size:clamp(20px, 2vw, 28px); }
+
+/* 起手牌：一小疊，牌多就疊緊一點。 */
+.rs .rs-seeds { --w:32px; --room:236px; display:flex; flex:none; list-style:none; }
+.rs .rs-seedcard {
+  position:relative; display:grid; place-items:center; flex:none; width:var(--w); height:calc(var(--w) * 1.3); overflow:hidden; border-radius:4px;
+  background:var(--color-stock-2); color:var(--color-stock-muted); font:800 15px/1 var(--font-display);
+  box-shadow:0 0 0 1px var(--color-stock-3), 0 6px 14px var(--color-shade);
+  transition:translate var(--dur-short) var(--ease-out);
+}
+.rs .rs-seedcard + .rs-seedcard { margin-left:clamp(-1 * var(--w) + 4px, (var(--room) - var(--n) * var(--w)) / (var(--n) - 1), 5px); }
+.rs .rs-seedcard:hover { translate:0 -3px; }
+.rs .rs-seedcard img { position:absolute; inset:0; width:100%; max-width:none; height:100%; object-fit:cover; object-position:50% 25%; }
 .rs .rs-bar { display:flex; flex:1; align-items:center; gap:8px; }
 .rs .rs-bar .rs-status { text-align:right; flex:1; line-height:1.3; }
 
@@ -105,54 +117,72 @@
   scrollbar-width: thin;
 }
 
+.rs .rs-tick, .rs .rs-pend { flex:none; width:clamp(27px, 2.66vw, 46px); padding:4px 0 3px; }
 .rs .rs-tick {
+  position: relative;
   display: grid;
-  flex: none;
   gap: 4px;
   justify-items: center;
-  width: clamp(27px, 2.66vw, 46px);
   margin: 0;
-  padding: 3px 0;
   border: 0;
   border-radius: 6px;
   background: transparent;
   color: var(--color-ink-2);
   font: 500 12px/1.2 var(--font-mono);
   cursor: pointer;
-  transition: background-color var(--dur-micro);
+  transition: background-color var(--dur-micro), color var(--dur-medium);
+  animation: rs-tick var(--dur-medium) var(--ease-out) backwards;
+}
+.rs .rs-tick:hover { background: var(--color-paper-3); }
+.rs .rs-tick[aria-current] { background: transparent; color: var(--color-paper); font-weight: 700; }
+@keyframes rs-tick { from { opacity:0; translate:10px 0; } }
+
+/* 亮底墊在數字底下，換輪時滑過去。 */
+.rs .rs-cursor {
+  position:absolute; inset:3px auto 3px 0; border-radius:6px; background:var(--color-ink); pointer-events:none;
+  transition:transform var(--dur-long) var(--ease-travel);
 }
 
-.rs .rs-tick:hover { background: var(--color-paper-3); }
+/* 每一輪是一格水位：兩邊各一柱，重複越多水越高。 */
+.rs .rs-bars { display: flex; align-items: flex-end; gap: 3px; height: clamp(18px, 3.2dvh, 38px); padding:0 3px; border-bottom:1px solid color-mix(in oklab, currentColor 30%, transparent); }
+.rs .rs-bars i {
+  width: 8px; height: max(2px, calc(var(--v) * 100%)); border-radius: 2px 2px 0 0; background: var(--color-accent);
+  transform-origin:50% 100%; animation:rs-up var(--dur-xl) var(--ease-out) 120ms backwards;
+}
+.rs .rs-bars i[data-side="v73"] { background: var(--color-pool); animation-delay:190ms; }
+@keyframes rs-up { from { transform:scaleY(0); } }
 
-.rs .rs-tick[aria-current] { background: var(--color-ink); color: var(--color-paper); }
-
-.rs .rs-bars { display: flex; align-items: flex-end; gap: 3px; height: clamp(18px, 3.2dvh, 38px); }
-
-.rs .rs-bars i { width: 8px; height: max(2px, calc(var(--v) * 100%)); border-radius: 1px 1px 0 0; background: var(--color-accent); }
-
-.rs .rs-bars i[data-side="v73"] { background: var(--color-pool); }
+/* 等下一輪：兩柱水在空格裡慢慢漲落，只有在抽的時候才動。 */
+.rs .rs-pend { display:flex; align-items:center; justify-content:center; gap:4px; border-radius:6px; opacity:0; transition:opacity var(--dur-medium); }
+.rs[data-busy] .rs-pend { opacity:1; background:linear-gradient(to top, var(--color-pool-soft), transparent); }
+.rs .rs-pend i { width:6px; height:6px; border-radius:50%; background:var(--color-accent); }
+.rs .rs-pend i + i { background:var(--color-pool); }
+.rs[data-busy] .rs-pend i { animation:rs-breathe var(--dur-breath) ease-in-out infinite alternate; }
+.rs[data-busy] .rs-pend i + i { animation-delay:calc(var(--dur-breath) / -2); }
 
 /* ---------- 引導 ---------- */
 
+/* 還沒有牌：兩張空白的牌從同一池水裡浮起來，一朱一青。 */
 .rs .rs-guide {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 28px;
-  margin-top: 18px;
-  padding: 18px 20px;
-  border-radius: 10px;
-  background:
-    radial-gradient(60% 160% at 12% 120%, color-mix(in oklch, var(--color-pool) 34%, transparent), transparent 72%),
-    var(--color-paper-2);
+  position:relative; display:grid; flex:1; align-content:center; justify-items:center; gap:22px; min-height:0; overflow:hidden;
+  margin-top:10px; padding:24px 20px; border-radius:12px; text-align:center;
+  background:radial-gradient(60% 70% at 50% 62%, color-mix(in oklch, var(--color-pool) 30%, transparent), transparent 74%), var(--color-paper-2);
 }
-
-.rs .rs-guide > div { flex: 1 1 22em; }
-
-.rs .rs-guide h3 { font-size: 19px; }
-
-.rs .rs-guide p { max-width: 42em; color: var(--color-ink-2); }
+.rs .rs-guide h3 { font-size:clamp(20px, 2.2vw, 30px); }
+.rs .rs-guide p { max-width:36em; margin-top:4px; color:var(--color-ink-2); }
+.rs .rs-pond { position:relative; width:220px; height:170px; }
+.rs .rs-pond b {
+  position:absolute; left:50%; top:10px; width:88px; height:124px; margin-left:-44px; border-radius:8px; background:var(--color-stock);
+  box-shadow:inset 5px 0 var(--color-accent), 0 16px 34px var(--color-shade); transform-origin:50% 120%; rotate:-9deg;
+  animation:rs-fan var(--dur-story) var(--ease-out) backwards;
+}
+.rs .rs-pond b + b { box-shadow:inset 5px 0 var(--color-pool), 0 16px 34px var(--color-shade); rotate:9deg; }
+@keyframes rs-fan { from { opacity:0; rotate:0deg; translate:0 30px; } }
+.rs .rs-pond i { position:absolute; left:50%; bottom:-34px; width:420px; height:120px; margin-left:-210px; border:1.5px solid var(--color-pool); border-radius:50%; opacity:.35; scale:.7; }
+.rs .rs-pond i + i { opacity:.2; scale:1; }
+.rs[data-busy] .rs-pond i { animation:rs-ring 2200ms var(--ease-out) infinite; }
+.rs[data-busy] .rs-pond i + i { animation-delay:-1100ms; }
+@keyframes rs-ring { from { opacity:.7; scale:.25; } to { opacity:0; scale:1.15; } }
 
 /* ---------- 兩手牌 ---------- */
 
@@ -161,7 +191,7 @@
   min-height: 480px;
   height:calc(100dvh - var(--rp-bar) - 24px);
 }
-.rs .rs-view { display:flex; flex-direction:column; flex:1; gap:clamp(6px, 1.2dvh, 16px); }
+.rs .rs-view { display:flex; flex-direction:column; flex:1; min-height:0; gap:clamp(6px, 1.2dvh, 16px); }
 .rs .rs-roundhead { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 14px; line-height:1.25; }
 .rs .rs-roundhead h3 { font-size:20px; }
 .rs .rs-roundhead .rs-small { margin-left:auto; }
@@ -170,9 +200,12 @@
 .rs .rs-own { color:var(--rs-old); text-decoration:underline 2px var(--color-accent); text-underline-offset:3px; }
 .rs .rs-own[data-side="v73"] { color:var(--rs-new); text-decoration-color:var(--color-pool); }
 .rs .rs-hands, .rs .rs-insights { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(12px, 1.6vw, 30px); }
-.rs .rs-hands { flex:1; --cols:4; }
-.rs .rs-hand { --rs-side:var(--rs-old); display:flex; flex-direction:column; }
-.rs .rs-hand[data-side="v73"] { --rs-side: var(--rs-new); }
+/* 每排幾張：--uc 只有這手有的、--cc 兩手都有的、--sc 兩手一樣時合成的那一手；--more 是可以多放一張把最後一排補滿；--grow 是獨有的比共有的高幾倍。 */
+.rs .rs-hands { position:relative; flex:1; min-height:0; --uc:4; --cc:5; --sc:7; --more:1; --grow:1.75; }
+.rs :is(.rs-hand, .rs-gone) { --rs-side:var(--rs-old); --rs-glow:var(--color-accent); }
+.rs .rs-hand { min-height:0; display:flex; flex-direction:column; }
+.rs :is(.rs-hand, .rs-gone)[data-side="v73"] { --rs-side:var(--rs-new); --rs-glow:var(--color-pool); }
+.rs :is(.rs-rep, .rs-kinds, .rs-seed, .rs-brief) { display:inline-block; }
 
 .rs .rs-hand header {
   display: flex;
@@ -190,24 +223,57 @@
 .rs .rs-hand h4 { color: var(--rs-side); font-size: 20px; }
 
 .rs .rs-hand header span:last-child { margin-left:auto; }
-.rs .rs-cards { flex:1; display:grid; grid-template-columns:repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows:minmax(48px, 1fr); gap:clamp(4px, .8dvh, 10px); list-style:none; }
-.rs .rs-card {
-  --rs-edge:var(--color-stock-3);
-  position:relative; min-width:0;
-  animation:rs-deal var(--dur-medium) var(--ease-out) calc(var(--i) * 12ms) backwards;
-}
+.rs .rs-cards { flex:1; display:grid; min-height:0; gap:clamp(4px, .8dvh, 10px); list-style:none; reading-flow:grid-order; }
+.rs .rs-gone { position:absolute; inset:0; z-index:1; list-style:none; pointer-events:none; }
+.rs .rs-gone .rs-card { position:absolute; }
+.rs .rs-card { position:relative; min-width:0; min-height:0; }
+
+/* 兩手都有的牌：沉在水面下，退一步。 */
 .rs .rs-face {
   position:absolute; inset:0; display:flex; align-items:stretch; padding:0; overflow:hidden;
-  width:100%; height:100%; text-align:left; border:0; border-left:4px solid var(--rs-edge); border-radius:5px;
-  background:var(--color-stock); color:var(--color-stock-ink); cursor:zoom-in;
+  width:100%; height:100%; text-align:left; border:0; border-radius:5px;
+  background:var(--color-paper-3); color:var(--color-ink-2); cursor:zoom-in;
+  box-shadow:inset 0 0 0 1px var(--color-rule-2);
+  transition:background-color var(--dur-long), color var(--dur-long), box-shadow var(--dur-medium);
 }
-.rs .rs-face.rs-match { box-shadow:0 0 0 3px var(--rs-side); background:var(--color-stock-2); }
-.rs .rs-face:hover { box-shadow:0 0 0 2px var(--rs-side); }
-.rs .rs-card[data-only] { --rs-edge: var(--color-accent); }
+.rs .rs-face .rs-pic { opacity:.5; filter:saturate(.55); transition:opacity var(--dur-long), filter var(--dur-long); }
+.rs .rs-face .rs-ago { color:var(--color-ink-2); opacity:.8; }
+.rs .rs-face:is(:hover, :focus-visible, .rs-match) { background:var(--color-paper-4); color:var(--color-ink); box-shadow:inset 0 0 0 1px var(--color-ink-2); }
+.rs .rs-face:is(:hover, :focus-visible, .rs-match) .rs-pic { opacity:1; filter:none; }
 
-.rs .rs-hand[data-side="v73"] .rs-card[data-only] { --rs-edge: var(--color-pool); }
+/* 只有這手有的：浮上來，亮的紙、帶著那一邊的水光。兩手一樣時整手都是亮的紙。 */
+.rs :is(.rs-card[data-only], [data-same] .rs-card) .rs-face { background:var(--color-stock); color:var(--color-stock-ink); box-shadow:0 4px 12px var(--color-shade); }
+.rs :is(.rs-card[data-only], [data-same] .rs-card) .rs-pic { opacity:1; filter:none; }
+.rs :is(.rs-card[data-only], [data-same] .rs-card) .rs-ago { color:var(--color-stock-muted); opacity:1; }
+.rs .rs-cards .rs-card[data-only] .rs-face, .rs .rs-gone .rs-card[data-only] .rs-face { box-shadow:inset 5px 0 var(--rs-glow), 0 0 0 1px var(--rs-glow), 0 5px 24px color-mix(in oklab, var(--rs-glow) 38%, transparent); }
+.rs .rs-card[data-only] .rs-pic { margin-left:5px; width:43%; }
+.rs .rs-card[data-only] .rs-text { padding-inline:7px 2px; }
+.rs .rs-card[data-only] .rs-name { font-size:clamp(15px, 1.25vw, 20px); -webkit-line-clamp:3; }
+.rs .rs-cards .rs-card[data-only] .rs-face:is(:hover, :focus-visible) { box-shadow:inset 5px 0 var(--rs-glow), 0 0 0 2px var(--rs-glow), 0 8px 34px color-mix(in oklab, var(--rs-glow) 60%, transparent); }
+.rs .rs-hands[data-same] .rs-face:is(:hover, :focus-visible) { box-shadow:0 0 0 2px var(--color-ink), 0 8px 24px var(--color-shade); }
 
-@keyframes rs-deal { from { opacity: 0; translate: 0 10px; } }
+/* 英文的字長：少排一張、圖窄一點，字才不會從中間斷開。 */
+.rs:lang(en) .rs-hands { --cc:4; --more:0; }
+.rs:lang(en) .rs-card:not([data-only]) .rs-pic { width:32%; }
+.rs:lang(en) .rs-name { overflow-wrap:break-word; hyphens:auto; }
+.rs:lang(en) .rs-card[data-only] .rs-name, .rs:lang(en) .rs-hands[data-same] .rs-name { font-size:clamp(14px, 1.1vw, 17px); }
+
+/* 兩手一樣：左右兩個標頭合在同一手牌上面，中間打一個結。 */
+.rs .rs-hands[data-same] { grid-template-rows:auto minmax(0, 1fr); gap:0; }
+.rs .rs-hands[data-same] .rs-hand { display:contents; }
+.rs .rs-hands[data-same] .rs-hand header { grid-area:1 / 1; padding-inline:0 30px; }
+.rs .rs-hands[data-same] .rs-hand[data-side="v73"] header { grid-column:2; padding-inline:30px 0; }
+.rs .rs-hands[data-same] .rs-hand[data-side="v72"] .rs-cards { grid-row:2; grid-column:1 / -1; margin-top:4px; }
+.rs .rs-hands[data-same] .rs-hand[data-side="v73"] .rs-cards { display:none; }
+.rs .rs-hands[data-same]::before {
+  content:"＝"; grid-row:1; grid-column:1 / -1; justify-self:center; align-self:end; z-index:1; display:grid; place-items:center; width:28px; height:28px; margin-bottom:-7px;
+  border-radius:50%; background:linear-gradient(90deg, var(--color-accent) 50%, var(--color-pool) 50%); color:var(--color-accent-ink); font:800 14px/1 var(--font-display);
+  box-shadow:0 0 0 4px var(--color-paper); animation:rs-knot var(--dur-xl) var(--ease-settle) backwards 120ms;
+}
+@keyframes rs-knot { from { opacity:0; scale:.2; rotate:-90deg; } }
+.rs .rs-hands[data-same] .rs-pic { width:50%; }
+.rs .rs-hands[data-same] .rs-text { padding-inline:10px 4px; }
+.rs .rs-hands[data-same] .rs-name { font-size:clamp(15px, 1.2vw, 19px); }
 
 .rs .rs-pic { position: relative; display: grid; place-items: center; width: 39%; flex:none; overflow: hidden; background: var(--color-stock-2); color: var(--color-stock-muted); font: 800 24px/1 var(--font-display); }
 
@@ -216,29 +282,51 @@
 .rs .rs-pic img[data-ready] { opacity: 1; }
 
 .rs .rs-text { display:flex; flex:1; flex-direction:column; justify-content:center; min-width:0; padding:0 5px; gap:2px; }
-.rs .rs-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font:700 clamp(13px,1.04vw,17px)/1.2 var(--font-display); overflow-wrap:anywhere; }
+.rs .rs-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font:700 clamp(13px,.98vw,16px)/1.2 var(--font-display); overflow-wrap:anywhere; }
 .rs .rs-ago { color:var(--color-stock-muted); font:500 12px/1.15 var(--font-body); }
 .rs .rs-summary {
-  display:flex; align-items:center; gap:12px; padding:10px 16px; border:1px solid var(--color-rule);
-  border-radius:8px; text-align:left; font:inherit; background:var(--color-paper-2); color:inherit; cursor:pointer;
+  position:relative; display:flex; align-items:center; gap:14px; padding:9px 16px; overflow:hidden; border:1px solid var(--color-rule-2);
+  border-radius:10px; text-align:left; font:inherit; color:inherit; cursor:pointer;
+  background:radial-gradient(70% 180% at 100% 130%, color-mix(in oklch, var(--color-pool) 22%, transparent), transparent 70%), var(--color-paper-2);
+  transition:border-color var(--dur-short), background-color var(--dur-short);
 }
-.rs .rs-summary:hover { border-color:var(--rs-new); }
+.rs .rs-summary:hover { border-color:var(--rs-new); background-color:var(--color-paper-3); }
 .rs .rs-summarytext { display:grid; min-width:0; flex:1; gap:3px; line-height:1.35; }
 .rs .rs-summary strong { font-family:var(--font-heading); font-size:16px; }
 .rs .rs-brief { color:var(--color-ink-2); font-size:14px; font-variant-numeric:tabular-nums; }
-.rs .rs-arrow { font-size:24px; color:var(--rs-new); }
+.rs .rs-arrow { font-size:24px; color:var(--rs-new); transition:translate var(--dur-short) var(--ease-out); }
+.rs .rs-summary:hover .rs-arrow { translate:4px 0; }
 .rs .rs-mini { width:47%; height:42px; }
+.rs .rs-mini.rs-drops { width:26%; }
+.rs .rs-mini.rs-drops rect { fill:var(--color-pool); transform-origin:50% 0; }
+
+/* 長條從底往上長（扣分的從上往下垂）；換輪或打開視窗時演一次。 */
+.rs :is(.rs-plot, .rs-mini) rect:not(.rs-at) { transform-box:fill-box; transform-origin:50% 100%; animation:rs-up var(--dur-xl) var(--ease-out) calc(var(--i, 0) * 16ms) backwards; }
+.rs :is(.rs-plot, .rs-mini) line { animation:rs-fade var(--dur-story) var(--ease-out) 300ms backwards; }
+@keyframes rs-fade { from { opacity:0; } }
+
 .rs .rs-sheet {
   width:min(940px,94vw); max-height:90dvh; padding:0 24px 24px; border-radius:14px;
   border:1px solid var(--color-rule); background:var(--color-paper); color:var(--color-ink);
   overscroll-behavior:contain; box-shadow:0 24px 80px var(--color-shade);
+  opacity:0; transform:translateY(10px) scale(.985);
+  transition:opacity 160ms var(--ease-exit), transform 160ms var(--ease-exit), display 160ms allow-discrete, overlay 160ms allow-discrete;
 }
-.rs .rs-sheet::backdrop { background:rgb(8 16 25 / .52); backdrop-filter:blur(4px); }
+.rs .rs-sheet[open] { opacity:1; transform:none; transition-duration:var(--dur-medium); transition-timing-function:var(--ease-out); }
+.rs .rs-sheet::backdrop { background:rgb(8 16 25 / .52); backdrop-filter:blur(4px); opacity:0; transition:opacity 160ms, display 160ms allow-discrete, overlay 160ms allow-discrete; }
+.rs .rs-sheet[open]::backdrop { opacity:1; transition-duration:var(--dur-medium); }
+@starting-style {
+  .rs .rs-sheet[open] { opacity:0; transform:translateY(22px) scale(.97); }
+  .rs .rs-sheet[open]::backdrop { opacity:0; }
+}
 .rs .rs-sheetbar { position:sticky; top:0; z-index:1; display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--color-rule); background:var(--color-paper); margin-bottom:14px; }
 .rs .rs-sheet > p { max-width:60em; margin-top:8px; color:var(--color-ink-2); }
 .rs .rs-sheet:has(.rs-preview) { width:min(380px,94vw); text-align:center; }
 .rs .rs-preview { overflow-wrap:anywhere; }
-.rs .rs-preview img { max-width:100%; max-height:46dvh; border-radius:8px; }
+.rs .rs-preview img { max-width:100%; max-height:46dvh; border-radius:8px; box-shadow:0 14px 40px var(--color-shade); }
+.rs .rs-preview h3 { margin-top:12px; font-size:22px; }
+.rs .rs-sheet[data-side="v72"] img { box-shadow:0 0 0 2px var(--color-accent), 0 10px 46px color-mix(in oklab, var(--color-accent) 45%, transparent); }
+.rs .rs-sheet[data-side="v73"] img { box-shadow:0 0 0 2px var(--color-pool), 0 10px 46px color-mix(in oklab, var(--color-pool) 50%, transparent); }
 .rs .rs-preview p { margin-top:6px; }
 
 /* ---------- 分數：左邊清單，右邊一張算式紙 ---------- */
@@ -298,13 +386,14 @@
 
 .rs .rs-track { position: relative; height: 12px; background: var(--color-stock-2); }
 
-.rs .rs-track i { position: absolute; inset-block: 0; background: var(--color-stock-muted); }
+.rs .rs-track i { position: absolute; inset-block: 0; background: var(--color-stock-muted); transform-origin:0 50%; animation:rs-wide var(--dur-long) var(--ease-out) backwards; }
+@keyframes rs-wide { from { transform:scaleX(0); } }
 
-.rs .rs-line[data-kind="cut"] i { background: var(--color-accent); }
+.rs .rs-line[data-kind="cut"] i { background: var(--color-accent); transform-origin:100% 50%; animation-delay:180ms; }
 
 .rs .rs-line[data-kind="cut"] b { color: var(--color-accent-2); }
 
-.rs .rs-line[data-kind="after"] i { background: var(--color-pool-2); }
+.rs .rs-line[data-kind="after"] i { background: var(--color-pool-2); animation-delay:340ms; }
 
 .rs .rs-line[data-kind="after"] b { color: var(--color-pool-2); }
 
@@ -322,7 +411,7 @@
 
 .rs :is(.rs-plot, .rs-mini) rect[data-side="v73"] { fill: var(--color-pool); }
 
-.rs .rs-plot rect.rs-at { fill: var(--color-paper-3); }
+.rs .rs-plot rect.rs-at { fill: var(--color-paper-4); transition:transform var(--dur-short) var(--ease-out); }
 
 .rs :is(.rs-plot, .rs-mini) line { stroke: var(--color-ink-2); stroke-width: 1.5; stroke-dasharray: 5 4; pointer-events: none; }
 
@@ -345,9 +434,10 @@
   .rs .rs-head { flex-wrap:wrap; gap:6px; }
   .rs .rs-bar { flex-basis:100%; order:2; }
   .rs .rs-help { margin-left:auto; }
-  .rs .rs-hands { --cols:3; }
+  .rs .rs-hands, .rs:lang(en) .rs-hands { --uc:3; --cc:3; --sc:5; --grow:1.5; }
+  .rs:lang(en) .rs-hands { --sc:4; }
+  .rs .rs-seeds { --room:200px; }
   .rs .rs-roundhead .rs-small { display:none; }
-  .rs .rs-cards { grid-auto-rows:minmax(42px,1fr); }
   .rs .rs-text { padding-inline:4px; }
 }
 @media (max-width:850px) {
@@ -362,18 +452,33 @@
   .rs .rs-bar .rs-status { grid-column:3; grid-row:2; font-size:11px; }
   .rs .rs-btn { min-height:32px; padding:3px 5px; font-size:12px; }
   .rs .rs-step { width:30px; font-size:20px; }
-  .rs .rs-tick { width:30px; gap:2px; }
+  .rs :is(.rs-tick, .rs-pend) { width:30px; }
+  .rs .rs-tick { gap:2px; }
   .rs .rs-bars { height:15px; }
   .rs .rs-roundhead { gap:2px 8px; }
   .rs .rs-roundhead h3,.rs .rs-hand h4 { font-size:16px; }
   .rs .rs-roundhead .rs-seed { font-size:11px; }
   .rs .rs-roundhead p { flex-basis:100%; }
   .rs .rs-hands, .rs .rs-insights { gap:8px; }
-  .rs .rs-hands { --cols:2; }
+  .rs .rs-hands { --uc:2; --cc:3; --sc:4; --more:0; --grow:1.35; }
+  .rs:lang(en) .rs-hands { --uc:2; --cc:2; --sc:3; }
+  .rs:lang(en) :is(.rs-name, .rs-card[data-only] .rs-name, .rs-hands[data-same] .rs-name) { font-size:12px; }
+  .rs .rs-seeds { --w:23px; --room:140px; }
+  .rs:lang(en) .rs-seeds { --w:20px; --room:64px; }
+  .rs .rs-seedcard { font-size:12px; }
+  .rs .rs-mini.rs-drops { display:none; }
+  .rs .rs-guide { gap:14px; }
   .rs .rs-hand header { gap:2px 6px; margin-bottom:4px; font-size:11px; }
-  .rs .rs-cards { gap:3px; grid-auto-rows:minmax(34px,1fr); }
-  .rs .rs-face { border-left-width:3px; border-radius:3px; }
-  .rs .rs-name { font-size:12px; }
+  .rs .rs-cards { gap:4px; }
+  .rs .rs-face { border-radius:4px; }
+  .rs .rs-name, .rs .rs-hands[data-same] .rs-name { font-size:12px; }
+  .rs .rs-card[data-only] .rs-name { font-size:13px; -webkit-line-clamp:2; }
+  .rs .rs-card[data-only] .rs-pic { margin-left:3px; width:40%; }
+  .rs .rs-card[data-only] .rs-text { padding-inline:5px 3px; }
+  .rs .rs-cards .rs-card[data-only] .rs-face { box-shadow:inset 3px 0 var(--rs-glow), 0 0 0 1px var(--rs-glow), 0 2px 12px color-mix(in oklab, var(--rs-glow) 34%, transparent); }
+  /* 共有的只剩名字：小格放不下圖，圖點開就看得到。 */
+  .rs .rs-hands:not([data-same]) .rs-card:not([data-only]) .rs-pic { display:none; }
+  .rs .rs-hands:not([data-same]) .rs-card:not([data-only]) .rs-text { align-items:center; text-align:center; }
   .rs .rs-summary { position:relative; padding:6px; gap:2px; }
   .rs .rs-summary strong { font-size:13px; }
   .rs .rs-brief { font-size:12px; overflow-wrap:anywhere; }
@@ -385,19 +490,22 @@
   .rs .rs-guide { padding:16px; }
 }
 @media (max-width:540px) {
-  .rs .rs-pic { width:29%; font-size:12px; }
-  .rs .rs-text { padding-inline:2px; }
-  .rs:lang(en) .rs-pic { display:none; }
+  .rs .rs-pic { font-size:12px; }
+  .rs .rs-text { padding-inline:3px; }
+  /* 「N 輪前出過」放不下，改成名字底下一條虛線：標頭的「重複 N 張」用同一條線當圖例。 */
   .rs .rs-ago { display:none; }
-  .rs .rs-card:has(.rs-ago) .rs-face { background:var(--color-stock-3); }
-  /* 「N 輪前出過」藏起來後，重複牌只剩底色：標頭的「重複 N 張」用同一塊底色當圖例。 */
-  .rs .rs-hand .rs-rep { padding:0 4px; border-radius:3px; background:var(--color-stock-3); color:var(--color-stock-ink); }
+  .rs .rs-card:has(.rs-ago) .rs-name, .rs .rs-hand .rs-rep { text-decoration:underline dotted 1px color-mix(in oklab, currentColor 55%, transparent); text-underline-offset:3px; }
+  .rs .rs-hands[data-same] .rs-hand[data-side="v72"] .rs-cards { margin-top:10px; }
+  .rs .rs-hands[data-same] .rs-pic { width:42%; }
+  .rs:lang(en) .rs-card[data-only] .rs-pic { width:27%; }
+  .rs:lang(en) .rs-hands[data-same] .rs-pic { width:34%; }
+  .rs .rs-hands[data-same] .rs-text { padding-inline:4px 2px; }
   .rs .rs-hand header span:last-child { flex-basis:100%; }
   .rs .rs-summary:last-child { flex-wrap:wrap; }
   .rs .rs-mini { order:3; width:100%; height:16px; }
 }
 @media (max-height:680px) and (min-width:1001px) {
-  .rs .rs-cards { grid-auto-rows:minmax(40px,1fr); gap:4px; }
+  .rs .rs-cards { gap:4px; }
   .rs .rs-name { font-size:13px; }
   .rs .rs-ago { font-size:11px; }
 }
@@ -408,8 +516,8 @@
   .rs .rs-head { gap:3px; }
   .rs .rs-railbox { margin:3px 0; padding-block:0; }
   .rs .rs-tick { padding:1px 0; }
-  .rs .rs-cards { grid-auto-rows:minmax(26px,1fr); gap:2px; }
-  .rs .rs-name { font-size:12px; line-height:1.05; }
+  .rs .rs-cards { gap:3px; }
+  .rs .rs-name { line-height:1.1; }
   .rs .rs-mini { height:13px; }
   .rs .rs-summary { padding:4px; }
   .rs .rs-brief { line-height:1.15; }
@@ -420,5 +528,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rs *,
-  .rs *::before { animation: none !important; transition: none !important; }
+  .rs *::before,
+  .rs *::backdrop { animation: none !important; transition: none !important; }
 }
+html:is([data-motion="off"], [data-motion="minimal"]) .rs :is(*, *::before, *::backdrop) { animation: none !important; transition: none !important; }
