@@ -1,5 +1,39 @@
 # Release notes
 
+## v1.13 — 2026-12-25
+
+Changes since [v1.12](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.12).
+
+- **Smart fill (new).** Pick a card or two and a small model on your own computer adds cards that go with them. 20 MB, runs on the CPU, no internet, API key or LLM. See [Smart fill in the README](https://github.com/bosen12/danbooru_tag_mochi#smart-fill).
+  - Use it by hand from the pool, or switch it on in the draw bar so every image gets its own fill (**AI first** or **Engine first**).
+  - It follows the rating, era, cast and content level you picked. **Avoid repeats** keeps long runs varied, and **Skip** keeps cards you never want out of it.
+  - **Fill analysis** walks through a hand step by step, shows how often a card turns up, and compares Avoid repeats on and off.
+  - It needs NumPy: the portable package includes it, and a git install gets it in the background on first launch.
+- **Choose what each section draws.** Appearance, clothing and scene can now be limited to ticked sub-categories with a card count, the way pose already worked. Card groups can set how many cards each image takes.
+- **Image parsing without ComfyUI**: optional built-in PixAI Tagger.
+- **VRAM meter** moved beside the Comfy light in the top bar, with GPU load and temperature.
+- **More room for results**, smoother card browsing on desktop, and many phone layout fixes.
+- **Search** is faster and understands 300+ more Chinese phrasings and 312 more English synonyms.
+- **Safer data**: tabs no longer overwrite each other's changes, damaged files fall back to their backup, and finished images are picked up again after a disconnect or restart.
+- **Built-in engine** starts faster when ComfyUI is not running.
+
+### 繁體中文
+
+與 [v1.12](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.12) 相比：
+
+- **AI補牌（新）。** 放一兩張牌，你電腦上的小模型就會補上搭得起來的牌。模型 20 MB，用 CPU 跑，不用連網、API 金鑰或大型語言模型。介紹見 [README](https://github.com/bosen12/danbooru_tag_mochi#ai補牌)。
+  - 可以在合成池自己補，也可以在抽牌列打開，每張圖各補一手（「AI先」或「引擎先」）。
+  - 會照你選的分級、時代、人物和尺度補。「避開重複」讓連抽不容易重複，不想要的牌可以「跳過」。
+  - 「補牌解析」一步步看它怎麼補、某張牌多常抽到，也能比較「避開重複」開和關。
+  - 它需要 NumPy：免安裝包已經附上；用 git 的人第一次啟動會在背景自動裝好。
+- **每一段要抽什麼可以自己選。** 長相、服裝、場景也能像姿勢那樣勾小分類、設張數；卡片群組可以設每張圖抽幾張。
+- **不開 ComfyUI 也能解析圖片**：可選裝內建的 PixAI Tagger。
+- **顯存用量**移到頂欄 Comfy 燈旁邊，加上顯示卡負載和溫度。
+- **成品區更大**，電腦版翻牌更順，修了很多手機版面問題。
+- **搜尋**更快，多認得 300 多種中文說法和 312 個英文同義詞。
+- **資料更安全**：多個分頁不再互相蓋掉，檔案壞了會用備份，斷線或重開後會接回已經畫好的圖。
+- **內建引擎**在 ComfyUI 沒開時啟動更快。
+
 ## v1.12 — 2026-12-07
 
 Changes since [v1.11](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.11).

@@ -47,7 +47,7 @@ It is a small neural network trained for Mochi on about 2.95 million Danbooru po
 
 **Nothing to set up.** Mochi installs [NumPy](https://numpy.org/) in the background on first launch, and Smart fill works as soon as that is done. If the install fails, run `python -m pip install numpy` with the Python that starts Mochi.
 
-Smart fill is newer than the packaged v1.12 download, so get the code with git for now (see [Getting started](#getting-started)).
+It is included from v1.13 on, in the no-install package and with git. The desktop app is still v1.12 and does not have it yet.
 
 **Use it**
 
@@ -119,7 +119,7 @@ In Ink Pool, focus a pinned card and press Alt+Left or Alt+Right to reorder it. 
 
 ## Getting started
 
-**Windows desktop app (easiest):** download `Mochi-…-windows-setup.exe` from the [latest release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest) and run it. It installs for your user only (no administrator), opens Mochi in its own window with Python inside, and offers each new version when you launch it. The installer is not code-signed, so Windows SmartScreen may say it is unrecognised: choose *More info → Run anyway*. Your data lives in `%LOCALAPPDATA%\Mochi\app\data` and is kept through updates and uninstalls. Coming from an older install? *Settings → Move data from an old install*. The desktop app listens on this computer only; to reach it from a phone, set `server.host` in `app\config.json`.
+**Windows desktop app (easiest):** download `Mochi-v1.12-windows-setup.exe` from the [v1.12 release](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.12) and run it. It installs for your user only (no administrator), opens Mochi in its own window with Python inside, and offers each new version when you launch it. The installer is not code-signed, so Windows SmartScreen may say it is unrecognised: choose *More info → Run anyway*. Your data lives in `%LOCALAPPDATA%\Mochi\app\data` and is kept through updates and uninstalls. Coming from an older install? *Settings → Move data from an old install*. The desktop app listens on this computer only; to reach it from a phone, set `server.host` in `app\config.json`.
 
 **Windows, no install:** download `Mochi-…-windows-portable.zip` from the [latest release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest), unzip it anywhere, and double-click `start.bat` (Python is inside). Then continue from step 1 below. Or get the code with git:
 
@@ -325,7 +325,7 @@ Mochi code is distributed under **GNU GPLv3 only (`GPL-3.0-only`)**, see [LICENS
 
 **不用另外設定**　第一次啟動時，墨池會在背景裝好 [NumPy](https://numpy.org/)，裝好就能用。萬一裝不起來，用啟動墨池的那個 Python 執行 `python -m pip install numpy`。
 
-AI補牌比 v1.12 下載版還新，目前請先用 git 取得程式（見 [上手](#上手)）。
+v1.13 起才有：免安裝包和 git 都有；桌面版目前還是 v1.12，還沒有 AI補牌。
 
 **怎麼用**
 
@@ -392,7 +392,7 @@ Python 3.9 以上（只用標準函式庫；第一次啟動會自動裝 Pillow �
 
 ## 上手
 
-**Windows 桌面版（最簡單）：** 到[最新的 Release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest) 下載 `Mochi-…-windows-setup.exe` 執行。只裝給你自己（不用系統管理員），墨池開在自己的視窗裡、附了 Python，每次開啟會告訴你有沒有新版。安裝檔沒有程式碼簽章，Windows SmartScreen 可能說「無法辨識的應用程式」：按「其他資訊 → 仍要執行」。你的資料在 `%LOCALAPPDATA%\Mochi\app\data`，更新、解除安裝都會留著。從舊版換過來：「設定 → 從舊版搬資料」。桌面版只讓這台電腦連；要讓手機連，在 `app\config.json` 設 `server.host`。
+**Windows 桌面版（最簡單）：** 到 [v1.12 的 Release](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.12) 下載 `Mochi-v1.12-windows-setup.exe` 執行。只裝給你自己（不用系統管理員），墨池開在自己的視窗裡、附了 Python，每次開啟會告訴你有沒有新版。安裝檔沒有程式碼簽章，Windows SmartScreen 可能說「無法辨識的應用程式」：按「其他資訊 → 仍要執行」。你的資料在 `%LOCALAPPDATA%\Mochi\app\data`，更新、解除安裝都會留著。從舊版換過來：「設定 → 從舊版搬資料」。桌面版只讓這台電腦連；要讓手機連，在 `app\config.json` 設 `server.host`。
 
 **Windows、不想安裝：** 到[最新的 Release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest) 下載 `Mochi-…-windows-portable.zip`，解壓到任何地方，雙擊 `start.bat`（裡面附了 Python），接著從下面第 1 步開始。或是用 git 抓程式：
 
