@@ -55,7 +55,8 @@ class Recorder:
             self.hands = hands
 
     def after(self, scores, tuned):
-        if not tuned:
+        # 只補一種花色走另一套補法，本來就沒有構想那一步，不是模型讀不懂。
+        if not tuned and ARGS.get("section", "all") == "all":
             die("no_model_input")
         if self.held is not None:
             self.scores = scores.copy()  # 後面的 rerank.adjust 會直接改 scores
@@ -126,6 +127,7 @@ def main():
     patch_completer(src)
     tc = src.load("tag_completer", None)
     tags, rating, mode = request["tags"], request["rating"], request["mode"]
+    ARGS.update(request.get("fill") or {})
 
     by_tag, config = tc._load_lex_meta()["by_tag"], sp.Config()
     turn = config.turns[sp.rating_key(rating)]
@@ -166,7 +168,7 @@ def main():
         "v73": {**side(on_cards, new), "changes": rec.changes(len(on_cards)), "active": rec.active},
         "profile": {
             "share": turn.share, "hand": turn.hand, "top": turn.top,
-            "protected": bool(config.keep_scene(own, by_tag, rating, mode, "base")),
+            "protected": bool(config.keep_scene(own, by_tag, rating, mode, ARGS.get("style", "base"))),
         },
     }
     sys.stdout.buffer.write(json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8"))

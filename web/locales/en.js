@@ -2830,6 +2830,9 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 連鎖推理|Chained
 逐張接龍推演：每補一張就放回池裡再推下一張，補多張更連貫不互撞|Step-by-step chaining: each added card feeds back into the next prediction for coherent multi-card fills
 避開重複|Avoid repeats
+帶著合成池的牌和現在的設定，一步步看 AI 怎麼補（開新分頁，不會改動合成池）|Take the pool and your current settings, and watch step by step how Smart Fill draws (opens a new tab; your pool stays as it is)
+合成池還是空的：先放一張牌，補牌解析才有起手牌|The pool is empty. Add a card first so Fill analysis has an opening hand
+瀏覽器存不下這一手，補牌解析開不了|The browser could not store this hand, so Fill analysis cannot open
 現在用不到：選「AI先」、花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works with AI first, Category set to All, and cards in the pool.
 開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。|On: fewer near-identical hands across draws. Off: cards fit your picks more closely, but repeats are more likely.
 現在用不到：花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works when Category is All and the pool has cards.
@@ -3346,6 +3349,8 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 第 {0} 個頭|Head {0}
 {0} 張起手牌，補成 {1} 張|{0} starter cards, filled to {1}
 起手牌是{0}。墨池要再補 {1} 張，一次只補一張，每補一張就把整手牌重讀一次。|The starter is {0}. Mochi adds {1} cards, one at a time, and rereads the whole hand after each.
+張數、時代和不抽的牌，照你在墨池的設定。|Card count, era and left-out cards follow your Mochi settings.
+你在墨池選了只補一種花色。這裡只能拆「全部」花色的補法，所以這一手改用全部花色補；要照那個花色看，請用查機率或連抽對照。|You chose to fill only one category in Mochi. This view can only take apart fills from all categories, so this hand uses All. To follow that category, use Draw odds or Compare draws.
 模式「{0}」、分級「{1}」、尺度「{2}」、溫度倍率 {3}、種子 {4}。使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。|Mode “{0}”, rating “{1}”, content level “{2}”, temperature multiplier {3}, seed {4}. Uses the general model with chained filling across all sections. No batch history from the workbench is included.
 共 {0} 格。按「慢速播放」會自己往下走；← → 換格，Shift 加 ← → 換到前後一張牌，空白鍵播放或暫停。任何一張牌都能點開看。|{0} steps in total. “Play slowly” advances on its own. Use ← → to change step, Shift + ← → to change card, and Space to play or pause. Click any card for details.
 每張牌先變成 {0} 個數字|Each card becomes {0} numbers

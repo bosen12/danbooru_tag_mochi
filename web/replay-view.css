@@ -601,3 +601,12 @@ html:is([data-motion="off"], [data-motion="minimal"]) :is(*, *::before, *::after
   #peek::backdrop { animation: none !important; }
   .hc:hover { transform: none; } .bc:hover { translate: none; }
 }
+
+/* 從墨池帶過來、但只補一種花色：這一手改用全部花色，先說清楚。 */
+.suits {
+  margin: 16px 0 18px;
+  padding: 10px 14px;
+  border-left: 3px solid #b3260e;
+  background: rgba(179, 38, 14, 0.07);
+  line-height: 1.7;
+}

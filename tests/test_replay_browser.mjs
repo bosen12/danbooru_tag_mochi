@@ -50,6 +50,7 @@ function recordSeries() {
   return { seed, rounds, far };
 }
 const series = recordSeries();
+let handAsked = []; // 單手解析送來的請求
 let asked = []; // 連抽對照送來的請求，每個測試開始時清掉
 const served = (i) => series.rounds[i];
 
@@ -76,7 +77,7 @@ const server = createServer(async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    if (!body.series) return json({ ok: true, replay: hands[turn++ % hands.length] });
+    if (!body.series) return handAsked.push(body), json({ ok: true, replay: hands[turn++ % hands.length] });
     asked.push(body);
     return json({ ok: true, replay: served(body.history73.length) });
   }
@@ -779,6 +780,62 @@ try {
       if (lang === "en") assert.deepEqual(s.chinese, []);
       await page.context().close();
     });
+
+  // 從墨池的抽牌列按「補牌解析」過來（app.js 的 replayHandoff）：帶著牌和設定，不用再按就開始。
+  const FROM = {
+    tags: ["1girl", "beach", "@custom"], words: ["soft light"], seed: 77, rating: "sensitive", picked: "sensitive", heat: "flash", mode: "context",
+    skip: ["hat"], heatSkip: ["bikini"], count: 8, order: "engine", left: 3,
+    fill: { era: "edo", section: "clothing", style: "base", quality: "top", limit: 12, keepMutex: false, companions: true, eraMix: false, guard: true },
+  };
+  for (const [w, h, mobile, lang] of [[1280, 800, false, "zh-Hant"], [390, 844, true, "en"]])
+    await check(`from the workbench ${w}px (${lang}): starts by itself with the pool and settings`, async () => {
+      const page = await open({ width: w, height: h, mobile, lang });
+      [handAsked, asked, oddsAsked] = [[], [], []];
+      await page.evaluate((from) => localStorage.setItem("mochi.replay.from.v1", JSON.stringify(from)), FROM);
+      await visit(page, "/replay.html?from=pool").catch(() => {}); // 牌庫一好就換到解析那塊，選牌區看不到了
+      await page.waitForSelector("#rp-view:not([hidden])");
+      assert.equal(handAsked.length, 1, "one run, not repeated");
+      const [body] = handAsked;
+      assert.deepEqual([body.tags, body.seed, body.rating, body.heat, body.mode], [["1girl", "beach", "soft light"], 77, "sensitive", "flash", "context"]);
+      assert.deepEqual(body.fill, { ...FROM.fill, section: "all" }); // 單手只能拆全部花色
+      assert.ok(body.exclude.includes("hat") && body.exclude.includes("bikini"));
+      await view(page).locator(".suits", { hasText: lang === "en" ? "uses All" : "改用全部花色" }).waitFor({ timeout: 5000 }); // 英文是畫完才翻
+      await page.locator("#rp-back").click();
+      const strip = page.locator(".rh-from");
+      const text = await strip.textContent();
+      for (const part of lang === "en" ? ["Fill 8", "Clothing only", "Edo", "Top quality", "3 cards left out", "Engine first"] : ["補 8 張", "只補服裝", "江戶", "最高品質", "3 張不抽", "引擎先"]) assert.ok(text.includes(part), `${part} in ${text}`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      // 連抽、查機率照原本的花色。
+      await page.locator("#rp-odds-run").click();
+      await settled(page);
+      assert.deepEqual(oddsAsked[0].fill, FROM.fill);
+      await page.locator("#rp-back").click();
+      // 換尺度：帶過來那份「這個尺度不抽」就不算數，廢字簍照舊。
+      if (mobile) await page.locator(".rh-set").click();
+      await page.locator('.rh-seg input[value="tease"]').check({ force: true });
+      if (mobile) await page.keyboard.press("Escape");
+      await run(page);
+      assert.deepEqual([handAsked[1].exclude.includes("hat"), handAsked[1].exclude.includes("bikini")], [true, false]);
+      // 按 ×：回到這一頁自己的設定，重新整理也不會再帶進來。
+      await page.locator("#rp-back").click();
+      await strip.locator("button").click();
+      await strip.waitFor({ state: "hidden" });
+      assert.equal(await page.evaluate(() => location.search), "");
+      await run(page);
+      assert.deepEqual([handAsked[2].fill, handAsked[2].exclude.includes("hat")], [undefined, false]);
+      await page.context().close();
+    });
+
+  await check("from the workbench: a broken or missing hand opens the page as usual", async () => {
+    const page = await open();
+    for (const raw of [null, "{", "null", '{"tags":["1girl"]}']) {
+      handAsked = [];
+      await page.evaluate((v) => (v === null ? localStorage.removeItem("mochi.replay.from.v1") : localStorage.setItem("mochi.replay.from.v1", v)), raw);
+      await visit(page, "/replay.html?from=pool");
+      assert.deepEqual([await page.locator(".rh-chip").count(), await page.locator(".rh-from").isVisible(), handAsked.length], [3, false, 0], String(raw));
+    }
+    await page.context().close();
+  });
 } finally {
   await browser.close();
   server.close();

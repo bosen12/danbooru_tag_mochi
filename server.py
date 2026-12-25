@@ -6856,8 +6856,32 @@ def complete_hand_history(payload: dict) -> list[list[str]] | None:
 ODDS_HANDS, ODDS_RUNS, ODDS_ROUNDS = 4000, 12, 31  # 查機率一次最多補幾手、分幾組、連抽幾輪
 
 
+# 從墨池按「補牌解析」帶過來的面板設定：網頁的欄位 → complete() 的參數。沒帶的照解析頁原本的預設。
+REPLAY_FILL = {"era": "era", "section": "section", "style": "style", "quality": "quality",
+               "keepMutex": "keep_mutex", "companions": "companions", "eraMix": "era_mix", "guard": "reroll_guard"}
+REPLAY_CHOICES = {"section": ("all", "env", "clothing", "pose", "feature"), "style": ("base", "darkroom"), "quality": ("neutral", "top")}
+
+
+def replay_fill(raw) -> dict | None:
+    """面板設定（fill）轉成 complete() 的參數；格式不對回 None。"""
+    if not isinstance(raw, dict) or set(raw) - {*REPLAY_FILL, "limit"}:
+        return None
+    for k, v in raw.items():
+        if k == "limit":
+            ok = type(v) is int and 1 <= v <= 50
+        elif k in REPLAY_CHOICES:
+            ok = v in REPLAY_CHOICES[k] if isinstance(v, str) else False
+        elif k == "era":
+            ok = isinstance(v, str) and 0 < len(v) <= 32
+        else:
+            ok = type(v) is bool
+        if not ok:
+            return None
+    return {REPLAY_FILL.get(k, k): v for k, v in raw.items()}
+
+
 def replay_args(payload: dict) -> dict | None:
-    """補牌解析（單手、連抽對照、查機率）共用的條件：種子、不抽的牌、分級、尺度、模式。格式不對回 None。"""
+    """補牌解析（單手、連抽對照、查機率）共用的條件：種子、不抽的牌、分級、尺度、模式、面板設定。格式不對回 None。"""
     seed, exclude = payload.get("seed", 1234), payload.get("exclude", [])
     opts = {"mode": ("balanced", "safe", "context"), "rating": ("general", "sensitive", "explicit", "free"),
             "heat": ("tease", "flash", "sex", "mixed")}
@@ -6870,6 +6894,10 @@ def replay_args(payload: dict) -> dict | None:
         return None
     if args["rating"] == "free" and payload.get("pickedRating"):
         args["picked_rating"] = payload["pickedRating"]
+    if "fill" in payload:
+        args["fill"] = replay_fill(payload["fill"])
+        if args["fill"] is None:
+            return None
     return dict(args, seed=seed, exclude=exclude)
 
 
@@ -8505,7 +8533,7 @@ class Handler(BaseHTTPRequestHandler):
             past = {k: payload.get(k) for k in ("history72", "history73")} if series is True else {}
             if type(series) is not bool or not all(
                     isinstance(h, list) and len(h) <= HAND_HISTORY_BATCHES and
-                    all(isinstance(b, list) and len(b) <= 19 and
+                    all(isinstance(b, list) and len(b) <= HAND_HISTORY_TAGS and
                         all(isinstance(t, str) and 0 < len(t) <= 512 for t in b) for b in h)
                     for h in past.values()):
                 self._json(400, {"ok": False, "error": "invalid_input"})

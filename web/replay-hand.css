@@ -223,6 +223,60 @@
 
 /* ---------- 手上的牌：泡在池裡，跟回放上緣同一片水 ---------- */
 
+/* 從墨池帶過來的設定：一條紙籤，貼在手牌盤上面。 */
+.rh .rh-from {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: 8px;
+  background: var(--rh-stock);
+  color: var(--rh-stock-ink);
+  font-size: 13px;
+}
+
+.rh .rh-from strong {
+  flex: none;
+  font: 700 14px/1.4 var(--rh-heading);
+}
+
+.rh .rh-from ul {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 2px 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rh .rh-from li {
+  padding: 0 10px;
+  border-left: 1px solid color-mix(in oklch, var(--rh-stock-ink) 26%, transparent);
+  line-height: 1.5;
+}
+
+.rh .rh-from-x {
+  flex: none;
+  align-self: flex-start;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rh .rh-from-x:hover {
+  background: color-mix(in oklch, var(--rh-stock-ink) 12%, transparent);
+}
+
 .rh .rh-tray {
   position: relative;
   display: flex;
@@ -1442,6 +1496,33 @@
     opacity: 0;
     visibility: hidden;
     transition: grid-template-rows var(--rh-medium) var(--rh-out), opacity var(--rh-short) var(--rh-out), visibility 0s var(--rh-medium);
+  }
+
+  /* 標題一行、設定一行，不擠成左右兩半。 */
+  .rh .rh-from {
+    flex-wrap: wrap;
+    gap: 0 8px;
+    margin-top: 8px;
+    padding: 2px 2px 7px 12px;
+  }
+
+  .rh .rh-from strong {
+    flex: 1;
+  }
+
+  .rh .rh-from ul {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .rh .rh-from li:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .rh .rh-from-x {
+    width: 40px;
+    height: 36px;
   }
 
   .rh .rh-tray {

@@ -211,6 +211,13 @@ try {
     ok("V. AI補牌沒開：抽牌列看不到", !(await btn(a).isVisible()));
     await a.locator("#go-bar .auto-aif-group .switch, #go-bar .auto-aif-group label").first().click();
     await btn(a).waitFor();
+    // 補牌解析：池子空的不開；有牌就開新分頁，帶著池中的牌和現在的設定。
+    const learn = a.locator("#go-bar .go-replay");
+    const pages = () => c.pages().length;
+    const had = pages();
+    await learn.click();
+    await sleep(300);
+    ok("V. 補牌解析：池子空的畫淡、不開新分頁", pages() === had && (await learn.evaluate((n) => n.classList.contains("is-idle"))));
     const at = (p) => btn(p).evaluate((n) => ({ on: n.getAttribute("aria-pressed"), idle: n.classList.contains("is-idle"), title: n.title }));
     let s = await at(a);
     ok("V. 預設開；池子空的畫淡、說明原因", s.on === "true" && s.idle && s.title.includes("用不到"), JSON.stringify(s));
@@ -218,6 +225,12 @@ try {
     await sleep(400);
     s = await at(a);
     ok("V. 放了一張牌就用得到", !s.idle && s.title.startsWith("開："), JSON.stringify(s));
+    const [popup] = await Promise.all([c.waitForEvent("page"), learn.click()]);
+    const from = await a.evaluate(() => ({ ...JSON.parse(localStorage.getItem("mochi.replay.from.v1")), main: document.querySelector("#go-bar .btn-primary").getBoundingClientRect().right - document.querySelector("#go-bar .go-replay").getBoundingClientRect().right, first: document.querySelector("#lib-grid .card[data-tag]").dataset.tag }));
+    ok("V. 補牌解析：有牌就開新分頁", popup.url().endsWith("/replay.html?from=pool"), popup.url());
+    ok("V. 補牌解析：帶著池中的牌、張數和設定", String(from.tags) === from.first && from.count === 15 && from.fill.limit === 19 && from.fill.section === "all" && from.order === "ai" && from.seed > 0 && from.seed < 2147483648, JSON.stringify(from).slice(0, 400));
+    ok("V. 補牌解析：貼齊「抽並生圖」右緣", Math.abs(from.main) < 1, String(from.main));
+    await popup.close();
     await a.locator('#go-bar .auto-aif-opt[data-order="engine"]').click();
     ok("V. 引擎先：畫淡", (await at(a)).idle);
     await a.locator('#go-bar .auto-aif-opt[data-order="ai"]').click();
@@ -238,9 +251,10 @@ try {
       await btn(p).waitFor();
       const box = await p.evaluate(() => {
         const r = document.querySelector("#go-bar .auto-aif-bar").getBoundingClientRect();
-        return { right: Math.round(r.right), h: Math.round(r.height), page: document.documentElement.scrollWidth, text: document.querySelector("#go-bar .auto-aif-avoid").textContent };
+        const [draw, learn] = [".go-actions > .btn-ghost", ".go-replay"].map((s) => document.querySelector("#go-bar " + s).getBoundingClientRect());
+        return { pair: Math.abs(draw.top - learn.top) < 1 && Math.abs(draw.height - learn.height) < 1 && learn.left > draw.right, right: Math.round(r.right), h: Math.round(r.height), page: document.documentElement.scrollWidth, text: document.querySelector("#go-bar .auto-aif-avoid").textContent };
       });
-      ok(`V. 手機 ${width}（${lang}）：膠囊一排、不撐寬頁面`, box.right <= width && box.page <= width && (lang !== "en" || box.text === "Avoid repeats"), JSON.stringify(box));
+      ok(`V. 手機 ${width}（${lang}）：膠囊一排、不撐寬頁面`, box.right <= width && box.page <= width && box.pair && (lang !== "en" || box.text === "Avoid repeats"), JSON.stringify(box));
       if (process.env.SHOT) await p.locator("#go-bar").screenshot({ path: `${process.env.SHOT}/bar-${width}.png` });
       await m.close();
     }

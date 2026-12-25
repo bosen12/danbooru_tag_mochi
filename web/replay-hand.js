@@ -92,6 +92,20 @@ const TEXT = {
     runSub: "一步步看",
     running: "推演中…",
     needCard: "先挑至少一張牌",
+    from: "照墨池現在的設定",
+    fromOff: "不照墨池的設定",
+    fromCount: (n) => `補 ${n} 張`,
+    fromSpare: (n) => `解析會多算 ${n} 張：墨池也會先多抽幾張備用，有的牌跟規則衝突就換下一張。`,
+    fromEngine: "引擎先：底牌每次重抽，這裡用池中的牌起手",
+    fromSkip: (n) => `${n} 張不抽`,
+    fromSkipTip: "廢字簍和補牌跳過清單裡的牌",
+    fromSection: { env: "只補場景", clothing: "只補服裝", pose: "只補姿勢", feature: "只補長相" },
+    fromSectionTip: "查機率、連抽對照照這個花色跑。單手解析只能拆「全部」花色的補法，會改用全部花色。",
+    fromEra: { modern: "現代", ancient_china: "古中國", ancient_greece: "古希臘", medieval: "中世紀", edo: "江戶", victorian: "維多利亞" },
+    fromMix: "時代混合",
+    fromTop: "最高品質",
+    fromDark: "暗房風格",
+    fromAlone: "不補附帶的牌",
     over: (n) => `${n} 張超過這個分級，這次不送出`,
     fail: "沒有跑成功，再按一次試試。",
   },
@@ -120,6 +134,20 @@ const TEXT = {
     group: "Subcategories",
     gender: "Gender",
     genders: { "": "All", female: "Female", male: "Male" },
+    from: "Using your Mochi settings",
+    fromOff: "Stop using Mochi settings",
+    fromCount: (n) => `Fill ${n}`,
+    fromSpare: (n) => `The analysis draws ${n} extra: Mochi also draws a few spares, and moves on to the next one when a card breaks a rule.`,
+    fromEngine: "Engine first: the base hand changes every draw, so this starts from your pool",
+    fromSkip: (n) => `${n} cards left out`,
+    fromSkipTip: "Cards in your discard basket and the Smart Fill skip list",
+    fromSection: { env: "Scene only", clothing: "Clothing only", pose: "Pose only", feature: "Looks only" },
+    fromSectionTip: "Draw odds and Compare draws follow this category. Single hand can only take apart fills from all categories, so it uses All.",
+    fromEra: { modern: "Modern", ancient_china: "Ancient China", ancient_greece: "Ancient Greece", medieval: "Medieval", edo: "Edo", victorian: "Victorian" },
+    fromMix: "Mixed eras",
+    fromTop: "Top quality",
+    fromDark: "Darkroom style",
+    fromAlone: "No companion cards",
     moreSubs: "More subcategories",
     lessSubs: "Fewer subcategories",
     ungroup: (n) => `Clear “${n}” and show all`,
@@ -215,11 +243,13 @@ async function loadLibrary(en) {
   return { cards, byTag: new Map(cards.map((c) => [c.tag, c])), manifest: manifest || {}, entries: data.tags };
 }
 
-export function mountHand(root, onRun) {
+/** from：從墨池按「補牌解析」帶過來的池中牌和設定（app.js 的 replayHandoff）；牌庫讀好就直接跑單手解析。 */
+export function mountHand(root, onRun, from = null) {
   const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
   const T = en ? TEXT.en : TEXT.zh;
   const uid = `rh${++mounted}`;
   const state = { ...DEFAULTS, picked: DEFAULTS.rating, seed: randomSeed(), hand: [...SAMPLE], suit: "scene", group: "", gender: "", q: "", open: true, busy: false, kind: "hand", guide: false, sheet: false, error: "" };
+  if (from) Object.assign(state, { hand: [...from.tags], rating: from.rating, picked: from.picked, heat: HEATS_OF[from.rating].includes(from.heat) ? from.heat : "tease", mode: from.mode, seed: from.seed });
   let lib = null;
   let shown = [];
   let drawn = 0;
@@ -254,6 +284,35 @@ export function mountHand(root, onRun) {
   // 飛行中的牌和沉下去的牌都畫在這層，不佔位置、點不到。
   const air = h("div", { class: "rh-air", "aria-hidden": "true" });
   const tray = h("div", { class: "rh-tray" }, h("div", { class: "rh-chipwrap" }, chipBox, emptyLine), h("div", { class: "rh-tools" }, sampleBtn, clearBtn));
+
+  // 從墨池帶過來的設定：這一頁調得到的（分級、尺度、模式、種子）直接填好，其他的寫在這一條。
+  const fromBox = h("div", { class: "rh-from", role: "group", "aria-label": T.from, hidden: true });
+  function paintFrom() {
+    fromBox.hidden = !from;
+    if (!from) return;
+    const { fill } = from;
+    const tag = (text, tip) => h("li", { title: tip }, text);
+    fromBox.replaceChildren(
+      h("strong", {}, T.from),
+      h("ul", {}, ...[
+        tag(T.fromCount(from.count), T.fromSpare(fill.limit - from.count)),
+        fill.section !== "all" && tag(T.fromSection[fill.section], T.fromSectionTip),
+        fill.eraMix ? tag(T.fromMix) : T.fromEra[fill.era] && tag(T.fromEra[fill.era]),
+        fill.style === "darkroom" && tag(T.fromDark),
+        fill.quality === "top" && tag(T.fromTop),
+        !fill.companions && tag(T.fromAlone),
+        from.left > 0 && tag(T.fromSkip(from.left), T.fromSkipTip),
+        from.order === "engine" && tag(T.fromEngine),
+      ].filter(Boolean)),
+      h("button", { class: "rh-from-x", type: "button", title: T.fromOff, "aria-label": T.fromOff, onclick: dropFrom }, "×")
+    );
+  }
+  function dropFrom() {
+    from = null;
+    history.replaceState(history.state, "", location.pathname);
+    toggle.focus();
+    leave(fromBox, { y: -8, done: paintFrom });
+  }
 
   /** 把亮底／底線放到 node 底下。第一次、或版面變動時不演。 */
   function putUnder(mark, node, still = false) {
@@ -361,6 +420,7 @@ export function mountHand(root, onRun) {
     { class: "rh", lang: en ? "en" : "zh-Hant", "aria-labelledby": `${uid}-title` },
     h("header", { class: "rh-head" }, h("h2", { id: `${uid}-title` }, T.title), count, summary, help, toggle),
     guide,
+    fromBox,
     tray,
     drawer,
     bar,
@@ -768,6 +828,10 @@ export function mountHand(root, onRun) {
     if (state.busy) return paint();
     state[key] = value;
     state.error = "";
+    if (from && key !== "mode") {
+      from.heatSkip = []; // 帶過來的「這個尺度不抽」是照原本的分級、尺度算的，換了就不算數
+      paintFrom();
+    }
     if (key === "rating") {
       if (value !== "free") state.picked = value;
       if (!HEATS_OF[value].includes(state.heat)) state.heat = "tease";
@@ -864,8 +928,15 @@ export function mountHand(root, onRun) {
     try {
       if (!lib) throw Error(T.loading);
       const exclude = lib.entries.filter(item => ratingBlocked(item, state.rating === "free" ? "explicit" : state.rating)).map(item => item.tag);
-      const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude, ...(state.rating === "free" ? { pickedRating: state.picked } : {}) };
-      await onRun(kind === "hand" ? request : { ...request, [kind]: true });
+      if (from) {
+        const known = new Set(exclude);
+        for (const tag of [...from.skip, ...from.heatSkip]) if (!known.has(tag) && !tags.includes(tag)) known.add(tag) && exclude.push(tag);
+        tags.push(...from.words.filter((w) => !tags.includes(w)));
+      }
+      // 單手解析只會拆全部花色的補法（fill_replay.py）。
+      const fill = from && { ...from.fill, ...(kind === "hand" ? { section: "all" } : {}) };
+      const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude, ...(state.rating === "free" ? { pickedRating: state.picked } : {}), ...(fill ? { fill } : {}) };
+      await onRun(kind === "hand" ? request : { ...request, [kind]: true }, { from: !!from, allSuits: kind === "hand" && !!from && from.fill.section !== "all" });
     } catch (err) {
       state.error = (typeof err === "string" ? err : err?.message) || T.fail;
     }
@@ -892,8 +963,14 @@ export function mountHand(root, onRun) {
     }
     renderGrid();
     paint();
+    if (from && !ran) {
+      ran = true;
+      run();
+    }
   }
 
+  let ran = false; // 帶過來的那一手只自動跑一次
+  paintFrom();
   paint();
   load();
   // 進場：水面先亮，牌落下，再來才是牌庫。全程可以操作。

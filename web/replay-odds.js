@@ -306,7 +306,7 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
   const status = h("p", { class: "ro-status", role: "status" });
   const errText = h("span", {});
   const errBox = h("div", { class: "ro-error", role: "alert", hidden: true }, errText, button("", T.retry, () => !ctl && again && run(again)));
-  const help = h("dialog", { class: "ro-sheet", "aria-label": T.help }, h("div", { class: "ro-sheetbar" }, h("strong", {}, T.help), button("", T.close, () => help.close())), ...T.helpList.map(([name, text]) => h("p", {}, h("b", {}, name), " · ", text)));
+  const help = h("dialog", { class: "ro-sheet", "aria-label": T.help }, h("div", { class: "ro-sheetbar" }, h("strong", {}, T.help), button("", T.close, () => help.close())), ...T.helpList.map(([name, text]) => h("p", {}, h("b", {}, name), " · ", text.replace("19", request.fill?.limit || 19))));
   help.addEventListener("click", (e) => {
     if (e.target !== help) return;
     const r = help.getBoundingClientRect();

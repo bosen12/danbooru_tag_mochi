@@ -2979,8 +2979,43 @@ body #wf-pick-btn.has {
 }
 .go-bar > .seed-ctl,
 .go-bar > .go-sep,
-.go-bar > .auto-aif-group {
+.go-bar > .auto-aif-group,
+.go-bar > .go-replay {
   order: 3;
+}
+/* 「補牌解析」：第二排最右邊，在「抽並生圖」正下方；左邊的膠囊展開、收起都不會推到它。 */
+.go-bar > .go-replay {
+  margin-inline-start: auto;
+  padding-inline: 9px;
+}
+.go-bar > .go-replay.is-idle {
+  opacity: 0.5;
+}
+/* 說明字只用剩下的寬度，放不下就整句不出現（折到第二行、被切掉），不把「補牌解析」擠到第三排。 */
+@media (min-width: 40.01rem) {
+  .go-bar > .auto-aif-group {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .auto-aif-hintbox {
+    flex: 1 1 0;
+    width: 0;
+    height: 18px;
+    min-width: 0;
+    margin-inline-start: -8px; /* 沒字的時候連間距都不佔 */
+    overflow: hidden;
+    line-height: 18px;
+  }
+  .auto-aif-hintbox::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+  }
+  .auto-aif-hintbox > .auto-aif-hint:not([hidden]) {
+    display: inline-block;
+    line-height: 18px;
+    vertical-align: top;
+  }
 }
 .go-sep {
   display: inline-block;
@@ -3221,10 +3256,16 @@ html[data-go-float] .wall-busy {
     order: 1;
   }
   :is(.go-bar, .go-actions) > .btn-primary {
+    order: 1;
+  }
+  /* 兩個次要動作並排：左「只抽牌」、右「補牌解析」。 */
+  :is(.go-bar, .go-actions) > .btn-ghost {
     order: 2;
   }
-  :is(.go-bar, .go-actions) > .btn-ghost {
-    order: 3;
+  .go-bar > .go-replay {
+    align-self: stretch;
+    margin-inline-start: 0;
+    font-size: var(--text-sm);
   }
   .go-bar > .seed-ctl {
     order: 5;

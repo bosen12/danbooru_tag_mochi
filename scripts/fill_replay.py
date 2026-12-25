@@ -595,6 +595,7 @@ def main():
     request = json.load(sys.stdin.buffer)
     POOL.extend(request["tags"])
     ARGS.update({k:request[k] for k in ("rating","mode","seed","heat")})
+    ARGS.update(request.get("fill") or {})  # 從墨池帶過來的面板設定（server.py 的 replay_fill 檢查過）
     if request.get("picked_rating"):
         ARGS["picked_rating"] = request["picked_rating"]
     exclude = request.get("exclude", [])

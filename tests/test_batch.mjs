@@ -70,7 +70,7 @@ function harness() {
     looping: false, infinite: false, comfyHeld: false, hand: null, seedNode: null, discord: null, weights: new Map(), wallBusy,
     // 無限抽「印幾張停」（ui.loopMax，0＝不限）：這裡不限。
     ui: { loopMax: 0 }, loopSent: 0, loopMaxPicker: () => ({}),
-    autoAiFillBar: () => null, autoAiFillHintText: () => "",
+    autoAiFillBar: () => null, autoAiFillHintText: () => "", replayButton: () => null,
     stepper: () => ({}), switchBox: () => ({}), mountSeedControl: () => ({}), renderGoFloat() {}, syncAvoidBtn() {},
     el: (tag, attrs, ...children) => ({ tag, attrs, children: children.flat().filter(x => x && typeof x === "object"), text: children.filter(x => typeof x === "string").join(""), animate() {} }),
     handleLoraKeys: () => false, wfHandleKeys: () => false, anyOverlay: () => false, trashPanel: null,
@@ -86,6 +86,8 @@ function harness() {
   const panel = readFileSync(new URL("pool-complete.js", existsSync(source) ? source : new URL("../web/app.js", import.meta.url)), "utf8");
   const helper = panel.match(/export (function rememberAiScene\([^]*?\n})/);
   if (helper) vm.runInContext(helper[1], ctx);
+  const prefStart = text.indexOf("function aiFillPrefs(");
+  vm.runInContext(text.slice(prefStart, text.indexOf("\n}", prefStart) + 2), ctx);
   const syncStart = text.indexOf("function syncWallEmpty(");
   vm.runInContext(text.slice(syncStart, text.indexOf("\n}", syncStart) + 2), ctx);
   vm.runInContext(declarations + text.slice(begin, end) + "\nthis.drawBatch = drawBatch", ctx);
@@ -340,7 +342,8 @@ test("Smart Fill sends the lit heat and never asks for cards of a dark one", asy
   // 面板、字盒提示和疊印台走各自的請求，不能漏接。
   for (const [name, n] of [["app.js", 3], ["fuse.js", 1]]) {
     const url = new URL("../web6/" + name, import.meta.url);
-    const text = readFileSync(existsSync(url) ? url : new URL("../web/" + name, import.meta.url), "utf8");
+    // 「補牌解析」帶過去的那份不是請求，不算（它的內容由 test_astra5_a_browser、test_replay_browser 檢查）。
+    const text = readFileSync(existsSync(url) ? url : new URL("../web/" + name, import.meta.url), "utf8").replace(/\nfunction replayHandoff\([^]*?\n\}/, "");
     for (const part of ["fetch(\"/api/complete\"", "aiEraOf(lex, ", "heat: aiHeat.heat,", "need: aiHeat.need,", "ratingFree ? { pickedRating: ratingOf({ ...", "...aiHeat.exclude", "...castExclude(lex, "]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
   }
 });

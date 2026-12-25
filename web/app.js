@@ -3816,6 +3816,11 @@ onAiFillPrefsChange(() => {
  * 用不到的時候畫淡、說明原因，還是可以切。條件跟伺服器一樣：AI先、花色全部、池裡有牌（tag_completer.py 的 planned）。
  */
 function syncAvoidBtn() {
+  const replay = $("go-bar")?.querySelector(".go-replay");
+  if (replay) {
+    replay.classList.toggle("is-idle", !pool.size);
+    replay.title = t(pool.size ? "帶著合成池的牌和現在的設定，一步步看 AI 怎麼補（開新分頁，不會改動合成池）" : "合成池還是空的：先放一張牌，補牌解析才有起手牌");
+  }
   const btn = $("go-bar")?.querySelector(".auto-aif-avoid");
   if (!btn) return;
   btn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
@@ -3824,6 +3829,88 @@ function syncAvoidBtn() {
   btn.title = t(idle ? "現在用不到：選「AI先」、花色選「全部」、合成池裡有牌時才有作用。" : "開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。");
 }
 onAvoidChange(syncAvoidBtn);
+
+/** 合成池「AI補牌」面板記住的模式、風格、花色、品質（抽牌和「補牌解析」都照它）。 */
+function aiFillPrefs() {
+  let pref = null;
+  try {
+    pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
+  } catch {}
+  return {
+    mode: ["safe", "balanced", "context"].includes(pref?.mode) ? pref.mode : "balanced",
+    style: pref?.style === "darkroom" ? "darkroom" : "base",
+    section: ["env", "clothing", "pose", "feature"].includes(pref?.section) ? pref.section : "all",
+    quality: pref?.quality === "top" ? "top" : "neutral",
+  };
+}
+
+/**
+ * 「補牌解析」帶過去的東西：池中的牌，加上現在會怎麼補（跟 drawBatchNow 的 AI 先送的同一套）。
+ * 引擎先時底牌每張圖重新抽，帶不過去，一樣拿池中的牌當起手。抽過的牌不帶：解析一律從沒有紀錄開始。
+ */
+function replayHandoff() {
+  const seed = 1 + (randomSeed() % 2147483646); // 解析頁的種子欄只到 2147483647
+  const pref = aiFillPrefs();
+  const tags = [...pool].filter((t) => !isCustomTag(t));
+  const heat = aiHeatOf(lex, settings, tags, seed);
+  const count = ui.autoAiFillN;
+  const aiFirst = ui.autoAiFillOrder !== "engine";
+  const grouped = cachedGroups() ? withGroupPools(settings, cachedGroups(), seed, { usable: (t) => !groupCardBlocked(t, settings) }) : settings;
+  const kept = new Set(tags);
+  const skip = new Set([...bans, ...HARD_BANNED, ...readAiSkip(), ...castExclude(lex, settings, tags)]);
+  // AI 先才有的兩條：抽角色時長相留給角色；勾了群組的那幾段留給引擎抽。
+  if (aiFirst) {
+    for (const it of lex.data.tags) {
+      if ((settings.drawCharacter && bringsCharacterLook(lex, it)) || (grouped.groupPools?.[it.section]?.length && grouped.counts?.[it.section] > 0)) skip.add(it.tag);
+    }
+  }
+  // 分級擋的那些解析頁自己會加，不用帶。
+  const wall = settings.ratingFree ? "explicit" : ratingOf(settings);
+  const open = (t) => !kept.has(t) && !ratingBlocked(lex.byTag.get(t), wall);
+  return {
+    tags,
+    words: aiContextTags(),
+    seed,
+    rating: settings.ratingFree ? "free" : ratingOf(settings),
+    picked: ratingOf({ ...settings, ratingFree: false }),
+    heat: heat.heat,
+    mode: pref.mode,
+    skip: [...skip].filter((t) => !lex.byTag.has(t) || open(t)),
+    heatSkip: heat.exclude.filter(open),
+    count,
+    order: aiFirst ? "ai" : "engine",
+    left: new Set([...bans, ...readAiSkip()]).size, // 使用者自己不要的，畫面上只寫這個數
+    fill: {
+      era: aiEraOf(lex, settings, tags, seed),
+      section: pref.section,
+      style: pref.style,
+      quality: pref.quality,
+      limit: Math.min(50, Math.max(count + 4, 12)),
+      keepMutex: settings.pinMutex === false,
+      companions: settings.pinCompanions !== false,
+      eraMix: !!settings.eraMix,
+      guard: !aiFirst || count >= 8,
+    },
+  };
+}
+
+/** 抽牌列第二排最右邊的「補牌解析」：開新分頁，帶著池中的牌和現在的設定直接開始。 */
+function replayButton() {
+  const carry = (e) => {
+    if (e.type === "auxclick" && e.button !== 1) return;
+    if (!pool.size || !lex) {
+      e.preventDefault();
+      return void toast("合成池還是空的：先放一張牌，補牌解析才有起手牌");
+    }
+    try {
+      localStorage.setItem("mochi.replay.from.v1", JSON.stringify(replayHandoff()));
+    } catch {
+      e.preventDefault();
+      toast("瀏覽器存不下這一手，補牌解析開不了");
+    }
+  };
+  return el("a", { class: "btn btn-ghost btn-small go-replay", href: "replay.html?from=pool", target: "_blank", rel: "noopener", onclick: carry, onauxclick: carry }, "補牌解析");
+}
 
 /** 抽牌列「AI補牌」開著時，旁邊滑出的統一膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]（記在 ui）。 */
 function autoAiFillBar() {
@@ -4065,8 +4152,9 @@ function renderGoBar() {
         renderGoStatus();
       }, "抽牌與生圖時，搭配本地 AI 隨機為每張圖補出連貫的牌（不動合成池），可切換 AI 先補劇本或引擎先開盲盒。補哪種花色、穩健或語境都照合成池的「AI補牌」，張數在這裡另外選"),
       autoAiFillBar(),
-      el("span", { class: "auto-aif-hint", hidden: !ui.autoAiFill }, autoAiFillHintText())
+      el("span", { class: "auto-aif-hintbox" }, el("span", { class: "auto-aif-hint", hidden: !ui.autoAiFill }, autoAiFillHintText()))
     ),
+    replayButton(),
     ].filter(Boolean)
   );
   bar._busy = busy;
@@ -4828,19 +4916,7 @@ async function drawBatchNow(gen, intent, epoch) {
   let aiFillEnabled = !!intent.autoAiFill?.on;
   const aiFillCount = Math.max(1, Math.min(50, Number(intent.autoAiFill?.count) || 15));
   const aiFillOrder = intent.autoAiFill?.order === "engine" ? "engine" : "ai";
-  let aiPrefMode = "balanced";
-  let aiPrefStyle = "base";
-  let aiPrefSection = "all";
-  let aiPrefQuality = "neutral";
-  if (aiFillEnabled) {
-    try {
-      const pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
-      if (["safe", "balanced", "context"].includes(pref.mode)) aiPrefMode = pref.mode;
-      if (pref.style === "darkroom") aiPrefStyle = "darkroom";
-      if (["env", "clothing", "pose", "feature"].includes(pref.section)) aiPrefSection = pref.section;
-      if (pref.quality === "top") aiPrefQuality = "top";
-    } catch {}
-  }
+  const { mode: aiPrefMode, style: aiPrefStyle, section: aiPrefSection, quality: aiPrefQuality } = aiFillPrefs();
   const aiSkipSet = aiFillEnabled ? new Set(readAiSkip()) : null;
   const mainAvoidMutex = new Set(["sex_act", "place", "onepiece", "top", "activity", "body_pose", "job"]);
   const isMainAvoidTag = (t) => mainAvoidMutex.has(lib?.byTag?.get?.(t)?.item?.mutex || "");

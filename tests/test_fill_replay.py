@@ -62,6 +62,18 @@ class ReplayTest(unittest.TestCase):
                 self.assertEqual((data["meta"]["args"]["picked_rating"], data["math"]["cond"]["rating"]), (picked, row))
 
 
+    def test_workbench_settings(self):
+        """從墨池帶過來的張數、時代、附帶、互斥：錄得起來，而且真的用上了。"""
+        plain = [f[0] for f in self.record(["1girl", "rain", "night"])["final"]]
+        self.assertEqual(len(plain), 19)
+        for fill, size in ((dict(limit=12, reroll_guard=False), 12), (dict(limit=34, era="edo"), 34), (dict(quality="top", companions=False, keep_mutex=True, era_mix=True), 19)):
+            with self.subTest(fill=fill):
+                data = self.record(["1girl", "rain", "night"], fill=fill)
+                self.assertEqual(len(data["final"]), size)
+                self.assertEqual({k: data["meta"]["args"][k] for k in fill}, fill)
+        self.record(["1girl", "rain", "some odd words"], fill=dict(limit=12))  # 自由輸入的字：不在詞庫也跑得動
+
+
 class SeriesTest(unittest.TestCase):
     """連抽對照：重播的結果要跟直接呼叫正式的 complete() 一樣。"""
 
@@ -233,7 +245,7 @@ class EndpointTest(unittest.TestCase):
             (dict(past, series=False), "fill_replay.py", {}),
             (dict(past, series=True, script="../server.py"), "replay_series.py", past),
             (dict(series=True, history72=[], history73=[]), "replay_series.py", dict(history72=[], history73=[])),
-            (dict(series=True, history72=[["x" * 512] * 19] * 100, history73=[]), "replay_series.py", dict(history72=[["x" * 512] * 19] * 100, history73=[])),
+            (dict(series=True, history72=[["x" * 512] * 50] * 100, history73=[]), "replay_series.py", dict(history72=[["x" * 512] * 50] * 100, history73=[])),
         ):
             with self.subTest(script=script, extra=list(extra)):
                 status, reply, run = self.post({**self.BODY, **extra})
@@ -254,13 +266,45 @@ class EndpointTest(unittest.TestCase):
             self.assertEqual(status, 400, bad)
             run.assert_not_called()
 
+    FILL = dict(era="edo", section="clothing", style="base", quality="top", limit=12, keepMutex=True, companions=False, eraMix=False, guard=False)
+
+    def test_workbench_settings_reach_the_real_fill(self):
+        """墨池的面板設定：換成 complete() 的參數名再送進子程序；查機率、連抽照它補，跟正式程式一樣。"""
+        kw = dict(era="edo", section="clothing", style="base", quality="top", limit=12, keep_mutex=True, companions=False, era_mix=False, reroll_guard=False)
+        status, _reply, run = self.post({**self.BODY, "fill": self.FILL})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(run.call_args.kwargs["input"]), {**self.BODY, "fill": kw})
+        res = tag_completer.complete(
+            ["1girl"], chain=True, reroll=True, temperature=1.18, rating="general", heat="tease", mode="balanced",
+            seed=7, exclude=["rain"], plan=scene_plan.Config(), **kw)
+        want = [i["tag"] for i in res["items"]]
+        by_tag = tag_completer._load_lex_meta()["by_tag"]
+        self.assertEqual({by_tag[tag_completer._norm(t)]["section"] for t in want}, {"clothing"})
+        base = {k: v for k, v in self.BODY.items() if k != "tags"}
+        _status, rows = self.odds(dict(base, fill=self.FILL, runs=[dict(tags=["1girl"], chains=1)]))
+        self.assertEqual([r[3] for r in rows if isinstance(r, list)], [want])
+        out = subprocess.run(
+            [sys.executable, "-B", str(ROOT / "scripts" / "replay_series.py")], cwd=ROOT, capture_output=True, timeout=60,
+            input=json.dumps(dict(self.BODY, fill=kw, history72=[], history73=[])).encode())
+        self.assertEqual(out.returncode, 0, out.stderr.decode(errors="replace"))
+        data = json.loads(out.stdout)
+        self.assertEqual([[c["tag"] for c in data[k]["cards"]] for k in ("v72", "v73")], [want, want])
+
+    def test_bad_workbench_settings_never_run(self):
+        for fill in (None, [], "x", dict(plan=1), dict(model_path="x"), dict(limit=0), dict(limit=51), dict(limit=True), dict(limit="12"),
+                     dict(era=""), dict(era=["edo"]), dict(era="x" * 33), dict(section="quality"), dict(section=[]), dict(style="x"), dict(quality=1), dict(guard=1), dict(companions="no")):
+            with self.subTest(fill=fill):
+                status, reply, run = self.post({**self.BODY, "fill": fill})
+                self.assertEqual((status, reply), (400, {"ok": False, "error": "invalid_input"}))
+                run.assert_not_called()
+
     def test_bad_series_never_runs(self):
         good = dict(series=True, history72=[], history73=[])
         bad = [dict(good, series=x) for x in (1, 0, "true", None, [])]
         bad += [dict(series=True), dict(series=True, history72=[]), dict(series=True, history73=[])]
         for key in ("history72", "history73"):
             bad += [dict(good, **{key: x}) for x in (
-                None, {}, "beach", ["beach"], [None], [{}], [[1]], [[None]], [[""]], [["x" * 513]], [["sky"] * 20], [["sky"]] * 101)]
+                None, {}, "beach", ["beach"], [None], [{}], [[1]], [[None]], [[""]], [["x" * 513]], [["sky"] * 51], [["sky"]] * 101)]
         for extra in bad:
             with self.subTest(extra=str(extra)[:120]):
                 status, reply, run = self.post({**self.BODY, **extra})

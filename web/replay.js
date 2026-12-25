@@ -165,7 +165,19 @@ function runOdds(request) {
   show("odds");
 }
 
-const hand = mountHand(document.querySelector("#rp-hand"), async (request) => {
+/** 網址有 ?from=pool：從墨池的抽牌列過來，讀它剛存的那一手（app.js 的 replayHandoff）。少了東西就當沒有。 */
+function handoff() {
+  if (new URLSearchParams(location.search).get("from") !== "pool") return null;
+  try {
+    const from = JSON.parse(localStorage.getItem("mochi.replay.from.v1"));
+    const lists = [from.tags, from.words, from.skip, from.heatSkip];
+    return lists.every(Array.isArray) && from.fill && ["general", "sensitive", "explicit", "free"].includes(from.rating) ? from : null;
+  } catch {
+    return null;
+  }
+}
+
+const hand = mountHand(document.querySelector("#rp-hand"), async (request, note) => {
   if (request.series) return runSeries(request);
   if (request.odds) return runOdds(request);
   const post = () => fetch("/api/complete/replay", {
@@ -185,6 +197,7 @@ const hand = mountHand(document.querySelector("#rp-hand"), async (request) => {
     if (response.status === 429) throw Error(en ? "Another hand is recording. Try again shortly." : "另一手牌正在錄製，請稍後再試。");
     throw Error(en ? "Recording failed. Check the model and restart the Mochi server." : "無法錄製。請確認補牌模型已安裝，並重啟墨池伺服器。");
   }
+  data.replay.meta.note = note; // 這一手照墨池的設定跑：回放的起手頁要寫出來
   window.fillRecording = data.replay;
   window.replayCardImage = hand.image;
   // 第二手起用 replace：再設一次 src 會在瀏覽器紀錄多一筆，按「上一頁」只有裡面那塊退回去、離不開這一頁（2026-12-24）。
@@ -198,7 +211,7 @@ const hand = mountHand(document.querySelector("#rp-hand"), async (request) => {
   if (!motion.calm()) await ready;
   delete frame.dataset.leaving;
   show("frame");
-});
+}, handoff());
 edit.onclick = () => {
   hand.open();
   show("start");

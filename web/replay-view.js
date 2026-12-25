@@ -226,6 +226,7 @@
   while (toks.length < M.layers[0].q.length) toks.push("額外線索");
   const total = R.final.length;
   const args = R.meta.args;
+  const note = R.meta.note || {}; // 從墨池帶過來的（replay.js）
   const heatName = { tease: "誘惑", flash: "走光", sex: "性愛", mixed: "混合" };
   const hasLead = R.steps.some((s) => s.kind === "key");
   /** 起手頁的捷徑：每種步驟第一次出現的那一格。 */
@@ -239,10 +240,10 @@
     sec: 11,
     take: `上面那一排就是手牌，現在 ${pool.length} 張。每補一張就多一張，下一張由整手牌一起決定。`,
     lead: `起手牌是${document.documentElement.lang === "en" ? pool.map(id => esc(en(id))).join(", ") : pool.map(nm).join("")}。墨池要再補 ${total} 張，一次只補一張，每補一張就把整手牌重讀一次。`,
-    body: () => `<div class="blk big">${pool.map((id, i) => card(id, i)).join("")}</div>
+    body: () => `${note.allSuits ? "<p class=\"suits\">你在墨池選了只補一種花色。這裡只能拆「全部」花色的補法，所以這一手改用全部花色補；要照那個花色看，請用查機率或連抽對照。</p>" : ""}<div class="blk big">${pool.map((id, i) => card(id, i)).join("")}</div>
       <div class="seg" role="group" aria-label="想先看哪一步"><span>想先看哪一步</span>${jumps()}</div>
       ${R.start.brought.length ? blk("起手牌自動帶出的牌", "real", `<div class="chips">${R.start.brought.map(chip).join("")}</div>`, "不佔補牌的張數，但檢查規則時會一起算。") : ""}
-      ${blk("這次的設定", "real", `<p>模式「${modeName[args.mode]}」、分級「${ratingName[args.rating]}${args.picked_rating ? `（${ratingName[args.picked_rating]}）` : ""}」、尺度「${heatName[args.heat]}」、溫度倍率 ${args.temperature}、種子 ${args.seed}。使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。</p>`)}
+      ${blk("這次的設定", "real", `<p>模式「${modeName[args.mode]}」、分級「${ratingName[args.rating]}${args.picked_rating ? `（${ratingName[args.picked_rating]}）` : ""}」、尺度「${heatName[args.heat]}」、溫度倍率 ${args.temperature}、種子 ${args.seed}。使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。</p>${note.from ? "<p>張數、時代和不抽的牌，照你在墨池的設定。</p>" : ""}`)}
       ${pool.some(id => !modelIDs.includes(id)) ? blk("沒有送進矩陣的起手牌", "real", pool.filter(id => !modelIDs.includes(id)).map(chip).join(" "), "這些牌沒有對應的模型向量，或超出模型能讀的長度，仍會交給規則處理。") : ""}
       <section class="blk"><header><h3>看數字時，先看它前面的圓點</h3></header><div class="legend">
         <p>${src("real")}<br>補牌程式執行當下留下的數字。</p>
