@@ -1,0 +1,169 @@
+/* 查機率（replay-odds.js）。只管 .ro 裡面；顏色、字體跟著 tokens.css。朱＝避開重複關，池水＝開，跟連抽對照一樣。 */
+
+.ro {
+  --ro-off: var(--color-accent-text);
+  --ro-on: color-mix(in oklab, var(--color-pool) 78%, var(--color-ink));
+  box-sizing: border-box;
+  min-width: 0;
+  color: var(--color-ink);
+  font: 400 15px/1.6 var(--font-body);
+}
+.ro *, .ro *::before, .ro *::after { box-sizing: border-box; }
+.ro [hidden] { display: none !important; }
+.ro :is(h2, h3, p, ul, table) { margin: 0; padding: 0; }
+.ro ul { list-style: none; }
+.ro :is(h2, h3) { font-family: var(--font-heading); font-weight: 700; line-height: 1.35; text-wrap: balance; }
+.ro p { text-wrap: pretty; }
+.ro :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.ro .ro-small { color: var(--color-ink-2); font-size: 13px; }
+.ro .ro-none { padding: 12px 0; color: var(--color-ink-2); }
+
+/* ---------- 標頭 ---------- */
+
+.ro .ro-head { position: relative; display: flex; align-items: center; gap: 8px clamp(12px, 2vw, 32px); padding-bottom: 10px; border-bottom: 1px solid var(--color-rule-2); }
+/* 進度畫在標頭的底線上。 */
+.ro .ro-head::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--color-pool); transform: scaleX(var(--ro-done, 0)); transform-origin: 0 50%; opacity: 0; transition: transform 160ms linear, opacity var(--dur-short); }
+.ro[aria-busy="true"] .ro-head::after { opacity: 1; }
+.ro .ro-head h2 { font-size: clamp(20px, 2vw, 28px); }
+.ro .ro-bar { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; }
+.ro .ro-status { font-variant-numeric: tabular-nums; }
+
+.ro .ro-btn {
+  flex: none; min-height: 40px; margin: 0; padding: 6px 14px; border: 1px solid var(--color-rule); border-radius: 6px;
+  background: transparent; color: var(--color-ink); font: 600 14px/1.4 var(--font-display); cursor: pointer;
+  transition: background-color var(--dur-micro), border-color var(--dur-micro), opacity var(--dur-micro);
+}
+.ro .ro-btn:hover { border-color: var(--color-ink-2); background: var(--color-paper-3); }
+.ro .ro-main { border-color: transparent; background: var(--color-accent-2); color: var(--color-accent-ink); }
+.ro .ro-main:hover { border-color: transparent; background: var(--color-accent-3); }
+.ro .ro-btn[aria-disabled="true"] { opacity: .45; cursor: default; }
+.ro .ro-input { min-height: 40px; min-width: 0; margin: 0; padding: 6px 12px; border: 1px solid var(--color-rule); border-radius: 6px; background: var(--color-paper-2); color: var(--color-ink); font: 400 15px/1.4 var(--font-body); }
+
+.ro .ro-hand { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 0; }
+.ro .ro-label { margin-right: 4px; color: var(--color-ink-2); font-size: 14px; }
+.ro .ro-chip { display: inline-flex; align-items: center; gap: 8px; padding-right: 12px; overflow: hidden; border-radius: 6px; background: var(--color-stock); color: var(--color-stock-ink); font: 600 14px/1.3 var(--font-display); }
+.ro .ro-pic { position: relative; display: grid; flex: none; place-items: center; width: 34px; height: 40px; overflow: hidden; background: var(--color-stock-2); color: var(--color-stock-muted); font: 800 16px/1 var(--font-display); }
+.ro .ro-pic img { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.ro .ro-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 10px 0; padding: 10px 14px; border: 1px solid var(--color-accent); border-radius: 8px; }
+
+/* ---------- 版面 ---------- */
+
+.ro .ro-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 16px; align-items: start; }
+.ro .ro-left { display: grid; gap: 16px; min-width: 0; }
+.ro .ro-box { min-width: 0; padding: 14px 18px 18px; border: 1px solid var(--color-rule-2); border-radius: 10px; background: var(--color-paper-2); }
+.ro .ro-box > h3 { margin-bottom: 8px; font-size: 18px; }
+
+/* ---------- 想抽到的牌 ---------- */
+
+.ro .ro-wants { display: flex; flex-wrap: wrap; gap: 8px; }
+.ro .ro-pick { display: inline-flex; overflow: hidden; border: 1px solid var(--color-rule); border-radius: 8px; }
+.ro .ro-pick:has([aria-pressed="true"]) { border-color: var(--color-pool); background: var(--color-pool-soft); }
+.ro .ro-pick button { margin: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.ro .ro-pickname { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 10px 0 0; font: 600 14px/1.3 var(--font-display); text-align: left; }
+.ro .ro-pick[data-all] .ro-pickname { padding-left: 12px; }
+.ro .ro-pickname b { font: 600 14px/1.3 var(--font-mono); }
+.ro .ro-pick button:hover { background: var(--color-paper-3); }
+.ro .ro-x { width: 36px; border-left: 1px solid var(--color-rule-2) !important; color: var(--color-ink-2) !important; font-size: 17px; }
+
+.ro .ro-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(220px, 40%); gap: clamp(14px, 2vw, 30px); align-items: center; margin-top: 14px; }
+.ro .ro-bigpic { display: flex; }
+.ro .ro-bigpic .ro-pic { width: 122px; height: 176px; border-radius: 8px; box-shadow: 0 10px 28px var(--color-shade); font-size: 48px; }
+.ro .ro-bigpic .ro-pic + .ro-pic { margin-left: -84px; }
+.ro .ro-herotext h3 { font-size: 20px; overflow-wrap: anywhere; }
+.ro .ro-big { font: 700 clamp(54px, 6.4vw, 96px)/1.05 var(--font-heading); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.ro .ro-of { font-size: 16px; font-variant-numeric: tabular-nums; }
+.ro .ro-tiles { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; margin-bottom: 8px; }
+.ro .ro-tiles i { aspect-ratio: 1; border-radius: 2px; background: var(--color-paper-3); opacity: .45; }
+.ro .ro-tiles i[data-s="miss"] { background: var(--color-paper-4); opacity: 1; }
+.ro .ro-tiles i[data-s="hit"] { background: var(--color-pool); opacity: 1; animation: ro-lit var(--dur-medium) var(--ease-out); }
+@keyframes ro-lit { from { scale: .3; background: var(--color-ink); } }
+
+/* ---------- 每張牌的機率 ---------- */
+
+.ro .ro-listbox { position: sticky; top: calc(var(--rp-bar) + 12px); display: flex; flex-direction: column; max-height: calc(100dvh - var(--rp-bar) - 24px); }
+.ro .ro-list { flex: 1; min-height: 0; margin: 8px -8px 0; overflow-y: auto; scrollbar-color: var(--color-rule) transparent; scrollbar-width: thin; }
+.ro .ro-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 72px 4em; gap: 10px; align-items: center; width: 100%; min-height: 48px; margin: 0; padding: 3px 8px; border: 0; border-radius: 6px; background: transparent; color: inherit; font: 600 14px/1.3 var(--font-display); text-align: left; cursor: pointer; }
+.ro .ro-row:hover { background: var(--color-paper-3); }
+.ro .ro-row[aria-pressed="true"] { background: var(--color-pool-soft); box-shadow: inset 3px 0 var(--color-pool); }
+.ro .ro-row[aria-disabled="true"] { cursor: default; opacity: .6; }
+.ro .ro-row .ro-pic { border-radius: 4px; }
+.ro .ro-row b { font: 600 14px/1.3 var(--font-mono); text-align: right; }
+.ro .ro-row[data-own] { grid-template-columns: auto minmax(0, 1fr) auto; }
+.ro .ro-row[data-own] .ro-meter { display: none; }
+.ro .ro-row[data-own] b { font-family: var(--font-display); }
+.ro .ro-name { overflow-wrap: anywhere; }
+.ro .ro-meter { height: 8px; overflow: hidden; border-radius: 2px; background: var(--color-paper-4); }
+.ro .ro-meter i { display: block; height: 100%; background: var(--color-pool); transform: scaleX(var(--v)); transform-origin: 0 50%; transition: transform var(--dur-short) var(--ease-out); }
+.ro .ro-more { margin-top: 8px; }
+
+/* ---------- 是哪張手牌帶來的 ---------- */
+
+.ro .ro-verdict { font-size: 16px; }
+.ro .ro-why { margin: 8px 0 0; }
+.ro .ro-why li { display: grid; grid-template-columns: minmax(7em, 13em) minmax(0, 1fr) 3.6em 6.5em; gap: 12px; align-items: center; padding: 7px 0; border-top: 1px solid var(--color-rule-2); font-size: 14px; }
+.ro .ro-why b { font: 600 14px/1.3 var(--font-mono); text-align: right; }
+.ro .ro-why .ro-meter { height: 12px; }
+.ro .ro-why li:not([data-kind="now"]) .ro-meter i { background: color-mix(in oklab, var(--color-pool) 55%, var(--color-paper-4)); }
+.ro .ro-gap { color: var(--color-ink-2); }
+.ro .ro-why li[data-kind="main"] :is(.ro-name, .ro-gap) { color: var(--ro-off); font-weight: 700; }
+
+/* ---------- 連抽之後 ---------- */
+
+.ro .ro-afterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 8px; }
+.ro .ro-rounds { width: 5em; }
+.ro .ro-afterbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px clamp(16px, 2.4vw, 36px); margin-top: 16px; }
+.ro .ro-facts { width: 100%; border-collapse: collapse; align-self: start; font-size: 14px; }
+.ro .ro-facts :is(th, td) { padding: 9px 6px; border-bottom: 1px solid var(--color-rule-2); text-align: right; vertical-align: middle; }
+.ro .ro-facts :is(th, td):first-child { padding-left: 0; text-align: left; font-weight: 400; }
+.ro .ro-facts thead :is(th, td) { font-weight: 700; line-height: 1.35; }
+.ro .ro-facts tbody td { font: 600 16px/1.3 var(--font-mono); white-space: nowrap; }
+.ro .ro-facts tr[data-main] th { font-weight: 700; }
+.ro .ro-facts tr[data-main] td { font-size: 24px; }
+.ro [data-side="off"] { color: var(--ro-off); }
+.ro [data-side="on"] { color: var(--ro-on); }
+.ro .ro-chart { min-width: 0; }
+.ro .ro-readout { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.ro .ro-plotbox { position: relative; }
+.ro .ro-top { position: absolute; top: -4px; left: 0; padding-right: 6px; background: var(--color-paper-2); color: var(--color-ink-2); font: 500 12px/1.3 var(--font-mono); pointer-events: none; }
+.ro .ro-plot { display: block; width: 100%; height: 180px; overflow: visible; cursor: pointer; }
+.ro .ro-plot :is(line, path, polyline) { fill: none; stroke: currentColor; }
+.ro .ro-plot .ro-grid { color: var(--color-rule-2); }
+.ro .ro-plot .ro-at { color: var(--color-ink-2); stroke-dasharray: 3 4; }
+.ro .ro-plot .ro-dot { stroke-width: 6; stroke-linecap: round; opacity: .45; }
+.ro .ro-plot .ro-line { stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.ro .ro-slider { display: block; width: calc(100% + 16px); height: 30px; margin: 0 -8px; accent-color: var(--color-ink-2); cursor: pointer; }
+.ro .ro-axis { display: flex; justify-content: space-between; color: var(--color-ink-2); font-size: 12px; }
+
+.ro .ro-sheet { width: min(620px, 94vw); max-height: 90dvh; padding: 0 24px 24px; border: 1px solid var(--color-rule); border-radius: 14px; background: var(--color-paper); color: var(--color-ink); box-shadow: 0 24px 80px var(--color-shade); }
+.ro .ro-sheet::backdrop { background: rgb(8 16 25 / .52); backdrop-filter: blur(4px); }
+.ro .ro-sheetbar { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--color-rule); background: var(--color-paper); }
+.ro .ro-sheet > p { margin-top: 12px; }
+
+@media (max-width: 1240px) {
+  .ro .ro-hero { grid-template-columns: auto minmax(0, 1fr); }
+  .ro .ro-tilebox { grid-column: 1 / -1; }
+  .ro .ro-tiles { grid-template-columns: repeat(40, 1fr); }
+  .ro .ro-afterbody { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  .ro .ro-cols { grid-template-columns: minmax(0, 1fr); }
+  .ro .ro-left { display: contents; }
+  /* 選牌要緊跟著大數字；下面兩塊排在清單後面。 */
+  .ro .ro-want { order: 1; }
+  .ro .ro-listbox { position: static; order: 2; max-height: 420px; }
+  .ro .ro-left > .ro-box:not(.ro-want) { order: 3; }
+}
+@media (max-width: 640px) {
+  .ro .ro-head { flex-wrap: wrap; }
+  .ro .ro-bar { order: 2; flex-basis: 100%; flex-wrap: wrap; }
+  .ro .ro-help { margin-left: auto; }
+  .ro .ro-box { padding: 12px 12px 14px; }
+  .ro .ro-bigpic .ro-pic { width: 96px; height: 138px; }
+  .ro .ro-bigpic .ro-pic + .ro-pic { margin-left: -72px; }
+  .ro .ro-tiles { grid-template-columns: repeat(25, 1fr); gap: 2px; }
+  .ro .ro-why li { grid-template-columns: minmax(0, 1fr) 3.6em 6.5em; gap: 4px 10px; }
+  .ro .ro-why .ro-meter { grid-column: 1 / -1; grid-row: 2; }
+  .ro .ro-input { font-size: 16px; }
+}
+@media (pointer: coarse) { .ro .ro-btn { min-height: 42px; } .ro .ro-x { width: 42px; } }
+@media (prefers-reduced-motion: reduce) { .ro *, .ro *::before, .ro *::after { animation: none !important; transition: none !important; } }

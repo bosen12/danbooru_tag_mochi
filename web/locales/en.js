@@ -2941,7 +2941,7 @@ const replayLines = globalThis.location?.pathname?.endsWith("/replay-view.html")
 回到解析|Back to analysis
 回到連抽|Back to draws
 下一張牌，AI 是怎麼選的？|How does AI pick the next card?
-AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實際補一手，一張一張拆開看；也可以把「避開重複」關著、開著各連抽幾輪，看差在哪裡。這裡的操作不會改動墨池裡的牌。|Smart Fill scores the cards, then draws one from the best of them. Watch it fill a real hand card by card, or draw several rounds with Avoid repeats off and on to see the difference. Nothing changes in your workbench.
+AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實際補一手，一張一張拆開看；可以查想要的牌多常抽到；也可以把「避開重複」關著、開著各連抽幾輪，看差在哪裡。這裡的操作不會改動墨池裡的牌。|Smart Fill scores the cards, then draws one from the best of them. Watch it fill a real hand card by card, check how often a card you want turns up, or draw several rounds with Avoid repeats off and on to see the difference. Nothing changes in your workbench.
 把墨池真的跑過的一次補牌拆成一格一格：模型算了什麼、程式擋掉哪些牌、最後為什麼是這張。|A real Mochi fill, step by step: what the model computed, which cards the rules blocked, and why each card won.
 跳到畫面內容|Skip to content
 看程式碼|Show code

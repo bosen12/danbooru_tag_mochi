@@ -1,0 +1,70 @@
+"""查機率：同一手起手牌補很多手，數每張牌多常出現。給網頁的 /api/complete/odds 用，伺服器會同時開好幾個、各算一份。
+
+stdin 收 {runs: [{tags, rounds, chains, from, avoid}], rating, heat, mode, seed, exclude, picked_rating, part, parts}：
+一條 chain 是連抽 rounds 輪，每輪記得同一條前面抽過的牌；rounds 是 1 就是單獨補一手。avoid 是「避開重複」。
+每抽完一手印一行 JSON：[第幾組, 第幾條, 第幾輪, [牌…]]。第 0 份開頭先印一行 {"known": [模型認得的牌]}。
+補牌參數跟 replay_series.py 一樣；第 c 條第 r 輪的種子固定，所以不同組可以一手對一手比。
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # 一份一個行程，不讓每份再各開一堆執行緒
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+
+from fill_replay import ARGS  # noqa: E402
+from replay_series import AVOID  # noqa: E402
+
+STRIDE = 101  # 兩條 chain 的種子隔多遠；要比輪數上限大，種子才不會重複
+
+
+def seed_of(base: int, chain: int, turn: int) -> int:
+    return (base + chain * STRIDE + turn - 1) & 0xFFFFFFFF or 1  # 0 是「不抽籤」，要避開
+
+
+def main():
+    request = json.load(sys.stdin.buffer)
+    import scene_plan as sp
+    import tag_completer as tc
+
+    out = sys.stdout.buffer
+
+    def say(row):
+        out.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
+        out.flush()
+
+    args = {**ARGS, "rating": request["rating"], "heat": request["heat"], "mode": request["mode"], "picked_rating": request.get("picked_rating")}
+    exclude, part, parts = request.get("exclude") or [], request["part"], request["parts"]
+    by_tag, model = tc._load_lex_meta()["by_tag"], tc._load_model(tc.MODEL_PATH)
+    known = [t for t in map(tc._norm, (model or {}).get("tags", [])) if t in by_tag]
+    for job in request["runs"]:
+        if known and not {tc._norm(t) for t in job["tags"]} & set(known):
+            sys.exit(3)  # 伺服器照這個碼說「模型讀不懂這組牌」
+    if part == 0:
+        say({"known": [by_tag[t]["tag"] for t in known]})
+    for n, job in enumerate(request["runs"]):
+        for chain in range(job["from"], job["from"] + job["chains"]):
+            if chain % parts != part:
+                continue
+            past: list[list[str]] = []  # 新到舊
+            for turn in range(1, job["rounds"] + 1):
+                res = tc.complete(
+                    list(job["tags"]), plan=sp.Config(), exclude=exclude, seed=seed_of(request["seed"], chain, turn),
+                    avoid=list(dict.fromkeys(tc._norm(t) for b in past for t in b))[:AVOID],
+                    scene_history=past[: sp.SPAN] or None, hand_history=past if job["avoid"] else None, **args,
+                )
+                if not res["available"]:
+                    raise SystemExit("[odds] no_model")
+                cards = [it["tag"] for it in res["items"]]
+                say([n, chain, turn, cards])
+                past.insert(0, cards)
+
+
+if __name__ == "__main__":
+    main()

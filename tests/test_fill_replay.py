@@ -1,4 +1,4 @@
-"""Offline checks for the learning page: single hand and the series with Avoid repeats off/on (V7.2/V7.3). No web server or image generation."""
+"""Offline checks for the learning page: single hand, the series with Avoid repeats off/on (V7.2/V7.3), and draw odds. No web server or image generation."""
 import io
 import json
 import os
@@ -6,8 +6,9 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -265,6 +266,83 @@ class EndpointTest(unittest.TestCase):
                 status, reply, run = self.post({**self.BODY, **extra})
                 self.assertEqual((status, reply), (400, {"ok": False, "error": "invalid_input"}))
                 run.assert_not_called()
+
+    def odds(self, body, script=None, gone=None):
+        """/api/complete/odds：回 (狀態碼, 每一行)。script 換掉真的補牌程式。"""
+        raw = json.dumps(body).encode()
+        handler = self.server.Handler.__new__(self.server.Handler)
+        handler.path, handler.command, handler.client_address = "/api/complete/odds", "POST", ("127.0.0.1", 0)
+        handler.headers = {"Content-Length": str(len(raw)), "Content-Type": "application/json"}
+        handler.rfile, handler.wfile, handler.connection = io.BytesIO(raw), io.BytesIO(), Mock()
+        real = subprocess.Popen
+        self.workers = []
+
+        def spawn(cmd, **kw):
+            self.assertEqual(cmd, [sys.executable, "-B", str(ROOT / "scripts" / "replay_odds.py")])
+            self.workers.append(real([sys.executable, "-c", script] if script else cmd, **kw))
+            return self.workers[-1]
+
+        with patch.object(handler, "_json") as reply, patch.object(handler, "send_response") as code, patch.object(handler, "send_header"), \
+                patch.object(handler, "end_headers"), patch.object(handler, "_client_gone", gone or (lambda: False)), \
+                patch.object(self.server.subprocess, "Popen", spawn), patch.object(self.server.os, "cpu_count", return_value=8):
+            handler.do_POST()
+        self.assertTrue(all(w.poll() is not None for w in self.workers), "no worker is left behind")
+        self.assertTrue(self.server._REPLAY_SLOT.acquire(blocking=False), "the slot is free again")
+        self.server._REPLAY_SLOT.release()
+        if reply.called:
+            return reply.call_args.args
+        return code.call_args.args[0], [json.loads(x) for x in handler.wfile.getvalue().splitlines()]
+
+    def test_odds_stream_matches_the_real_fill(self):
+        """每一手都跟正式程式直接補的一樣；兩個行程分著算，合起來一手不缺、不重複。"""
+        base = {k: v for k, v in self.BODY.items() if k != "tags"}
+        runs = [dict(tags=["1girl", "poison"], chains=3), dict(tags=["1girl"], rounds=4, chains=2, avoid=False), dict(tags=["1girl"], rounds=4, chains=2, avoid=True, **{"from": 1})]
+        status, rows = self.odds(dict(base, runs=runs))
+        self.assertEqual((status, len(self.workers), rows[-1]), (200, 2, {"done": True}))
+        known = next(r["known"] for r in rows if isinstance(r, dict) and "known" in r)
+        self.assertIn("dress", known)
+        got = {tuple(r[:3]): r[3] for r in rows if isinstance(r, list)}
+        want = [(0, c, 1) for c in range(3)] + [(1, c, t) for c in range(2) for t in range(1, 5)] + [(2, c, t) for c in (1, 2) for t in range(1, 5)]
+        self.assertEqual(sorted(got), sorted(want))
+        self.assertEqual(len([r for r in rows if isinstance(r, list)]), len(want))
+        for n, job in enumerate(runs):
+            for chain in range(job.get("from", 0), job.get("from", 0) + job["chains"]):
+                past = []
+                for turn in range(1, job.get("rounds", 1) + 1):
+                    res = tag_completer.complete(
+                        list(job["tags"]), limit=19, chain=True, reroll=True, temperature=1.18, rating="general", heat="tease", mode="balanced",
+                        seed=7 + chain * 101 + turn - 1, exclude=["rain"], plan=scene_plan.Config(), scene_history=past or None,
+                        hand_history=past if job.get("avoid", True) else None, avoid=list(dict.fromkeys(t for b in past for t in b))[:57])
+                    past = [[i["tag"] for i in res["items"]], *past]
+                    self.assertEqual(got[n, chain, turn], past[0], (n, chain, turn))
+
+    def test_odds_stops_and_fails_cleanly(self):
+        body = dict({k: v for k, v in self.BODY.items() if k != "tags"}, runs=[dict(tags=["1girl"], chains=50)])
+        self.assertEqual(self.odds(body, "import sys; sys.exit(3)")[1][-1], {"error": "no_model_input"})
+        self.assertEqual(self.odds(body, "raise SystemExit('boom')")[1][-1], {"error": "odds_failed"})
+        start = time.monotonic()
+        self.assertEqual(self.odds(body, "import time; time.sleep(60)", gone=lambda: True)[1], [])
+        self.assertLess(time.monotonic() - start, 10, "closing the page stops the workers")
+        self.assertTrue(self.server._REPLAY_SLOT.acquire(blocking=False))
+        try:
+            with patch.object(self.server._REPLAY_SLOT, "acquire", return_value=False), patch.object(self.server.Handler, "_json") as reply:
+                handler = self.server.Handler.__new__(self.server.Handler)
+                handler._odds(body)
+            self.assertEqual(reply.call_args.args[0], 429)
+        finally:
+            self.server._REPLAY_SLOT.release()
+
+    def test_odds_bad_input_never_runs(self):
+        base = {k: v for k, v in self.BODY.items() if k != "tags"}
+        job = dict(tags=["1girl"], rounds=1, chains=1)
+        bad = [dict(base), *(dict(base, runs=x) for x in (None, [], {}, [1], [job] * 13)), dict(base, runs=[job], rating="x"), dict(base, runs=[job], seed=-1)]
+        bad += [dict(base, runs=[dict(job, **{k: v})]) for k, v in (
+            ("tags", []), ("tags", "1girl"), ("tags", [""]), ("rounds", 0), ("rounds", 32), ("rounds", True), ("chains", 0), ("chains", 4001), ("chains", "2"), ("from", -1), ("avoid", 1))]
+        bad += [dict(base, runs=[dict(job, rounds=31, chains=130)])]
+        for body in bad:
+            with self.subTest(body=str(body)[:140]):
+                self.assertEqual(self.odds(body), (400, {"ok": False, "error": "invalid_input"}))
+                self.assertEqual(self.workers, [])
 
     def test_failures_release_the_slot(self):
         body = dict(self.BODY, series=True, history72=[], history73=[])

@@ -6853,6 +6853,110 @@ def complete_hand_history(payload: dict) -> list[list[str]] | None:
     return out if any(out) else None
 
 
+ODDS_HANDS, ODDS_RUNS, ODDS_ROUNDS = 4000, 12, 31  # 查機率一次最多補幾手、分幾組、連抽幾輪
+
+
+def replay_args(payload: dict) -> dict | None:
+    """補牌解析（單手、連抽對照、查機率）共用的條件：種子、不抽的牌、分級、尺度、模式。格式不對回 None。"""
+    seed, exclude = payload.get("seed", 1234), payload.get("exclude", [])
+    opts = {"mode": ("balanced", "safe", "context"), "rating": ("general", "sensitive", "explicit", "free"),
+            "heat": ("tease", "flash", "sex", "mixed")}
+    args = {k: payload.get(k, choices[0]) for k, choices in opts.items()}
+    if (not isinstance(exclude, list) or len(exclude) > 30000 or
+            not all(isinstance(t, str) and len(t) <= 512 for t in exclude) or
+            type(seed) is not int or not 0 <= seed <= 0xffffffff or
+            any(args[k] not in choices for k, choices in opts.items()) or
+            payload.get("pickedRating") not in (None, *RATING_PICKS)):
+        return None
+    if args["rating"] == "free" and payload.get("pickedRating"):
+        args["picked_rating"] = payload["pickedRating"]
+    return dict(args, seed=seed, exclude=exclude)
+
+
+def replay_hand_ok(tags) -> bool:
+    return isinstance(tags, list) and 0 < len(tags) <= 256 and all(isinstance(t, str) and 0 < len(t) <= 512 for t in tags)
+
+
+def odds_request(payload: dict) -> dict | None:
+    """查機率的請求：runs 是幾組要各自補很多手的牌（見 scripts/replay_odds.py）。格式不對、量太大回 None。"""
+    args, runs = replay_args(payload), payload.get("runs")
+    if args is None or not isinstance(runs, list) or not 0 < len(runs) <= ODDS_RUNS:
+        return None
+    clean, hands = [], 0
+    for job in runs:
+        if not isinstance(job, dict) or not replay_hand_ok(job.get("tags")) or type(job.get("avoid", True)) is not bool:
+            return None
+        rounds, chains, start = (job.get(k, d) for k, d in (("rounds", 1), ("chains", 1), ("from", 0)))
+        if any(type(n) is not int for n in (rounds, chains, start)) or not (0 < rounds <= ODDS_ROUNDS and 0 < chains and 0 <= start <= 100000):
+            return None
+        hands += rounds * chains
+        if hands > ODDS_HANDS:
+            return None
+        clean.append({"tags": job["tags"], "rounds": rounds, "chains": chains, "from": start, "avoid": job.get("avoid", True)})
+    return dict(args, runs=clean)
+
+
+def odds_lines(request: dict, gone):
+    """開幾個行程一起補牌，誰先補完一手就先交出那一行（JSON 的 bytes，不含換行）；最後一行是 {"done": true} 或 {"error": …}。
+    gone()：網頁關了或按了停止。離開時（包含中途不要了）一定把行程收掉。"""
+    parts = min(max(1, min(6, (os.cpu_count() or 4) // 4)), sum(j["chains"] for j in request["runs"]))
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+    lines: queue.Queue = queue.Queue()
+    workers: list[subprocess.Popen] = []
+
+    def read(proc):
+        try:
+            for line in proc.stdout:
+                lines.put(line.strip())
+        except (OSError, ValueError):
+            pass
+        lines.put(proc)
+
+    def feed(proc, raw):
+        try:
+            with proc.stdin:
+                proc.stdin.write(raw)
+        except OSError:
+            pass  # 還沒讀完就結束了：錯誤在下面看它的結束碼
+
+    try:
+        for part in range(parts):
+            proc = subprocess.Popen([sys.executable, "-B", str(ROOT / "scripts" / "replay_odds.py")], cwd=ROOT, creationflags=flags,
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            workers.append(proc)
+            threading.Thread(target=read, args=(proc,), daemon=True).start()
+            threading.Thread(target=feed, args=(proc, json.dumps(dict(request, part=part, parts=parts)).encode("utf-8")), daemon=True).start()
+        left, quiet = len(workers), 0
+        while left:
+            try:
+                got = lines.get(timeout=1)
+            except queue.Empty:
+                quiet += 1
+                if gone():
+                    return
+                if quiet >= 60:  # 一分鐘一手都沒補出來
+                    yield b'{"error":"odds_failed"}'
+                    return
+                continue
+            quiet = 0
+            if not isinstance(got, bytes):  # 這個行程的輸出讀完了
+                left -= 1
+                if got.wait():
+                    yield b'{"error":"no_model_input"}' if got.returncode == 3 else b'{"error":"odds_failed"}'
+                    return
+            elif got:
+                yield got
+        yield b'{"done":true}'
+    except OSError:
+        yield b'{"error":"odds_failed"}'
+    finally:
+        for proc in workers:
+            if proc.poll() is None:
+                proc.kill()
+        for proc in workers:
+            proc.wait()
+
+
 # 這次開伺服器的編號（每次啟動都換）：網頁的開場動畫照它判斷「這次啟動播過沒有」。
 BOOT_ID = secrets.token_hex(6)
 
@@ -7984,6 +8088,34 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             return True
 
+    def _odds(self, payload: dict) -> None:
+        """查機率：補好一手就送一行 JSON，網頁邊收邊算。跟補牌解析共用一個名額，一次只有一份在算。"""
+        request = odds_request(payload)
+        if request is None:
+            self._json(400, {"ok": False, "error": "invalid_input"})
+            return
+        if not _REPLAY_SLOT.acquire(blocking=False):
+            self._json(429, {"ok": False, "error": "busy"})
+            return
+        self.close_connection = True
+        rows = odds_lines(request, self._client_gone)
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+            self.connection.settimeout(10)
+            for line in rows:
+                self.wfile.write(line + b"\n")
+                self.wfile.flush()
+        except OSError:
+            pass  # 網頁關了或按了停止
+        finally:
+            rows.close()  # 先收掉還在算的行程，再放開名額
+            _REPLAY_SLOT.release()
+
     def _assistant_sse(self, payload: dict) -> None:
         """助理斷線要立即收掉該模型連線。生圖的 _sse 另外有自己的中斷行為。"""
         self.close_connection = True
@@ -8359,25 +8491,15 @@ class Handler(BaseHTTPRequestHandler):
             except card_groups.GroupError as exc:
                 self._json(400, {"ok": False, "error": str(exc), "code": "invalid"})
             return
+        if path == "/api/complete/odds":
+            self._odds(payload)
+            return
         if path == "/api/complete/replay":
             # 教學用的觀測程式只在獨立行程載入，不改正在服務其他分頁的模型。
-            tags = payload.get("tags")
-            exclude = payload.get("exclude", [])
-            seed = payload.get("seed", 1234)
-            opts = {"mode": ("balanced", "safe", "context"), "rating": ("general", "sensitive", "explicit", "free"),
-                    "heat": ("tease", "flash", "sex", "mixed")}
-            args = {k: payload.get(k, choices[0]) for k, choices in opts.items()}
-            if (not isinstance(tags, list) or not tags or len(tags) > 256 or
-                    not isinstance(exclude, list) or len(exclude) > 30000 or
-                    not all(isinstance(t, str) and len(t) <= 512 for t in exclude) or
-                    not all(isinstance(t, str) and 0 < len(t) <= 512 for t in tags) or
-                    type(seed) is not int or not 0 <= seed <= 0xffffffff or
-                    any(args[k] not in choices for k, choices in opts.items()) or
-                    payload.get("pickedRating") not in (None, *RATING_PICKS)):
+            tags, args = payload.get("tags"), replay_args(payload)
+            if args is None or not replay_hand_ok(tags):
                 self._json(400, {"ok": False, "error": "invalid_input"})
                 return
-            if args["rating"] == "free" and payload.get("pickedRating"):
-                args["picked_rating"] = payload["pickedRating"]
             # 連抽對照（避開重複關／開，V7.2／V7.3）：兩邊各帶自己的歷史，最新的在前。單手解析不收這些欄位。
             series = payload.get("series", False)
             past = {k: payload.get(k) for k in ("history72", "history73")} if series is True else {}
@@ -8395,7 +8517,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 run = subprocess.run(
                     [sys.executable, "-B", str(ROOT / "scripts" / script)],
-                    input=json.dumps(dict(args, tags=tags, seed=seed, exclude=exclude, **past)).encode("utf-8"),
+                    input=json.dumps(dict(args, tags=tags, **past)).encode("utf-8"),
                     cwd=ROOT, capture_output=True, timeout=60,
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 )

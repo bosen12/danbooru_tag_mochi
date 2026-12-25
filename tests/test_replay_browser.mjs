@@ -53,6 +53,17 @@ const series = recordSeries();
 let asked = []; // 連抽對照送來的請求，每個測試開始時清掉
 const served = (i) => series.rounds[i];
 
+// 查機率：假的抽牌結果，機率是算好的。有雨：紅眼 60%、洋裝 50%，兩張一起 30%；拿掉雨：紅眼 10%。長髮每手都有。
+// 連抽：關著從第 2 輪起紅眼每 5 條有 2 條，開著每 5 條有 1 條。
+let oddsAsked = [];
+let oddsMode = "";
+let oddsClosed = false;
+function oddsHand(job, c, t) {
+  const n = c % 10;
+  const red = !job.tags.includes("rain") ? n === 0 : (job.rounds || 1) > 1 && t > 1 ? (c + t) % 5 < (job.avoid ? 1 : 2) : n < 6;
+  return ["long hair", ...(red ? ["red eyes"] : []), ...(n % 2 ? ["dress"] : [])];
+}
+
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
@@ -64,6 +75,24 @@ const server = createServer(async (req, res) => {
     if (!body.series) return json({ ok: true, replay: hands[turn++ % hands.length] });
     asked.push(body);
     return json({ ok: true, replay: served(body.history73.length) });
+  }
+  if (url.pathname === "/api/complete/odds") {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    oddsAsked.push(body);
+    if (oddsMode === "busy" && oddsAsked.length === 1) return res.writeHead(429, { "Content-Type": "application/json" }), res.end("{}");
+    if (oddsMode === "input") return res.writeHead(200), res.end('{"error":"no_model_input"}\n');
+    res.writeHead(200, { "Content-Type": "application/x-ndjson" });
+    res.on("close", () => (oddsClosed ||= !res.writableEnded));
+    res.write(JSON.stringify({ known: ["red eyes", "dress", "smile", "long hair"] }) + "\n");
+    body.runs.forEach((job, n) => {
+      for (let c = job.from || 0; c < (job.from || 0) + job.chains; c++)
+        for (let t = 1; t <= (job.rounds || 1); t++) res.write(JSON.stringify([n, c, t, oddsHand(job, c, t)]) + "\n");
+    });
+    if (oddsMode === "hang") return;
+    res.end(oddsMode === "cut" ? "" : '{"done":true}\n');
+    return;
   }
   if (url.pathname.startsWith("/api/")) return json({ ok: true, items: [] });
   if (url.pathname === "/before") return res.writeHead(200, { "Content-Type": "text/html" }), res.end("<!doctype html><title>before</title>");
@@ -446,6 +475,142 @@ try {
       }, w);
       assert.deepEqual([s.extra, s.out], [0, []]);
       assert.equal(s.rows, series.rounds[series.far - 1].v73.changes.length);
+      if (lang === "en") assert.deepEqual(s.chinese, []);
+      await page.context().close();
+    });
+  /* ---------- 查機率 ---------- */
+
+  async function odds(page, picks = PICKS) {
+    oddsAsked = [];
+    oddsClosed = false;
+    await page.locator(".rh-tools .rh-btn").last().click();
+    for (const tag of picks) {
+      await page.locator(".rh-search").fill(tag);
+      await page.locator(`.rh-card[title$="${tag}"], .rh-card[title$="（${tag}）"]`).first().click();
+    }
+    await page.locator("#rp-odds-run").click();
+  }
+  const settled = (page) => page.waitForFunction(() => document.querySelector(".ro")?.getAttribute("aria-busy") === "false");
+  const want = async (page, tag) => {
+    await page.locator(".ro-listbox .ro-input").fill(tag);
+    await page.locator(`.ro-row[title$="${tag}"], .ro-row[title$="（${tag}）"]`).first().click();
+    await page.locator(".ro-listbox .ro-input").fill("");
+  };
+  const texts = (page, sel) => page.locator(sel).allTextContents();
+  oddsMode = "";
+
+  await check("odds: percentages, several cards at once, which card brings it", async () => {
+    const page = await open({ width: 1440, height: 900 });
+    await odds(page);
+    await settled(page);
+    assert.deepEqual(oddsAsked.map((q) => q.runs), [[{ tags: PICKS, chains: 200, from: 0 }], PICKS.map((t) => ({ tags: PICKS.filter((x) => x !== t), chains: 100 }))]);
+    assert.ok(oddsAsked[0].exclude.length > 100 && oddsAsked[0].rating === "general");
+    assert.equal(await page.locator(".ro-pickname").count(), 1, "one card is shown before anything is picked");
+    await want(page, "red eyes");
+    assert.deepEqual(await texts(page, ".ro-pickname b"), ["60%"], "the first pick replaces the automatic one");
+    assert.equal(await page.locator(".ro-big").textContent(), "60%");
+    assert.match(await page.locator(".ro-of").textContent(), /200 手裡有 120 手/);
+    assert.equal(await page.locator('.ro-tiles i[data-s="hit"]').count(), 120);
+    assert.match(await page.locator(".ro-verdict").textContent(), /主要是「.*雨.*」/);
+    assert.deepEqual((await texts(page, ".ro-why li b")).slice(0, 2), ["60%", "10%"]);
+    assert.match((await texts(page, ".ro-gap"))[1], /少 50%/);
+    await want(page, "dress");
+    await page.locator(".ro-pickname").last().click();
+    assert.deepEqual([await page.locator(".ro-big").textContent(), await page.locator('.ro-tiles i[data-s="hit"]').count()], ["30%", 60], "both in the same hand");
+    // 沒抽到的牌也查得到；模型沒學過的說清楚；手牌裡的不能查。
+    await want(page, "smile");
+    assert.equal(await page.locator(".ro-big").textContent(), "0%");
+    assert.match(await page.locator(".ro-hero .ro-herotext .ro-small").textContent(), /200 手都沒有抽到/);
+    await want(page, "blue eyes");
+    assert.match(await page.locator(".ro-hero .ro-herotext .ro-small").textContent(), /沒學過/);
+    await page.locator(".ro-listbox .ro-input").fill("rain");
+    assert.equal(await page.locator('.ro-row[title*="（rain）"]').getAttribute("aria-disabled"), "true");
+    await page.locator(".ro-listbox .ro-input").fill("");
+    // 再抽 200 手：接著沒用過的種子，數字合在一起，手牌比較不重抽。
+    await page.locator(".ro-bar .ro-main").click();
+    await settled(page);
+    assert.deepEqual(oddsAsked.slice(2).map((q) => q.runs), [[{ tags: PICKS, chains: 200, from: 200 }]]);
+    assert.match(await page.locator(".ro-status").textContent(), /400/);
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/odds.png`, fullPage: true });
+    await page.context().close();
+  });
+
+  await check("odds: after a series, off and on", async () => {
+    const page = await open({ width: 1440, height: 900 });
+    await odds(page);
+    await settled(page);
+    await want(page, "red eyes");
+    await page.locator(".ro-rounds").fill("9");
+    await page.locator(".ro-afterbar .ro-main").click();
+    await settled(page);
+    assert.deepEqual(oddsAsked.at(-1).runs, [false, true].map((avoid) => ({ tags: PICKS, rounds: 10, chains: 40, from: 0, avoid })));
+    const rows = await page.locator(".ro-facts tbody tr").evaluateAll((all) => all.map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent)));
+    assert.deepEqual(rows.slice(0, 3), [["60%", "60%"], ["40%", "20%"], ["100%", "100%"]]);
+    assert.deepEqual(await texts(page, ".ro-readout b"), ["40%", "20%"], "the chart ends on the same figures as the table");
+    await page.locator(".ro-slider").press("Home");
+    assert.deepEqual(await texts(page, ".ro-readout b"), ["60%", "60%"]);
+    await page.locator(".ro-afterbar .ro-main").click(); // 同樣輪數再抽一批：加在一起
+    await settled(page);
+    assert.deepEqual(oddsAsked.at(-1).runs.map((r) => r.from), [40, 40]);
+    // 回去選牌再回來，結果還在，不重抽。
+    const sent = oddsAsked.length;
+    await page.locator("#rp-back").click();
+    await page.locator("#rp-return").click();
+    assert.deepEqual([await page.locator(".ro-big").textContent(), oddsAsked.length], ["60%", sent]);
+    await page.context().close();
+  });
+
+  await check("odds: busy, stop, cut off, cards the model can't read", async () => {
+    const page = await open();
+    oddsMode = "busy";
+    await odds(page);
+    await settled(page);
+    assert.equal(await page.locator(".ro-error").isVisible(), false, "a busy server is waited for");
+    await page.locator("#rp-back").click();
+    oddsMode = "hang";
+    await odds(page);
+    await page.waitForFunction(() => /200／200/.test(document.querySelector(".ro-status").textContent));
+    await page.locator(".ro-bar .ro-btn").nth(1).click();
+    await settled(page);
+    assert.match(await page.locator(".ro-status").textContent(), /已抽 200 手/, "what was drawn is kept");
+    for (let i = 0; i < 50 && !oddsClosed; i++) await page.waitForTimeout(50);
+    assert.equal(oddsClosed, true, "the request is dropped, so the server stops too");
+    oddsMode = "cut";
+    await page.locator(".ro-bar .ro-main").click();
+    await page.locator(".ro-error").waitFor();
+    oddsMode = "";
+    await page.locator(".ro-error .ro-btn").click();
+    await settled(page);
+    assert.equal(await page.locator(".ro-error").isVisible(), false);
+    await page.locator("#rp-back").click();
+    oddsMode = "input";
+    await odds(page);
+    await page.locator(".ro-error").waitFor();
+    assert.match(await page.locator(".ro-error").textContent(), /模型無法用這組牌開始/);
+    oddsMode = "";
+    await page.context().close();
+  });
+
+  for (const [w, h, mobile, lang] of [[390, 844, true, "zh-Hant"], [360, 740, true, "en"], [820, 1180, true, "en"], [1280, 800, false, "en"]])
+    await check(`odds ${w}px (${lang}): fits the screen${lang === "en" ? ", no Chinese" : ""}`, async () => {
+      const page = await open({ width: w, height: h, mobile, lang });
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/odds-pick-${w}-${lang}.png` });
+      await odds(page);
+      await settled(page);
+      await want(page, "red eyes");
+      await page.locator(".ro-afterbar .ro-main").click();
+      await settled(page);
+      if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/odds-${w}-${lang}.png`, fullPage: true });
+      const s = await page.evaluate((width) => {
+        const all = [...document.querySelectorAll(".ro, .ro *")];
+        const out = all.filter((x) => {
+          const b = x.getBoundingClientRect();
+          return b.width && (b.left < -1 || b.right > width + 1);
+        });
+        const words = all.flatMap((x) => [x.getAttribute("aria-label"), x.title, x.placeholder, x.getAttribute("aria-valuetext"), x.children.length ? "" : x.textContent]);
+        return { extra: document.documentElement.scrollWidth - width, out: out.map((x) => x.getAttribute("class") || x.tagName), chinese: words.filter((x) => typeof x === "string" && /[㐀-鿿]/.test(x)) };
+      }, w);
+      assert.deepEqual([s.extra, s.out], [0, []]);
       if (lang === "en") assert.deepEqual(s.chinese, []);
       await page.context().close();
     });

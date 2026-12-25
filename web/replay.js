@@ -1,5 +1,6 @@
 import { mountHand } from "./replay-hand.js";
 import { mountSeries } from "./replay-series.js";
+import { mountOdds } from "./replay-odds.js";
 
 const en = document.documentElement.lang === "en";
 if (en) {
@@ -10,25 +11,29 @@ delete document.documentElement.dataset.languagePending;
 const start = document.querySelector("#rp-start");
 const frame = document.querySelector("#rp-view");
 const compare = document.querySelector("#rp-series");
+const odds = document.querySelector("#rp-odds");
 const edit = document.querySelector("#rp-back");
 const resume = document.querySelector("#rp-return");
-const panes = { start, frame, compare };
+const panes = { start, frame, compare, odds };
+const BACK = { frame: ["回到解析", "Back to analysis"], compare: ["回到連抽", "Back to draws"], odds: ["回到機率", "Back to odds"] };
 const scrolls = {}; // 每一塊各記自己捲到哪
 let now = "start";
 let last = "frame"; // 「回到…」要回哪一塊：最後看的那個
 let series = null;
+let chances = null;
 
-/** 換到選牌（start）、單手解析（frame）或連抽對照（compare）。離開的那塊先停下，不在背景繼續播、繼續抽。 */
+/** 換到選牌（start）、單手解析（frame）、連抽對照（compare）或查機率（odds）。離開的那塊先停下，不在背景繼續播、繼續抽。 */
 function show(name) {
   if (now === "frame" && name !== "frame") frame.contentWindow?.postMessage("pause-replay", location.origin);
   if (name !== "compare") series?.stop();
+  if (name !== "odds") chances?.stop();
   scrolls[now] = window.scrollY;
   now = name;
   for (const [key, pane] of Object.entries(panes)) pane.hidden = key !== name;
   const picking = name === "start";
   if (!picking) {
     last = name;
-    resume.textContent = name === "compare" ? (en ? "Back to draws" : "回到連抽") : en ? "Back to analysis" : "回到解析";
+    resume.textContent = BACK[name][en ? 1 : 0];
   }
   edit.hidden = picking;
   resume.hidden = !picking;
@@ -43,14 +48,22 @@ function runSeries(request) {
   show("compare");
 }
 
+function runOdds(request) {
+  chances?.stop();
+  scrolls.odds = 0;
+  chances = mountOdds(odds, request, { en, image: hand.image, find: hand.find, nameOf: hand.nameOf });
+  show("odds");
+}
+
 const hand = mountHand(document.querySelector("#rp-hand"), async (request) => {
   if (request.series) return runSeries(request);
+  if (request.odds) return runOdds(request);
   const post = () => fetch("/api/complete/replay", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
   }).catch(() => null);
   let response = await post();
-  // 連抽中途停下時，伺服器還會把那一輪算完（一次只算一手）：等它收尾，不當成錯誤。
-  for (let i = 0; series && response?.status === 429 && i < 40; i++) {
+  // 連抽、查機率中途停下時，伺服器還會把那一輪算完（一次只算一手）：等它收尾，不當成錯誤。
+  for (let i = 0; (series || chances) && response?.status === 429 && i < 40; i++) {
     await new Promise((done) => setTimeout(done, 1500));
     response = await post();
   }

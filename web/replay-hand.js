@@ -4,7 +4,8 @@
  *
  *   mountHand(root, async ({ tags, seed, rating, heat, mode, exclude, series }) => { ... }) → { open(), close() }
  *
- * 兩個入口共用同一組設定：「單手解析」照舊送；「連抽對照」（#rp-compare）多帶 series: true，兩邊的歷史由外面記。
+ * 三個入口共用同一組設定：「查機率」（#rp-odds-run）多帶 odds: true，補很多手由 replay-odds.js 管。
+ * 「單手解析」照舊送；「連抽對照」（#rp-compare）多帶 series: true，兩邊的歷史由外面記。
  * 「不限制」跟墨池一樣疊在分級上：先選的那一級（pickedRating）照樣告訴模型，摘要寫成「不限制（色情）」。
  * rating／heat／mode 就是 /api/complete 收的值。分級降下來時，超過的牌留在手上但不送出，調回去就恢復。
  */
@@ -78,6 +79,9 @@ const TEXT = {
     runHow: "只補一手，一步步看每張牌怎麼選出來。",
     compare: "連抽對照",
     compareSub: "避開重複 關／開",
+    odds: "查機率",
+    oddsHow: "同一手牌補幾百次，看想要的牌多常抽到。",
+    oddsSub: "多常抽到它",
     run: "單手解析",
     runSub: "一步步看",
     running: "推演中…",
@@ -131,6 +135,9 @@ const TEXT = {
     runHow: "One hand, step by step, to see how each card was chosen.",
     compare: "Compare draws",
     compareSub: "Avoid repeats off / on",
+    odds: "Draw odds",
+    oddsHow: "Fill the same hand hundreds of times to see how often a card turns up.",
+    oddsSub: "How often it appears",
     run: "Single hand",
     runSub: "Step by step",
     running: "Working…",
@@ -192,7 +199,7 @@ export function mountHand(root, onRun) {
   const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
   const T = en ? TEXT.en : TEXT.zh;
   const uid = `rh${++mounted}`;
-  const state = { ...DEFAULTS, picked: DEFAULTS.rating, seed: randomSeed(), hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, series: false, guide: false, sheet: false, error: "" };
+  const state = { ...DEFAULTS, picked: DEFAULTS.rating, seed: randomSeed(), hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, kind: "hand", guide: false, sheet: false, error: "" };
   let lib = null;
   let shown = [];
   let drawn = 0;
@@ -216,7 +223,7 @@ export function mountHand(root, onRun) {
   const guide = h(
     "div",
     { class: "rh-guide", id: `${uid}-guide` },
-    h("div", { class: "rh-guide-in" }, h("ol", { "aria-label": T.guide }, ...T.steps.map(([name, text]) => h("li", {}, h("h3", {}, name), ...(text ? [h("p", {}, text)] : [way("series", T.compare, T.compareHow), way("hand", T.run, T.runHow)])))))
+    h("div", { class: "rh-guide-in" }, h("ol", { "aria-label": T.guide }, ...T.steps.map(([name, text]) => h("li", {}, h("h3", {}, name), ...(text ? [h("p", {}, text)] : [way("series", T.compare, T.compareHow), way("odds", T.odds, T.oddsHow), way("hand", T.run, T.runHow)])))))
   );
 
   const chipBox = h("div", { class: "rh-chips", role: "group", "aria-label": T.handList });
@@ -265,14 +272,16 @@ export function mountHand(root, onRun) {
   const runBtn = h("button", { class: "rh-run", type: "button", onclick: () => run() }, runName, h("small", {}, T.runSub));
   // 不掛 rh-run：那個 class 只認單手這顆。
   const compareName = h("span", {}, T.compare);
-  const compareBtn = h("button", { class: "rh-compare", id: "rp-compare", type: "button", onclick: () => run(true) }, compareName, h("small", {}, T.compareSub));
+  const compareBtn = h("button", { class: "rh-compare", id: "rp-compare", type: "button", onclick: () => run("series") }, compareName, h("small", {}, T.compareSub));
+  const oddsName = h("span", {}, T.odds);
+  const oddsBtn = h("button", { class: "rh-odds", id: "rp-odds-run", type: "button", onclick: () => run("odds") }, oddsName, h("small", {}, T.oddsSub));
   const seedBox = h("div", { class: "rh-seedbox" }, h("label", { for: `${uid}-seed` }, T.seed), seed, dice);
   const sheetIn = h("div", { class: "rh-sheet-in" });
   const sheet = h("div", { class: "rh-sheet", id: `${uid}-sheet`, role: "group", "aria-label": T.settings }, sheetIn);
   const setNow = h("small", {});
   const setBtn = h("button", { class: "rh-set", type: "button", "aria-controls": `${uid}-sheet`, onclick: () => setSheet(!state.sheet) }, h("span", {}, T.settings), setNow);
   const msg = h("div", { class: "rh-msg" }, hint, error);
-  const bar = h("footer", { class: "rh-bar" }, sheet, msg, setBtn, h("div", { class: "rh-runs" }, runBtn, compareBtn));
+  const bar = h("footer", { class: "rh-bar" }, sheet, msg, setBtn, h("div", { class: "rh-runs" }, runBtn, oddsBtn, compareBtn));
 
   // 手機把條件和種子搬進操作列的「設定」；真的搬節點，Tab 順序才跟畫面一樣。寬度要跟 replay-hand.css 的手機那段一致。
   const phone = matchMedia("(max-width: 640px)");
@@ -551,8 +560,8 @@ export function mountHand(root, onRun) {
 
     hint.textContent = state.error || state.busy ? "" : n > ready ? T.over(n - ready) : ready ? "" : T.needCard;
     error.textContent = state.error;
-    for (const [btn, label, name, series] of [[runBtn, runName, T.run, false], [compareBtn, compareName, T.compare, true]]) {
-      const running = state.busy && state.series === series;
+    for (const [btn, label, name, kind] of [[runBtn, runName, T.run, "hand"], [oddsBtn, oddsName, T.odds, "odds"], [compareBtn, compareName, T.compare, "series"]]) {
+      const running = state.busy && state.kind === kind;
       label.textContent = running ? T.running : name;
       btn.toggleAttribute("data-running", running);
       // 用 aria-disabled：真的 disabled 會把鍵盤焦點弄丟。擋重複按在 run() 裡。
@@ -560,14 +569,14 @@ export function mountHand(root, onRun) {
     }
   }
 
-  async function run(series = false) {
+  async function run(kind = "hand") {
     if (state.busy) return;
     setSeed(seed.value);
     const tags = sendable();
     if (!tags.length) return;
     setSheet(false);
     state.busy = true;
-    state.series = series;
+    state.kind = kind;
     state.error = "";
     paint();
     let ok = false;
@@ -575,7 +584,7 @@ export function mountHand(root, onRun) {
       if (!lib) throw Error(T.loading);
       const exclude = lib.entries.filter(item => ratingBlocked(item, state.rating === "free" ? "explicit" : state.rating)).map(item => item.tag);
       const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude, ...(state.rating === "free" ? { pickedRating: state.picked } : {}) };
-      await onRun(series ? { ...request, series: true } : request);
+      await onRun(kind === "hand" ? request : { ...request, [kind]: true });
       ok = true;
     } catch (err) {
       state.error = (typeof err === "string" ? err : err?.message) || T.fail;
@@ -615,6 +624,12 @@ export function mountHand(root, onRun) {
       setOpen(true);
     },
     close: () => setOpen(false),
+    /** 查機率用：這個分級放得進來的牌，照牌庫的順序；q 是搜尋字，跟牌庫同一套找法。 */
+    find(q = "") {
+      const base = (lib?.cards || []).filter(allowed);
+      return q ? searchCards(base, q).list : base;
+    },
+    nameOf: (tag) => lib?.byTag.get(tag)?.name || tag,
     image(tag) {
       const card = lib?.byTag.get(tag);
       return card ? artOf(card, "card").querySelector("img") : null;

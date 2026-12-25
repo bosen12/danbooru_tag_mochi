@@ -203,7 +203,7 @@
 }
 
 /* 米白紙上的藍綠要夠深，小字才讀得清楚。 */
-.rh .rh-way[data-way="hand"] b {
+.rh .rh-way:not([data-way="series"]) b {
   color: oklch(41% 0.08 215);
 }
 
@@ -925,8 +925,8 @@
   gap: 8px;
 }
 
-/* 單手：池水色的框；連抽對照是主打，用朱色實底。 */
-.rh :is(.rh-run, .rh-compare) {
+/* 單手、查機率：池水色的框；連抽對照是主打，用朱色實底。 */
+.rh :is(.rh-run, .rh-odds, .rh-compare) {
   display: grid;
   flex: none;
   align-content: center;
@@ -952,12 +952,12 @@
   color: var(--rh-accent-ink);
 }
 
-.rh :is(.rh-run, .rh-compare) small {
+.rh :is(.rh-run, .rh-odds, .rh-compare) small {
   font: 500 12px/1.35 var(--rh-display);
   letter-spacing: 0;
 }
 
-.rh .rh-run:hover:not([aria-disabled="true"]) {
+.rh :is(.rh-run, .rh-odds):hover:not([aria-disabled="true"]) {
   background: color-mix(in oklch, var(--rh-pool) 28%, transparent);
 }
 
@@ -965,16 +965,16 @@
   background: var(--rh-accent-3);
 }
 
-.rh :is(.rh-run, .rh-compare):active:not([aria-disabled="true"]) {
+.rh :is(.rh-run, .rh-odds, .rh-compare):active:not([aria-disabled="true"]) {
   scale: 0.98;
 }
 
-.rh :is(.rh-run, .rh-compare)[aria-disabled="true"] {
+.rh :is(.rh-run, .rh-odds, .rh-compare)[aria-disabled="true"] {
   opacity: 0.45;
   cursor: not-allowed;
 }
 
-.rh[data-busy] :is(.rh-run, .rh-compare)[data-running] {
+.rh[data-busy] :is(.rh-run, .rh-odds, .rh-compare)[data-running] {
   opacity: 1;
   cursor: progress;
   animation: rh-breathe var(--dur-breath, 1400ms) ease-in-out infinite alternate;
@@ -1237,14 +1237,14 @@
     min-width: 0;
   }
 
-  .rh :is(.rh-run, .rh-compare) {
+  .rh :is(.rh-run, .rh-odds, .rh-compare) {
     flex: 1 1 0;
     min-width: 0;
     padding-inline: 6px;
     font-size: 16px;
   }
 
-  .rh:lang(en) :is(.rh-run, .rh-compare) {
+  .rh:lang(en) :is(.rh-run, .rh-odds, .rh-compare) {
     font-size: 15px;
     letter-spacing: 0;
   }
@@ -1256,12 +1256,12 @@
   }
 
   /* 英文按鈕名會折成兩行，副標讓位。 */
-  .rh:lang(en) :is(.rh-run, .rh-compare) {
+  .rh:lang(en) :is(.rh-run, .rh-odds, .rh-compare) {
     font-size: 14px;
     line-height: 1.2;
   }
 
-  .rh:lang(en) :is(.rh-run, .rh-compare) small {
+  .rh:lang(en) :is(.rh-run, .rh-odds, .rh-compare) small {
     display: none;
   }
 }
