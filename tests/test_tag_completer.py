@@ -19,6 +19,19 @@ class TestTagCompleter(unittest.TestCase):
         self.assertTrue(st["available"], "web/tag_completer.npz should exist and load cleanly")
         self.assertGreater(st["vocab"], 10000)
 
+    def test_without_numpy_says_so_instead_of_crashing(self):
+        """新裝的 Python 沒有 NumPy：回「用不了、因為 numpy」，不丟錯；裝好後同一個行程就能用（setup_tasks 在背景裝）。"""
+        from unittest import mock
+
+        with mock.patch.dict(sys.modules, {"numpy": None}):
+            for need in (None, ["leaning forward"]):
+                res = tag_completer.complete_level(["1girl"], need, rating="general", limit=5, chain=True)
+                self.assertFalse(res["available"])
+                self.assertEqual((res["reason"], res["items"]), ("numpy", []))
+        res = tag_completer.complete_level(["1girl"], None, rating="general", limit=5, chain=True)
+        self.assertTrue(res["available"] and res["items"])
+        self.assertNotIn("reason", res)
+
     def test_office_context_understanding_and_guards(self):
         res = tag_completer.complete(
             ["1girl", "office lady", "glasses", "desk", "night"],

@@ -8574,9 +8574,13 @@ class Handler(BaseHTTPRequestHandler):
                 avoid, reroll = payload["avoidV65"], False
             v7 = {}
             if not SMART_FILL_V65:
-                import scene_plan  # 用到才載入，它需要 numpy
+                try:
+                    import scene_plan  # 用到才載入，它需要 numpy
 
-                v7 = {"plan": scene_plan.Config(), "reroll_guard": not small}
+                    v7 = {"plan": scene_plan.Config(), "reroll_guard": not small}
+                except ModuleNotFoundError as err:
+                    if err.name != "numpy":  # 還沒裝好 NumPy：照樣往下，complete() 會回 available False
+                        raise
                 hands = complete_hand_history(payload)
                 if hands is not None:
                     v7["hand_history"] = hands
@@ -8608,6 +8612,8 @@ class Handler(BaseHTTPRequestHandler):
                 focus_tags=payload.get("focusTags") if isinstance(payload.get("focusTags"), list) else None,
                 **v7,
             )
+            if res.get("reason") == "numpy" and not setup_tasks.numpy_coming():
+                res["reason"] = "numpy_failed"  # 不會自己好了：請使用者自己裝
             self._json(200, res)
             return
         if path == "/api/decks":

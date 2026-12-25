@@ -37,6 +37,35 @@ Mochi is the card interface of [danbooru_tag_random](https://github.com/bosen12/
 | ![Card Book: how often each card was used](.github/screenshots/card-book.jpg) | ![Intro film: the whole lexicon as a galaxy of cards](.github/screenshots/film-8.jpg) |
 
 
+## Smart fill
+
+Pick a card or two and **Smart fill** suggests cards that go with them. For example, `1girl, fishing` came back with:
+
+> holding fishing rod, boat, watercraft, fish, shorts, scenery, blue sky, wide shot, black hair, water, solo, short hair, shirt, barefoot, day
+
+It is a small neural network trained for Mochi on about 2.95 million Danbooru posts. It is included in this repo (`web/tag_completer.npz`, 20 MB), runs on the CPU, and needs no internet, API key or LLM. It can suggest 11,721 tags, and 15 cards take about half a second on the author's PC.
+
+**Nothing to set up.** Mochi installs [NumPy](https://numpy.org/) in the background on first launch, and Smart fill works as soon as that is done. If the install fails, run `python -m pip install numpy` with the Python that starts Mochi.
+
+Smart fill is newer than the packaged v1.12 download, so get the code with git for now (see [Getting started](#getting-started)).
+
+**Use it**
+
+- **By hand:** put cards in the pool, open **Smart fill**, then add single cards or the whole set. Ask for another set if you don't like it; your own picks stay.
+- **On every draw:** switch on **Smart fill** in the draw bar. **AI first** lets the model fill before the rule engine; **Engine first** does the reverse.
+- **See why:** **Fill analysis** walks through a hand step by step.
+
+**How well it fits.** Our own test (December 2026): 29 short SFW prompts, 3 hands each, 15 tags per hand. A tag counts as fitting when it is at least 1.5 times as common in real Danbooru posts with that prompt as in posts overall.
+
+| | Fitting tags | Out-of-place tags |
+|---|---|---|
+| Mochi Smart fill | 75% | 0.7% |
+| [ComfyUI-Generator-Pack](https://github.com/alchemine/comfyui-generator-pack) Tags Generator | 69% | 4% |
+
+Tags Generator is much faster and knows more tags. The test measures how well tags go together, not how good the images look.
+
+**Limits.** It only knows Danbooru tags, not sentences. Rare tags and unusual combinations fit less well, so look over the cards before you generate.
+
 ## Five rooms
 
 | Room | What it does |
@@ -81,7 +110,7 @@ In Ink Pool, focus a pinned card and press Alt+Left or Alt+Right to reorder it. 
 
 | | Version | Why |
 |---|---|---|
-| **Python** | 3.9 or newer | Runs `server.py`. Standard library only; the first launch installs [Pillow](https://python-pillow.org/) for preview thumbnails (optional, see below) |
+| **Python** | 3.9 or newer | Runs `server.py`. Standard library only; the first launch installs [Pillow](https://python-pillow.org/) for preview thumbnails and [NumPy](https://numpy.org/) for [Smart fill](#smart-fill) (see below) |
 | **ComfyUI** | found automatically at `127.0.0.1:8188` or ComfyUI Desktop's `127.0.0.1:8000` | Generates the images |
 | **SDXL checkpoint** | WAI / Illustrious recommended | The lexicon is tuned for Danbooru tags |
 | Browser | Chrome, Edge, Firefox or Safari from the last three years | Uses `:has()`, `popover`, `oklch()` and container queries |
@@ -119,6 +148,7 @@ Keep the server window open. After updating, reload the page with **Ctrl+F5**.
 | Character card art (1,241 anime and game characters) | — | Not published (copyrighted characters). Every start checks it: up to 20 missing are baked straight away, more than that (about two hours the first time) and the page asks first (Bake / Not now / Never ask) | `.no-character-bake` file or answer *Never ask* |
 | Sensitive / explicit card art | — | Not published. Once the download is in, the page asks whether to bake them with your checkpoint (`scripts/bake_card_art.py`). Missing or outdated all-ages cards are baked without asking | `NO_CARD_BAKE=1` or a `.no-card-bake` file |
 | [Pillow](https://python-pillow.org/) | ~7 MB | Installed into the Python that runs `server.py` (or your user folder) so LoRA and checkpoint previews are shrunk to small WebP files: the checkpoint panel opens with about 1 MB instead of 20 MB. Without it everything still works and previews load at full size | `NO_PILLOW_INSTALL=1` |
+| [NumPy](https://numpy.org/) | ~15 MB | Runs the Smart fill model. Installed the same way as Pillow; no restart needed. Without it only Smart fill is unavailable | `NO_NUMPY_INSTALL=1` |
 | Hires upscale model `RealESRGAN_x4plus_anime_6B` | ~18 MB | Saved to ComfyUI's `models/upscale_models` | `NO_UPSCALE_FETCH=1` |
 | [ComfyUI LoRA Manager](https://github.com/willmiao/ComfyUI-Lora-Manager) (custom node) | small | The LoRA panel takes its list, preview images and Civitai trigger words from it, and the checkpoint panel its names and previews. Optional: the setup panel asks before installing it into `custom_nodes`, installing packages with ComfyUI's own Python, or adding the Details link patch. Choose Allow / Not now / Never ask; restart ComfyUI after installation | `NO_LORA_MANAGER_FETCH=1` |
 | Pose reference (OpenPose ControlNet + `comfyui_controlnet_aux`) | ~2.5 GB | Optional. The page asks first (install / not now / never); ComfyUI needs one restart afterwards | `NO_POSE_FETCH=1` or answer *never* |
@@ -285,6 +315,35 @@ Mochi code is distributed under **GNU GPLv3 only (`GPL-3.0-only`)**, see [LICENS
 
 示範影片（1 分鐘，接真的 ComfyUI 即時錄的，一般級別）：見上方英文段落的 ▶ 縮圖，或直接開 [mochi-demo.mp4](https://github.com/bosen12/danbooru_tag_mochi/raw/main/.github/mochi-demo.mp4)。
 
+## AI補牌
+
+放一兩張牌，**AI補牌**就會補上搭得起來的牌。例如只給「1個女性、釣魚」（`1girl, fishing`），有一次補出：
+
+> holding fishing rod, boat, watercraft, fish, shorts, scenery, blue sky, wide shot, black hair, water, solo, short hair, shirt, barefoot, day
+
+它是替墨池訓練的小型神經網路，學自約 295 萬張 Danbooru 貼文。模型就放在這個 repo 裡（`web/tag_completer.npz`，20 MB），用 CPU 跑，不用連網、API 金鑰或大型語言模型。能補 11,721 種標籤，在作者的電腦上補 15 張約半秒。
+
+**不用另外設定**　第一次啟動時，墨池會在背景裝好 [NumPy](https://numpy.org/)，裝好就能用。萬一裝不起來，用啟動墨池的那個 Python 執行 `python -m pip install numpy`。
+
+AI補牌比 v1.12 下載版還新，目前請先用 git 取得程式（見 [上手](#上手)）。
+
+**怎麼用**
+
+- **自己補**：先在合成池放牌，打開「AI補牌」，可以一張一張加，也可以整批補入。不喜歡就換一批，你自己選的牌會留著。
+- **每次抽牌都補**：在抽牌列打開「AI補牌」。「AI先」是模型先補、規則引擎再補齊；「引擎先」相反。
+- **看它怎麼想**：「補牌解析」會一步步說明這一手是怎麼補出來的。
+
+**補得搭不搭**　我們自己的測試（2026 年 12 月）：29 組全年齡短題目，每組補 3 手，每手 15 張。某個標籤在符合題目的真實 Danbooru 貼文裡，出現比例至少是平常的 1.5 倍，就算搭。
+
+| | 搭的牌 | 突兀的牌 |
+|---|---|---|
+| 墨池 AI補牌 | 75% | 0.7% |
+| [ComfyUI-Generator-Pack](https://github.com/alchemine/comfyui-generator-pack) 的 Tags Generator | 69% | 4% |
+
+Tags Generator 快很多，認得的標籤也比較多。這個測試量的是標籤搭不搭，不是圖好不好看。
+
+**限制**　它只懂 Danbooru 標籤，不懂句子。少見的標籤和特別的組合會補得比較不準，生圖前先看一眼補了什麼。
+
 ## 五個房間
 
 | 房間 | 做什麼 |
@@ -327,7 +386,7 @@ Mochi code is distributed under **GNU GPLv3 only (`GPL-3.0-only`)**, see [LICENS
 
 ## 你需要先有什麼
 
-Python 3.9 以上（只用標準函式庫；第一次啟動會裝 Pillow 做預覽縮圖，沒裝也能用）、ComfyUI（自動找 `127.0.0.1:8188`，或 ComfyUI Desktop 的 `8000`）、SDXL checkpoint（建議 WAI / Illustrious）、近三年的 Chrome / Edge / Firefox / Safari。
+Python 3.9 以上（只用標準函式庫；第一次啟動會自動裝 Pillow 做預覽縮圖、NumPy 給 [AI補牌](#ai補牌)用；沒裝成，其他功能照樣能用）、ComfyUI（自動找 `127.0.0.1:8188`，或 ComfyUI Desktop 的 `8000`）、SDXL checkpoint（建議 WAI / Illustrious）、近三年的 Chrome / Edge / Firefox / Safari。
 
 **沒有 ComfyUI？內建生圖引擎（實驗功能）。** 打開「設定 → 實驗功能 → 內建生圖引擎」：ComfyUI 沒開或當掉時，墨池用自己的引擎生圖（ComfyUI 原封不動的推論核心），ComfyUI 回來就換回去。有 ComfyUI 的借用它的 Python 和模型；沒有的，準備面板會問要不要下載引擎（NVIDIA 約 3 GB，Mac、CPU 約 1 GB）和 WAI-Illustrious v17 底模（約 6.9 GB）。支援 Windows x64、Linux x64 的 NVIDIA 顯示卡；實驗中：Windows 11 上的 AMD Radeon RX 9000／7900／7800／7700（AMD 的 ROCm 版，驅動要 Adrenalin 26.2.2 以上）和 Apple 晶片的 Mac。沒有能用的顯示卡也可以用 CPU 跑，但一張圖要好幾分鐘以上。支援 SDXL 底模、LoRA、高清修復、烘卡面；修臉、姿勢參考在內建引擎不開放。左下的準備面板會顯示預熱進度。
 
@@ -358,6 +417,7 @@ cd danbooru_tag_mochi
 | 角色卡面（1,241 個動漫、遊戲角色） | — | 不公開（版權角色）。每次啟動都檢查：缺 20 張以內直接烘；更多（第一次約兩小時）網頁上先問（烘／這次不要／不要再問） | `.no-character-bake` 檔或回答「不要再問」 |
 | 敏感／色情分級的卡面 | — | 不公開。卡面下載好之後，網頁上問你要不要用你的底模烘；全年齡卡缺的、過時的直接烘，不問 | `NO_CARD_BAKE=1` 或 `.no-card-bake` 檔 |
 | [Pillow](https://python-pillow.org/) | 約 7 MB | 裝進跑 `server.py` 的 Python（裝不進去就裝到使用者資料夾），LoRA、底模的預覽圖會縮成小的 WebP：底模面板一打開從約 20 MB 變成約 1 MB。沒裝也照樣能用，只是預覽圖給原圖 | `NO_PILLOW_INSTALL=1` |
+| [NumPy](https://numpy.org/) | 約 15 MB | AI補牌的模型用它計算。跟 Pillow 一樣裝進跑 `server.py` 的 Python，裝好不用重開。沒裝只有 AI補牌不能用 | `NO_NUMPY_INSTALL=1` |
 | Hires 放大模型 | 約 18 MB | 放進 ComfyUI 的 `models/upscale_models` | `NO_UPSCALE_FETCH=1` |
 | [ComfyUI LoRA Manager](https://github.com/willmiao/ComfyUI-Lora-Manager)（custom node） | 不大 | LoRA 面板的清單、預覽圖、Civitai 觸發詞，底模面板的名稱和預覽圖都從它來。選用：準備面板先問「允許／這次不要／不要再問」，才裝進 `custom_nodes`、用 ComfyUI 自己的 Python 裝套件或補詳情連結；安裝完重開一次 ComfyUI | `NO_LORA_MANAGER_FETCH=1` |
 | 姿勢參考（OpenPose ControlNet＋`comfyui_controlnet_aux`） | 約 2.5 GB | 選用。網頁上先問（安裝／這次不要／不要再問），裝完要重開一次 ComfyUI | `NO_POSE_FETCH=1` 或回答「不要再問」 |

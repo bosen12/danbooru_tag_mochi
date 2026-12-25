@@ -10,6 +10,7 @@
 順序：
   cards       卡面插畫（全年齡包，GitHub Release）—— 不用 ComfyUI，一開機就抓
   pillow      Pillow（LoRA／底模預覽縮成小檔用）：沒裝就用跑伺服器的這個 Python 裝 —— 也是一開機就做
+  numpy       NumPy（AI補牌的模型要它才算得動）：同上，沒裝就直接裝
   engine      ComfyUI 連不上且沒有可用環境：先問要不要裝墨池內建引擎及底模
   civitai     沒有 LoRA Manager（只用內建引擎）時，LoRA 的介紹、觸發詞、預覽圖從 Civitai 補：先問
   engine_warm 內建引擎預熱（每次開引擎都有：進度條跟著 engine_host 的 progress 走）
@@ -57,6 +58,7 @@ LOG = ROOT / "data" / "setup.log"
 TITLES = {
     "cards": "卡面插畫",
     "pillow": "預覽縮圖（Pillow）",
+    "numpy": "AI補牌（NumPy）",
     "engine": "內建生圖引擎",
     "civitai": "LoRA 介紹與預覽圖（Civitai）",
     "engine_warm": "內建引擎預熱",
@@ -431,8 +433,8 @@ def _cards() -> None:
         _events["cards_done"].set()
 
 
-def pillow_ready() -> bool:
-    """跑伺服器的這個 Python 載得到 Pillow 嗎（剛裝好的也算：重新整理匯入快取、補上使用者的套件資料夾）。"""
+def _package_ready(module: str) -> bool:
+    """跑伺服器的這個 Python 載得到這個套件嗎（剛裝好的也算：重新整理匯入快取、補上使用者的套件資料夾）。"""
     import importlib  # noqa: PLC0415
     import site  # noqa: PLC0415
 
@@ -444,11 +446,18 @@ def pillow_ready() -> bool:
     except Exception:
         pass
     try:
-        import PIL.Image  # noqa: F401, PLC0415
-
+        importlib.import_module(module)
         return True
     except Exception:
         return False
+
+
+def pillow_ready() -> bool:
+    return _package_ready("PIL.Image")
+
+
+def numpy_ready() -> bool:
+    return _package_ready("numpy")
 
 
 def _pip(args: list[str]) -> int:
@@ -459,10 +468,10 @@ def _pip(args: list[str]) -> int:
         proc = subprocess.run(cmd, cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                               text=True, encoding="utf-8", errors="replace", timeout=600)
     except (OSError, subprocess.SubprocessError) as err:
-        _log(f"pillow: pip failed to start: {err}")
+        _log(f"pip failed to start: {err}")
         return 1
     for line in (proc.stdout or "").splitlines()[-15:]:
-        _log("pillow> " + line)
+        _log("pip> " + line)
     return proc.returncode
 
 
@@ -482,6 +491,35 @@ def _pillow() -> None:
             _set("pillow", "done", "裝好了：預覽圖從現在起縮成小檔")
             return
     _set("pillow", "skip", _failed("裝不起來（照樣能用，預覽圖給原圖）"))
+
+
+def _numpy() -> None:
+    """AI補牌的模型用 NumPy 算，沒有就整個不能用，所以跟 Pillow 一樣不問、直接裝。裝好當場就能用，不必重開。
+    只裝現成的（--only-binary）：太新的 Python 還沒有現成檔時，不要在使用者電腦上編譯半天。NO_NUMPY_INSTALL=1 不裝。"""
+    if numpy_ready():
+        _set("numpy", "done", "")
+        return
+    if os.environ.get("NO_NUMPY_INSTALL"):
+        _set("numpy", "skip", "NO_NUMPY_INSTALL：AI補牌先不能用")
+        return
+    _set("numpy", "run", "安裝 NumPy（約 15 MB）：裝好就能用 AI補牌")
+    for extra in ([], ["--user"]):
+        if _pip(["install", "--disable-pip-version-check", "--no-input", "--only-binary", "numpy", *extra, "numpy"]) == 0 and numpy_ready():
+            _set("numpy", "done", "裝好了：AI補牌可以用了")
+            return
+    _set("numpy", "error", _failed("NumPy 裝不起來，AI補牌先不能用（其他功能照常）"))
+
+
+def numpy_coming() -> bool:
+    """NumPy 還會自己裝好嗎：正在裝、或還沒輪到。裝不起來、不讓裝、沒開這套準備就不是 —— AI補牌面板照這個說話。"""
+    with _lock:
+        return _started and _state["numpy"]["state"] in ("idle", "run")
+
+
+def _packages() -> None:
+    """兩個套件排隊裝：同時開兩個 pip 會搶同一個資料夾。"""
+    _pillow()
+    _numpy()
 
 
 ENGINE_WAIT_SEC = 30
@@ -1064,7 +1102,7 @@ def _thread(fn, *a) -> None:
 
 def _main() -> None:
     _thread(_cards)
-    _thread(_pillow)
+    _thread(_packages)
     _thread(_civitai)
     comfy_keys = ["lora", "upscale", "pose", "face", "tagger", "bake", "bake_adult", "bake_chars"]
     if _wait_comfy(comfy_keys, offer_engine=True) == "engine":

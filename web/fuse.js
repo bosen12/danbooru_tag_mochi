@@ -5181,6 +5181,7 @@ function wireChrome() {
         }
         return {
           available: json.available !== false,
+          reason: json.reason || "",
           hasDarkroom: !!json.hasDarkroom,
           hasQualityCond: !!json.hasQualityCond,
           oovUsed: Number(json.oovUsed) || 0,

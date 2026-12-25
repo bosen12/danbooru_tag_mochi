@@ -5024,7 +5024,7 @@ async function drawBatchNow(gen, intent, epoch) {
       const json = await resp.json();
       if (json.available === false) {
         aiFillEnabled = false;
-        toast("找不到本機補牌模型，改由規則引擎照常抽牌");
+        toast(json.reason === "numpy" ? "AI補牌還在準備，這次先照常抽牌" : json.reason === "numpy_failed" ? "AI補牌缺少 NumPy，先照常抽牌" : "找不到本機補牌模型，改由規則引擎照常抽牌");
         return null;
       }
       return { items: Array.isArray(json.items) ? json.items : [], rNow };
@@ -7430,6 +7430,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       }
       return {
         available: json.available !== false,
+        reason: json.reason || "",
         hasDarkroom: !!json.hasDarkroom,
         hasQualityCond: !!json.hasQualityCond,
         oovUsed: Number(json.oovUsed) || 0,

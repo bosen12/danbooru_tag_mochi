@@ -1293,6 +1293,17 @@ LoRA 資料夾路徑|LoRA folder path
 裝好了：預覽圖從現在起縮成小檔|Installed. Previews now load as small files
 裝不起來（照樣能用，預覽圖給原圖），詳情在 data/setup.log|Could not install it (everything still works; previews load at full size). Details are in data/setup.log
 NO_PILLOW_INSTALL：預覽圖照舊給原圖|NO_PILLOW_INSTALL: previews load at full size
+AI補牌（NumPy）|Smart fill (NumPy)
+安裝 NumPy（約 15 MB）：裝好就能用 AI補牌|Installing NumPy (about 15 MB). Smart fill works as soon as it is done
+裝好了：AI補牌可以用了|Installed. Smart fill is ready
+NumPy 裝不起來，AI補牌先不能用（其他功能照常），詳情在 data/setup.log|Could not install NumPy, so Smart fill is unavailable (everything else works). Details are in data/setup.log
+NO_NUMPY_INSTALL：AI補牌先不能用|NO_NUMPY_INSTALL: Smart fill is unavailable
+AI補牌還在準備|Smart fill is getting ready
+正在背景安裝 NumPy，裝好後按「換一批」就能用。|NumPy is installing in the background. Press Redraw once it is done.
+AI補牌缺少 NumPy|Smart fill needs NumPy
+沒辦法自動安裝。請用啟動墨池的 Python 執行 python -m pip install numpy，再按「換一批」。|It could not be installed automatically. Run python -m pip install numpy with the Python that starts Mochi, then press Redraw.
+AI補牌缺少 NumPy，先照常抽牌|Smart fill needs NumPy; drawing with the rule engine for now
+AI補牌還在準備，這次先照常抽牌|Smart fill is still getting ready; drawing with the rule engine this time
 烘焙卡面|Bake card art
 敏感、色情卡面|Sensitive and explicit card art
 角色卡面|Character card art
@@ -1881,7 +1892,7 @@ OpenPose 節點＋模型（約 2.5 GB）：照一張圖的姿勢擺。|OpenPose 
 詞庫原料|Vocabulary sources
 一行一個字的原料、角色表、建議清單。合併、對 Danbooru 改名、補中文名，產生詞庫。|Source lists with one tag per line, the character table and suggestions. Merged, checked against Danbooru renames and given names to become the vocabulary.
 第一次準備|First-run setup
-伺服器開機時在背景檢查：卡面、Pillow、LoRA Manager、放大模型、姿勢、修臉、WD14，缺什麼補什麼、要問的先問。|Checked in the background when the server starts: card art, Pillow, LoRA Manager, upscale model, pose, face fix, WD14. It adds what's missing and asks first where it should.
+伺服器開機時在背景檢查：卡面、Pillow、NumPy、LoRA Manager、放大模型、姿勢、修臉、WD14，缺什麼補什麼、要問的先問。|Checked in the background when the server starts: card art, Pillow, NumPy, LoRA Manager, upscale model, pose, face fix, WD14. It adds what's missing and asks first where it should.
 在你的電腦上跑的小伺服器：把提示詞套進工作流程送 ComfyUI、傳回進度和成品、存你的資料、送 Discord、解析圖片。|A small server on your computer: puts the prompt into a workflow for ComfyUI, relays progress and results, stores your data, posts to Discord and parses images.
 真正畫圖的地方。墨池不碰模型本身，只把工作流程交給它、等它畫完。|Where the pictures are actually painted. Mochi never touches the models; it hands over a workflow and waits for the result.
 底模、LoRA|Base models, LoRA

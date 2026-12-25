@@ -9,7 +9,7 @@
     %LOCALAPPDATA%\\Mochi\\app\\data\\      使用者的資料：更新、解除安裝都不會動（安裝檔只刪它自己裝的檔）
 
 做的事：
-  1. 跟 build_portable.py 一樣備好程式（git archive）＋免安裝 Python＋Pillow，用包裡的 Python 試跑伺服器一次；
+  1. 跟 build_portable.py 一樣備好程式（git archive）＋免安裝 Python＋Pillow、NumPy，用包裡的 Python 試跑伺服器一次；
      試跑時多出來的檔（__pycache__、.secrets）清掉。桌面版用不到的 desktop/、tests/、.github/ 不放進去。
   2. 在 <repo>/desktop 跑 Tauri 的打包（npx @tauri-apps/cli），程式放進安裝檔的 app\\。
   3. 用 ~/.tauri/mochi-updater.key（或環境變數 TAURI_SIGNING_PRIVATE_KEY）簽更新檔，寫出 latest.json：
@@ -75,7 +75,7 @@ def stage_app(repo: Path, stage: Path, python: str, smoke: bool) -> None:
     for name in SKIP:
         shutil.rmtree(stage / name, ignore_errors=True)
     py_dir = bp.add_python(stage, python)
-    bp.add_pillow(py_dir, python)
+    bp.add_packages(py_dir, python)
     before = {p for p in stage.rglob("*")}
     if smoke and os.name == "nt":
         bp.smoke(stage)

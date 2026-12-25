@@ -117,6 +117,13 @@ const FAULTS = {
   server: ["補牌推演出錯了", "伺服器沒算成這一批。按「換一批」再試一次。"],
 };
 
+// 模型用不了的原因。numpy＝第一次啟動還在背景裝 NumPy（setup_tasks.py），不是模型檔不見。
+const MISSING = {
+  numpy: ["AI補牌還在準備", "正在背景安裝 NumPy，裝好後按「換一批」就能用。"],
+  numpy_failed: ["AI補牌缺少 NumPy", "沒辦法自動安裝。請用啟動墨池的 Python 執行 python -m pip install numpy，再按「換一批」。"],
+  model: ["尚未安裝本機補牌模型", "找不到 web/tag_completer.npz 模型檔，請先執行訓練腳本。"],
+};
+
 let open = null;
 
 function readPrefs() {
@@ -573,7 +580,7 @@ export function openPoolComplete(
       return;
     }
     if (!meta.available) {
-      sub.textContent = t("尚未安裝本機補牌模型");
+      sub.textContent = t((MISSING[meta.reason] || MISSING.model)[0]);
       return;
     }
     const msTxt = meta.ms > 0 ? `${meta.ms.toFixed(1)}ms` : "";
@@ -642,7 +649,7 @@ export function openPoolComplete(
 
     if (box.dataset.loading) note.textContent = "";
     else if (meta.fault) note.textContent = t(FAULTS[meta.fault][1]);
-    else if (!meta.available) note.textContent = t("找不到 web/tag_completer.npz 模型檔，請先執行訓練腳本。");
+    else if (!meta.available) note.textContent = t((MISSING[meta.reason] || MISSING.model)[1]);
     else if (!items.length) note.textContent = t("目前條件下沒有更合拍且不衝突的補牌");
     else note.textContent = "";
     note.hidden = !note.textContent;
@@ -732,6 +739,7 @@ export function openPoolComplete(
     if (res && typeof res === "object") {
       meta = {
         available: res.available !== false,
+        reason: res.reason || "",
         hasDarkroom: !!res.hasDarkroom,
         hasQualityCond: !!res.hasQualityCond,
         oovUsed: Number(res.oovUsed) || 0,

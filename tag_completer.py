@@ -1071,16 +1071,23 @@ def complete(
     - level_fill：complete_level() 的整批補牌，套用 plan.by_level 的排序倍率；AI 先（reroll_guard=False）不套。
     - theme_tags：指定尺度的第一張放進池裡之前，使用者原本的牌；只用來算 plan.own_theme 的加分。
     """
-    import numpy as np
-    import scene_plan  # 它一載入就要 numpy；放這裡，沒裝 numpy 時伺服器照樣開得起來
+    try:
+        import numpy as np
+        import scene_plan  # 它一載入就要 numpy；放這裡，沒裝 numpy 時伺服器照樣開得起來
+    except ModuleNotFoundError as err:
+        if err.name != "numpy":
+            raise
+        np = None
 
     t0 = time.monotonic()
     use_path = darkroom_path if (style == "darkroom" and darkroom_path.is_file()) else model_path
-    m = _load_model(use_path)
+    m = _load_model(use_path) if np is not None else None
     if m is None:
         return {
             "ok": True,
             "available": False,
+            # 缺 NumPy 跟缺模型檔是兩回事：網頁照這個說「正在準備」，不要叫人去跑訓練腳本。
+            **({"reason": "numpy"} if np is None else {}),
             "hasDarkroom": darkroom_path.is_file(),
             "hasQualityCond": False,
             "oovUsed": 0,

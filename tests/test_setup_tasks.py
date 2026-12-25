@@ -391,6 +391,56 @@ st._pillow()
 ok("NO_PILLOW_INSTALL=1：不裝", state("pillow") == "skip")
 del os.environ["NO_PILLOW_INSTALL"]
 
+# 5c. NumPy（AI補牌）：跟 Pillow 同一套裝法；裝不起來是錯誤（AI補牌整個不能用），要說得出來。兩個排隊裝，不同時開 pip。
+_np = {"ok": True}
+_np_calls = []
+st.numpy_ready = lambda: _np["ok"]
+_was = st._started
+_coming = []
+for _on, _s in ((True, "idle"), (True, "run"), (True, "error"), (True, "skip"), (False, "idle")):
+    st._started = _on
+    st._set("numpy", _s)
+    _coming.append(st.numpy_coming())
+st._started = _was
+ok("NumPy 還會不會自己好：排隊、正在裝才算", _coming == [True, True, False, False, False], str(_coming))
+st._pip = lambda args: (_np_calls.append(args), 0)[1]
+st._numpy()
+ok("NumPy 已經有：直接好、不裝", state("numpy") == "done" and not _np_calls)
+_np["ok"] = False
+_np_codes = iter([1, 0])
+
+
+def _fake_np_pip(args):
+    _np_calls.append(args)
+    code = next(_np_codes)
+    if code == 0:
+        _np["ok"] = True
+    return code
+
+
+st._pip = _fake_np_pip
+st._numpy()
+ok("NumPy 沒有：先裝、失敗再用 --user，只裝現成的", state("numpy") == "done" and len(_np_calls) == 2 and "--user" in _np_calls[1]
+   and all(a[-1] == "numpy" and "--only-binary" in a for a in _np_calls), str(_np_calls))
+_np["ok"] = False
+st._pip = lambda args: 1
+st._numpy()
+ok("NumPy 裝不起來：是錯誤，說 AI補牌不能用", state("numpy") == "error" and "AI補牌" in st._state["numpy"]["text"], str(st._state["numpy"]))
+st._pip = lambda args: 0
+st._numpy()
+ok("pip 說裝好了但載不進來：不算好", state("numpy") == "error")
+os.environ["NO_NUMPY_INSTALL"] = "1"
+st._pip = lambda args: (_ for _ in ()).throw(AssertionError("不該裝"))
+st._numpy()
+ok("NO_NUMPY_INSTALL=1：不裝", state("numpy") == "skip")
+del os.environ["NO_NUMPY_INSTALL"]
+_turns = []
+_keep = st._pillow, st._numpy
+st._pillow, st._numpy = (lambda: _turns.append("pillow")), (lambda: _turns.append("numpy"))
+st._packages()
+st._pillow, st._numpy = _keep
+ok("兩個套件照順序裝", _turns == ["pillow", "numpy"], str(_turns))
+
 # 6. 不用做的事都不出現在畫面上：active=False。
 ran = reset({}, lm=True)
 for k in st.ORDER:
