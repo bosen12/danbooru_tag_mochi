@@ -9,9 +9,10 @@
  * 「不限制」跟墨池一樣疊在分級上：先選的那一級（pickedRating）照樣告訴模型，摘要寫成「不限制（色情）」。
  * rating／heat／mode 就是 /api/complete 收的值。分級降下來時，超過的牌留在手上但不送出，調回去就恢復。
  */
-import { isCard, cardSuit, ratingTier, artFile, artSources, CARD_SUIT_INFO, CARD_SUITS } from "./card-art.js";
+import { isCard, cardSuit, ratingTier, artFile, artSources, groupSeal, CARD_SUIT_INFO, CARD_SUITS } from "./card-art.js";
 import { miniSet, bindArt, artFallback } from "./card-images.js";
 import { searchCards, indexSearchNames } from "./card-search.js";
+import { groupChips } from "./sub-groups.js";
 import { ratingBlocked } from "./rules/rating.js";
 import { groups as GROUP_EN } from "./locales/groups.js";
 
@@ -55,8 +56,12 @@ const TEXT = {
     suits: "花色",
     all: "全部",
     search: "找牌：中文或英文",
-    group: "分類",
-    anyGroup: "全部分類",
+    group: "小分類",
+    gender: "性別",
+    genders: { "": "全部", female: "女", male: "男" },
+    moreSubs: "更多小分類",
+    lessSubs: "收起小分類",
+    ungroup: (n) => `取消「${n}」，看全部`,
     grid: "牌庫",
     loading: "正在攤開牌庫…",
     loadFail: "讀不到牌庫。",
@@ -111,8 +116,12 @@ const TEXT = {
     suits: "Suits",
     all: "All",
     search: "Search cards, English or Chinese",
-    group: "Category",
-    anyGroup: "All categories",
+    group: "Subcategories",
+    gender: "Gender",
+    genders: { "": "All", female: "Female", male: "Male" },
+    moreSubs: "More subcategories",
+    lessSubs: "Fewer subcategories",
+    ungroup: (n) => `Clear “${n}” and show all`,
     grid: "Card library",
     loading: "Laying out the library…",
     loadFail: "Could not load the library.",
@@ -184,7 +193,7 @@ async function loadLibrary(en) {
     const groupEn = GROUP_EN[group] || data.groupEn?.[group] || String(group).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     const zh = item.zh || item.tag;
     // zh、tag、suit、groupZh、item 是 card-search.js 要讀的欄位。
-    cards.push({ tag: item.tag, zh, name: en ? item.tag : zh, suit: cardSuit(item), group, groupZh, groupName: en ? groupEn : groupZh, tier: ratingTier(item, ratingBlocked), item });
+    cards.push({ tag: item.tag, zh, name: en ? item.tag : zh, suit: cardSuit(item), group, groupZh, seal: en ? null : groupSeal(item), groupName: en ? groupEn : groupZh, tier: ratingTier(item, ratingBlocked), item });
   }
   // 花色 → 細分類（subOrder），跟墨池字盒同一個順序。
   const sub = new Map();
@@ -199,7 +208,7 @@ export function mountHand(root, onRun) {
   const en = (document.documentElement.lang || "").toLowerCase().startsWith("en");
   const T = en ? TEXT.en : TEXT.zh;
   const uid = `rh${++mounted}`;
-  const state = { ...DEFAULTS, picked: DEFAULTS.rating, seed: randomSeed(), hand: [...SAMPLE], suit: "scene", group: "", q: "", open: true, busy: false, kind: "hand", guide: false, sheet: false, error: "" };
+  const state = { ...DEFAULTS, picked: DEFAULTS.rating, seed: randomSeed(), hand: [...SAMPLE], suit: "scene", group: "", gender: "", q: "", open: true, busy: false, kind: "hand", guide: false, sheet: false, error: "" };
   let lib = null;
   let shown = [];
   let drawn = 0;
@@ -255,13 +264,20 @@ export function mountHand(root, onRun) {
     tabRow.append(btn);
   }
   const search = h("input", { class: "rh-input rh-search", type: "search", placeholder: T.search, "aria-label": T.search, autocomplete: "off", spellcheck: "false", enterkeyhint: "search" });
-  const groupSel = h("select", { class: "rh-input rh-group", "aria-label": T.group, onchange: () => ((state.group = groupSel.value), renderGrid()) });
+  // 小分類跟字盒一樣攤開、跟牌一起捲。高到看不見牌時（手機）先收成三排，按「更多小分類」才全部攤開。
+  const subs = h("div", { class: "rh-subs", id: `${uid}-subs`, role: "group", "aria-label": T.group });
+  const subsMore = h("button", { class: "rh-submore", type: "button", hidden: true, "aria-controls": `${uid}-subs`, onclick: () => ((subsOpen = !subsOpen), fitSubs()) });
+  let subsOpen = false;
+  const famOpen = new Map(); // 角色的「動漫 105 ▸」：使用者開過、收過的照他的
+  // 捲過小分類之後，浮在牌格上緣的「住家 ×」。
+  const now = h("button", { class: "rh-now", type: "button", hidden: true, onclick: () => pickGroup("") });
+  let subsSeen = true;
   const note = h("p", { class: "rh-note", role: "status" });
   const grid = h("div", { class: "rh-grid", role: "group", "aria-label": T.grid });
   const more = h("div", { class: "rh-more", "aria-hidden": "true" });
-  const scroller = h("div", { class: "rh-scroll", tabindex: "-1" }, grid, more);
+  const scroller = h("div", { class: "rh-scroll", tabindex: "-1" }, h("div", { class: "rh-nowrow" }, now), subs, subsMore, grid, more);
   const opts = h("div", { class: "rh-opts" }, segs.rating.box, segs.heat.box, segs.mode.box);
-  const drawerIn = h("div", { class: "rh-drawer-in" }, tabRow, h("div", { class: "rh-find" }, search, groupSel), note, scroller);
+  const drawerIn = h("div", { class: "rh-drawer-in" }, tabRow, h("div", { class: "rh-find" }, search), note, scroller);
   const drawer = h("div", { class: "rh-drawer", id: `${uid}-drawer` }, drawerIn);
 
   const seed = h("input", { class: "rh-input rh-seed", id: `${uid}-seed`, type: "number", inputmode: "numeric", min: "0", max: String(SEED_MAX), step: "1", value: String(state.seed) });
@@ -358,11 +374,8 @@ export function mountHand(root, onRun) {
       btn.toggleAttribute("data-none", !n);
     }
     let list = state.suit === "all" ? res.list : res.list.filter((c) => c.suit === state.suit);
-    const names = new Map(list.map((c) => [c.group, c.groupName]));
-    if (!names.has(state.group)) state.group = "";
-    groupSel.replaceChildren(h("option", { value: "" }, T.anyGroup), ...[...names].map(([value, text]) => h("option", { value }, text)));
-    groupSel.value = state.group;
-    groupSel.disabled = state.suit === "all" || names.size < 2;
+    if (state.suit === "chara" && state.gender) list = list.filter((c) => c.item.gate === state.gender);
+    renderSubs(list);
     if (state.group) list = list.filter((c) => c.group === state.group);
 
     note.textContent = res.mode === "any" ? T.any(res.terms) : res.mode === "guess" ? T.guess(state.q) : res.mode === "near" ? T.near(state.q, res.near) : "";
@@ -374,6 +387,77 @@ export function mountHand(root, onRun) {
     if (!list.length) grid.append(h("p", { class: "rh-void" }, state.q && !res.list.length ? T.noHit(state.q) : T.none));
     drawMore();
   }
+
+  function renderSubs(list) {
+    const runs = state.suit === "all" ? [] : groupChips(list.map((c) => ({ group: c.group, groupZh: c.groupName, seal: c.seal })));
+    const items = runs.flatMap((r) => r.items);
+    const picked = items.find((i) => i.g === state.group);
+    if (!picked) state.group = "";
+    const chara = state.suit === "chara";
+    // 重畫之後焦點放回同一顆，鍵盤才能接著按。
+    const had = subs.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+    const chip = (k, on, text, onclick, full) => h("button", { class: "rh-sub", type: "button", "data-k": k, "aria-pressed": String(on), "aria-label": full === text ? null : full, onclick }, text);
+    const seal = (s) => (s ? h("b", { class: "rh-seal", "aria-hidden": "true" }, s) : null);
+    const item = (i, alone) => {
+      const node = chip(`g:${i.g}`, i === picked, i.short, () => pickGroup(i.g), i.zh);
+      if (alone && i.seal) node.prepend(seal(i.seal));
+      return node;
+    };
+    const run = (r) => {
+      if (!r.fam) return item(r.items[0], true);
+      if (!chara) return h("span", { class: "rh-run-of" }, h("span", { class: "rh-fam", "aria-hidden": "true" }, seal(r.seal), r.fam), ...r.items.map((i) => item(i)));
+      const open = famOpen.get(r.fam) ?? r.items.includes(picked);
+      const fold = h("button", { class: "rh-sub rh-fold", type: "button", "data-k": `f:${r.fam}`, "aria-expanded": String(open), "data-has": r.items.includes(picked), onclick: () => (famOpen.set(r.fam, !open), (subsOpen ||= !open), renderSubs(list)) }, r.fam, h("small", {}, String(r.items.length)), h("i", { "aria-hidden": "true" }, "▸"));
+      return h("span", { class: "rh-run-of" }, fold, ...(open ? r.items.map((i) => item(i)) : []));
+    };
+    subs.hidden = !chara && items.length < 2;
+    subs.replaceChildren(
+      ...(chara ? [h("span", { class: "rh-run-of rh-genders", role: "group", "aria-label": T.gender }, h("span", { class: "rh-fam", "aria-hidden": "true" }, T.gender), ...Object.entries(T.genders).map(([g, text]) => chip(`s:${g}`, state.gender === g, text, () => ((state.gender = g), renderGrid()))))] : []),
+      chip("g:", !picked, T.all, () => pickGroup("")),
+      ...runs.map(run)
+    );
+    if (had != null) [...subs.querySelectorAll("[data-k]")].find((n) => n.dataset.k === had)?.focus({ preventScroll: true });
+    if (picked) {
+      now.replaceChildren(picked.short, h("i", { "aria-hidden": "true" }, "×"));
+      now.setAttribute("aria-label", T.ungroup(picked.zh));
+      now.title = T.ungroup(picked.zh);
+    }
+    fitSubs();
+  }
+
+  /** 攤開後底下剩不到半排牌，就先收成三排。 */
+  function fitSubs() {
+    delete subs.dataset.short;
+    const tall = subs.offsetHeight > scroller.clientHeight - 70;
+    subsMore.hidden = !tall;
+    subsMore.textContent = subsOpen ? T.lessSubs : T.moreSubs;
+    subsMore.setAttribute("aria-expanded", String(subsOpen));
+    if (tall && !subsOpen) subs.dataset.short = "";
+    subs.scrollTop = 0;
+    paintNow();
+  }
+  // 用鍵盤走到收著的那幾排：打開，不要焦點停在看不見的地方。
+  subs.addEventListener("focusin", (e) => {
+    if (!("short" in subs.dataset) || e.target.getBoundingClientRect().top < subs.getBoundingClientRect().bottom - 8) return;
+    subsOpen = true;
+    fitSubs();
+  });
+  new ResizeObserver(() => lib && fitSubs()).observe(scroller);
+
+  function pickGroup(g) {
+    if (now.contains(document.activeElement)) scroller.focus({ preventScroll: true });
+    subsOpen = false; // 挑好就收回去，看得到牌
+    state.group = g;
+    renderGrid();
+  }
+
+  /** 選中的那顆看得到就不用浮：捲過去了、或收在三排以外才浮出來。 */
+  function paintNow() {
+    const on = state.group ? subs.querySelector('[aria-pressed="true"][data-k^="g:"]') : null;
+    const cut = on && "short" in subs.dataset && on.getBoundingClientRect().top >= subs.getBoundingClientRect().bottom - 8;
+    now.hidden = !state.group || (subsSeen && !cut);
+  }
+  new IntersectionObserver(([e]) => ((subsSeen = e.isIntersecting), paintNow()), { root: scroller, rootMargin: "-40px 0px 0px" }).observe(subs);
 
   // 一次接一頁，捲到底附近才接下一頁；圖本身也是 lazy，不會把整盒卡面抓下來。
   const watcher = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && drawMore(), { root: scroller, rootMargin: "320px" });
@@ -394,6 +478,8 @@ export function mountHand(root, onRun) {
   function pickSuit(s) {
     state.suit = s;
     state.group = "";
+    state.gender = "";
+    subsOpen = false;
     renderGrid();
   }
 

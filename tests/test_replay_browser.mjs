@@ -312,6 +312,80 @@ try {
     await page.context().close();
   });
 
+  await check("picker: subcategories laid out like the library", async () => {
+    const page = await open({ width: 1440, height: 900 });
+    const now = page.locator(".rh-now");
+    const sub = (k) => page.locator(`[data-k="${k}"]`);
+    const cards = () => page.locator(".rh-card").evaluateAll((all) => all.map((x) => x.title));
+    // 跟字盒的分類完全一樣：同一份資料、同一套分法。
+    const same = await page.evaluate(async () => {
+      const { groupChips, buildLibrary } = await import("./cards.js");
+      const { ratingBlocked } = await import("./rules/rating.js");
+      const lib = buildLibrary(await (await fetch("lexicon.json")).json(), { ratingBlocked });
+      const want = groupChips(lib.cards.filter((c) => c.suit === "scene" && c.rating === "general")).flatMap((r) => [...(r.fam ? [(r.seal || "") + r.fam] : []), ...r.items.map((i) => (r.fam ? "" : i.seal || "") + i.short)]);
+      const got = [...document.querySelectorAll(".rh-subs .rh-fam, .rh-subs .rh-sub")].map((x) => x.textContent).slice(1);
+      return [got, want];
+    });
+    assert.ok(same[0].length > 30);
+    assert.deepEqual(same[0], same[1]);
+    // 挑一類：只剩那一類，鍵盤焦點留在同一顆；再按「全部」回來。
+    const all = await cards();
+    await sub("g:pl_home").focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await sub("g:pl_home").getAttribute("aria-pressed"), "true");
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.k), "g:pl_home");
+    const home = await cards();
+    assert.ok(home.length && home[0].includes("bedroom") && !home.some((x) => x.includes("（outdoors）")), home.slice(0, 3).join());
+    // 捲過小分類才浮出「住家 ×」，按了就回到全部。
+    assert.equal(await now.isVisible(), false);
+    await page.locator(".rh-scroll").evaluate((n) => (n.scrollTop = 400));
+    await now.waitFor();
+    assert.match(await now.textContent(), /住家/);
+    await now.click();
+    assert.deepEqual(await cards(), all);
+    // 換花色從頭來；「全部」花色沒有小分類。
+    await sub("g:pl_home").click();
+    await page.locator('.rh-tab[data-suit="wear"]').click();
+    assert.equal(await sub("g:").getAttribute("aria-pressed"), "true");
+    await page.locator('.rh-tab[data-suit="all"]').click();
+    assert.equal(await page.locator(".rh-subs").isVisible(), false);
+    // 角色：性別、作品收成一串，按了才攤開。
+    await page.locator('.rh-tab[data-suit="chara"]').click();
+    const everyone = await page.locator('.rh-fold small').first().textContent();
+    assert.equal(await page.locator('.rh-fold[aria-expanded="true"]').count(), 0);
+    await sub("s:male").click();
+    assert.ok(Number(await page.locator(".rh-fold small").first().textContent()) < Number(everyone), "fewer series have male characters");
+    await page.locator(".rh-fold").first().click();
+    await page.locator('.rh-run-of:has(.rh-fold[aria-expanded="true"]) .rh-sub:not(.rh-fold)').first().click();
+    assert.equal(await page.locator('.rh-fold[aria-expanded="true"]').count(), 1);
+    assert.equal(await sub("s:male").getAttribute("aria-pressed"), "true");
+    const gates = await page.evaluate(async () => {
+      const gate = new Map((await (await fetch("lexicon.json")).json()).tags.map((x) => [x.tag, x.gate]));
+      return [...new Set([...document.querySelectorAll(".rh-card")].map((x) => gate.get(/（([^（）]+(?:\([^()]*\))?[^（）]*)）$/.exec(x.title)[1])))];
+    });
+    assert.deepEqual(gates, ["male"]);
+    await page.context().close();
+  });
+
+  for (const [w, h, lang] of [[390, 844, "zh-Hant"], [360, 740, "en"]])
+    await check(`picker ${w}px (${lang}): three rows of subcategories first, cards stay in view`, async () => {
+      const page = await open({ width: w, height: h, mobile: true, lang });
+      const seen = () => page.evaluate(() => {
+        const box = document.querySelector(".rh-scroll").getBoundingClientRect();
+        const card = document.querySelector(".rh-card").getBoundingClientRect();
+        return { cards: box.bottom - card.top > 60, extra: document.documentElement.scrollWidth - innerWidth };
+      });
+      const more = page.locator(".rh-submore");
+      assert.deepEqual([await more.getAttribute("aria-expanded"), await seen()], ["false", { cards: true, extra: 0 }]);
+      await more.click();
+      assert.equal(await more.getAttribute("aria-expanded"), "true");
+      await page.locator('[data-k="g:obj_music"]').click(); // 原本收在三排以外
+      assert.deepEqual([await more.getAttribute("aria-expanded"), await seen()], ["false", { cards: true, extra: 0 }]);
+      assert.match(await page.locator(".rh-now").textContent(), lang === "en" ? /Instruments/ : /樂器/);
+      if (lang === "en") assert.deepEqual(await page.locator(".rh-drawer *").evaluateAll((all) => all.flatMap((x) => [x.getAttribute("aria-label"), x.title, x.children.length ? "" : x.textContent]).filter((x) => x && /[㐀-鿿]/.test(x))), []);
+      await page.context().close();
+    });
+
   await check("seed: fresh on entry and edit, manual input reaches the replay unchanged", async () => {
     const page = await open();
     const seed = page.locator(".rh-seed");

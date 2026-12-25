@@ -505,13 +505,156 @@
   flex: 1;
 }
 
-.rh .rh-group {
-  flex: 0 1 200px;
+/* 小分類：跟字盒同一套（styles.css 的 .group-chips），換行攤開、跟牌一起捲。 */
+.rh .rh-subs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 12px;
 }
 
-.rh .rh-group option {
-  background: var(--rh-paper-2);
+/* 收成三排：每排的高度 --row 跟籤一樣高（觸控的籤高一點）。 */
+.rh .rh-scroll {
+  --row: 30px;
+}
+
+.rh .rh-subs[data-short] {
+  max-height: calc(var(--row) * 3 + 12px);
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.rh .rh-submore {
+  display: block;
+  min-height: var(--row);
+  margin: 6px 0 10px;
+  padding: 0 9px;
+  border: 0;
+  background: transparent;
+  color: var(--rh-ink-2);
+  font: 600 13px/1.3 var(--rh-display);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.rh .rh-submore:hover {
   color: var(--rh-ink);
+}
+
+.rh .rh-sub {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: var(--row);
+  margin: 0;
+  padding: 0 9px;
+  border: 1px solid var(--rh-rule-2);
+  border-radius: 4px;
+  background: var(--rh-paper);
+  color: var(--rh-ink-2);
+  font: 500 13px/1.3 var(--rh-display);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--rh-micro), border-color var(--rh-micro), color var(--rh-micro);
+}
+
+.rh .rh-sub:hover {
+  border-color: var(--rh-ink-2);
+  color: var(--rh-ink);
+}
+
+.rh .rh-sub[aria-pressed="true"] {
+  border-color: var(--rh-stock);
+  background: var(--rh-stock);
+  color: var(--rh-stock-ink);
+  font-weight: 700;
+}
+
+.rh .rh-seal {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  font: 700 11px/1 var(--rh-display);
+}
+
+/* 同一大類的收成一串，大類的名字只寫一次。 */
+.rh .rh-run-of {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding-left: 7px;
+  border-left: 2px solid var(--rh-rule);
+}
+
+.rh .rh-genders {
+  flex-basis: 100%;
+}
+
+.rh .rh-fam {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--rh-ink-2);
+  font: 700 13px/1.3 var(--rh-display);
+  white-space: nowrap;
+}
+
+.rh .rh-fold {
+  font-weight: 700;
+}
+
+.rh .rh-fold small {
+  color: var(--rh-muted);
+  font: 500 11px/1 var(--rh-mono);
+}
+
+.rh .rh-fold i {
+  font-style: normal;
+  transition: rotate var(--rh-short) var(--rh-out);
+}
+
+.rh .rh-fold[aria-expanded="true"] i {
+  rotate: 90deg;
+}
+
+.rh .rh-fold[data-has] {
+  border-color: var(--rh-ink-2);
+  color: var(--rh-ink);
+}
+
+/* 不佔位置：冒出來時下面的牌不會被往下推。 */
+.rh .rh-nowrow {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  height: 0;
+}
+
+.rh .rh-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--rh-stock);
+  box-shadow: 0 6px 18px var(--rh-shade);
+  color: var(--rh-stock-ink);
+  font: 700 13px/1.3 var(--rh-display);
+  cursor: pointer;
+}
+
+.rh .rh-now i {
+  font-style: normal;
 }
 
 .rh .rh-note {
@@ -1124,10 +1267,6 @@
     gap: 8px;
   }
 
-  .rh .rh-group {
-    flex-basis: 38%;
-  }
-
   .rh .rh-seg {
     width: 100%;
   }
@@ -1271,6 +1410,14 @@
   .rh .rh-tab,
   .rh .rh-input {
     min-height: 42px;
+  }
+
+  .rh .rh-scroll {
+    --row: 38px;
+  }
+
+  .rh .rh-now {
+    min-height: 38px;
   }
 
   .rh .rh-dice {
