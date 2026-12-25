@@ -71,7 +71,7 @@ function harness() {
     // 無限抽「印幾張停」（ui.loopMax，0＝不限）：這裡不限。
     ui: { loopMax: 0 }, loopSent: 0, loopMaxPicker: () => ({}),
     autoAiFillBar: () => null, autoAiFillHintText: () => "",
-    stepper: () => ({}), switchBox: () => ({}), mountSeedControl: () => ({}), renderGoFloat() {},
+    stepper: () => ({}), switchBox: () => ({}), mountSeedControl: () => ({}), renderGoFloat() {}, syncAvoidBtn() {},
     el: (tag, attrs, ...children) => ({ tag, attrs, children: children.flat().filter(x => x && typeof x === "object"), text: children.filter(x => typeof x === "string").join(""), animate() {} }),
     handleLoraKeys: () => false, wfHandleKeys: () => false, anyOverlay: () => false, trashPanel: null,
     // 自製牌（custom-cards.js）：池子裡沒有自製牌，詞庫外的字是空的；觸發字照 lora.js 的接法。

@@ -1,4 +1,4 @@
-"""Offline checks for the learning page: single hand and the V7.1/V7.2 series. No web server or image generation."""
+"""Offline checks for the learning page: single hand and the series with Avoid repeats off/on (V7.2/V7.3). No web server or image generation."""
 import io
 import json
 import os
@@ -66,8 +66,8 @@ class SeriesTest(unittest.TestCase):
 
     CAST = ["1girl", "mature female"]
 
-    def series(self, tags, h71, h72, rating="general", heat="tease", mode="balanced", seed=1234):
-        body = dict(tags=tags, seed=seed, rating=rating, mode=mode, heat=heat, exclude=[], series=True, history71=h71, history72=h72)
+    def series(self, tags, off, on, rating="general", heat="tease", mode="balanced", seed=1234):
+        body = dict(tags=tags, seed=seed, rating=rating, mode=mode, heat=heat, exclude=[], series=True, history72=off, history73=on)
         result = subprocess.run(
             [sys.executable, "-B", str(ROOT / "scripts" / "replay_series.py")],
             cwd=ROOT, input=json.dumps(body).encode(),
@@ -75,124 +75,121 @@ class SeriesTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         data = json.loads(result.stdout)
-        self.assertEqual(set(data), {"seed", "v71", "v72", "profile"})
+        self.assertEqual(set(data), {"seed", "v72", "v73", "profile"})
         self.assertEqual(data["seed"], seed)
-        for side in ("v71", "v72"):
-            self.assertEqual(set(data[side]), {"cards", "changes", "active"})
+        self.assertEqual(set(data["v72"]), {"cards", "size", "like"})
+        self.assertEqual(set(data["v73"]), {"cards", "size", "like", "changes", "active"})
         return data
 
-    def direct(self, config, tags, history, rating="general", heat="tease", mode="balanced", seed=1234):
-        """正式程式直接補一手。回 (牌, 頻率扣分的底數)。"""
-        over = {}
-
-        def spy(hands, names, by_tag, due):
-            out = real(hands, names, by_tag, due)
-            over.update((t, float(x)) for t, x in zip(names, out) if x)
-            return out
-
-        real = scene_plan.overused
-        with patch.object(scene_plan, "overused", spy):
-            res = tag_completer.complete(
-                list(tags), limit=19, chain=True, reroll=True, temperature=1.18, rating=rating, heat=heat, mode=mode, seed=seed,
-                exclude=[], plan=config, scene_history=history or None, avoid=list(dict.fromkeys(t for b in history for t in b))[:57],
-            )
+    def direct(self, avoid_repeats, tags, history, rating="general", heat="tease", mode="balanced", seed=1234):
+        """正式程式直接補一手，跟 /api/complete 一樣：開關關著就不帶整手牌記憶。"""
+        res = tag_completer.complete(
+            list(tags), limit=19, chain=True, reroll=True, temperature=1.18, rating=rating, heat=heat, mode=mode, seed=seed,
+            exclude=[], plan=scene_plan.Config(), scene_history=history[:30] or None, hand_history=history if avoid_repeats else None,
+            avoid=list(dict.fromkeys(t for b in history for t in b))[:57],
+        )
         self.assertTrue(res["available"])
-        return [{"tag": i["tag"], "zh": i["zh"] or i["tag"]} for i in res["items"]], over
+        return [{"tag": i["tag"], "zh": i["zh"] or i["tag"]} for i in res["items"]]
 
-    def check_scores(self, side, history, rating, over, weight):
+    def check_like(self, side, history):
+        """跟每一輪相同的牌：新到舊，一輪一格。"""
+        cards = {c["tag"] for c in side["cards"]}
+        self.assertEqual(len(side["like"]), len(history))
+        self.assertLessEqual(side["size"], len(cards))
+        for same, batch in zip(side["like"], history):
+            self.assertLessEqual(set(same), cards & set(batch))
+            # 沒算進去的只會是人數牌和跟使用者的牌綁在一起的，不會多
+            self.assertLessEqual(len(cards & set(batch)) - len(same), len(cards) - side["size"])
+
+    def check_scores(self, side, history, rating):
         """每一列扣分都照公式重算一次。"""
         by_tag, norm = tag_completer._load_lex_meta()["by_tag"], tag_completer._norm
         turn = scene_plan.Config().turns[rating]
-        hands = [[norm(t) for t in b] for b in history]
-        memory = scene_plan.LookMemory(hands, [], by_tag, turn)
-        raw = {t for b in history for t in b}
-
-        def worn(name, tag, most):
-            """同一種畫面最近一次在幾批前，就照那一批的衰減扣。"""
-            kind = name(tag)
-            age = next((n for n, b in enumerate(hands) if kind and kind in map(name, b)), None)
-            return 0.0 if age is None else most * scene_plan.fade(age, turn)
-
+        past = [{norm(t) for t in b} for b in history]
         steps = [c["step"] for c in side["changes"]]
         self.assertEqual(steps, sorted(steps))
         for row in side["changes"]:
             with self.subTest(rating=rating, rounds=len(history), row=row):
-                self.assertEqual(set(row), {"step", "tag", "zh", "before", "after", "penalty", "detail", "reason"})
+                self.assertEqual(set(row), {"step", "tag", "zh", "before", "after", "penalty", "ago", "size", "need", "with"})
                 self.assertTrue(1 <= row["step"] <= len(side["cards"]))
                 tag = norm(row["tag"])
                 self.assertEqual(row["zh"], by_tag[tag]["zh"] or by_tag[tag]["tag"])
-                self.assertGreater(row["penalty"] + row["detail"], 0)
-                self.assertAlmostEqual(row["before"] - row["penalty"] - row["detail"], row["after"], delta=0.001)
-                # 手上已有同一種的那一項不扣；模型認為這個主題該有的牌減半。
-                family, frame = worn(memory.name, tag, turn.strength), worn(memory.frame, tag, turn.frame)
-                allowed = [half * (a * family + b * frame) for half in (1.0, 0.5) for a in (0, 1) for b in (0, 1)]
-                self.assertLess(min(abs(row["penalty"] - x) for x in allowed), 0.001, allowed)
-                self.assertAlmostEqual(row["detail"], weight * over.get(tag, 0.0), delta=0.001)
-                # 有扣分就說得出是歷史裡的哪一張：同一種畫面，或同一張牌。
-                self.assertIn(row["reason"], raw)
-                why = norm(row["reason"])
-                self.assertTrue(why == tag or any(name(tag) and name(why) == name(tag) for name in (memory.name, memory.frame)))
+                self.assertGreater(row["penalty"], 0)
+                self.assertAlmostEqual(row["before"] - row["penalty"], row["after"], delta=0.001)
+                # 說是哪一輪，那一輪就真的有這張、也有手上相同的那幾張。
+                batch = past[row["ago"] - 1]
+                self.assertIn(tag, batch)
+                self.assertLessEqual({norm(c["tag"]) for c in row["with"]}, batch)
+                self.assertLessEqual(len(row["with"]), row["size"])
+                full = turn.hand * min(turn.top, len(row["with"]) - turn.share * row["size"])
+                self.assertAlmostEqual(row["penalty"], full * (turn.must if row["need"] else 1.0), delta=0.001)
 
     def test_no_history(self):
         for rating, heat in zip(("general", "sensitive", "explicit", "free"), ("tease", "flash", "sex", "mixed")):
             with self.subTest(rating=rating):
                 data = self.series(self.CAST, [], [], rating, heat)
-                self.assertEqual(data["v71"], data["v72"])
-                self.assertEqual((data["v72"]["changes"], data["v72"]["active"]), ([], False))
-                self.assertEqual(len(data["v72"]["cards"]), 19)
-                for config in (scene_plan.Config(turns={}), scene_plan.Config()):
-                    self.assertEqual(data["v72"]["cards"], self.direct(config, self.CAST, [], rating, heat)[0])
-                turn, profile = scene_plan.Config().turns[rating], data["profile"]
-                self.assertEqual((profile["strength"], profile["hold"], profile["soft"], profile["protected"]), (turn.strength, turn.hold, turn.soft, False))
-                self.assertEqual(profile["curve"], [round(scene_plan.fade(n, turn), 4) for n in range(30)])
-                self.assertTrue(all(0 <= x <= 1 for x in profile["curve"]))
+                self.assertEqual(data["v72"]["cards"], data["v73"]["cards"])
+                self.assertEqual((data["v73"]["changes"], data["v73"]["active"], data["v73"]["like"], data["v72"]["like"]), ([], False, [], []))
+                self.assertEqual(len(data["v73"]["cards"]), 19)
+                for avoid_repeats in (False, True):
+                    self.assertEqual(data["v73"]["cards"], self.direct(avoid_repeats, self.CAST, [], rating, heat))
+                turn = scene_plan.Config().turns[rating]
+                self.assertEqual(data["profile"], dict(share=turn.share, hand=turn.hand, top=turn.top, protected=False))
 
     def test_rounds(self):
-        """各帶自己的歷史連抽。第五輪時歷史有 76 張，用得到 57 張的避重上限。"""
-        for tags, rating, heat, weight, rounds in (
-            (self.CAST, "general", "tease", 6.0, 5),
-            ([*self.CAST, "library"], "sensitive", "flash", scene_plan.Config().detail_repeat["sensitive", False][0], 3),
-        ):
-            h71, h72, rows = [], [], []
+        """各帶自己的歷史連抽，兩邊都要跟正式程式直接補的一樣。第五輪時歷史有 76 張，用得到 57 張的避重上限。"""
+        for tags, rating, heat, rounds in ((self.CAST, "general", "tease", 6), ([*self.CAST, "library"], "sensitive", "flash", 5)):
+            off, on, rows, apart = [], [], [], False
             for n in range(rounds):
                 opts = dict(rating=rating, heat=heat, seed=1234 + n)
                 with self.subTest(rating=rating, round=n + 1):
-                    data = self.series(tags, h71, h72, **opts)
-                    old, new = data["v71"], data["v72"]
-                    self.assertEqual(old["cards"], self.direct(scene_plan.Config(turns={}), tags, h71, **opts)[0])
-                    cards, over = self.direct(scene_plan.Config(), tags, h72, **opts)
-                    self.assertEqual(new["cards"], cards)
-                    self.assertEqual((old["changes"], old["active"]), ([], False))
+                    data = self.series(tags, off, on, **opts)
+                    old, new = data["v72"], data["v73"]
+                    self.assertEqual(old["cards"], self.direct(False, tags, off, **opts))
+                    self.assertEqual(new["cards"], self.direct(True, tags, on, **opts))
                     self.assertEqual(new["active"], n > 0)
                     self.assertFalse(data["profile"]["protected"])
-                    self.check_scores(new, h72, rating, over, weight)
+                    self.check_like(old, off)
+                    self.check_like(new, on)
+                    self.check_scores(new, on, rating)
                     rows += new["changes"]
-                h71 = [[c["tag"] for c in old["cards"]], *h71][:30]
-                h72 = [[c["tag"] for c in new["cards"]], *h72][:30]
-            # 兩種扣分都真的出現過，上面的算式才算驗到。指定地點後能撞的畫面不多，那一組只要求頻率扣分。
-            self.assertTrue(any(r["detail"] for r in rows), rating)
-            if rating == "general":
-                self.assertTrue(any(r["penalty"] for r in rows), rating)
+                    apart = apart or old["cards"] != new["cards"]
+                off = [[c["tag"] for c in old["cards"]], *off]
+                on = [[c["tag"] for c in new["cards"]], *on]
+            # 真的扣過、兩邊真的不同，上面的算式才算驗到。
+            self.assertTrue(rows, rating)
+            self.assertTrue(apart, rating)
+
+    def test_looks_back_100_hands(self):
+        """整手牌看最近 100 輪：第 100 輪前的那一手照樣扣，第 101 輪前的不看。"""
+        hand = [c["tag"] for c in self.series(self.CAST, [], [])["v73"]["cards"]]
+        # 最近 57 張另有一套避重（詞庫沒有的名字佔滿它），同類畫面只看 30 輪，所以剩下的扣分只會是整手牌的。
+        filler = [[f"no such card {i}" for i in range(57)], *[["no such card"]] * 98]
+        near, far = (self.series(self.CAST, [], [*filler, *gap, hand]) for gap in ([], [["no such card"]]))
+        self.assertTrue(near["v73"]["changes"])
+        self.assertEqual({c["ago"] for c in near["v73"]["changes"]}, {100})
+        self.assertEqual(len(near["v73"]["like"]), 100)
+        self.assertEqual((far["v73"]["changes"], len(far["v73"]["like"])), ([], 100))
 
     def test_histories_stay_apart(self):
-        """兩版的記憶互不影響：換掉一邊的歷史，另一邊一張都不變。"""
-        first = [[c["tag"] for c in self.series(self.CAST, [], [])["v72"]["cards"]]]
+        """兩邊的記憶互不影響：換掉一邊的歷史，另一邊一張都不變。"""
+        first = [[c["tag"] for c in self.series(self.CAST, [], [])["v73"]["cards"]]]
         other = [["beach", "reading"], ["bathroom"]]
         base = self.series(self.CAST, first, first)
         left, right = self.series(self.CAST, other, first), self.series(self.CAST, first, other)
-        self.assertEqual(left["v72"], base["v72"])
-        self.assertEqual(right["v71"], base["v71"])
-        self.assertNotEqual(left["v71"]["cards"], base["v71"]["cards"])
-        self.assertNotEqual(right["v72"]["cards"], base["v72"]["cards"])
+        self.assertEqual(left["v73"], base["v73"])
+        self.assertEqual(right["v72"], base["v72"])
+        self.assertNotEqual(left["v72"]["cards"], base["v72"]["cards"])
+        self.assertNotEqual(right["v73"]["cards"], base["v73"]["cards"])
 
     def test_named_scene_is_protected(self):
-        """全年齡指定了地點：V7.2 不避重，跟 V7.1 同一手。"""
+        """全年齡指定了地點：不套用避開重複，開和關同一手。"""
         history = [["beach", "reading"], ["bathroom", "bathing"]]
         data = self.series([*self.CAST, "library"], history, history)
         self.assertTrue(data["profile"]["protected"])
-        self.assertEqual(data["v71"], data["v72"])
-        self.assertEqual((data["v72"]["changes"], data["v72"]["active"]), ([], False))
-        self.assertEqual(data["v72"]["cards"], self.direct(scene_plan.Config(turns={}), [*self.CAST, "library"], history)[0])
+        self.assertEqual(data["v72"]["cards"], data["v73"]["cards"])
+        self.assertEqual((data["v73"]["changes"], data["v73"]["active"]), ([], False))
+        self.assertEqual(data["v73"]["cards"], self.direct(False, [*self.CAST, "library"], history))
 
 
 class EndpointTest(unittest.TestCase):
@@ -229,13 +226,13 @@ class EndpointTest(unittest.TestCase):
         return (*reply.call_args.args, run)
 
     def test_script_and_input(self):
-        past = dict(history71=[["beach"], []], history72=[["reading", "sky"]])
+        past = dict(history72=[["beach"], []], history73=[["reading", "sky"]])
         for extra, script, sent in (
             ({}, "fill_replay.py", {}),
             (dict(past, series=False), "fill_replay.py", {}),
             (dict(past, series=True, script="../server.py"), "replay_series.py", past),
-            (dict(series=True, history71=[], history72=[]), "replay_series.py", dict(history71=[], history72=[])),
-            (dict(series=True, history71=[["x" * 512] * 19] * 30, history72=[]), "replay_series.py", dict(history71=[["x" * 512] * 19] * 30, history72=[])),
+            (dict(series=True, history72=[], history73=[]), "replay_series.py", dict(history72=[], history73=[])),
+            (dict(series=True, history72=[["x" * 512] * 19] * 100, history73=[]), "replay_series.py", dict(history72=[["x" * 512] * 19] * 100, history73=[])),
         ):
             with self.subTest(script=script, extra=list(extra)):
                 status, reply, run = self.post({**self.BODY, **extra})
@@ -257,12 +254,12 @@ class EndpointTest(unittest.TestCase):
             run.assert_not_called()
 
     def test_bad_series_never_runs(self):
-        good = dict(series=True, history71=[], history72=[])
+        good = dict(series=True, history72=[], history73=[])
         bad = [dict(good, series=x) for x in (1, 0, "true", None, [])]
-        bad += [dict(series=True), dict(series=True, history71=[]), dict(series=True, history72=[])]
-        for key in ("history71", "history72"):
+        bad += [dict(series=True), dict(series=True, history72=[]), dict(series=True, history73=[])]
+        for key in ("history72", "history73"):
             bad += [dict(good, **{key: x}) for x in (
-                None, {}, "beach", ["beach"], [None], [{}], [[1]], [[None]], [[""]], [["x" * 513]], [["sky"] * 20], [["sky"]] * 31)]
+                None, {}, "beach", ["beach"], [None], [{}], [[1]], [[None]], [[""]], [["x" * 513]], [["sky"] * 20], [["sky"]] * 101)]
         for extra in bad:
             with self.subTest(extra=str(extra)[:120]):
                 status, reply, run = self.post({**self.BODY, **extra})
@@ -270,7 +267,7 @@ class EndpointTest(unittest.TestCase):
                 run.assert_not_called()
 
     def test_failures_release_the_slot(self):
-        body = dict(self.BODY, series=True, history71=[], history72=[])
+        body = dict(self.BODY, series=True, history72=[], history73=[])
         self.assertEqual(self.post(body, 1, b"", b"[record] no_model_input")[:2], (422, {"ok": False, "error": "no_model_input"}))
         self.assertEqual(self.post(body, 1, b"", b"boom")[:2], (500, {"ok": False, "error": "replay_failed"}))
         self.assertEqual(self.post(body, 0, b"not json")[:2], (500, {"ok": False, "error": "replay_failed"}))

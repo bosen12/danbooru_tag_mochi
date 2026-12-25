@@ -5907,6 +5907,8 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     poolTags.add(tag);
     if (tracer.enabled) {
       let source = SOURCES.pin;
+      // 「附帶」關掉時，走到這裡的上位牌一定本來就在池子裡（下面只放行 pinned）：它是自己放的，不是誰帶進來的。
+      if (parent && settings.pinCompanions === false) parent = null;
       if (parent) {
         const pItem = lex.byTag.get(parent);
         source = pItem && (pItem.bind || []).includes(tag) ? SOURCES.bind : SOURCES.implies;

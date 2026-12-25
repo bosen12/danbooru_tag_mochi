@@ -10,7 +10,7 @@ import { el, growPop, isNetError } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
 import { createSyncedList } from "./synced-list.js";
 import { t, english } from "./i18n.js";
-import { readHandHistory, rememberHand, avoidRepeats, setAvoidRepeats } from "./hand-memory.js";
+import { readHandHistory, rememberHand, avoidRepeats, setAvoidRepeats, onAvoidChange } from "./hand-memory.js";
 
 export const AI_FILL_MAX = 50;
 // 保留原順序與批次邊界，讓後端分得出「曾出現」與「曾一起出現」。
@@ -874,12 +874,11 @@ export function openPoolComplete(
   const onResize = () => {
     if (shown && box.isConnected) place();
   };
-  // 別的分頁切了「避開重複」：鈕跟著亮滅。
-  const onStorage = () => avoidBtn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
+  // 抽牌列或別的分頁切了「避開重複」：鈕跟著亮滅。
+  const offAvoid = onAvoidChange(() => avoidBtn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false"));
   document.addEventListener("keydown", onKey, true);
   document.addEventListener("pointerdown", onDown, true);
   addEventListener("resize", onResize);
-  addEventListener("storage", onStorage);
   anchor.setAttribute("aria-expanded", "true");
 
   open = {
@@ -897,7 +896,7 @@ export function openPoolComplete(
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("pointerdown", onDown, true);
       removeEventListener("resize", onResize);
-      removeEventListener("storage", onStorage);
+      offAvoid();
     },
   };
 

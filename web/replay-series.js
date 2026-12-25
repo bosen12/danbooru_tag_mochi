@@ -1,5 +1,5 @@
 /**
- * 連抽對照：同一手起手牌、同一顆種子，V7.1 和 V7.2 各抽一手，一輪接一輪，看記憶怎麼影響下一手。
+ * 連抽對照：同一手起手牌、同一顆種子，「避開重複」關（V7.2）和開（V7.3）各抽一手，一輪接一輪，看它怎麼避開前面出過的整手牌。
  * 獨立頁用（replay.html），父頁要自己載 replay-series.css。
  *
  *   mountSeries(root, { tags, seed, rating, heat, mode, exclude }, { en, image }) → { stop() }
@@ -7,27 +7,29 @@
  * image(tag) 就是 replay-hand.js 的 hand.image：每次回一個新的 <img>，沒有卡面回 null。
  * 掛上去就自己抽第一輪。stop() 停下並撤掉還在路上的那輪，抽好的留在畫面上，之後還能再按。
  */
-const SPAN = 30; // 送出的歷史批數，也是曲線的長度
+const SPAN = 100; // 送出的歷史批數，也是「避開重複」往回看的長度
+const SLOTS = 12; // 相同張數那張圖至少畫幾格
 const GOALS = [12, 30];
 const LIST_MAX = 40;
 // 停掉之後伺服器那邊可能還在算上一手（一次只算一手），先等它，不當成錯誤。
 const BUSY_WAIT = 1500;
 const BUSY_TRIES = 40;
-const SIDES = ["v71", "v72"];
-const LABEL = { v71: "V7.1", v72: "V7.2" };
+const SIDES = ["v72", "v73"]; // 關、開
 
 const TEXT = {
   zh: {
     title: "連抽對照",
-    lead: "同樣的起手牌，兩個版本各抽一手。連抽幾輪，看它們怎麼避開前面出過的畫面。",
+    side: { v72: "關（V7.2）", v73: "開（V7.3）" },
+    lead: "同樣的起手牌，「避開重複」關著、開著各抽一手。連抽幾輪，看開著時怎麼避開前面出過的整手牌。",
     how: "怎麼比的",
     howList: [
-      ["條件一樣", "兩版用同一組起手牌；每一輪用同一顆種子，下一輪加 1。"],
-      ["歷史分開", "每一版只看自己抽過的牌，所以越抽越可能走向不同的路。"],
-      ["兩版都有記憶", "V7.1 本來就會參考最近 12 輪；V7.2 再多記最多 30 輪的同類畫面與構圖。兩手的差別不全來自新記憶。"],
+      ["條件一樣", "兩邊用同一組起手牌；每一輪用同一顆種子，下一輪加 1。"],
+      ["歷史分開", "每一邊只看自己抽過的牌，所以越抽越可能走向不同的路。"],
+      ["只差一個開關", "兩邊都會避開最近 30 輪的同類畫面。開著時還會拿整手牌跟最近 100 輪一手一手比，太像就扣分，也更看重整手牌搭不搭。"],
+      ["怎麼選", "想要每一手都不一樣就開著；想緊貼原本的題材、不在意重複，就關掉。"],
     ],
     toScores: "評分",
-    toCurve: "記憶",
+    toLike: "像哪一輪",
     draw: (n) => `抽第 ${n} 輪`,
     goal: (n) => `連抽到 ${n} 輪`,
     resume: (n) => `繼續抽到 ${n} 輪`,
@@ -39,53 +41,48 @@ const TEXT = {
     pausing: "這一輪抽完就停。",
     done: (n) => (n ? `已抽 ${n} 輪。` : "還沒有抽牌。"),
     rail: "每一輪的結果",
-    railKey: "點一輪可以回看。柱高是重複牌的比例：同一張牌在這次連抽的任何一輪出過就算，不限輪數。下面的扣分看的是「同類畫面」，最多回看 30 輪，兩邊算法不同。",
-    railItem: (n, a, b) => `第 ${n} 輪：V7.1 重複 ${a} 張，V7.2 重複 ${b} 張`,
+    railKey: "點一輪可以回看。柱高是重複牌的比例：同一張牌在這次連抽的任何一輪出過就算。下面的扣分看的是跟「同一手」有幾張相同，算法不同。",
+    railItem: (n, a, b) => `第 ${n} 輪：關著重複 ${a} 張，開著重複 ${b} 張`,
     prev: "上一輪",
     next: "下一輪",
     emptyTitle: "從第一輪開始",
-    emptyText: "第一輪之前沒有任何記憶，它是兩個版本共同的起點。",
-    firstTitle: "首輪無記憶，下一輪開始比較",
-    firstText: "兩版現在都沒有歷史可以參考。再抽一輪，它們會各自參考自己的這一手，V7.2 也開始替同類畫面扣分。",
-    sameTitle: "指定場景，兩版規則相同",
+    emptyText: "第一輪之前沒有任何記憶，它是兩邊共同的起點。",
+    firstTitle: "第一輪前面沒有牌可以比",
+    firstText: "前面還沒有任何一手可以比。兩邊本來就會避開最近三手的牌，通常第 4、5 輪起才看得出開關的差別，可以直接連抽到 12 輪。",
+    sameTitle: "指定場景，開關結果一樣",
     round: (n) => `第 ${n} 輪`,
     seed: (n) => `種子 ${n}`,
     // [side, 字] 那幾段用該手的邊色畫底線，窄螢幕藏起圖例時也看得出彩色邊是「獨有」。
-    same: (n, a, b) => (a || b ? [`${n} 張兩手都有；`, ["v71", `V7.1 獨有 ${a} 張`], "，", ["v72", `V7.2 獨有 ${b} 張`], "。"] : [`兩手的 ${n} 張牌完全一樣。`]),
+    same: (n, a, b) => (a || b ? [`${n} 張兩手都有；`, ["v72", `關著獨有 ${a} 張`], "，", ["v73", `開著獨有 ${b} 張`], "。"] : [`兩手的 ${n} 張牌完全一樣。`]),
     key: "有彩色邊的牌只出現在那一手。",
     repeat: (n) => `重複 ${n} 張`,
     distinct: (n) => `累計 ${n} 種牌`,
     only: (v) => `只有 ${v} 有`,
     ago: (n) => `${n} 輪前出過`,
     scores: "分數怎麼變",
-    scoresLead: "V7.2 替最近出過的同類畫面、構圖，和太常出現的細節扣分。這裡只列扣得明顯的候選；點一張看算式。",
+    scoresLead: "開著時，手上的牌跟之前哪一手太像，那一手的其他牌就會扣分。這裡只列扣得明顯的候選；點一張看是像哪一輪。",
     capped: (n, all) => `共 ${all} 筆，列出扣最多的 ${n} 筆。`,
     step: (n) => `第 ${n} 步`,
     before: "扣分前",
-    penalty: "同類畫面或構圖",
-    detail: "細節太常出現",
+    penalty: "跟舊的一手太像",
     after: "扣分後",
-    scale: "這是模型排序用的分數，可以是負的；越高越容易被選。長條只看相對高低。",
-    why: (tag, reason, d) => `「${reason}」${d ? `在 ${d} 輪前出過` : "前面出過"}，跟「${tag}」屬於同一類畫面或構圖，所以扣分。`,
-    whyDetail: (tag) => `「${tag}」最近 12 輪出現得比模型預期多，所以扣細節分。`,
-    whyPlain: (tag) => `「${tag}」跟最近幾輪的畫面相近，所以扣分。`,
+    scale: "這是模型排序用的分數，可以是負的；越高越容易被選。開和關都有的扣分已經算在「扣分前」裡。長條只看相對高低。",
+    why: (tag, n, same, size, list) => `抽到這裡時，手上 ${size} 張牌裡有 ${same} 張跟第 ${n} 輪那一手相同（${list}）。「${tag}」也在那一手裡，再放就更像了，所以扣分。`,
+    need: "這個題材幾乎少不了它，所以只扣一部分。",
     kept: "扣分後它還是選進了這一手。扣分只降低機會，不會禁用一張牌。",
-    dropped: "這一手沒有選它。",
-    droppedOld: "V7.2 這一手沒有選它；V7.1 用同一顆種子選了它。",
-    noneProtected: "這組牌指定了場景，V7.2 優先保持切題，不套用連抽扣分，跟 V7.1 用同一套規則。",
-    noneOff: "這一輪沒有啟用連抽扣分。",
-    none: "這一輪沒有明顯被扣分的候選。兩手如果不同，原因不在這張表裡，例如兩版的歷史本來就不一樣。",
-    curve: "記憶會慢慢變淡",
-    curveLead: (s, d) => `這條曲線只管同類畫面與構圖。上一輪剛出過的同類畫面最多扣約 ${s} 分，到 ${d} 輪前大約剩一半；構圖扣得輕很多。細節另計，只看最近 12 輪出現得多不多。`,
-    curveOff: "這組牌指定了場景，沒有套用這份記憶。",
-    linkLook: (tag, d) => `「${tag}」的扣分對應 ${d} 輪前。`,
-    linkDetail: (tag) => `「${tag}」只扣了細節分，不對應這條曲線。`,
-    linkMixed: (tag) => `「${tag}」主要扣的是細節分；曲線只管「同類畫面或構圖」那一項。`,
+    dropped: "開著的這一手沒有選它。",
+    droppedOff: "開著的這一手沒有選它；關著的用同一顆種子選了它。",
+    noneProtected: "這組牌指定了場景，優先保持切題，不套用「避開重複」，開和關用同一套規則。",
+    none: "這一輪手上的牌跟前面每一手都不夠像，沒有明顯的扣分；通常第 4、5 輪起才會出現。兩手如果不同，是因為兩邊的歷史不一樣，或開著時更看重整手牌搭不搭。",
+    like: "最像前面哪一輪",
+    likeLead: (n, p) => `長條是這一手跟前面每一輪有幾張牌相同，你自己的牌和人數不算。開著時，相同的超過 ${p}%（整手約 ${n} 張，圖上的線）就開始扣分，越像扣越多。`,
+    likeBrief: (a, b) => `最多相同：關 ${a} 張，開 ${b} 張`,
+    link: (tag, n) => `「${tag}」的扣分來自第 ${n} 輪那一手。`,
     slider: "看幾輪前",
     near: "1 輪前",
-    far: "30 輪前",
-    left: (d, p) => `${d} 輪前：保留 ${p}% 的扣分力道`,
-    batch: (n) => `V7.2 第 ${n} 輪出過`,
+    far: (n) => `${n} 輪前`,
+    now: (n, d) => `第 ${n} 輪（${d} 輪前）`,
+    shared: (n) => (n ? `${n} 張相同：` : "沒有相同的牌"),
     noBatch: "還沒有抽到那麼多輪。",
     errNet: "連不到墨池的伺服器。請確認它開著，再試一次。",
     errInput: "模型無法用這組牌開始，請回去再選一張它認得的牌，例如雨或夜晚。",
@@ -94,15 +91,17 @@ const TEXT = {
   },
   en: {
     title: "Draw series",
-    lead: "Same starting cards, one hand from each version. Draw several rounds to see how each avoids scenes it has already used.",
+    side: { v72: "Off (V7.2)", v73: "On (V7.3)" },
+    lead: "Same starting cards, one hand with Avoid repeats off and one with it on. Draw several rounds to see how it steers away from hands you have already had.",
     how: "How the comparison works",
     howList: [
-      ["Same conditions", "Both versions start from the same cards. Each round uses one seed for both, then adds 1."],
-      ["Separate histories", "Each version sees only the cards it drew itself, so their paths can drift apart."],
-      ["Both remember", "V7.1 already looks at the last 12 rounds. V7.2 also remembers similar scenes and framing for up to 30. The new memory does not explain every difference."],
+      ["Same conditions", "Both sides start from the same cards. Each round uses one seed for both, then adds 1."],
+      ["Separate histories", "Each side sees only the cards it drew itself, so their paths can drift apart."],
+      ["One switch apart", "Both sides avoid similar scenes from the last 30 rounds. With the switch on, the whole hand is also compared with each of the last 100 rounds: too close and the score drops. It also weighs how well the hand fits together more."],
+      ["Which to use", "Keep it on for a different hand every time. Turn it off to stay close to your subject when repeats don’t matter."],
     ],
     toScores: "Scores",
-    toCurve: "Memory",
+    toLike: "Closest round",
     draw: (n) => `Draw round ${n}`,
     goal: (n) => `Draw to round ${n}`,
     resume: (n) => `Continue to round ${n}`,
@@ -114,52 +113,47 @@ const TEXT = {
     pausing: "Stopping after this round.",
     done: (n) => (n ? `${n} ${n === 1 ? "round" : "rounds"} drawn.` : "Nothing drawn yet."),
     rail: "Results by round",
-    railKey: "Pick a round to review it. Bar height is the share of repeated cards: the same card seen in any earlier round of this series, with no limit. The penalties below look at similar scenes from up to 30 rounds back, so the two are counted differently.",
-    railItem: (n, a, b) => `Round ${n}: V7.1 repeats ${a}, V7.2 repeats ${b}`,
+    railKey: "Pick a round to review it. Bar height is the share of repeated cards: the same card seen in any earlier round of this series. The penalties below count cards shared with one single hand, so the two are counted differently.",
+    railItem: (n, a, b) => `Round ${n}: off repeats ${a}, on repeats ${b}`,
     prev: "Previous round",
     next: "Next round",
     emptyTitle: "Start with round 1",
-    emptyText: "There is no memory before the first round, so both versions start from the same place.",
-    firstTitle: "No history yet. Draw again to compare.",
-    firstText: "Neither version has any history yet. Draw once more and each will look back at its own hand; V7.2 also starts lowering the score of similar scenes.",
-    sameTitle: "Pinned scene · same rules",
+    emptyText: "There is no memory before the first round, so both sides start from the same place.",
+    firstTitle: "Nothing earlier to compare with yet",
+    firstText: "There is no earlier hand to compare with. Both sides already avoid cards from the last three hands, so the switch usually starts to matter around round 4 or 5. Try drawing to round 12.",
+    sameTitle: "Pinned scene · same either way",
     round: (n) => `Round ${n}`,
     seed: (n) => `Seed ${n}`,
-    same: (n, a, b) => (a || b ? [`${n} shared; `, ["v71", `${a} only in V7.1`], ", ", ["v72", `${b} only in V7.2`], "."] : [`All ${n} cards are the same in both hands.`]),
+    same: (n, a, b) => (a || b ? [`${n} shared; `, ["v72", `${a} only with it off`], ", ", ["v73", `${b} only with it on`], "."] : [`All ${n} cards are the same in both hands.`]),
     key: "A colored edge marks a card found only in that hand.",
     repeat: (n) => `${n} repeated`,
     distinct: (n) => `${n} different cards so far`,
     only: (v) => `only in ${v}`,
     ago: (n) => `${n} ${n === 1 ? "round" : "rounds"} ago`,
     scores: "How scores change",
-    scoresLead: "V7.2 lowers the score of similar recent scenes, repeated framing and overused details. Only candidates with a clear penalty are listed. Pick one to see the math.",
+    scoresLead: "With the switch on, when your hand gets too close to an earlier one, the rest of that hand loses points. Only candidates with a clear penalty are listed. Pick one to see which round it came from.",
     capped: (n, all) => `${all} changes in total; showing the ${n} largest.`,
     step: (n) => `Step ${n}`,
     before: "Before",
-    penalty: "Similar scene or framing",
-    detail: "Detail used too often",
+    penalty: "Too close to an old hand",
     after: "After",
-    scale: "This is the model’s ranking score and can be negative. Higher means more likely to be picked. Bars show relative height only.",
-    why: (tag, reason, d) => `“${reason}” appeared ${d ? `${d} ${d === 1 ? "round" : "rounds"} ago` : "earlier"} and belongs to the same kind of scene or framing as “${tag}”, so the score drops.`,
-    whyDetail: (tag) => `“${tag}” appeared more often in the last 12 rounds than the model expects, so it takes a detail penalty.`,
-    whyPlain: (tag) => `“${tag}” is close to scenes from recent rounds, so the score drops.`,
+    scale: "This is the model’s ranking score and can be negative. Higher means more likely to be picked. Penalties that apply either way are already in “Before”. Bars show relative height only.",
+    why: (tag, n, same, size, list) => `At this point ${same} of the ${size} cards in hand matched round ${n} (${list}). “${tag}” was in that hand too and would bring them closer, so the score drops.`,
+    need: "This subject almost always needs it, so it takes only part of the penalty.",
     kept: "It still made this hand. A penalty lowers the odds; it never bans a card.",
-    dropped: "It was not picked for this hand.",
-    droppedOld: "V7.2 did not pick it for this hand; V7.1 did, with the same seed.",
-    noneProtected: "Your cards name a specific scene, so V7.2 stays on topic, skips the series penalty and follows the same rules as V7.1.",
-    noneOff: "The series penalty was not active this round.",
-    none: "No candidate had a clear penalty this round. If the hands differ, the cause is not in this list; the two histories may already differ, for example.",
-    curve: "Memory fades gradually",
-    curveLead: (s, d) => `This curve covers similar scenes and framing only. A similar scene from the previous round costs up to about ${s} points, and about half of that at ${d} rounds ago. Framing costs far less. Details are counted separately, by how often they appeared in the last 12 rounds.`,
-    curveOff: "Your cards name a specific scene, so this memory is not applied.",
-    linkLook: (tag, d) => `The penalty on “${tag}” comes from ${d} ${d === 1 ? "round" : "rounds"} ago.`,
-    linkDetail: (tag) => `“${tag}” took only a detail penalty, so it has no place on this curve.`,
-    linkMixed: (tag) => `“${tag}” lost points mostly for detail. The curve covers only the “Similar scene or framing” part.`,
+    dropped: "It was not picked with the switch on.",
+    droppedOff: "It was not picked with the switch on; with it off, the same seed did pick it.",
+    noneProtected: "Your cards name a specific scene, so staying on topic comes first. Avoid repeats is not applied, and both sides follow the same rules.",
+    none: "This hand never got close enough to an earlier one for a clear penalty; that usually starts around round 4 or 5. If the hands differ, the two histories differ, or the “on” side weighed how well the hand fits together more.",
+    like: "Closest earlier round",
+    likeLead: (n, p) => `Bars show how many cards this hand shares with each earlier round. Your own cards and headcounts don’t count. With the switch on, sharing more than ${p}% (about ${n} cards for a full hand, the line on the chart) starts the penalty; the closer, the bigger.`,
+    likeBrief: (a, b) => `Most shared: off ${a}, on ${b}`,
+    link: (tag, n) => `The penalty on “${tag}” comes from round ${n}.`,
     slider: "Rounds ago",
     near: "1 round ago",
-    far: "30 rounds ago",
-    left: (d, p) => `${d} ${d === 1 ? "round" : "rounds"} ago: ${p}% of the penalty remains`,
-    batch: (n) => `V7.2 drew these in round ${n}`,
+    far: (n) => `${n} rounds ago`,
+    now: (n, d) => `Round ${n} (${d} ${d === 1 ? "round" : "rounds"} ago)`,
+    shared: (n) => (n ? `${n} shared: ` : "nothing shared"),
     noBatch: "The series does not go back that far yet.",
     errNet: "Can’t reach the Mochi server. Make sure it is running, then try again.",
     errInput: "The model can’t start from these cards. Go back and add one it recognizes, such as rain or night.",
@@ -202,7 +196,7 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
   const rounds = [];
   let at = -1; // 正在看第幾輪（從 0 起）
   let picked = 0; // 分數清單選到第幾筆
-  let ago = 1; // 曲線上看幾輪前
+  let ago = 1; // 相同張數那張圖上看幾輪前
   let ctl = null; // 抽牌中才有
   let goal = 0; // 連抽的目標；停下或出錯後留著，可以接著抽
   let pausing = false;
@@ -244,13 +238,13 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
       const repeat = h("span", { class: "rs-rep" });
       const distinct = h("span", {});
       const list = h("ul", { class: "rs-cards" });
-      const box = h("section", { class: "rs-hand", "data-side": side, "aria-labelledby": `${uid}-${side}` }, h("header", {}, h("h4", { id: `${uid}-${side}` }, LABEL[side]), repeat, distinct), list);
+      const box = h("section", { class: "rs-hand", "data-side": side, "aria-labelledby": `${uid}-${side}` }, h("header", {}, h("h4", { id: `${uid}-${side}` }, T.side[side]), repeat, distinct), list);
       return [side, { box, repeat, distinct, list }];
     })
   );
-  const handsBox = h("div", { class: "rs-hands" }, hands.v71.box, hands.v72.box);
+  const handsBox = h("div", { class: "rs-hands" }, hands.v72.box, hands.v73.box);
   const scoresName = h("h3", { id: `${uid}-scores`, tabindex: "-1" }, T.scores);
-  const curveName = h("h3", { id: `${uid}-curve`, tabindex: "-1" }, T.curve);
+  const likeName = h("h3", { id: `${uid}-like`, tabindex: "-1" }, T.like);
 
   const scoreNone = h("p", { class: "rs-none" });
   const scoreList = h("div", { class: "rs-list", role: "group", "aria-label": T.scores });
@@ -258,17 +252,17 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
   const slip = h("div", { class: "rs-slip" });
   const scoreBody = h("div", { class: "rs-scorebody" }, h("div", {}, scoreList, scoreCap), slip);
 
-  const curveLead = h("p", {});
-  const curveLink = h("p", { class: "rs-link" });
-  const plot = svg("svg", { class: "rs-plot", viewBox: `0 0 ${SPAN * 10} 100`, preserveAspectRatio: "none", "aria-hidden": "true", onclick: (e) => {
+  const likeLead = h("p", {});
+  const likeLink = h("p", { class: "rs-link" });
+  const plot = svg("svg", { class: "rs-plot", preserveAspectRatio: "none", "aria-hidden": "true", onclick: (e) => {
     const box = plot.getBoundingClientRect();
-    setAgo(Math.min(SPAN, Math.max(1, Math.ceil(((e.clientX - box.left) / box.width) * SPAN))));
+    setAgo(Math.min(slots(), Math.max(1, Math.ceil(((e.clientX - box.left) / box.width) * slots()))));
   } });
-  const slider = h("input", { class: "rs-slider", type: "range", min: "1", max: String(SPAN), step: "1", "aria-label": T.slider, oninput: () => setAgo(Number(slider.value)) });
-  const curveNow = h("p", { class: "rs-now" });
-  const batchName = h("p", { class: "rs-small" });
-  const batch = h("p", { class: "rs-batch" });
-  const curveBody = h("div", { class: "rs-curve" }, h("div", {}, plot, slider, h("div", { class: "rs-axis", "aria-hidden": "true" }, h("span", {}, T.near), h("span", {}, T.far))), h("div", {}, curveNow, batchName, batch));
+  const slider = h("input", { class: "rs-slider", type: "range", min: "1", step: "1", "aria-label": T.slider, oninput: () => setAgo(Number(slider.value)) });
+  const farText = h("span", {});
+  const likeNow = h("p", { class: "rs-now" });
+  const shared = h("div", { class: "rs-batch" });
+  const likeBody = h("div", { class: "rs-like" }, h("div", {}, plot, slider, h("div", { class: "rs-axis", "aria-hidden": "true" }, h("span", {}, T.near), farText)), h("div", {}, likeNow, shared));
 
   // 總覽保留整手與本輪摘要，明細只在需要時開啟，不改變頁面的高度和回看位置。
   const closeLabel = en ? "Close" : "關閉";
@@ -290,10 +284,10 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
   const preview = h("div", { class: "rs-preview" });
   const cardSheet = sheet(en ? "Card details" : "牌面詳情", preview);
   const scoreSheet = sheet(T.toScores, scoresName, h("p", {}, T.scoresLead), scoreNone, scoreBody);
-  const curveSheet = sheet(T.toCurve, curveName, curveLead, curveLink, curveBody);
+  const likeSheet = sheet(T.toLike, likeName, likeLead, likeLink, likeBody);
   const scoreBrief = h("span", { class: "rs-brief" });
-  const curveBrief = h("span", { class: "rs-brief" });
-  const mini = svg("svg", { class: "rs-mini", viewBox: "0 0 300 100", preserveAspectRatio: "none", "aria-hidden": "true" });
+  const likeBrief = h("span", { class: "rs-brief" });
+  const mini = svg("svg", { class: "rs-mini", preserveAspectRatio: "none", "aria-hidden": "true" });
   function summary(title, brief, dialog, extra = null) {
     return h("button", { class: "rs-summary", type: "button", "aria-haspopup": "dialog", onclick: () => dialog.showModal() },
       h("span", { class: "rs-summarytext" }, h("strong", {}, title), brief), extra, h("span", { class: "rs-arrow", "aria-hidden": "true" }, "›"));
@@ -302,9 +296,9 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
     h("div", { class: "rs-roundhead" }, roundName, seedText, sameText, h("p", { class: "rs-small" }, en ? "Color = unique to this hand" : "彩色邊代表這手獨有")),
     handsBox,
     h("div", { class: "rs-insights" },
-      summary(en ? "V7.2 · Score changes" : "V7.2 · 評分變化", scoreBrief, scoreSheet),
-      summary(en ? "V7.2 · Memory" : "V7.2 · 記憶衰減", curveBrief, curveSheet, mini)),
-    scoreSheet, curveSheet, cardSheet);
+      summary(en ? "On · Penalties" : "開 · 扣分", scoreBrief, scoreSheet),
+      summary(T.like, likeBrief, likeSheet, mini)),
+    scoreSheet, likeSheet, cardSheet);
   const bar = h("div", { class: "rs-bar" }, drawBtn, ...goalBtns.map(([, node]) => node), stopBtn, clearBtn, status);
   const panel = h(
     "section",
@@ -334,7 +328,7 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
 
   async function fetchRound(signal) {
     const seed = (request.seed + rounds.length) >>> 0;
-    const body = JSON.stringify({ ...request, seed, series: true, history71: historyOf("v71"), history72: historyOf("v72") });
+    const body = JSON.stringify({ ...request, seed, series: true, history72: historyOf("v72"), history73: historyOf("v73") });
     for (let i = 0; ; i++) {
       let response;
       try {
@@ -353,7 +347,7 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
       const data = await response.json().catch(() => ({}));
       if (data.error === "no_model_input") throw Error(T.errInput);
       const got = data.replay;
-      if (!response.ok || !SIDES.every((side) => Array.isArray(got?.[side]?.cards))) throw Error(T.errRun);
+      if (!response.ok || !SIDES.every((side) => Array.isArray(got?.[side]?.cards) && Array.isArray(got[side].like))) throw Error(T.errRun);
       return { seed, ...got };
     }
   }
@@ -424,8 +418,8 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
       }
       r.distinct[side] = seen.size;
     }
-    const changes = Array.isArray(r.v72.changes) ? r.v72.changes : [];
-    changes.forEach(learn);
+    const changes = Array.isArray(r.v73.changes) ? r.v73.changes : [];
+    for (const c of changes) [c, ...(c.with || [])].forEach(learn);
     r.changes = [...changes].sort((a, b) => num(b.before) - num(b.after) - (num(a.before) - num(a.after)));
     r.profile = r.profile || {};
 
@@ -462,7 +456,7 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
 
   function addRail(r, n) {
     const bars = SIDES.map((side) => h("i", { "data-side": side, style: `--v:${r.age[side].size / Math.max(1, r[side].cards.length)}` }));
-    const label = T.railItem(n, r.age.v71.size, r.age.v72.size);
+    const label = T.railItem(n, r.age.v72.size, r.age.v73.size);
     rail.append(h("button", { class: "rs-tick", type: "button", title: label, "aria-label": label, onclick: () => go(n - 1) }, h("span", { class: "rs-bars" }, ...bars), h("span", {}, String(n))));
   }
 
@@ -501,15 +495,15 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
     };
     const open = () => {
       preview.replaceChildren(image?.(card.tag) || "", h("h3", {}, title),
-        h("p", {}, LABEL[side], " · ", T.round(at + 1), " · ", only ? T.only(LABEL[side]) : (en ? "Both hands" : "兩手共有")),
-        h("p", {}, age ? T.ago(age) : (en ? "First appearance in this series" : "這個版本在本次連抽首次抽到")));
+        h("p", {}, T.side[side], " · ", T.round(at + 1), " · ", only ? T.only(T.side[side]) : (en ? "Both hands" : "兩手共有")),
+        h("p", {}, age ? T.ago(age) : (en ? "First appearance in this series" : "這一邊在本次連抽首次抽到")));
       cardSheet.showModal();
     };
     return h("li", { class: "rs-card", "data-only": only, style: `--i:${i}` },
       h("button", { class: "rs-face", type: "button", title, "data-tag": card.tag, "aria-haspopup": "dialog", onclick: open,
         onpointerenter: () => mark(true), onpointerleave: () => mark(false), onfocus: () => mark(true), onblur: () => mark(false) },
         pic, h("span", { class: "rs-text" }, h("span", { class: "rs-name" }, name),
-          only ? h("span", { class: "rs-sr" }, T.only(LABEL[side])) : null,
+          only ? h("span", { class: "rs-sr" }, T.only(T.side[side])) : null,
           age ? h("span", { class: "rs-ago" }, T.ago(age)) : null)));
 
   }
@@ -524,13 +518,13 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
     if (!r) return;
 
     const tags = Object.fromEntries(SIDES.map((side) => [side, new Set(r[side].cards.map((c) => c.tag))]));
-    const own = { v71: [...tags.v71].filter((t) => !tags.v72.has(t)).length, v72: [...tags.v72].filter((t) => !tags.v71.has(t)).length };
+    const own = { v72: [...tags.v72].filter((t) => !tags.v73.has(t)).length, v73: [...tags.v73].filter((t) => !tags.v72.has(t)).length };
     roundName.textContent = T.round(at + 1);
     seedText.textContent = T.seed(r.seed);
-    sameText.replaceChildren(...T.same(tags.v71.size - own.v71, own.v71, own.v72).map((part) =>
+    sameText.replaceChildren(...T.same(tags.v72.size - own.v72, own.v72, own.v73).map((part) =>
       Array.isArray(part) ? h("span", { class: "rs-own", "data-side": part[0] }, part[1]) : part));
     for (const side of SIDES) {
-      const other = tags[side === "v71" ? "v72" : "v71"];
+      const other = tags[side === "v72" ? "v73" : "v72"];
       const { repeat, distinct, list } = hands[side];
       repeat.textContent = T.repeat(r.age[side].size);
       distinct.textContent = T.distinct(r.distinct[side]);
@@ -541,13 +535,14 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
     const top = r.changes[0];
     scoreBrief.textContent = top
       ? `${en ? "Largest drop · " : "扣分最多 · "}${nameOf(top.tag)}  ${show(top.before)} → ${show(top.after)}`
-      : r.profile.protected ? T.sameTitle : !at ? T.firstTitle : r.v72.active === false ? T.noneOff : (en ? "No significant penalty" : "本輪沒有明顯扣分");
-    mini.toggleAttribute("hidden", !!r.profile.protected);
-    curveBrief.textContent = r.profile.protected ? T.curveOff : (en ? `${Math.min(at, SPAN)} / ${SPAN} rounds in memory` : `已記住 ${Math.min(at, SPAN)} / ${SPAN} 輪`);
+      : r.profile.protected ? T.sameTitle : !at ? T.firstTitle : (en ? "No significant penalty" : "本輪沒有明顯扣分");
+    const most = (side) => Math.max(0, ...r[side].like.map((x) => x.length));
+    mini.toggleAttribute("hidden", !at);
+    likeBrief.textContent = at ? T.likeBrief(most("v72"), most("v73")) : T.firstTitle;
     const shown = r.changes.slice(0, LIST_MAX);
     scoreBody.hidden = !all;
     scoreNone.hidden = !!all;
-    scoreNone.textContent = r.profile.protected ? T.noneProtected : !at ? T.firstText : r.v72.active === false ? T.noneOff : T.none;
+    scoreNone.textContent = r.profile.protected ? T.noneProtected : !at ? T.firstText : T.none;
     scoreCap.textContent = all > LIST_MAX ? T.capped(LIST_MAX, all) : "";
     scoreList.replaceChildren(
       ...shown.map((c, i) =>
@@ -556,23 +551,17 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
     );
     scoreList.scrollTop = 0;
 
-    const { strength, hold } = r.profile;
-    // 曲線從「1 輪前」算起，所以一半落在 hold 的下一格。
-    curveLead.textContent = r.profile.protected ? T.curveOff : T.curveLead(show(strength, 1), Math.round(num(hold)) + 1);
-    curveLink.textContent = "";
-    curveBody.hidden = !!r.profile.protected;
-    ago = 1;
+    const { share } = r.profile;
+    likeLead.textContent = r.profile.protected ? T.noneProtected : at ? T.likeLead(Math.floor(num(share) * num(r.v73.size)), Math.round(num(share) * 100)) : T.firstText;
+    likeBody.hidden = !at;
     if (all) pick(0);
-    else paintCurve();
+    // 先停在開著那一手最像的那一輪；點了某張扣分的牌才跳到它那一輪。
+    likeLink.textContent = "";
+    ago = 1 + r.v73.like.reduce((best, x, i, like) => (x.length > like[best].length ? i : best), 0);
+    paintLike();
   }
 
   /* ---------- 分數 ---------- */
-
-  /** 這張牌在 V7.2 最近幾輪前出過；沒有就是 0。 */
-  function distance(tag) {
-    for (let d = 1; d <= Math.min(at, SPAN); d++) if (rounds[at - d].v72.cards.some((c) => c.tag === tag)) return d;
-    return 0;
-  }
 
   function pick(i) {
     picked = i;
@@ -582,56 +571,62 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
     const name = nameOf(c.tag);
     const before = num(c.before);
     const after = num(c.after);
-    const mid = before - num(c.penalty);
-    const top = Math.max(before, mid, after);
-    const low = Math.min(before, mid, after);
+    const top = Math.max(before, after);
+    const low = Math.min(before, after);
     // 分數沒有真正的零點：底部多留四分之一，最低的那條才看得到。
     const base = low - Math.max(0.1, (top - low) * 0.25);
     const pct = (v) => ((v - base) / (top - base)) * 100;
     const line = (kind, label, value, from, to) =>
       h("div", { class: "rs-line", "data-kind": kind }, h("dt", {}, label), h("dd", {}, h("span", { class: "rs-track", "aria-hidden": "true" }, h("i", { style: `left:${pct(Math.min(from, to))}%;width:${Math.abs(pct(to) - pct(from))}%` })), h("b", {}, value)));
 
-    // 跟 replay_series.py 的 why() 同一個分法：細節扣得比較多時，reason 是細節那張牌，不能拿去對曲線。
-    const byDetail = num(c.detail) > num(c.penalty);
-    const d = c.reason && !byDetail ? distance(c.reason) : 0;
-    const why = byDetail ? T.whyDetail(name) : c.reason ? T.why(name, nameOf(c.reason), d) : T.whyPlain(name);
-    curveLink.textContent = byDetail ? (num(c.penalty) > 0 ? T.linkMixed(name) : T.linkDetail(name)) : d ? T.linkLook(name, d) : "";
+    const from = at - num(c.ago) + 1; // 像的是第幾輪
+    const same = c.with || [];
+    likeLink.textContent = T.link(name, from);
     const has = (side) => r[side].cards.some((x) => x.tag === c.tag);
     slip.replaceChildren(
       h("h4", {}, name, h("small", {}, T.step(c.step))),
-      h("dl", {}, line("before", T.before, show(before), base, before), line("cut", T.penalty, show(-num(c.penalty)), before, mid), line("cut", T.detail, show(-num(c.detail)), mid, after), line("after", T.after, show(after), base, after)),
-      h("p", {}, why),
-      h("p", {}, has("v72") ? T.kept : has("v71") ? T.droppedOld : T.dropped),
+      h("dl", {}, line("before", T.before, show(before), base, before), line("cut", T.penalty, show(-num(c.penalty)), before, after), line("after", T.after, show(after), base, after)),
+      h("p", {}, T.why(name, from, same.length, num(c.size), same.map((x) => nameOf(x.tag)).join(en ? ", " : "、")), c.need ? ` ${T.need}` : null),
+      h("p", {}, has("v73") ? T.kept : has("v72") ? T.droppedOff : T.dropped),
       h("p", { class: "rs-small" }, T.scale)
     );
-    ago = d || 1; // 對不上的回到起點，不留著上一張牌的位置
-    paintCurve();
+    setAgo(num(c.ago));
   }
 
-  /* ---------- 記憶曲線 ---------- */
+  /* ---------- 跟前面每一輪有幾張相同 ---------- */
+
+  function slots() {
+    return Math.max(SLOTS, Math.min(at, SPAN));
+  }
 
   function setAgo(d) {
     ago = d;
-    paintCurve();
+    paintLike();
   }
 
-  function paintCurve() {
+  function paintLike() {
     const r = rounds[at];
     if (!r) return;
-    const curve = Array.from({ length: SPAN }, (_, i) => Math.min(1, Math.max(0, num(r.profile.curve?.[i]))));
-    const y = (v) => 98 - v * 92;
+    const n = slots();
+    const line = num(r.profile.share) * num(r.v73.size);
+    const top = Math.max(6, line * 1.4, ...SIDES.flatMap((side) => r[side].like.map((x) => x.length)));
+    const y = (v) => 98 - (v / top) * 92;
+    for (const node of [plot, mini]) node.setAttribute("viewBox", `0 0 ${n * 10} 100`);
     plot.replaceChildren(
-      ...curve.map((v, i) => svg("rect", { x: i * 10 + 1, y: y(v), width: 8, height: 100 - y(v), "data-has": i < at, "data-now": i + 1 === ago })),
-      svg("polyline", { points: curve.map((v, i) => `${i * 10 + 5},${y(v)}`).join(" "), "vector-effect": "non-scaling-stroke" })
+      svg("rect", { class: "rs-at", x: (ago - 1) * 10, y: 0, width: 10, height: 100 }),
+      ...SIDES.flatMap((side, k) => r[side].like.slice(0, n).map((x, i) => svg("rect", { "data-side": side, x: i * 10 + 1 + k * 4, y: y(x.length), width: 4, height: 100 - y(x.length) }))),
+      r.profile.protected ? null : svg("line", { x1: 0, x2: n * 10, y1: y(line), y2: y(line), "vector-effect": "non-scaling-stroke" })
     );
-    mini.replaceChildren(...Array.from(plot.children, (node) => node.cloneNode(true)));
+    mini.replaceChildren(...Array.from(plot.children, (node) => node.cloneNode(true)).filter((node) => !node.matches(".rs-at")));
+    likeBody.style.setProperty("--n", n);
+    slider.max = String(n);
     slider.value = String(ago);
-    const text = T.left(ago, Math.round(curve[ago - 1] * 100));
-    slider.setAttribute("aria-valuetext", text);
-    curveNow.textContent = text;
-    const old = rounds[at - ago];
-    batchName.textContent = old ? T.batch(at - ago + 1) : T.noBatch;
-    batch.textContent = old ? old.v72.cards.map((c) => nameOf(c.tag)).join(en ? ", " : "、") : "";
+    farText.textContent = T.far(n);
+    const old = ago <= at;
+    likeNow.textContent = old ? T.now(at - ago + 1, ago) : T.noBatch;
+    const rows = old ? SIDES.map((side) => [side, r[side].like[ago - 1] || []]) : [];
+    slider.setAttribute("aria-valuetext", [likeNow.textContent, ...rows.map(([side, x]) => `${T.side[side]} ${x.length}`)].join(en ? ", " : "，"));
+    shared.replaceChildren(...rows.map(([side, x]) => h("p", {}, h("b", { class: "rs-own", "data-side": side }, T.side[side]), " ", T.shared(x.length), x.map(nameOf).join(en ? ", " : "、"))));
   }
 
   paintView();

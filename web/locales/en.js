@@ -472,7 +472,7 @@ Python 3 · 標準函式庫，不用裝任何套件|Python 3 · Standard library
 補牌解析|Fill analysis
 影片|Film
 解析|Analysis
-補牌解析：一步步看 AI 怎麼選牌，也能比較 V7.1 和 V7.2|Fill analysis: see how Smart Fill picks each card, and compare V7.1 with V7.2
+補牌解析：一步步看 AI 怎麼選牌，也能比較「避開重複」關和開|Fill analysis: see how Smart Fill picks each card, and compare Avoid repeats off and on
 貼上圖片|Paste image
 最近搜尋|Recent searches
 清除紀錄|Clear history
@@ -2822,6 +2822,8 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 連鎖推理|Chained
 逐張接龍推演：每補一張就放回池裡再推下一張，補多張更連貫不互撞|Step-by-step chaining: each added card feeds back into the next prediction for coherent multi-card fills
 避開重複|Avoid repeats
+現在用不到：選「AI先」、花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works with AI first, Category set to All, and cards in the pool.
+開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。|On: fewer near-identical hands across draws. Off: cards fit your picks more closely, but repeats are more likely.
 現在用不到：花色選「全部」、合成池裡有牌時才有作用。|Not in use right now: it works when Category is All and the pool has cards.
 連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。|Fewer near-identical sets in long runs, but cards may match a little less closely.
 風格|Style
@@ -2939,7 +2941,7 @@ const replayLines = globalThis.location?.pathname?.endsWith("/replay-view.html")
 回到解析|Back to analysis
 回到連抽|Back to draws
 下一張牌，AI 是怎麼選的？|How does AI pick the next card?
-AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看 V7.2 實際補一手，一張一張拆開看；也可以讓它跟 V7.1 連抽幾輪，看它怎麼避開出過的畫面。這裡的操作不會改動墨池裡的牌。|Smart Fill scores the cards, then draws one from the best of them. Watch V7.2 fill a real hand card by card, or run it against V7.1 for several rounds to see how it avoids scenes it has already used. Nothing changes in your workbench.
+AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實際補一手，一張一張拆開看；也可以把「避開重複」關著、開著各連抽幾輪，看差在哪裡。這裡的操作不會改動墨池裡的牌。|Smart Fill scores the cards, then draws one from the best of them. Watch it fill a real hand card by card, or draw several rounds with Avoid repeats off and on to see the difference. Nothing changes in your workbench.
 把墨池真的跑過的一次補牌拆成一格一格：模型算了什麼、程式擋掉哪些牌、最後為什麼是這張。|A real Mochi fill, step by step: what the model computed, which cards the rules blocked, and why each card won.
 跳到畫面內容|Skip to content
 看程式碼|Show code

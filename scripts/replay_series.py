@@ -1,6 +1,6 @@
-"""連抽對照：同一個種子各補一手 V7.1、V7.2，並記下 V7.2 避重實際扣了哪些候選。
+"""連抽對照：同一個種子各補兩手，一手關著「避開重複」（V7.2），一手開著（V7.3），並記下開著時整手避重實際扣了哪些候選。
 
-stdin 收 {tags, seed, rating, heat, mode, exclude, history71, history72}（歷史都是新到舊），stdout 只印 replay 物件。
+stdin 收 {tags, seed, rating, heat, mode, exclude, history72, history73}（歷史都是新到舊），stdout 只印 replay 物件。
 補牌參數、記錄點的定位方式都沿用 fill_replay.py；只在記憶體裡加記錄，不改正式程式。
 """
 from __future__ import annotations
@@ -20,7 +20,6 @@ MIN_COST = 0.5  # 扣這麼多才算明顯
 MIN_PICKED = 0.05  # 抽中的牌扣得少也列
 SCAN = 16  # 每一步最多檢查幾張扣分候選能不能放
 PER_STEP = 4
-PER_LOOK = 2  # 同一種畫面最多列幾張，不然整排都是床
 MOST = 12
 
 
@@ -33,10 +32,8 @@ def patch_completer(p: Patch):
         pad, body = p._split(i)
         p.lines[i] = f"{pad}{code}\n{pad}{body}"
 
-    p.head("turn_dark = ", "_R.start(turn)")
-    above("if look is not None:", "_R.before(scores)")
-    p.swap("scores = scores - _look_cost(", "_look_cost(cur_pool)", "_R.look_cost(look, _look_cost(cur_pool))", loop)
-    p.swap("scores = scores - over", "- over", "- _R.over_cost(over)", loop)
+    p.head("policy = rank_policy = None", "_R.active = hand_turn is not None")
+    above("if look is not None:", "_R.before(hands, _held(cur_pool) if hands is not None else None)")
     above("if rerank is not None:", "_R.after(scores, tuned)")
     p.head("_adj, p_idx, info, nt, prob_val, next_pool = chosen",
            "_R.seen(len(picked_records), len(forced), chosen, probs, floor, tags_list, _valid_info,"
@@ -44,47 +41,34 @@ def patch_completer(p: Patch):
 
 
 class Recorder:
-    def __init__(self, np, norm, history):
-        self.np, self.norm = np, norm
-        # 每一批：整理過的寫法 → 歷史裡原本的寫法
-        self.hands = [{norm(t): t for t in b} for b in history if b]
+    def __init__(self, np, norm, by_tag, history):
+        self.np, self.norm, self.by_tag = np, norm, by_tag
+        self.past = [{norm(t) for t in b} for b in history]
         self.active = False
-        self.look = self.worn = self.over = self.sc0 = self.sc1 = None
+        self.hands = self.held = self.scores = None
         self.forced = 0
         self.found: dict[str, dict] = {}
 
-    def start(self, turn):
-        self.active = turn is not None
-
-    def before(self, scores):
-        self.sc0, self.worn, self.over = scores, None, None  # 扣分會建新陣列，這份不會被改
-
-    def look_cost(self, look, cost):
-        self.look, self.worn = look, cost
-        return cost
-
-    def over_cost(self, cost):
-        self.over = cost
-        return cost
+    def before(self, hands, held):
+        self.held = held
+        if hands is not None:
+            self.hands = hands
 
     def after(self, scores, tuned):
         if not tuned:
             die("no_model_input")
-        if self.worn is not None or self.over is not None:
-            self.sc1 = scores.copy()  # 後面的 rerank.adjust 會直接改 scores
+        if self.held is not None:
+            self.scores = scores.copy()  # 後面的 rerank.adjust 會直接改 scores
 
     def seen(self, at, forced, chosen, probs, floor, names, valid, hand):
-        """抽完這一張、放下之前：看哪些能放的候選被避重扣了分。"""
+        """抽完這一張、放下之前：看哪些能放的候選被整手避重扣了分。"""
         self.forced = forced
-        if self.worn is None and self.over is None:
+        if self.held is None:
             return
-        np = self.np
-        zero = np.zeros_like(probs)
-        worn = zero if self.worn is None else self.worn
-        over = zero if self.over is None else self.over
-        cost, win = worn + over, int(chosen[1])
+        np, cost, win = self.np, self.held, int(chosen[1])
+        base = self.scores + cost  # 不扣整手避重時的分數；兩邊都有的扣分已經算在裡面
         rows = np.flatnonzero((cost >= MIN_COST) & (probs >= floor))
-        rows = [int(i) for i in rows[np.argsort(-self.sc0[rows], kind="stable")][:SCAN] if i != win]
+        rows = [int(i) for i in rows[np.argsort(-base[rows], kind="stable")][:SCAN] if i != win]
         kept = 0
         for i in ([win] if cost[win] >= MIN_PICKED else []) + rows:
             if kept >= PER_STEP:
@@ -94,35 +78,27 @@ class Recorder:
             if info is None:
                 continue
             kept += 1
-            gap = float(self.sc0[i] - self.sc0[win])  # 不扣分的話，比抽中的那張高多少
+            gap = float(base[i] - base[win])  # 不扣分的話，比抽中的那張高多少
             old = self.found.get(nt)
             if old and (old["win"], old["gap"]) >= (i == win, gap):
                 continue
-            family, reason = self.why(nt, hand[0], float(worn[i]), float(over[i]))
             self.found[nt] = {
-                "at": at, "win": i == win, "gap": gap, "family": family,
-                "row": {"tag": info["tag"], "zh": info["zh"] or info["tag"], "before": r(self.sc0[i]), "after": r(self.sc1[i]),
-                        "penalty": r(worn[i]), "detail": r(over[i]), "reason": reason},
+                "at": at, "win": i == win, "gap": gap,
+                "row": {"tag": info["tag"], "zh": info["zh"] or info["tag"], "before": r(base[i]), "after": r(self.scores[i]),
+                        "penalty": r(cost[i]), **self.why(self.norm(names[i]), hand[0], float(cost[i]))},
             }
 
-    def why(self, nt, pool, worn, over):
-        """扣分是哪一批的哪張牌引起的。回 (同一種畫面的名字, 歷史裡的牌)。"""
-        if worn > 0.0 and worn >= over:
-            hits = []
-            for _of, names, cost, name in self.look.rows:
-                n = name(nt)
-                # 手上已經有同一種畫面時，這一項沒有扣
-                if n in names and cost[names[n]] > 0.0 and not any(name(t) == n for t in pool):
-                    hits.append((float(cost[names[n]]), n, name))
-            if hits:
-                _cost, n, name = max(hits, key=lambda h: h[0])
-                for batch in self.hands:  # 扣分照最近一次算，所以由新到舊找第一批
-                    same = [t for t in batch if name(t) == n]
-                    if same:
-                        return n, batch[nt if nt in same else same[0]]
-            return nt, ""
-        # 頻率扣分只看同一張牌
-        return nt, next((b[nt] for b in self.hands if nt in b), "")
+    def why(self, tag, pool, cost):
+        """扣分是哪一手引起的：ago 幾輪前、with 當時手上跟那一手相同的牌、size 當時手上算幾張、need 是不是少扣的必備牌。"""
+        mine = {t for t in pool if self.hands.counts(t)}
+        # 好幾手都含這張時，照正式程式取扣最重的，也就是相同最多的那一手；一樣多就取最近的。
+        same = [(len(mine & past), -n) for n, past in enumerate(self.past) if tag in past]
+        most, n = max(same)
+        turn = self.hands.turn
+        full = turn.hand * min(turn.top, most - turn.share * len(mine))
+        cards = [self.by_tag[t] for t in sorted(mine & self.past[-n])]
+        return {"ago": 1 - n, "size": len(mine), "need": cost < full - 1e-3,
+                "with": [{"tag": c["tag"], "zh": c["zh"] or c["tag"]} for c in cards]}
 
     def changes(self, total):
         """step 是成品裡的第幾張：有構想時，主題牌最後會移到最前面，構想的牌各往後一格。"""
@@ -133,14 +109,7 @@ class Recorder:
                 return 1 if at == moved else at + 2
             return at + 1
 
-        out, families = [], {}
-        for f in sorted(self.found.values(), key=lambda f: (not f["win"], -f["gap"])):
-            if not f["win"] and families.get(f["family"], 0) >= PER_LOOK:
-                continue
-            families[f["family"]] = families.get(f["family"], 0) + 1
-            out.append(f)
-            if len(out) >= MOST:
-                break
+        out = sorted(self.found.values(), key=lambda f: (not f["win"], -f["gap"]))[:MOST]
         out.sort(key=lambda f: (place(f["at"]), not f["win"], -f["gap"]))
         return [{"step": place(f["at"]), **f["row"]} for f in out]
 
@@ -158,36 +127,46 @@ def main():
     tc = src.load("tag_completer", None)
     tags, rating, mode = request["tags"], request["rating"], request["mode"]
 
+    by_tag, config = tc._load_lex_meta()["by_tag"], sp.Config()
+    turn = config.turns[sp.rating_key(rating)]
+    own = {tc._norm(t) for t in tags}
+
     def past(key):
-        batches = (request.get(key) or [])[: sp.SPAN]
+        batches = (request.get(key) or [])[: sp.HAND_SPAN]
         return [[t for t in b if isinstance(t, str) and tc._norm(t)] for b in batches if isinstance(b, list)]
 
-    def run(config, history):
-        rec = tc._R = Recorder(np, tc._norm, history)
+    def run(history, avoid_repeats):
+        rec = tc._R = Recorder(np, tc._norm, by_tag, history)
         avoid = list(dict.fromkeys(tc._norm(t) for b in history for t in b))[:AVOID]
         res = tc.complete(
-            list(tags), plan=config, exclude=request.get("exclude") or [], avoid=avoid, scene_history=history or None,
+            list(tags), plan=sp.Config(), exclude=request.get("exclude") or [], avoid=avoid, scene_history=history[: sp.SPAN] or None,
+            hand_history=history if avoid_repeats else None,
             **{**ARGS, "rating": rating, "mode": mode, "seed": request["seed"], "heat": request["heat"], "picked_rating": request.get("picked_rating")},
         )
         if not res["available"]:
             die(f"模型讀不到：{tc.MODEL_PATH}")
-        cards = [{"tag": it["tag"], "zh": it["zh"] or it["tag"]} for it in res["items"]]
-        return {"cards": cards, "changes": rec.changes(len(cards)), "active": rec.active}
+        return [{"tag": it["tag"], "zh": it["zh"] or it["tag"]} for it in res["items"]], rec
 
-    old, new = past("history71"), past("history72")
-    config = sp.Config()
-    v72 = run(config, new)
-    # turns 只決定要不要避重；這一手沒啟用、歷史又一樣，兩版就是同一次計算，不必再跑（第一手都是這樣）。
-    v71 = dict(v72) if not v72["active"] and old == new else run(sp.Config(turns={}), old)
+    old, new = past("history72"), past("history73")
+    on_cards, rec = run(new, True)
+    # 整手避重這一手沒作用、歷史又一樣，兩邊就是同一次計算，不必再跑（第一手都是這樣）。
+    off_cards = on_cards if not rec.active and old == new else run(old, False)[0]
 
-    turn = config.turns[sp.rating_key(rating)]
-    own = {tc._norm(t) for t in tags}
+    # 哪些牌要比，兩邊用同一個標準：照開著那一手的，沒作用時只略過使用者的牌。
+    counts = (rec.hands or sp.HandMemory([], {}, 0, by_tag, own, turn)).counts
+
+    def side(cards, history):
+        """size 是算進比較的張數，like 是跟前面每一輪相同的牌（新到舊）。"""
+        mine = {tc._norm(c["tag"]): c["tag"] for c in cards if counts(tc._norm(c["tag"]))}
+        rows = [{tc._norm(t) for t in b} for b in history]
+        return {"cards": cards, "size": len(mine), "like": [[tag for t, tag in mine.items() if t in b] for b in rows]}
+
     data = {
-        "seed": request["seed"], "v71": v71, "v72": v72,
+        "seed": request["seed"], "v72": side(off_cards, old),
+        "v73": {**side(on_cards, new), "changes": rec.changes(len(on_cards)), "active": rec.active},
         "profile": {
-            "strength": turn.strength, "hold": turn.hold, "soft": turn.soft,
-            "curve": [r(sp.fade(age, turn)) for age in range(sp.SPAN)],
-            "protected": bool(config.keep_scene(own, tc._load_lex_meta()["by_tag"], rating, mode, "base")),
+            "share": turn.share, "hand": turn.hand, "top": turn.top,
+            "protected": bool(config.keep_scene(own, by_tag, rating, mode, "base")),
         },
     }
     sys.stdout.buffer.write(json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8"))

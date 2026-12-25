@@ -175,6 +175,77 @@ try {
     await c.close();
   });
 
+  // U2. 「附帶」關掉（2026-12-25 專案主：「關附帶，AI 補牌上面還是會寫附帶」）：兩張牌都是自己放的，不標附帶
+  await step("U2. 關附帶就不標附帶", async () => {
+    const c = await context();
+    const p = await c.newPage();
+    await go(p, origin + "/index.html?debug");
+    const put = async (word, tag) => {
+      await p.fill("#lib-q", word);
+      await p.locator(`#lib-grid .card[data-tag="${tag}"]`).first().click();
+      await p.locator(`#pool-well .card[data-tag="${tag}"]`).waitFor();
+    };
+    const flags = () => p.locator('#pool-well .card-flag[data-kind="src"]').allTextContents();
+    await put("sundress", "sundress");
+    ok("U2. 開著：夏日洋裝帶進洋裝，標附帶", (await flags()).join() === "附帶", String(await flags()));
+    const sw = p.locator('#rules .switch, #rules label').filter({ hasText: /^附帶$/ }).first();
+    await sw.click();
+    await sleep(300);
+    ok("U2. 關掉：兩張都還在，馬上不標", !(await flags()).length && (await p.locator("#pool-well .card[data-tag]").count()) === 2, String(await flags()));
+    await sw.click();
+    await sleep(300);
+    ok("U2. 再打開：標回來", (await flags()).join() === "附帶");
+    await c.close();
+  });
+
+  // V. 抽牌列的「避開重複」（2026-12-25）：跟合成池面板、別的分頁是同一顆開關；用不到時畫淡
+  await step("V. 抽牌列的避開重複", async () => {
+    const c = await context();
+    const a = await c.newPage();
+    const b = await c.newPage();
+    for (const p of [a, b]) {
+      await go(p, origin + "/index.html?debug");
+      await p.locator("#go-bar").waitFor();
+    }
+    const btn = (p) => p.locator("#go-bar .auto-aif-avoid");
+    ok("V. AI補牌沒開：抽牌列看不到", !(await btn(a).isVisible()));
+    await a.locator("#go-bar .auto-aif-group .switch, #go-bar .auto-aif-group label").first().click();
+    await btn(a).waitFor();
+    const at = (p) => btn(p).evaluate((n) => ({ on: n.getAttribute("aria-pressed"), idle: n.classList.contains("is-idle"), title: n.title }));
+    let s = await at(a);
+    ok("V. 預設開；池子空的畫淡、說明原因", s.on === "true" && s.idle && s.title.includes("用不到"), JSON.stringify(s));
+    await a.locator("#lib-grid .card[data-tag]").first().click();
+    await sleep(400);
+    s = await at(a);
+    ok("V. 放了一張牌就用得到", !s.idle && s.title.startsWith("開："), JSON.stringify(s));
+    await a.locator('#go-bar .auto-aif-opt[data-order="engine"]').click();
+    ok("V. 引擎先：畫淡", (await at(a)).idle);
+    await a.locator('#go-bar .auto-aif-opt[data-order="ai"]').click();
+    ok("V. 切回 AI先：恢復", !(await at(a)).idle);
+    await btn(a).click();
+    await sleep(200);
+    ok("V. 按了就關，存得住", (await at(a)).on === "false" && (await a.evaluate(() => localStorage.getItem("mochi.avoidRepeats"))) === "0");
+    ok("V. 別的分頁跟著關", (await b.locator("#go-bar .auto-aif-avoid").getAttribute("aria-pressed")) === "false");
+    await a.evaluate(async () => (await import("./hand-memory.js")).setAvoidRepeats(true)); // 面板那顆按下去就是叫這個
+    ok("V. 面板那邊切：抽牌列跟著亮", (await at(a)).on === "true");
+    if (process.env.SHOT) await a.locator("#go-bar").screenshot({ path: process.env.SHOT + "/bar-1440.png" });
+    await c.close();
+    for (const [width, lang] of [[390, "zh-Hant"], [360, "en"]]) {
+      const m = await context({ width, height: 800, lang });
+      const p = await m.newPage();
+      await go(p, origin + "/index.html?debug");
+      await p.locator("#go-bar .auto-aif-group .switch, #go-bar .auto-aif-group label").first().click();
+      await btn(p).waitFor();
+      const box = await p.evaluate(() => {
+        const r = document.querySelector("#go-bar .auto-aif-bar").getBoundingClientRect();
+        return { right: Math.round(r.right), h: Math.round(r.height), page: document.documentElement.scrollWidth, text: document.querySelector("#go-bar .auto-aif-avoid").textContent };
+      });
+      ok(`V. 手機 ${width}（${lang}）：膠囊一排、不撐寬頁面`, box.right <= width && box.page <= width && (lang !== "en" || box.text === "Avoid repeats"), JSON.stringify(box));
+      if (process.env.SHOT) await p.locator("#go-bar").screenshot({ path: `${process.env.SHOT}/bar-${width}.png` });
+      await m.close();
+    }
+  });
+
   // 5. 同名、不同資料夾的底模
   await step("5. 同名底模", async () => {
     state.works = [work(1, { checkpoint: "A/same.safetensors" })];

@@ -288,7 +288,7 @@ export function mountTour(room) {
     const arch = document.querySelector('.mast-extra[href="arch.html"]');
     (intro && intro.parentElement === learn.parentElement ? intro : learn).before(links);
     const items = [intro, learn, b, arch].filter(n => n && n.parentElement === links.parentElement);
-    const replay = el("a", { class: "mast-extra", href: "replay.html", target: "_blank", rel: "noopener", title: "補牌解析：一步步看 AI 怎麼選牌，也能比較 V7.1 和 V7.2" });
+    const replay = el("a", { class: "mast-extra", href: "replay.html", target: "_blank", rel: "noopener", title: "補牌解析：一步步看 AI 怎麼選牌，也能比較「避開重複」關和開" });
     items.push(replay);
     // 手機第一排只有三百多 px：六個連結照全名放不下，整排掉到第二行，分頁鈕開頁時往下跳 38px
     // （390 寬，2026-12-24）。連結一個都不少，只把最長的兩個字改短；轉成橫的就換回全名。

@@ -4,7 +4,7 @@
  *
  *   mountHand(root, async ({ tags, seed, rating, heat, mode, exclude, series }) => { ... }) → { open(), close() }
  *
- * 兩個入口共用同一組設定：「單手解析」照舊送；「連抽對照」（#rp-compare）多帶 series: true，兩版的歷史由外面記。
+ * 兩個入口共用同一組設定：「單手解析」照舊送；「連抽對照」（#rp-compare）多帶 series: true，兩邊的歷史由外面記。
  * 「不限制」跟墨池一樣疊在分級上：先選的那一級（pickedRating）照樣告訴模型，摘要寫成「不限制（色情）」。
  * rating／heat／mode 就是 /api/complete 收的值。分級降下來時，超過的牌留在手上但不送出，調回去就恢復。
  */
@@ -71,13 +71,13 @@ const TEXT = {
     guide: "怎麼開始",
     steps: [
       ["挑起手牌", "從牌庫點幾張，再點一次就拿掉。"],
-      ["定條件", "分級、尺度、模式、種子，兩版都用同一組。"],
+      ["定條件", "分級、尺度、模式、種子，兩邊都用同一組。"],
       ["選看法"],
     ],
-    compareHow: "V7.1 和 V7.2 同種子連抽，各自只記得自己抽過的牌。",
+    compareHow: "「避開重複」關著、開著同種子連抽，各自只記得自己抽過的牌。",
     runHow: "只補一手，一步步看每張牌怎麼選出來。",
     compare: "連抽對照",
-    compareSub: "V7.1 對 V7.2",
+    compareSub: "避開重複 關／開",
     run: "單手解析",
     runSub: "一步步看",
     running: "推演中…",
@@ -124,13 +124,13 @@ const TEXT = {
     guide: "How to start",
     steps: [
       ["Pick your cards", "Tap cards in the library. Tap again to remove."],
-      ["Set the rules", "Rating, content level, mode and seed are the same for both versions."],
+      ["Set the rules", "Rating, content level, mode and seed are the same for both sides."],
       ["Choose a view"],
     ],
-    compareHow: "V7.1 and V7.2 keep drawing from the same seed. Each remembers only its own cards.",
+    compareHow: "Keep drawing from the same seed with Avoid repeats off and on. Each side remembers only its own cards.",
     runHow: "One hand, step by step, to see how each card was chosen.",
     compare: "Compare draws",
-    compareSub: "V7.1 vs V7.2",
+    compareSub: "Avoid repeats off / on",
     run: "Single hand",
     runSub: "Step by step",
     running: "Working…",

@@ -156,5 +156,19 @@ export function setAvoidRepeats(on) {
     }
   } catch {}
   avoidPinned = !ok; // 寫不進去時別讓儲存裡的舊值蓋掉剛切的
+  tellAvoid();
   return avoidLocal;
 }
+
+// 同一顆開關有兩個地方：合成池的AI補牌面板、抽牌列。一邊切（或別的分頁切），另一邊的鈕跟著亮滅。
+const avoidListeners = new Set();
+function tellAvoid() {
+  for (const fn of [...avoidListeners]) fn();
+}
+export function onAvoidChange(fn) {
+  avoidListeners.add(fn);
+  return () => avoidListeners.delete(fn);
+}
+globalThis.addEventListener?.("storage", (e) => {
+  if (e.key === null || e.key === AVOID_KEY) tellAvoid();
+});

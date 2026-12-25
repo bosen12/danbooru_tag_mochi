@@ -10,7 +10,7 @@
 //   BASELINE=HEAD node scripts/test_replay_browser.mjs   # 拿某一版的 replay.js、replay-view.js、replay.css 對照（舊版應該紅）
 //
 // 兩手牌先用 scripts/fill_replay.py 真的錄（跟 test_fill_replay.py 一樣要補牌模型），再由假伺服器回給頁面；不生圖。
-// 連抽對照的兩輪用 scripts/replay_series.py 真的錄，請求帶 series 的回這一份。
+// 連抽對照的 12 輪用 scripts/replay_series.py 真的錄，請求帶 series 的回這一份。
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -40,18 +40,18 @@ let turn = 0;
 
 const PICKS = ["1girl", "rain"];
 const tagsOf = (side) => side.cards.map((c) => c.tag);
-// 第二輪要兩版不同、又真的有牌被扣分，才測得到歷史有沒有混、分數對不對：找第一顆這樣的種子。
+// 真的連抽 12 輪。前三、四輪本來就會避開最近的牌，扣分要再後面才出現：far 是第一個兩邊不同、又真的有牌被扣分的那一輪。
 function recordSeries() {
-  for (let seed = 1234; seed < 1246; seed++) {
-    const first = record(PICKS, seed, "replay_series.py", { history71: [], history72: [] });
-    const second = record(PICKS, seed + 1, "replay_series.py", { history71: [tagsOf(first.v71)], history72: [tagsOf(first.v72)] });
-    if (second.v72.changes.length && String(tagsOf(second.v71)) !== String(tagsOf(second.v72))) return { seed, rounds: [first, second] };
-  }
-  throw new Error("no seed gives two different hands with score changes in round 2");
+  const [seed, rounds] = [1234, []];
+  const past = (side) => rounds.map((r) => tagsOf(r[side])).reverse();
+  while (rounds.length < 12) rounds.push(record(PICKS, seed + rounds.length, "replay_series.py", { history72: past("v72"), history73: past("v73") }));
+  const far = 1 + rounds.findIndex((r) => r.v73.changes.length && String(tagsOf(r.v72)) !== String(tagsOf(r.v73)));
+  if (!far) throw new Error("no round gives two different hands with score changes");
+  return { seed, rounds, far };
 }
 const series = recordSeries();
 let asked = []; // 連抽對照送來的請求，每個測試開始時清掉
-const served = (i) => series.rounds[i % 2]; // 第三輪起輪流重放這兩輪
+const served = (i) => series.rounds[i];
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 const server = createServer(async (req, res) => {
@@ -63,7 +63,7 @@ const server = createServer(async (req, res) => {
     const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
     if (!body.series) return json({ ok: true, replay: hands[turn++ % hands.length] });
     asked.push(body);
-    return json({ ok: true, replay: served(body.history72.length) });
+    return json({ ok: true, replay: served(body.history73.length) });
   }
   if (url.pathname.startsWith("/api/")) return json({ ok: true, items: [] });
   if (url.pathname === "/before") return res.writeHead(200, { "Content-Type": "text/html" }), res.end("<!doctype html><title>before</title>");
@@ -132,6 +132,12 @@ async function run(page) {
 /* 連抽對照 */
 const drawn = (page, n) => page.waitForFunction((want) => document.querySelectorAll(".rs-tick").length === want && document.querySelector(".rs").getAttribute("aria-busy") === "false", n);
 const drawNext = (page) => page.locator(".rs-bar .rs-main").click();
+async function drawTo(page, n) {
+  for (let i = 1 + (await page.locator(".rs-tick").count()); i <= n; i++) {
+    await drawNext(page);
+    await drawn(page, i);
+  }
+}
 // 清空範例、從牌庫挑 PICKS、填種子，按連抽對照，等第一輪抽完。
 async function compare(page) {
   asked = [];
@@ -158,7 +164,7 @@ const shownRound = (page) =>
   page.evaluate(() => {
     const text = (sel) => [...document.querySelectorAll(sel)].map((x) => x.textContent);
     const hand = (side) => [...document.querySelectorAll(`.rs-hand[data-side="${side}"] .rs-face`)].map((x) => x.dataset.tag);
-    return { tick: text(".rs-tick[aria-current] > span:last-child").join(), seed: text(".rs-seed").join(), v71: hand("v71"), v72: hand("v72"), only: document.querySelectorAll(".rs-card[data-only]").length, rows: text(".rs-row .rs-move"), slip: text(".rs-slip dd b") };
+    return { tick: text(".rs-tick[aria-current] > span:last-child").join(), seed: text(".rs-seed").join(), v72: hand("v72"), v73: hand("v73"), only: document.querySelectorAll(".rs-card[data-only]").length, rows: text(".rs-row .rs-move"), slip: text(".rs-slip dd b") };
   });
 const score = (v) => (v < 0 && Number(Math.abs(v).toFixed(2)) ? "−" : "") + Math.abs(v).toFixed(2);
 
@@ -318,26 +324,27 @@ try {
   await check("series: each version keeps its own history; scores, looking back and clearing", async () => {
     const page = await open();
     await compare(page);
-    const [one, two] = series.rounds;
+    const one = series.rounds[0];
+    const n = series.far;
+    const two = series.rounds[n - 1];
     const isRound = (s, n, r) => {
       assert.equal(s.tick, String(n));
       assert.match(s.seed, new RegExp(`\\b${r.seed}$`));
-      assert.deepEqual([s.v71, s.v72], [tagsOf(r.v71), tagsOf(r.v72)]);
+      assert.deepEqual([s.v72, s.v73], [tagsOf(r.v72), tagsOf(r.v73)]);
     };
     isRound(await shownRound(page), 1, one);
     await page.locator(".rs-summary").first().click();
     assert.equal(await page.locator(".rs-none").isVisible(), true, "round 1 has no penalties");
     await page.keyboard.press("Escape");
 
-    await drawNext(page);
-    await drawn(page, 2);
+    await drawTo(page, n);
     const s = await shownRound(page);
-    isRound(s, 2, two);
+    isRound(s, n, two);
     const lone = (a, b) => a.filter((t) => !b.includes(t)).length;
-    assert.equal(s.only, lone(s.v71, s.v72) + lone(s.v72, s.v71), "cards in one hand only are marked");
+    assert.equal(s.only, lone(s.v72, s.v73) + lone(s.v73, s.v72), "cards in one hand only are marked");
     // 扣最多的排最前面；算式紙跟著點的那一筆。
-    const changes = [...two.v72.changes].sort((a, b) => b.before - b.after - (a.before - a.after));
-    const sum = (c) => [c.before, -c.penalty, -c.detail, c.after].map(score);
+    const changes = [...two.v73.changes].sort((a, b) => b.before - b.after - (a.before - a.after));
+    const sum = (c) => [c.before, -c.penalty, c.after].map(score);
     assert.deepEqual(s.rows, changes.map((c) => `${score(c.before)} → ${score(c.after)}`));
     assert.deepEqual(s.slip, sum(changes[0]));
     await page.locator(".rs-summary").first().click();
@@ -349,10 +356,26 @@ try {
     assert.deepEqual((await shownRound(page)).slip, sum(changes[0]));
     await page.keyboard.press("Escape");
 
+    // 算式說的那一輪，就是「最像哪一輪」那張圖跳到的那一輪，牌也對得上。
+    await page.locator(".rs-summary").last().click();
+    const near = n - changes[0].ago;
+    assert.match(await page.locator(".rs-now").textContent(), new RegExp(`第 ${near} 輪`));
+    const lines = await page.locator(".rs-batch p").allTextContents();
+    for (const [i, side] of ["v72", "v73"].entries()) {
+      const same = two[side].like[changes[0].ago - 1];
+      assert.ok(same.length ? lines[i].includes(`${same.length} 張相同`) : lines[i].includes("沒有相同"), lines[i]);
+    }
+    assert.equal(await page.locator('.rs-plot rect[data-side="v73"]').count(), n - 1, "one bar per earlier round");
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/series-like.png` });
+    await page.locator(".rs-slider").press("End");
+    assert.equal(await page.locator(".rs-batch p").count(), 0, "rounds that were not drawn list nothing");
+    await page.keyboard.press("Escape");
+
     await page.locator(".rs-tick").first().click();
     isRound(await shownRound(page), 1, one);
     await page.locator(".rs-step").last().click();
-    isRound(await shownRound(page), 2, two);
+    isRound(await shownRound(page), 2, series.rounds[1]);
+    await page.locator(".rs-tick").last().click(); // 停在最新一輪，後面抽到的才會跟上
 
     await page.locator(".rs-bar .rs-btn").nth(1).click(); // 連抽到 12 輪
     await drawn(page, 12);
@@ -361,8 +384,8 @@ try {
     asked.forEach((q, i) => {
       const past = (side) => Array.from({ length: i }, (_, k) => tagsOf(served(i - 1 - k)[side]));
       assert.deepEqual([q.tags, q.seed], [PICKS, series.seed + i], `round ${i + 1} cards and seed`);
-      assert.deepEqual(q.history71, past("v71"), `round ${i + 1} V7.1 history, newest first`);
       assert.deepEqual(q.history72, past("v72"), `round ${i + 1} V7.2 history, newest first`);
+      assert.deepEqual(q.history73, past("v73"), `round ${i + 1} V7.3 history, newest first`);
     });
 
     await page.locator(".rs-bar .rs-btn").last().click(); // 清空
@@ -371,7 +394,7 @@ try {
     await drawNext(page);
     await drawn(page, 1);
     const again = asked.at(-1);
-    assert.deepEqual([again.seed, again.history71, again.history72], [series.seed, [], []], "clearing forgets both histories");
+    assert.deepEqual([again.seed, again.history72, again.history73], [series.seed, [], []], "clearing forgets both histories");
     await page.context().close();
   });
 
@@ -401,8 +424,16 @@ try {
     await check(`series ${w}px (${lang}): fits the screen${lang === "en" ? ", no Chinese" : ""}`, async () => {
       const page = await open({ width: w, height: h, mobile, lang });
       await compare(page);
-      await drawNext(page);
-      await drawn(page, 2);
+      await drawTo(page, series.far);
+      if (process.env.SHOT) {
+        const shot = (name) => page.screenshot({ path: `${process.env.SHOT}/series-${w}-${lang}-${name}.png` });
+        await shot("hands");
+        for (const [i, name] of ["scores", "like"].entries()) {
+          await page.locator(".rs-summary").nth(i).click();
+          await shot(name);
+          await page.keyboard.press("Escape");
+        }
+      }
       const s = await page.evaluate((width) => {
         const all = [...document.querySelectorAll(".rs, .rs *")];
         const out = all.filter((x) => {
@@ -414,7 +445,7 @@ try {
         return { extra: document.documentElement.scrollWidth - width, out: out.map((x) => x.getAttribute("class") || x.tagName), chinese: words.filter((x) => typeof x === "string" && /[㐀-鿿]/.test(x)), rows: document.querySelectorAll(".rs-row").length };
       }, w);
       assert.deepEqual([s.extra, s.out], [0, []]);
-      assert.equal(s.rows, series.rounds[1].v72.changes.length);
+      assert.equal(s.rows, series.rounds[series.far - 1].v73.changes.length);
       if (lang === "en") assert.deepEqual(s.chinese, []);
       await page.context().close();
     });

@@ -2014,7 +2014,7 @@ def complete(
                 if mood is not None:
                     scores = scores - plan.stale * np.where(essential, 0.0, mood)
                 # _look_cost 已把畫面記憶與手牌記憶加在一起，兩支只會走一支、只扣一次。
-                # 第一支的寫法是教學回放（scripts/replay_series.py）的記錄點，別併成一行。
+                # 「if look is not None:」是教學回放（scripts/replay_series.py）的記錄點，改寫時那邊要跟著改。
                 if look is not None:
                     scores = scores - _look_cost(cur_pool)
                 elif hands is not None:

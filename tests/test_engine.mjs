@@ -9649,6 +9649,9 @@ function indoorOutdoorClash(have) {
   eq("附帶開：拿掉的洋裝會被夏日洋裝抽回來", back, 40);
   eq("附帶關：拿掉的洋裝不抽回來", gone, 0);
   ok("附帶關：留在池子裡的附帶牌照樣在", tagsOf(drawOne(lex, off, new Set(["sundress", "dress"]), new Set(), mulberry32(3), 3)).has("dress"));
+  // 專案主 2026-12-25：「我關附帶，AI 補牌上面還是會寫附帶」。關著時兩張都是自己放的，成品上不標附帶。
+  const srcOf = (set) => drawOne(lex, set, new Set(["sundress", "dress"]), new Set(), mulberry32(3), 3, { trace: true }).trace.kept.find((k) => k.tag === "dress")?.source;
+  eq("附帶開／關：兩張都在池子裡時，洋裝的來源是附帶／自己放的", [srcOf(on), srcOf(off)], ["implies", "pin"]);
   eq("互斥開：放黑髮，紅髮下來", [...applyPin(lex, new Set(["red hair"]), new Set(), "black hair").pinned], ["black hair"]);
   eq("互斥關：兩張都留", [...applyPin(lex, new Set(["red hair"]), new Set(), "black hair", { keepMutex: true }).pinned].sort(), ["black hair", "red hair"]);
   const both = tagsOf(drawOne(lex, on, new Set(["red hair", "black hair"]), new Set(), mulberry32(5), 5));

@@ -8378,11 +8378,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if args["rating"] == "free" and payload.get("pickedRating"):
                 args["picked_rating"] = payload["pickedRating"]
-            # 連抽對照（V7.1／V7.2）：兩版各帶自己的歷史，最新的在前。單手解析不收這些欄位。
+            # 連抽對照（避開重複關／開，V7.2／V7.3）：兩邊各帶自己的歷史，最新的在前。單手解析不收這些欄位。
             series = payload.get("series", False)
-            past = {k: payload.get(k) for k in ("history71", "history72")} if series is True else {}
+            past = {k: payload.get(k) for k in ("history72", "history73")} if series is True else {}
             if type(series) is not bool or not all(
-                    isinstance(h, list) and len(h) <= 30 and
+                    isinstance(h, list) and len(h) <= HAND_HISTORY_BATCHES and
                     all(isinstance(b, list) and len(b) <= 19 and
                         all(isinstance(t, str) and 0 < len(t) <= 512 for t in b) for b in h)
                     for h in past.values()):

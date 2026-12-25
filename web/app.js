@@ -116,7 +116,7 @@ import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
 import { castExclude, castOf } from "./ai-cast.js";
 import { scrollLocked } from "./scroll-lock.js";
 import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange, onAiFillPrefsChange, aiFillSectionLabel } from "./pool-complete.js";
-import { readHandHistory, rememberHand, avoidRepeats } from "./hand-memory.js";
+import { readHandHistory, rememberHand, avoidRepeats, setAvoidRepeats, onAvoidChange } from "./hand-memory.js";
 import { mountPoolType } from "./pool-type.js";
 import { pickStarters, refreshStarters } from "./starters.js";
 
@@ -2947,6 +2947,7 @@ function renderPool(fresh) {
   updatePickerFoot();
   weightPanel.hidePopover?.();
   renderPinPreview();
+  syncAvoidBtn(); // 池子空的時候用不到
   const well = $("pool-well");
   // 自製牌：牌本身畫成一格，它帶進來的牌收在裡面（引擎那頭照樣是一張張的牌，關係也照全部的牌算）。
   const owner = customOwners();
@@ -3031,8 +3032,9 @@ function renderPool(fresh) {
   // 以前池子是一排互不相干的牌：白背景帶進來的素色背景看不出是跟著來的；白背景配星空這種
   // 成立不了的組合也不吭聲，引擎悄悄摘掉一張，人只會覺得「我明明放了」。
   const inPool = new Set(allTags);
+  // 「附帶」關掉時每張都是自己放的（或 AI 補的），不標誰帶誰；以前只看詞庫的上下位，關了照樣寫「附帶」。
   const carriedBy = {};
-  for (const t of allTags) {
+  for (const t of settings.pinCompanions === false ? [] : allTags) {
     const it = lex.byTag.get(t);
     for (const d of [...(it?.implies || []), ...(it?.bind || [])]) {
       if (d !== t && inPool.has(d) && !carriedBy[d]) carriedBy[d] = t;
@@ -3343,7 +3345,10 @@ function renderRules() {
   }, "開：從合成池的牌找 Danbooru 上常一起出現的牌，照相關度由高到低補進這張圖（過不了規則的跳過）；成品上標「補相關」");
 
   // 放牌的兩個開關（預設都開，跟以前一樣）。
-  const companions = switchBox("附帶", settings.pinCompanions !== false, (v) => setSettings({ pinCompanions: v }), "開：釘一張牌，它附帶的牌一起放進合成池、抽的時候也帶上（夏日洋裝帶洋裝）。關：只放你點的那一張，附帶的牌不帶進池子、抽的時候也不帶");
+  const companions = switchBox("附帶", settings.pinCompanions !== false, (v) => {
+    setSettings({ pinCompanions: v });
+    renderPool(); // 池子裡「附帶」的章跟著開關
+  }, "開：釘一張牌，它附帶的牌一起放進合成池、抽的時候也帶上（夏日洋裝帶洋裝）。關：只放你點的那一張，附帶的牌不帶進池子、抽的時候也不帶");
   const mutex = switchBox("互斥", settings.pinMutex !== false, (v) => setSettings({ pinMutex: v }), "開：放一張牌時，池子裡跟它互斥的牌拿下來（放黑髮，紅髮下來）。關：互斥的牌都留著，兩張都寫進提示詞");
   // 姿勢參考：人物照一張圖的姿勢擺（pose.js）。
   const poseBtn = poseButton({ recent: poseRecent, wf: currentWorkflowId, rating: () => settings.rating, size: () => ({ w: settings.width, h: settings.height }) });
@@ -3801,7 +3806,24 @@ function syncAutoAiFillHint() {
   hint.hidden = !txt;
   if (txt && hint.textContent !== txt) hint.textContent = txt;
 }
-onAiFillPrefsChange(syncAutoAiFillHint);
+onAiFillPrefsChange(() => {
+  syncAutoAiFillHint();
+  syncAvoidBtn();
+});
+
+/**
+ * 抽牌列的「避開重複」：跟合成池AI補牌面板那顆是同一個開關（2026-12-25 專案主：開關要看情況，放在抽的地方才看得到）。
+ * 用不到的時候畫淡、說明原因，還是可以切。條件跟伺服器一樣：AI先、花色全部、池裡有牌（tag_completer.py 的 planned）。
+ */
+function syncAvoidBtn() {
+  const btn = $("go-bar")?.querySelector(".auto-aif-avoid");
+  if (!btn) return;
+  btn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
+  const idle = ui.autoAiFillOrder === "engine" || !!aiFillSectionLabel() || !pool.size;
+  btn.classList.toggle("is-idle", idle);
+  btn.title = t(idle ? "現在用不到：選「AI先」、花色選「全部」、合成池裡有牌時才有作用。" : "開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。");
+}
+onAvoidChange(syncAvoidBtn);
 
 /** 抽牌列「AI補牌」開著時，旁邊滑出的統一膠囊：[ AI先 | 引擎先 | 補 N 張 ▾ ]（記在 ui）。 */
 function autoAiFillBar() {
@@ -3836,6 +3858,7 @@ function autoAiFillBar() {
     aiBtn.setAttribute("aria-pressed", v === "ai" ? "true" : "false");
     engBtn.setAttribute("aria-pressed", v === "engine" ? "true" : "false");
     syncAutoAiFillHint();
+    syncAvoidBtn();
   };
   const sel = el(
     "select",
@@ -3865,7 +3888,8 @@ function autoAiFillBar() {
     "span",
     { class: "auto-aif-bar" },
     el("span", { class: "auto-aif-order", role: "group", "aria-label": "AI補牌順序" }, aiBtn, engBtn),
-    selWrap
+    selWrap,
+    el("button", { class: "auto-aif-avoid pressable", type: "button", "aria-pressed": avoidRepeats() ? "true" : "false", onclick: () => setAvoidRepeats(!avoidRepeats()) }, "避開重複")
   );
   wrap.hidden = !ui.autoAiFill;
   return wrap;
@@ -4047,6 +4071,7 @@ function renderGoBar() {
   );
   bar._busy = busy;
   renderWallBusy();
+  syncAvoidBtn();
   renderGoFloat();
 }
 
