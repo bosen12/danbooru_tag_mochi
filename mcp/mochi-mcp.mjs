@@ -30,6 +30,7 @@ const load = (p) => import(pathToFileURL(p).href);
 const E = await load(join(ROOT, "web", "engine.js"));
 const { formatTraceReason, sourceLabel } = await load(join(ROOT, "web", "trace-copy.js"));
 const { toSimplified } = await load(front("t2s.js"));
+const { ENGLISH_ALIASES } = await load(front("english-names.js"));
 const { isCard, cardSuit, HARD_BANNED } = await load(join(ROOT, "web", "card-art.js"));
 // 查牌跟字盒、iPhone 同一套（card-search.js 不碰 DOM）。開源版檔在 web/，這邊在 web6/。
 const { searchCards: findCards, indexSearchNames, isSynonymOnly } = await load(front("card-search.js"));
@@ -99,7 +100,7 @@ indexSearchNames(CARDS);
 /*
  * 釘選、份量、禁用寫成 long_hair、Long hair、長髮：換成詞庫的正式寫法再判斷。以前只認原字串，對不到就當詞庫外，
  * 跳過互斥和附帶、原字串直接進提示詞（還可能再補一張 short hair 互相矛盾；中文直接送進 ComfyUI）（2026-11-20 第六輪檢查）。
- * 中文名只認不重複的（同一個中文名對到兩張牌就不猜）。
+ * 中文名只認不重複的（同一個中文名對到兩張牌就不猜）。英文的另一種說法（silver hair → grey hair）最後才認，跟網頁貼上同一張表。
  */
 const CANON = (() => {
   const m = new Map();
@@ -110,6 +111,7 @@ const CANON = (() => {
     if (z) seen.set(z, seen.has(z) ? null : it.tag);
   }
   for (const [z, tag] of seen) if (tag && !m.has(z)) m.set(z, tag);
+  for (const [w, tag] of ENGLISH_ALIASES) if (!m.has(key(w)) && lex.byTag.has(tag)) m.set(key(w), tag);
   return m;
 })();
 const canon = (t) => (!t || lex.byTag.has(t) || String(t).startsWith("custom:") ? t : CANON.get(key(t)) || t);
@@ -383,6 +385,8 @@ async function prepare(spec) {
     notes.push(`從 ${pool.length} 個偏好角色挑了${label(pick)}`);
   }
   const bansIn = (spec.bans || []).map((t) => canon(bareTag(t))).filter(Boolean);
+  const unknownBans = [...new Set(bansIn.filter((t) => !lex.byTag.has(t)))];
+  if (unknownBans.length) notes.push(`這幾個字不是詞庫的牌，沒有禁到：${unknownBans.join("、")}。先用 search_cards 查出正確的 tag 再放進 bans。`);
   const all = [...pinsIn, ...extraIn];
   const minor = all.filter(isMinor);
   if (minor.length) throw new Error("不能畫未成年角色，這些字被擋下：" + minor.join(", "));

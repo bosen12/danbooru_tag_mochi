@@ -8,16 +8,16 @@
 from __future__ import annotations
 
 import contextlib
+import http.client
 import importlib.util
 import inspect
 import json
 import os
+import random
 import sys
 import tempfile
 import threading
 import unittest
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -159,6 +159,16 @@ class TestServerHandHistory(unittest.TestCase):
 
     # 實際打 /api/complete，換掉 complete_level，看它收到什麼。
 
+    @staticmethod
+    def on_a_port(make):
+        """這台機器有一段埠會被系統擋掉（WinError 10013）：系統給的不能用，就自己挑一個再試。"""
+        for left in range(30, -1, -1):
+            try:
+                return make(0 if left == 30 else random.randrange(20000, 45000))
+            except OSError:
+                if not left:
+                    raise
+
     def post(self, body):
         seen = []
         srv = self.server
@@ -167,18 +177,23 @@ class TestServerHandHistory(unittest.TestCase):
             seen.append(dict(kw, tags=tags, need=need))
             return {"ok": True, "items": [], "ms": 0}
 
+        def connect(port):
+            conn = http.client.HTTPConnection("127.0.0.1", httpd.server_address[1], timeout=10, source_address=("127.0.0.1", port))
+            conn.connect()
+            return conn
+
+        # 先開好伺服器再換掉 complete_level：開不起來時不能留著假的，後面補牌的測試會跟著紅。
+        httpd = self.on_a_port(lambda port: srv.AppServer(("127.0.0.1", port), srv.Handler))
         old = srv.tag_completer.complete_level
         srv.tag_completer.complete_level = fake
-        httpd = srv.AppServer(("127.0.0.1", 0), srv.Handler)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         try:
-            req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/api/complete",
-                                         data=json.dumps(body).encode("utf-8"), headers={"Content-Type": "application/json"}, method="POST")
+            conn = self.on_a_port(connect)
             try:
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    status = r.status
-            except urllib.error.HTTPError as e:
-                status = e.code
+                conn.request("POST", "/api/complete", json.dumps(body).encode("utf-8"), {"Content-Type": "application/json"})
+                status = conn.getresponse().status
+            finally:
+                conn.close()
         finally:
             httpd.shutdown()
             httpd.server_close()

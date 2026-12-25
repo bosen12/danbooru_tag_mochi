@@ -237,7 +237,7 @@ export function createHires(hooks) {
   const queueTask = (t, task, reserved = null) => {
     gen.enqueue(task, { reserved });
     if (t.hi?.task !== task.id) return;
-    t.hi = { ...t.hi, reserved: task._reserved, seed: task.seed };
+    t.hi = { ...t.hi, reserved: task._reserved, seed: task.seed, owner: hooks.owner || null };
     hooks.save && hooks.save(t);
   };
 
@@ -302,7 +302,9 @@ export function createHires(hooks) {
     /** 重新整理之前做到一半的那張（存檔裡有 hiresJob）：用工作編號接回去，從頭重播進度。 */
     resume(t, saved) {
       const face = saved?.mode === "face";
-      if (!saved || !(saved.job || saved.reserved) || !(HIRES_MODES[saved.mode] || (face && saved.from)) || hiresBusy(t)) return false;
+      if (!saved || !(saved.job || saved.reserved) || !(HIRES_MODES[saved.mode] || (face && saved.from))) return false;
+      // 這頁手上真的有這個工作才算忙：只是從存檔同步來的「排隊中」沒有人在接，照接。
+      if (hiresBusy(t) && tasks.has(t.hi.task)) return false;
       // 還排著、沒送出去的（前面有一張在做）：用同一個編號重新排進來。
       if (!saved.job) {
         const task = {
@@ -338,7 +340,7 @@ export function createHires(hooks) {
         promptId: saved.promptId || null,
       };
       tasks.set(task.id, task);
-      t.hi = { task: task.id, mode: saved.mode, scale: task.scale, from: task.from, stack: task.stack, sampling: task.sampling, status: "queued", progress: 0, note: "接回剛才那張…", job: saved.job, ...(saved.model ? { model: saved.model } : {}) };
+      t.hi = { task: task.id, mode: saved.mode, scale: task.scale, from: task.from, stack: task.stack, sampling: task.sampling, status: "queued", progress: 0, note: "接回剛才那張…", job: saved.job, owner: hooks.owner || null, ...(saved.model ? { model: saved.model } : {}) };
       hooks.update(t);
       gen.resume(task);
       return true;

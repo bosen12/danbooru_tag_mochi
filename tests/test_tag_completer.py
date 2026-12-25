@@ -72,6 +72,13 @@ class TestTagCompleter(unittest.TestCase):
         tags = {it["tag"] for it in res["items"]}
         self.assertNotIn("solo", tags)
 
+    def test_single_boy_can_get_solo(self):
+        # 池裡只有一個男生：跟單人女生一樣補得到 solo；多了女生就不補。
+        ask = lambda pool: {it["tag"] for it in tag_completer.complete(pool, heat="tease", rating="general", mode="safe", limit=60)["items"]}
+        self.assertIn("solo", ask(["1boy"]))
+        self.assertNotIn("solo", ask(["1boy", "1girl"]))
+        self.assertNotIn("solo", ask(["1boy", "couple"]))
+
     def test_chain_mode_coherent_and_mutex_safe(self):
         res = tag_completer.complete(
             ["1girl", "miko", "night"],

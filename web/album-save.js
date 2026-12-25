@@ -105,7 +105,9 @@ async function createRecipe(item, name, s) {
   return recipe;
 }
 
-export const removeFromAlbum = (id) => call(`/api/recipes/${encodeURIComponent(id)}`, "DELETE");
+/** 拿掉一件，回傳伺服器那一筆（圖搬進垃圾夾）。整筆交給 restoreToAlbum 就照原編號放回來。 */
+export const removeFromAlbum = (id) => call(`/api/recipes/${encodeURIComponent(id)}`, "DELETE").then((j) => j.recipe);
+export const restoreToAlbum = (recipe) => call("/api/recipes", "POST", { ...recipe, restore: true }).then((j) => j.recipe);
 
 /**
  * 成品上的收藏鈕（墨池的成品、疊印台的作品詳情共用）。

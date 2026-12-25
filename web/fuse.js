@@ -30,6 +30,7 @@ import {
   shownHeatOfPrompt,
   maxShownHeat,
   heatSubsOf,
+  aiEraOf,
   aiHeatOf,
 } from "./engine.js";
 import { drawWithSeed } from "./draw-with-seed.js";
@@ -310,6 +311,7 @@ async function boot() {
   }
   caseTab = readJ(FK.tab, "all") || "all";
   prints = loadPrints();
+  printShelf.settle(prints.map(serPrint));
   // 版、種子、規則都定了：四張試印現在就交給背景執行緒抽，這邊接著排字盒、畫畫面（手機上四張要 0.6 秒）。
   const trialSig = () => JSON.stringify([seeds, bed.pins, settings, [...bans]]);
   const earlySig = trialSig();
@@ -368,10 +370,26 @@ async function boot() {
   // 接著印、接回 Hires：背後預先開好的頁（prerender.js）等點進去才做，沒點進去的頁會被丟掉，那時送出去就白印了。
   // 只有一個疊印台分頁接（tab-sync.js 的 whenPrinter）：另一個分頁也開著的話由它印，這邊只看；
   // 它關掉才輪到這邊，那時重讀存檔，還在排的才接。
+  // 這頁自己排的、或排它的分頁已經不在的：不等「負責印」的分頁，直接接（跟墨池同一招，見 app.js）。
+  whenActive(async () => {
+    S.holdOwner("fuse");
+    const held = await S.heldLocks();
+    if (!held) return;
+    const orphan = (o) => !o || o === S.tabId || !held.has(S.ownerLock(o, "fuse"));
+    const mine = prints.filter((p) => p.status === "queued" && orphan(p.owner) && !generator.holds(p));
+    for (const p of mine) if (!p._waiting && p.job) generator.resume(p);
+    const queued = mine.filter((p) => p._waiting).reverse();
+    for (const p of queued) {
+      delete p._waiting;
+      generator.enqueue(p, { reserved: p.reserved });
+    }
+    if (queued.length) toast(`接著印剛才排著的 ${queued.length} 張`);
+    for (const p of prints) if (p.status === "done" && p.hiresJob && orphan(p.hiresJob.owner)) hiresRun.resume(p, p.hiresJob);
+  });
   whenActive(() => whenPrinter("fuse", (first) => {
     const stored = first ? null : new Map((readJ(FK.prints, []) || []).filter((p) => p && p.id).map((p) => [p.id, p]));
     for (const p of prints) {
-      if (p.status !== "queued") continue;
+      if (p.status !== "queued" || generator.holds(p)) continue;
       const t = stored ? stored.get(p.id) : p;
       if (t && t.live && t.job && t.status !== "done") {
         p.job = t.job;
@@ -379,7 +397,7 @@ async function boot() {
       }
     }
     // 還排著沒送出去的（去別頁晃一下回來）：照原本的順序接著印（繩上新的在左邊，所以倒過來）。
-    const waiting = prints.filter((p) => (stored ? S.stillWaiting(stored.get(p.id)) : p._waiting)).reverse();
+    const waiting = prints.filter((p) => !generator.holds(p) && (stored ? S.stillWaiting(stored.get(p.id)) : p._waiting)).reverse();
     for (const p of prints) delete p._waiting;
     // 沿用存檔裡排著時取的編號（gen.js 的 enqueue）：手機走 http 兩個分頁都接著印，伺服器只畫一次。
     for (const p of waiting) generator.enqueue(p, { reserved: (stored ? stored.get(p.id) : p)?.reserved });
@@ -1276,16 +1294,19 @@ let discord = null;
 
 const generator = createGenerator({
   origin: "fuse",
+  owner: S.tabId,
   // era：日誌記著這張的時代（作品冊日誌的「照這張再印」帶回墨池用）；伺服器出圖不看它。
   payload: (p) => ({ width: p.width, height: p.height, loras: p.loras, ckpt: p.ckpt, rating: p.rating, workflowId: p.workflowId, era: p.era, ...(p.sampling || {}) , ...(p.pose ? { pose: p.pose } : {}), ...(p._byHand ? { retryEngine: true } : {}) }),
   update: (p) => {
     tabNote.shot(p, generator.pending);
     paintLineItem(p);
     // 拿到伺服器的工作編號就先存一次：畫到一半重新整理也接得回來。
-    if (p.job && p._savedJob !== p.job) {
-      p._savedJob = p.job;
-      savePrints();
-    }
+    // ComfyUI 的編號晚一點才到，到了再存一次：伺服器剛好重開，只剩它問得到這張畫完了沒（同墨池）。
+    const newJob = p.job && p._savedJob !== p.job;
+    if (newJob) p._savedJob = p.job;
+    const newPrompt = p.job && p.promptId && p._savedPrompt !== p.promptId;
+    if (newPrompt) p._savedPrompt = p.promptId;
+    if (newJob || newPrompt) savePrints();
     paintTrialFacesFor(p.sig);
     if (isPickedPrint(p)) {
       renderPreview({ develop: p.status === "done" });
@@ -1306,6 +1327,8 @@ const generator = createGenerator({
       if (isPickedPrint(p)) refuse(pv?.sheet);
     } else if (p.status === "cancelled") dropCancelled(p);
   },
+  // 重印的那張底模已經不在，伺服器換了一顆畫（gen.js 的 finish）。
+  ckptSwapped: (from, to) => toast(`原本的底模 ${modelFile(from)} 不在了，這張用 ${modelFile(to)} 印`),
   stopped: (msg) => {
     plateNotice = { kind: "err", text: msg };
     renderPlateNotice();
@@ -1323,12 +1346,14 @@ const generator = createGenerator({
     renderPlateNotice();
   },
 });
+const modelFile = (f) => String(f || "").split(/[\\/]/).pop().replace(/\.safetensors$/i, "");
 const NET_WAIT_TEXT = "連不到主機（網路斷了？），網路回來就接著印";
 const COMFY_WAIT_TEXT = "ComfyUI 連不上（沒開或重開中），等它開好就接著印";
 
 // Hires：印好的那張放大、重畫細節，做好直接換掉（成品區、晾紙繩都是同一張，見 hires.js）。
 const hiresRun = createHires({
   origin: "fuse",
+  owner: S.tabId,
   update: (p) => {
     if (isPickedPrint(p)) {
       const fresh = !p.hi && p._hiresFresh;
@@ -1590,6 +1615,8 @@ function serPrint(p) {
     waiting: S.isWaiting(p),
     waitedAt: S.isWaiting(p) ? Date.now() : 0,
     reserved: S.isWaiting(p) ? p._reserved || p.reserved || null : null,
+    // 哪個分頁排的（同 store.js 的 serShot）。
+    owner: S.isWaiting(p) || (!!p.job && (p.status === "running" || p.status === "queued")) ? p.owner || null : null,
     note: p.status === "done" ? "" : p.note || "",
     at: p.at,
   };
@@ -2053,7 +2080,8 @@ function renderTrials() {
     });
     n.node.setAttribute(
       "aria-label",
-      `${translate(`試印 ${t.letter}：引擎補 ${t.extra.length} 張，${ERA_ZH[t.era] || ""}${t.missing.length ? `，有 ${t.missing.length} 張你的牌沒進去` : ""}${p ? `，${previewState(p)}` : ""}`)} · ${summary.map(x => `${translate(x.kind)}: ${translate(x.label)}${reference.get(x.kind) !== x.tag ? ` (${translate("與已選試印不同")})` : ""}`).join(", ")}`
+      // 一段一段翻再接：整句的組合太多種，字典對不上，英文版會露出「現代，印製中 0%」。
+      `${[`試印 ${t.letter}：引擎補 ${t.extra.length} 張`, ERA_ZH[t.era], t.missing.length ? `有 ${t.missing.length} 張你的牌沒進去` : "", p ? previewState(p) : ""].filter(Boolean).map((x) => translate(x)).join(english ? " · " : "，")} · ${summary.map(x => `${translate(x.kind)}: ${translate(x.label)}${reference.get(x.kind) !== x.tag ? ` (${translate("與已選試印不同")})` : ""}`).join(", ")}`
     );
   });
   rowMove.done();
@@ -5068,7 +5096,7 @@ function wireChrome() {
       applyDeck({ name: "退回自選牌", tags: anchors, weights: aw }, null, {
         fresh: true,
         kind: "退回",
-        label: english ? `your ${anchors.length} picks` : `原本自選的 ${anchors.length} 張`,
+        label: `原本自選的 ${anchors.length} 張`,
       });
     } else {
       clearBed();
@@ -5078,7 +5106,9 @@ function wireChrome() {
   $("ai-fill-btn")?.addEventListener("click", () => {
     if (!data || !lib || !lex) return;
     const anchor = $("ai-fill-btn");
-    const currentAiList = () => [...aiFilledFuse].filter((t) => bed.pins.includes(t));
+    // 這次打開面板後單點的牌：下一批建議要配著它們算，「換成這批」也留著；「AI」記號照樣有，清掉補牌清得到。
+    const picked = new Set();
+    const currentAiList = () => [...aiFilledFuse].filter((t) => bed.pins.includes(t) && !picked.has(t));
     const heatRoll = (Math.random() * 0xffffffff) >>> 0 || 1; // 尺度隨機：第一批還沒有種子，每次打開面板擲一次
     openPoolComplete(anchor, {
       getAiCount: () => currentAiList().length,
@@ -5098,11 +5128,11 @@ function wireChrome() {
       query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
         const r = ratingOf(settings);
         const aiRating = settings.ratingFree ? "free" : r;
-        const era = settings.eraMix || !Array.isArray(settings.eras) || settings.eras.length !== 1 ? "mixed" : settings.eras[0];
         const hasAi = currentAiList().length > 0;
-        const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t)) : [...bed.pins];
+        const basePins = hasAi ? bed.pins.filter((t) => !aiFilledFuse.has(t) || picked.has(t)) : [...bed.pins];
         const curPins = basePins.filter((tag) => !isCustomTag(tag));
         const aiHeat = aiHeatOf(lex, settings, curPins, Number(seed) || heatRoll);
+        const era = aiEraOf(lex, settings, curPins, Number(seed) || heatRoll);
         const ctxTags = fuseAiContextTags(basePins);
         const pinSet = new Set(basePins);
         const skipSet = new Set(readAiSkip());
@@ -5164,7 +5194,10 @@ function wireChrome() {
         if (!lib.byTag.has(it.tag) || bed.pins.includes(it.tag) || bans.has(it.tag)) return false;
         const beforePins = new Set(bed.pins);
         const { bed: preview } = placeCard(bed, it.tag, deps());
-        for (const t of preview.pins) if (!beforePins.has(t)) aiFilledFuse.add(t);
+        for (const t of preview.pins) if (!beforePins.has(t)) {
+          aiFilledFuse.add(t);
+          picked.add(t);
+        }
         saveAiFilledFuse();
         place(it.tag, btnEl || null);
         return true;
@@ -5188,7 +5221,7 @@ function wireChrome() {
         }
       },
       onReplace: (items) => {
-        const anchors = bed.pins.filter((t) => !aiFilledFuse.has(t));
+        const anchors = bed.pins.filter((t) => !aiFilledFuse.has(t) || picked.has(t));
         const anchorSet = new Set(anchors);
         const aw = {};
         for (const t of anchors) if (bed.weights?.[t] && bed.weights[t] !== 1) aw[t] = bed.weights[t];
@@ -5204,7 +5237,7 @@ function wireChrome() {
         }
         if (!added.length) return;
         aiFilledFuse.clear();
-        for (const t of sim) if (!anchorSet.has(t)) aiFilledFuse.add(t);
+        for (const t of sim) if (!anchorSet.has(t) || picked.has(t)) aiFilledFuse.add(t);
         saveAiFilledFuse();
         applyDeck({ name: "AI補牌", tags: [...anchors, ...added], weights: aw }, null, {
           fresh: true,

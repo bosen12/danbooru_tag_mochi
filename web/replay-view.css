@@ -508,7 +508,7 @@ button.tank:hover { border-color: var(--ink-2); border-top-color: var(--c); }
   .seg button, .ghost, .keys select { min-height: 40px; }
   .tabs button { min-height: 44px; }
 }
-@media (max-height: 560px) { .pool { display: none; } .reel { display: none; } .dock { padding-top: 7px; } .show-code .code { max-height: none; position: static; } }
+@media (max-height: 560px) { body { grid-template-rows: var(--bar) minmax(0, 1fr) auto; } .pool { display: none; } .reel { display: none; } .dock { padding-top: 7px; } .show-code .code { max-height: none; position: static; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   #peek::backdrop { animation: none !important; }

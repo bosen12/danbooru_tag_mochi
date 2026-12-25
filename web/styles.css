@@ -1645,6 +1645,11 @@ body #wf-pick-btn.has {
   display: flow-root;
   overflow: visible;
 }
+/* 打字的聯想選單開著（pool-type.js 標的）：選單比面板長，不能裁。flow-root 讓裡面的外距照舊不往外合併。 */
+.pool.is-menu-open {
+  display: flow-root;
+  overflow: visible;
+}
 /* 換「卡牌／打字」：舊的那塊留在原位淡出，不佔位置（app.js leaveInPlace）。 */
 .is-mode-leaving {
   position: absolute !important;
@@ -3117,6 +3122,18 @@ html[data-go-float] .wall-busy {
   color: var(--color-muted);
   font-size: var(--text-xs);
   white-space: nowrap;
+}
+/* 手機：這行字太長（等 ComfyUI、無限抽、英文）就折成兩行，不把整頁撐寬；兩行也不比旁邊的鈕高。 */
+@media (max-width: 40rem) {
+  .wall-busy-text {
+    white-space: normal;
+    line-height: 1.25;
+    text-align: right;
+  }
+  .wall-busy > .go-stop,
+  .wall-tools > .wall-cols {
+    flex: none;
+  }
 }
 /* 「成品」那列不換行：說明字放不下就截斷。印的時候右邊多了「印製中…／停」，以前會把整列擠成兩行、整面牆往下跳。 */
 @media (min-width: 40.0625rem) {
@@ -5117,7 +5134,7 @@ body[data-dragging="true"] .library[data-over="true"] {
   font: inherit;
   font-size: var(--text-xs);
   cursor: pointer;
-  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+  transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), opacity var(--dur-short) var(--ease-out);
 }
 
 .rf-seg[aria-pressed="true"] {
@@ -5265,7 +5282,7 @@ body[data-dragging="true"] .library[data-over="true"] {
   gap: 4px;
   min-width: 24px;
   height: 24px;
-  padding: 0 6px;
+  padding: 0 9px;
   border: 1px solid var(--color-rule-2);
   border-radius: 999px;
   background: var(--color-paper-2);
@@ -5273,6 +5290,7 @@ body[data-dragging="true"] .library[data-over="true"] {
   font: inherit;
   font-size: 0.72rem;
   line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
@@ -5474,6 +5492,11 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   border-color: var(--color-accent-text);
 }
 
+/* 現在用不到（只補一個花色、合成池沒有牌）：畫淡，開關的亮滅照留。 */
+.aif-style-btn.is-idle {
+  opacity: 0.5;
+}
+
 .aif-foot {
   justify-content: space-between;
   align-items: center;
@@ -5621,6 +5644,14 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   cursor: pointer;
   backdrop-filter: blur(4px);
   transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+}
+
+/* 手機的牌小（68px 起），中文牌名緊接在花色圓標底下：小標往左上角退，只壓圓標，不蓋牌名第一個字。 */
+@media (max-width: 640px) {
+  .pool-ai-tag {
+    top: -5px;
+    left: -5px;
+  }
 }
 
 .pool-ai-tag:hover {
@@ -12103,9 +12134,13 @@ html:is([data-motion="light"], [data-motion="minimal"], [data-motion="off"]) .mo
 .pt-status.is-warn {
   color: color-mix(in oklch, #c93b2b 82%, var(--color-ink));
 }
-/* 聯想選單 & 拼錯修正氣泡 */
+/* 聯想選單 & 拼錯修正氣泡。選單浮在輸入框底下，不佔位置：以前排在版面裡，每打一個詞底下的規則、抽牌鈕就被推下去再彈回來。 */
 .pt-menu {
-  position: relative;
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
   padding: 0.24rem;

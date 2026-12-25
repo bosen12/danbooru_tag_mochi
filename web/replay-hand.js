@@ -100,7 +100,7 @@ const TEXT = {
     heat: "Content level",
     mode: "Mode",
     ratings: { general: "General", sensitive: "Sensitive", explicit: "Explicit", free: "No limit" },
-    heats: { tease: "Tease", flash: "Flash", sex: "Sex", mixed: "Mixed" },
+    heats: { tease: "Suggestive", flash: "Exposure", sex: "Sexual", mixed: "Mixed" },
     modes: { safe: "Classic", balanced: "Balanced", context: "Context" },
     modeTips: { safe: "Dependable basics that go with anything", balanced: "Half basics, half scene details", context: "Details specific to this hand" },
     heatOff: "This rating has no such cards",
@@ -139,7 +139,8 @@ const TEXT = {
     fail: "That didn’t work. Try again.",
   },
 };
-const SUIT_EN = { cast: "Cast", chara: "Characters", look: "Looks", wear: "Outfits", pose: "Poses", scene: "Scenes", style: "Style" };
+// 跟 locales/en.js 同一套叫法（人數、角色、長相、服裝、姿勢、場景、風格），尺度的 heats 也是。
+const SUIT_EN = { cast: "Cast", chara: "Characters", look: "Appearance", wear: "Clothing", pose: "Pose", scene: "Scene", style: "Style" };
 const SUIT_GLYPH_EN = { cast: "C", chara: "R", look: "A", wear: "W", pose: "P", scene: "S", style: "F" };
 
 let mounted = 0;

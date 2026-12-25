@@ -1999,7 +1999,7 @@ def extra_style_tags() -> list[dict]:
         ("1990s (style)", "1990s 畫風", "era_style"),
         ("2000s (style)", "2000s 畫風", "era_style"),
         ("retro artstyle", "復古畫風", "era_style"),
-        ("drop shadow", "平塗陰影", None),
+        ("drop shadow", "投影（錯位色塊）", None),
     ]
     return [
         {
@@ -3154,7 +3154,7 @@ def extra_expand_tags() -> list[dict]:
         env("tent", implies=["outdoors"], era=["modern", "ancient_china", "medieval", "ancient_greece", "edo"], zh="帳篷"),
         env("campfire", mutex=None, implies=["outdoors"], zh="營火"),
         env("karaoke box", implies=["indoors"], zh="KTV包廂"),
-        env("market stall", implies=["outdoors"], zh="夜市"),
+        env("market stall", implies=["outdoors"], zh="攤位"),
         env("apartment", implies=["indoors"], zh="公寓"),
         env("basketball court", implies=["outdoors"], zh="籃球場"),
         env("tennis court", implies=["outdoors"], zh="網球場"),
@@ -3350,7 +3350,7 @@ def extra_expand_tags() -> list[dict]:
         cloth("turtleneck", mutex="top", layer="garment", zh="高領衫"),
         cloth("hairclip", mutex="hair_acc", gate="female", zh="髮夾", era=["any"]),
         cloth("headphones", mutex="headwear", zh="頭戴耳機"),
-        cloth("wrist cuffs", mutex="jewelry", zh="腕環", era=["any"]),
+        cloth("wrist cuffs", mutex="jewelry", zh="腕套", era=["any"]),
         cloth("sun hat", mutex="headwear", implies=["hat"], zh="遮陽帽"),
         feat("bride", needs=["female"], gate="female", zh="新娘"),
         feat("gyaru", needs=["female"], gate="female", zh="辣妹"),
@@ -3803,7 +3803,7 @@ def extra_csv_tags() -> list[dict]:
         row("satin", "clothing", "緞面", layer="garment", era=vic),
         row("sailor collar", "clothing", "水手領", layer="garment", era=modern),
         row("halterneck", "clothing", "繞頸", layer="garment", era=modern),
-        row("tube top", "clothing", "平口抹胸", mutex="top", gate="female",
+        row("tube top", "clothing", "平口上衣", mutex="top", gate="female",
             layer="garment", era=modern, needs=girl),
         row("living clothes", "clothing", "活體衣服", mutex="onepiece", layer="garment"),
         row("bike shorts", "clothing", "自行車短褲", mutex="bottom", layer="garment"),
@@ -4297,7 +4297,7 @@ def extra_csv_round3() -> list[dict]:
         row("blowing kiss", pose, "飛吻"),
         row("covering own eyes", pose, "遮住自己的眼睛"),
         row("finger heart", pose, "手指比愛心"),
-        row("cheek squash", pose, "捏臉頰", needs=pair),
+        row("cheek squash", pose, "擠臉頰", needs=pair),
 
         # ---- 道具。不是場地，也不是傢俱格，站著的人仍站得住。
         row("computer", env, "電腦", era=modern),
@@ -4929,7 +4929,7 @@ def extra_csv_round6() -> list[dict]:
         # 帶出父髮型（父子不互斥）。兩種新瀏海跟既有瀏海同一格。刺刺髮是髮質，跟直、捲、波浪同一格。
         row("two side up", feat, "雙側上紮", mutex="hair_style"),
         row("one side up", feat, "單側上紮", mutex="hair_style"),
-        row("double-parted bangs", feat, "中分瀏海", extra=["bangs"]),
+        row("double-parted bangs", feat, "兩側分線瀏海", extra=["bangs"]),
         row("crossed bangs", feat, "交叉瀏海", extra=["bangs"]),
         row("spiked hair", feat, "刺刺髮", extra=["hair_texture"]),
         row("short twintails", feat, "短雙馬尾", mutex="hair_style", implies=["twintails"]),
@@ -4943,7 +4943,7 @@ def extra_csv_round6() -> list[dict]:
         row("white pupils", feat, "白瞳孔", extra=["pupil_tone"]),
         row("multicolored eyes", feat, "多色瞳"),
         row("one eye covered", feat, "遮住一眼"),
-        row("v-shaped eyebrows", feat, "八字眉"),
+        row("v-shaped eyebrows", feat, "倒八字眉"),
         # ---- 臉。只露上排牙、波浪嘴、陰影臉是表情的附帶，不佔表情格。淡紅暈是臉紅的一種，帶出臉紅。
         row("upper teeth only", pose, "只露上排牙", implies=["teeth"]),
         row("wavy mouth", pose, "波浪嘴"),
@@ -5041,7 +5041,7 @@ def extra_csv_round6() -> list[dict]:
         row("hat ribbon", cloth, "帽上緞帶", layer=acc, implies=["ribbon"]),
         row("neckerchief", cloth, "頸巾", mutex="neckwear", layer=acc),
         row("headband", cloth, "頭帶", mutex="hair_acc", layer=acc),
-        row("scrunchie", cloth, "大腸圈", layer=acc),
+        row("scrunchie", cloth, "髮圈(scrunchie)", layer=acc),
         row("hair bobbles", cloth, "髮球飾", mutex="hair_acc", layer=acc),
         row("tassel", cloth, "流蘇", layer=acc),
         row("wristband", cloth, "腕帶", layer=acc, era=modern),
@@ -6364,7 +6364,7 @@ def extra_round4_other() -> list[dict]:
         row("vibrator under clothes", "衣內跳蛋", section='pose', era=['modern'], needs=['female'], gate='female', heat=['sex']),
         row("toon (style)", "卡通風格", section='quality'),
         row("faux traditional media", "仿傳統媒材", section='quality'),
-        row("outline", "外框描邊", section='quality'),
+        row("outline", "描邊", section='quality'),
         row("white outline", "白色描邊", section='quality'),
         row("hatching (texture)", "排線陰影", section='quality'),
         row("no lineart", "無線稿", section='quality'),

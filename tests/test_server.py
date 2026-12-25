@@ -599,6 +599,49 @@ try:
     server._WEBP_CACHE.clear()  # 當作伺服器重開：記憶體裡的沒了
     _c = server.comfy_webp(_q, "a" * 40)
     ok("伺服器重開後從硬碟拿，不再請 ComfyUI 轉", _c == _a and len(_calls) == 1, str(_calls))
+
+    # ComfyUI 沒開：成品小圖拿本機轉過的那份；剛確認過沒開的幾秒內不再每張各等 2 秒。
+    import io as _io0  # noqa: E402
+    import urllib.error as _ue  # noqa: E402
+
+    def _image_try(query):
+        h = server.Handler.__new__(server.Handler)
+        h.path, h.headers, h.wfile, h.close_connection = "/api/image?filename=y.png&subfolder=&type=output" + query, {}, _io0.BytesIO(), False
+        got = {}
+        h._json = lambda code, body, *a, **k: got.update(code=code)
+        h.send_response = lambda code, *a: got.update(code=code)
+        h.send_header = lambda k, v: got.update({k: v})
+        h.end_headers = lambda: None
+        h._serve_comfy_image()
+        return got, h.wfile.getvalue()
+
+    _asked = []
+
+    def _comfy_says(exc):
+        def view(q, **k):
+            _asked.append(q)
+            raise exc
+        return view
+
+    _saved_img = (server.comfy_image, server.comfy_base)
+    try:
+        server.comfy_base = lambda *a, **k: "http://comfy.test"
+        server.comfy_image = _comfy_says(_ue.URLError(ConnectionRefusedError("refused")))
+        _g, _body = _image_try("&fmt=webp&h=" + "a" * 16)
+        ok("ComfyUI 沒開：小圖用本機轉過的那份，照樣整年快取", _g["code"] == 200 and _body == _a and "immutable" in _g["Cache-Control"] and len(_calls) == 1, str(_g))
+        _g, _ = _image_try("&fmt=webp&h=" + "b" * 16)
+        ok("ComfyUI 沒開、本機也沒有：502（不是 404，不算刪掉）", _g["code"] == 502, str(_g))
+        ok("剛確認過沒開：後面的小圖不再去連", len(_asked) == 1, str(_asked))
+        ok("沒帶指紋的舊網址不猜", _image_try("&fmt=webp")[0]["code"] == 502)
+        ok("開原圖照舊去問 ComfyUI", _image_try("&h=" + "a" * 16)[0]["code"] == 502 and len(_asked) == 2, str(_asked))
+        server._COMFY_REFUSED["t"] = -1e9
+        for _code, _want in ((404, 404), (503, 502)):
+            server.comfy_image = _comfy_says(_ue.HTTPError("http://comfy.test/view", _code, "x", {}, None))
+            ok(f"ComfyUI 回 {_code}：不拿本機那份頂替", _image_try("&fmt=webp&h=" + "a" * 16)[0]["code"] == _want)
+        ok("ComfyUI 有回話就不算沒開", not server.comfy_just_refused("http://comfy.test"))
+    finally:
+        server.comfy_image, server.comfy_base = _saved_img
+        server._COMFY_REFUSED.update(base="", t=-1e9)
 finally:
     server.api = _real_api
     server._WEBP_CACHE.clear()
@@ -1825,13 +1868,13 @@ ok("host: 設定放行的過、沒列的不過", all(_ah(h, _hosts) for h in ("M
 ok("host: 沒設定就沒有額外放行", server.parse_allow_hosts("") == ())
 
 
-def _host_try(method, path, host, addr="127.0.0.1"):
+def _host_try(method, path, host, addr="127.0.0.1", origin=None):
     """走真的 do_GET／do_POST…，回 (狀態碼, 內容)；放行的話跑到端點自己的回應。"""
     import io as _io
 
     h = server.Handler.__new__(server.Handler)
     h.path, h.command, h.client_address = path, method, (addr, 0)
-    h.headers = {"Content-Length": "2", "Content-Type": "application/json", **({"Host": host} if host else {})}
+    h.headers = {"Content-Length": "2", "Content-Type": "application/json", **({"Host": host} if host else {}), **({"Origin": origin} if origin else {})}
     h.rfile, h.wfile = _io.BytesIO(b"{}"), _io.BytesIO()
     h.request_version, h.requestline, h.close_connection = "HTTP/1.1", "", False
     got = []
@@ -1850,6 +1893,15 @@ _lm = _host_try("POST", "/api/lora-push", "127.0.0.1:8796")
 ok("host: LoRA Manager 推送（本機網址）照舊走到端點", _lm[0] == 400 and "name" in _lm[1]["error"], str(_lm))
 ok("host: LoRA Manager 的 CORS 預檢照舊", _host_try("OPTIONS", "/api/lora-push", "localhost:8796")[0] == 204)
 ok("host: 沒帶 Host 照舊", _host_try("GET", "/api/lora-push?since=0", None)[0] == 200)
+# LoRA 推送只收同主機名的來源（LoRA Manager 是同一台的另一個埠）；別的網站推不進來、也讀不到推了什麼。
+for _host, _from, _pass in (
+    ("127.0.0.1:8796", "http://127.0.0.1:7861", True), ("localhost:8796", "http://localhost:7861", True),
+    ("MyPC.tail1234.ts.net:8796", "https://mypc.tail1234.ts.net", True), ("[::1]:8796", "http://[::1]:7861", True),
+    ("127.0.0.1:8796", "https://evil.example", False), ("127.0.0.1:8796", "http://203.0.113.9", False),
+    ("127.0.0.1:8796", "null", False), ("127.0.0.1:8796", "http://127.0.0.1.evil.example:8796", False), ("127.0.0.1:8796", "http://[::1", False),
+):
+    _codes = [_host_try(_m, "/api/lora-push?since=0" if _m == "GET" else "/api/lora-push", _host, origin=_from)[0] for _m in ("POST", "GET", "OPTIONS")]
+    ok(f"lora-push: {_from} → {_host} {'照收' if _pass else '擋下'}", _codes == ([400, 200, 204] if _pass else [403, 403, 403]), str(_codes))
 ok("host: 網頁本身不擋（只管 /api/）", _host_try("GET", "/no-such-page", "evil.example.com")[0] == 404)
 
 # ---- 頂欄的生圖進度：GET /api/gen/active（gen-status.js）----
@@ -2135,6 +2187,24 @@ try:
         ok("pose: 骨架預覽只收姿勢參考圖", False)
     except server.PoseError:
         ok("pose: 骨架預覽只收姿勢參考圖", True)
+    # 佇列裡還有圖在印：骨架偵測插到最前面；等太久就說人話，並從 ComfyUI 拿掉。
+    _saved_pose = (server.api, server.pose_node_ready, server.comfy_drop, server.POSE_WAIT_SEC)
+    try:
+        for _i, _fn in enumerate((server.pose_preview, server.pose_keypoints)):
+            _posted, _dropped = [], []
+            server.api = lambda method, path, body=None, timeout=60: (_posted.append(body), {"prompt_id": f"pose-{_i}"})[1] if path == "/prompt" else {}
+            server.pose_node_ready = lambda: None
+            server.comfy_drop = _dropped.append
+            server.POSE_WAIT_SEC = 0.05
+            try:
+                _fn({"name": _r["name"]})
+                _said = ""
+            except server.PoseError as exc:
+                _said = str(exc)
+            ok(f"pose: {_fn.__name__} 插隊送出", len(_posted) == 1 and _posted[0].get("front") is True, str(_posted))
+            ok(f"pose: {_fn.__name__} 等太久說人話，並從佇列拿掉", "太久" in _said and "pose-" not in _said and _dropped == [f"pose-{_i}"], str((_said, _dropped)))
+    finally:
+        server.api, server.pose_node_ready, server.comfy_drop, server.POSE_WAIT_SEC = _saved_pose
 finally:
     server.comfy_upload_image = _saved_upload2
 _h = server.GenJob(iter(()), {"origin": "evil", "hires": {"mode": "quick"}})
@@ -2518,6 +2588,37 @@ try:
     _state2, _job2 = server.open_gen_job({"job": "fresh000001", "positive": "x"})
     ok("job id: 同編號重送接回同一張", _state2 == "again" and _job2 is _job)
     ok("job id: 編號亂打的停回 missing", server.cancel_job_id("??") == "missing")
+    # 按停時 ComfyUI 沒回應：下一張照樣送得出去；重複按停只跟 ComfyUI 說一次。
+    import threading as _th0  # noqa: E402
+
+    _entered, _release, _sent = _th0.Event(), _th0.Event(), []
+    _saved_api0 = server.api
+
+    def _hung_api(method, path, body=None, timeout=60):
+        _sent.append(path)
+        _entered.set()
+        _release.wait(10)
+        return {}
+
+    try:
+        server.api = _hung_api
+        _job.prompt_id = "pid-hung-0001"
+        _stops = []
+        _t0 = _th0.Thread(target=lambda: _stops.append(server.cancel_job_id("fresh000001")), daemon=True)
+        _t0.start()
+        _entered.wait(5)
+        _opened = []
+        _t1 = _th0.Thread(target=lambda: _opened.append(server.open_gen_job({"job": "after000001", "positive": "x"})), daemon=True)
+        _t1.start()
+        _t1.join(3)
+        ok("job id: 停的那張還在等 ComfyUI，下一張照樣送得出去", _t0.is_alive() and bool(_opened) and _opened[0][0] == "new", str(_opened))
+        ok("job id: 停到一半再按一次，不重複取消", server.cancel_job_id("fresh000001") == "cancelled" and _sent == ["/queue"], str(_sent))
+        _release.set()
+        _t0.join(5)
+        ok("job id: ComfyUI 回來後停完，佇列和中斷各一次", _stops == ["cancelled"] and _job.cancelled and _sent == ["/queue", "/interrupt"], str((_stops, _sent)))
+    finally:
+        _release.set()
+        server.api = _saved_api0
     _state3, _job3 = server.open_gen_job({"positive": "x"})
     ok("job id: 舊網頁沒帶編號照舊由伺服器取", _state3 == "new" and len(_job3.id) == 16)
 finally:

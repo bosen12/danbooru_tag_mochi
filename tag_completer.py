@@ -198,6 +198,9 @@ def _compute_extra_mutex(tag_norm: str, mutex: str, mutex_extra: list[str]) -> t
     return tuple(groups)
 
 
+_OTHER_COUNT = frozenset({"1other", "2others", "3others", "4others", "5others", "6+others", "multiple others"})
+
+
 def _compute_is_person(tag_norm: str, section: str, group: str, gate: str, needs: list[Any]) -> bool:
     if tag_norm in ("no humans", "scenery"):
         return False
@@ -288,6 +291,8 @@ def _load_lex_meta(lex_path: Path = LEXICON_PATH) -> dict[str, Any]:
             "eras": eras_fs,
             "era_specific": era_specific,
             "is_person": _compute_is_person(t, sec_s, grp_s, gate_s, needs_l),
+            # 會把女生帶進來的牌（裙子、女角色…），跟 web6/ai-cast.js 同一個判斷。
+            "girl_side": gate_s == "female" or not {"female", "2female", "yuri"}.isdisjoint(needs_l),
             "needs_company": not {"pair", "group", "crowd", "five", "2male", "2female"}.isdisjoint(needs_l),
             "heat_lv": h_lv,
             "words": _content_words(t),
@@ -1415,8 +1420,14 @@ def complete(
             return None, nt, None
         if _is_garment_clothing(info) and pool_has_nude and not pool_has_garment:
             return None, nt, None
-        if nt == "solo" and ("1boy" in cur_pool or "multiple girls" in cur_pool or "multiple boys" in cur_pool or "2girls" in cur_pool):
+        if nt == "solo" and ("multiple girls" in cur_pool or "multiple boys" in cur_pool or "2girls" in cur_pool):
             return None, nt, None
+        # 只有一個男生時可以補 solo；有女生、會把女生帶進來的牌、看不出性別的人在場就不行。補了 solo 之後，那些牌也不再補。
+        if "1boy" in cur_pool:
+            if nt == "solo" and any(t in _OTHER_COUNT or by_tag.get(t, {}).get("girl_side") for t in cur_pool):
+                return None, nt, None
+            if "solo" in cur_pool and (nt in _OTHER_COUNT or info["girl_side"]) and "1girl" not in cur_pool:
+                return None, nt, None
         has_f = bool(cur_pool & {"1girl", "2girls", "3girls", "multiple girls"})
         has_m = bool(cur_pool & {"1boy", "2boys", "3boys", "multiple boys"})
         if has_f and has_m and nt in ("same-sex bathing", "yuri", "yaoi", "girls kissing", "boys kissing"):

@@ -343,6 +343,10 @@ try {
     await page.locator(".rs-summary").first().click();
     await page.locator(".rs-row").last().click();
     assert.deepEqual((await shownRound(page)).slip, sum(changes.at(-1)));
+    // 鍵盤按另一張：以前座標是 0,0，被當成點在視窗外面，整個關掉。
+    await page.locator(".rs-row").first().press("Enter");
+    assert.equal(await page.locator("dialog[open]").count(), 1, "choosing a row with the keyboard keeps the sheet open");
+    assert.deepEqual((await shownRound(page)).slip, sum(changes[0]));
     await page.keyboard.press("Escape");
 
     await page.locator(".rs-tick").first().click();

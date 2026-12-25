@@ -138,7 +138,7 @@ removing jacket|脫下夾克|pose|tease|pose_act|all|-|-|jacket|any|modern|norma
 ribbed legwear|羅紋襪類|clothing|legs|legs|all|legs|-|-|any|-|garment
 ribbon braid|緞帶辮|feature|hair_style|hair_shape|all|hair_style|-|braid|any|-|normal
 rice hat|斗笠|clothing|acc|acc_head|all|headwear|-|hat|any|-|accessory
-right-over-left kimono|右衽和服|clothing|era|era_jp|all|onepiece|-|kimono|any|edo|garment
+right-over-left kimono|左衽和服（往生者穿法）|clothing|era|era_jp|all|onepiece|-|kimono|any|edo|garment
 santa boots|聖誕靴|clothing|feet|feet|all|feet|-|boots|any|modern|garment
 santa gloves|聖誕手套|clothing|acc|acc_hand|all|hands|-|gloves|any|modern|accessory
 school hat|學生帽|clothing|acc|acc_head|all|headwear|-|hat|any|modern|accessory
@@ -524,7 +524,7 @@ beaker|燒杯|env|other|obj_food|all|-|-|-|any|modern|normal
 bear hood|熊兜帽|clothing|acc|acc_head|all|headwear|-|animal hood|any|-|accessory
 bed frame|床架|env|other|obj_furn|all|-|-|bed|any|-|normal
 bird on arm|鳥停在手臂|pose|tease|pose_act|all|-|-|bird|any|-|normal
-black bracelet|黑手鍊|clothing|acc|acc_jewel|all|jewelry|-|bracelet|any|-|accessory
+black bracelet|黑手環|clothing|acc|acc_jewel|all|jewelry|-|bracelet|any|-|accessory
 black jumpsuit|黑連身褲|clothing|onepiece|op_uniform|all|onepiece|-|jumpsuit|any|modern|garment
 black wristband|黑腕帶|clothing|acc|acc_hand|all|-|-|wristband|any|modern|accessory
 blood in mouth|嘴裡含血|feature|skin|skin_mark|all|-|-|blood|any|-|normal
@@ -564,7 +564,7 @@ dorsal fin|背鰭|feature|race|nonhuman|all|-|-|fins|any|-|normal
 dragon tattoo|龍形刺青|feature|skin|tattoo|all|-|-|tattoo|any|-|normal
 drill ponytail|鑽捲馬尾|feature|hair_style|hair_shape|all|hair_style|-|drill hair,ponytail|any|-|normal
 ear chain|耳鍊|clothing|acc|acc_jewel|all|-|-|linked piercing|any|-|accessory
-ear scrunchie|耳上大腸圈|clothing|acc|acc_head|all|-|-|scrunchie|any|-|accessory
+ear scrunchie|耳上髮圈|clothing|acc|acc_head|all|-|-|scrunchie|any|-|accessory
 egyptian|埃及風格|env|other|obj_theme|all|-|-|-|any|-|normal
 extra mouth|多一張嘴|feature|other|nonhuman|all|-|-|-|any|-|normal
 face punch|一拳打在臉上|pose|tease|pose_two|all|-|pair|punching|any|-|normal
@@ -807,7 +807,7 @@ metamoran vest|賽亞人背心|clothing|top|top_tank|all|top|-|-|any|modern|garm
 lightning bolt hair ornament|閃電髮飾|clothing|acc|acc_head|all|-|-|hair ornament|any|-|accessory
 normal suit|標準駕駛服|clothing|onepiece|op_uniform|all|-|-|pilot suit|any|modern|garment
 orange bra|橙色胸罩|clothing|underwear|uw_top|flash|-|female|bra|female|modern|garment
-two-sided cloak|兩面披風|clothing|era|era_west|all|-|-|cloak,two-sided fabric|any|medieval,victorian|garment
+two-sided cloak|兩面斗篷|clothing|era|era_west|all|-|-|cloak,two-sided fabric|any|medieval,victorian|garment
 kirisame marisa (cosplay)|魔理沙扮裝|clothing|fabric|fab_style|all|-|-|cosplay|any|-|garment
 paint on clothes|衣上顏料|clothing|fabric|fab_state|all|-|-|-|any|-|garment
 cassock|司祭長袍|clothing|onepiece|op_uniform|all|onepiece|-|-|any|medieval,victorian|garment
@@ -1006,7 +1006,7 @@ oonusa|大御幣|env|other|obj_classic|all|-|-|gohei|any|edo,modern|normal
 groceries|生鮮雜貨|env|other|obj_food|all|-|-|-|any|modern|normal
 window (computing)|程式視窗|env|other|obj_tech|all|-|-|-|any|modern|normal
 smartphone case|手機殼|env|other|obj_hand|all|-|-|smartphone|any|modern|normal
-kickboard|滑板車|env|other|obj_sport|all|-|-|-|any|modern|normal
+kickboard|浮板|env|other|obj_sport|all|-|-|-|any|modern|normal
 honda|本田車|env|other|obj_tech|all|-|-|-|any|modern|normal
 carton|硬紙盒|env|other|obj_hand|all|-|-|-|any|-|normal
 cash register|收銀機|env|other|obj_tech|all|-|-|-|any|modern|normal
@@ -1405,7 +1405,7 @@ hakurei shrine|博麗神社|env|place|pl_history|all|place|-|shrine|any|edo,mode
 soviet|蘇聯|env|other|obj_theme|all|-|-|-|any|modern|normal
 japan|日本|env|other|obj_theme|all|-|-|-|any|edo,modern|normal
 hanami|賞櫻|env|other|obj_fest|all|-|-|cherry blossoms|any|edo,modern|normal
-rei no pool|綾波泳池|env|place|pl_bath|all|place|-|pool|any|modern|normal
+rei no pool|那個泳池（例のプール）|env|place|pl_bath|all|place|-|pool|any|modern|normal
 digital dissolve|數位溶解|env|effect|fx_comic|all|effect|-|-|any|modern|normal
 spoken food|對話食物|env|effect|fx_comic|all|effect|-|-|any|-|normal
 storm|暴風雨|env|weather|weather|all|weather|-|-|any|-|normal
@@ -1656,7 +1656,7 @@ gao|嗷嗚聲|pose|face|face_mouth|all|-|-|-|any|-|normal
 fingersmile|指尖抵笑|pose|tease|pose_hand|all|-|-|-|any|-|normal
 nyan|喵聲|pose|face|face_mouth|all|-|-|-|any|-|normal
 flying teardrops|飛散淚滴|feature|other|eye_shape|all|-|-|tears|any|-|normal
-igote|居高臨下臉|pose|face|face_mood|all|expression|-|-|any|-|normal
+igote|弓道護臂（射籠手）|clothing|era|era_jp|all|-|-|-|any|edo|accessory
 depressed|沮喪|pose|face|face_mood|all|expression|-|-|any|-|normal
 homu|哼姆聲|pose|face|face_mouth|all|-|-|-|any|-|normal
 cross-eyed|鬥雞眼|pose|face|face_eyes|all|-|-|-|any|-|normal
@@ -1669,7 +1669,7 @@ tantrum|耍脾氣|pose|face|face_mood|all|expression|-|-|any|-|normal
 single tear|單滴淚|feature|other|eye_shape|all|-|-|tears|any|-|normal
 curious|好奇|pose|face|face_mood|all|expression|-|-|any|-|normal
 charisma break|氣場崩壞|pose|face|face_mood|all|expression|-|-|any|-|normal
-iei|咿欸聲|pose|face|face_mouth|all|-|-|-|any|-|normal
+iei|遺照|env|other|obj_hand|all|-|-|-|any|modern|normal
 :s|:s表情|pose|face|face_mouth|all|expression|-|-|any|-|normal
 uu~|嗚嗚聲|pose|face|face_mouth|all|-|-|-|any|-|normal
 3others|三個其他角色|subject|extra|cast_mix|all|-|-|-|any|-|normal

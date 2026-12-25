@@ -212,6 +212,10 @@ st.answer("bake_adult", "yes")
 threading.Event().wait(0.2)
 ok("下載失敗後答應烘敏感、色情：只烘那兩級", any(tuple(a) == ("bake_card_art.py", "--adult") for a in ran), str(ran))
 
+ran = reset({("fetch_card_art.py", "--check"): 3, ("fetch_card_art.py",): st.DISK_FULL})
+st._cards()
+ok("磁碟滿了：說原因，不只說下載失敗", state("cards") == "error" and "磁碟空間不足" in st._state["cards"]["text"], str(st._state["cards"]))
+
 # 1c. 下載好了但全年齡缺很多（詞庫比公開包新很多）：先問，答「烘」才烘。
 ran = reset({("fetch_card_art.py", "--check"): 0, ("bake_card_art.py", "--status", "--rating", "general"): 10, ("bake_card_art.py", "--status", "--adult"): 0})
 _real_fake = st._run

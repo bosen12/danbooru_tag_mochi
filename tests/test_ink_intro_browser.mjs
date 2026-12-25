@@ -105,6 +105,22 @@ try {
     await ctx.close();
   });
 
+  await check("略過用的那一鍵不傳到底下的頁面（按 G 略過不會生圖），演完之後按鍵照常", async () => {
+    boot = "cccccccccccd";
+    const ctx = await fresh();
+    const p = await ctx.newPage();
+    await p.goto(origin + "/", { waitUntil: "domcontentloaded" });
+    assert.equal(await hasCanvas(p), true);
+    await p.evaluate(() => { globalThis.__keys = []; document.addEventListener("keydown", (e) => __keys.push(e.key)); });
+    await p.waitForTimeout(300);
+    await p.keyboard.press("g");
+    await p.waitForFunction(() => !document.querySelector("canvas.ink-intro"), null, { timeout: 2000 });
+    assert.deepEqual(await p.evaluate(() => __keys), []);
+    await p.keyboard.press("ArrowDown");
+    assert.deepEqual(await p.evaluate(() => __keys), ["ArrowDown"]);
+    await ctx.close();
+  });
+
   await check("減少動態：不播", async () => {
     boot = "dddddddddddd";
     const ctx = await fresh({ reduced: true });

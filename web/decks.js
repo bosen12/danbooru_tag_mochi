@@ -8,6 +8,7 @@
 import { el, openSheet, toast, friendlyError } from "./ui.js";
 import { enter, leave, refuse, reducedMotion, DUR, CURVE, css } from "./motion.js";
 import { handOffCustom, isCustomTag } from "./custom-cards.js";
+import { english } from "./i18n.js";
 
 const MAX_TAGS = 60; // 跟 card_decks.py 一樣。
 
@@ -64,16 +65,16 @@ export function freeName(base, decks) {
   const used = new Set(decks.map((d) => d.name));
   if (!used.has(base)) return base;
   for (let i = 2; ; i++) {
-    const suffix = `（${i}）`;
+    const suffix = english ? ` (${i})` : `（${i}）`;
     const name = base.slice(0, 40 - suffix.length) + suffix;
     if (!used.has(name)) return name;
   }
 }
 
-/** 沒取名時的預設名字：前三張牌的中文名。 */
+/** 沒取名時的預設名字：前三張牌的中文名；英文版用 tag（名字會存起來，不會再翻）。 */
 export function suggestName(tags, zh) {
-  const names = tags.slice(0, 3).map(zh);
-  return names.join("・") + (tags.length > 3 ? "…" : "");
+  const names = tags.slice(0, 3).map(english ? (t) => (isCustomTag(t) ? zh(t) : t) : zh);
+  return names.join(english ? ", " : "・") + (tags.length > 3 ? "…" : "");
 }
 
 /**
@@ -267,6 +268,9 @@ function showDecks({ where, current, has, zh, apply, paste, weightsNow = () => (
   const remove = async (d, node, btn) => {
     if (deleting.has(d.id)) return;
     deleting.add(d.id);
+    // 用鍵盤刪的：刪完焦點交給補上來的那一組，不要掉回視窗最上面（滑鼠點的不搶，免得按空白鍵又刪一組）。
+    const byKey = btn.matches(":focus-visible");
+    const at = [...list.children].indexOf(node);
     btn.disabled = true;
     btn.setAttribute("aria-busy", "true");
     let gone;
@@ -288,6 +292,9 @@ function showDecks({ where, current, has, zh, apply, paste, weightsNow = () => (
       deleting.delete(d.id);
       paint();
       label();
+      if (!byKey || !list.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
+      const next = list.querySelectorAll(".deck-del");
+      (next[Math.min(at, next.length - 1)] || list.closest(".sheet"))?.focus({ preventScroll: true });
     });
     toast(`刪掉了牌組「${d.name}」`, {
       action: {

@@ -2,7 +2,12 @@
 
 貼上舊版的安裝資料夾，先照相對路徑看有哪些東西可以搬（卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊…），
 勾好再搬。規則：
-  - 合併，不是整份蓋掉：兩邊都有的同一筆（同一個群組、牌組、自製牌、作品）用舊版的，新版自己有的照留。
+  - 合併，不是整份蓋掉：新版自己有的照留，兩邊都有的同一筆看是哪一種（2026-12-25 專案主：搬第二次時，後來在新版改的不能退回去）：
+      牌組、群組、自製牌：留改得比較晚的那個（updatedAt）；一樣晚、有一邊沒記時間，留新版的。
+      偏好卡牌的群組：每一組沒有自己的時間，看整份檔的 at：舊版那份存得比較晚才換成舊版的，不然留新版的。
+      每段勾的群組：整份看 at，新版存過、而且沒有比較舊，就留新版的。
+      之前搬過、在新版刪掉的不再搬回來（搬過哪些記在 import_seen.json）；舊版後來又改過的照搬。
+      作品、工作流程、日誌、設定：用舊版的（設定沒有時間可比；剛裝好的新版有預設值，留新版的等於沒搬）。
   - 卡面只補新版完全沒有的牌（新版 manifest 有記的都不碰，連縮圖也不蓋；規則借 card_tool/merge_cards.py）。
     例外：新版那張是舊提示詞、舊版那張已經照新版現在的詞庫重烘：換成舊版的（不然新版會再烘一次）。
     新版正在下載、烘焙卡面時不搬卡面；搬卡面時自己拿著烘焙的鎖（web/cards/.baking），烘焙那邊會等。
@@ -10,13 +15,15 @@
     搬的途中伺服器剛存的東西不會被蓋掉。
   - 動到的檔先備份到旁邊的 import-backup-日期時間-編號/（每次搬一個新的資料夾），搬壞了可以拿回來。
   - 金鑰（Discord、Telegram）、AI 助手連線設定、config.json 預設不勾；搬了要重開墨池才會套用。
-  - 瀏覽器裡的東西（墨池的規則、成品牆、廢字簍）不是檔案，搬不了；新版用同一個埠就會自動沿用。
-  - 偵測（scan）只讀、不修任何檔；壞掉的存檔留到真的搬時才在鎖裡處理，處理不了那一項標失敗、不當成空的。
+  - 瀏覽器裡的東西（墨池的規則、成品牆、廢字簍）不是檔案，搬不了；同一個瀏覽器、同一個埠開新版會沿用，
+    桌面版（WebView2 自己的資料夾）跟瀏覽器互相讀不到。
+  - 偵測（scan）只讀、不修任何檔；新版壞掉的存檔留到真的搬時才在鎖裡處理，處理不了那一項標失敗、不當成空的。
+  - 舊版的存檔壞了：改讀旁邊的 .bak；也不行就標「讀不到」、那一項不搬，不當成空的（_read_source）。舊版的檔一律不改。
 
 寫到哪裡照各模組自己的路徑（server.py 呼叫 configure() 傳進來），測試、沙盒用環境變數導開的路徑也跟著走。
 
 API（server.py，只收這台電腦的請求）：
-  POST /api/import/scan   {path}          → {ok, root, items:[{key, found, total, add, replace, files, bytes}]}
+  POST /api/import/scan   {path}          → {ok, root, items:[{key, found, total, add, replace, keep, gone, files, bytes, error?}]}
   POST /api/import/start  {path, items}   → {ok}；已經在搬：409
   GET  /api/import/status                 → {state, done, total, item, items:{key: 狀態}, backups, restart, error}
 """
@@ -111,11 +118,11 @@ def _overlaps(a: Path, b: Path) -> bool:
 
 
 def find_root(raw) -> Path:
-    """貼的可以是安裝資料夾、裡面的 data 或 web 資料夾。來源不能跟這一份墨池、或這邊要寫的地方重疊。"""
+    """貼的可以是安裝資料夾（桌面版：外面那層）、裡面的 data 或 web 資料夾。來源不能跟這一份墨池、或這邊要寫的地方重疊。"""
     p = clean_path(raw)
     if not p.is_dir():
         raise ImportError_(f"找不到這個資料夾：{p}")
-    for cand in (p, p.parent):
+    for cand in (p, p / "app", p.parent):  # 桌面版裝在 Mochi\app\，貼外面那層也認得
         if (cand / "server.py").is_file() and _is_mochi(cand):
             root = cand.resolve()
             if _overlaps(root, ROOT):
@@ -167,6 +174,49 @@ def _read_json(path: Path):
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, UnicodeDecodeError):
         return None
+
+
+def _source_ok(kind: str, data) -> bool:
+    """舊版存檔的樣子對不對（JSON 讀得懂、樣子不對也算壞了，跟各模組自己的讀法一樣）。"""
+    if kind == "decks":
+        return card_decks._decks_ok(data)
+    if kind == "usage":
+        return card_usage._usage_ok(data)
+    if not isinstance(data, dict):
+        return False
+    if kind == "taglist":
+        return isinstance(data.get("tags"), list)
+    if kind == "picks":
+        return isinstance(data.get("picks"), dict)
+    return isinstance(data.get(FIELD[kind]), list) if kind in FIELD else True
+
+
+def _read_source(path: Path, kind: str):
+    """讀舊版的存檔：沒有檔回 None；壞了改讀旁邊的 .bak；也不行就丟錯，不能當成空的（2026-12-25：截斷的牌組搬 0 組也寫「搬好了」）。
+    只讀：file_lock.read_json 會改名、換回壞檔，不能拿來讀舊版的資料夾。"""
+    if not path.is_file() or path.is_symlink():
+        return None
+    for cand in (path, file_lock.backup_path(path)):
+        data = _read_json(cand)
+        if data is not None and _source_ok(kind, data):
+            return data
+    raise ImportError_(f"舊版的 {path.name} 壞了，旁邊的備份（.bak）也不能用")
+
+
+def _source_log(path: Path) -> list[str]:
+    """舊版的日誌：壞掉的行照舊跳過；有內容卻沒有一行讀得懂，就是整份壞了。"""
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    body = [x for x in lines if x.strip()]
+    if body and not any(_is_row(x) for x in body):
+        raise ImportError_(f"舊版的 {path.name} 壞了，一行都讀不懂")
+    return lines
+
+
+def _is_row(line: str) -> bool:
+    try:
+        return isinstance(json.loads(line), dict)
+    except ValueError:
+        return False
 
 
 def _read_target_locked(path: Path):
@@ -242,15 +292,78 @@ def merge_taglist(new, old) -> dict:
     return {"v": 1, "at": int(time.time() * 1000), "tags": tags}
 
 
-def merge_by_id(new_list, old_list) -> list:
-    """群組、牌組、自製牌：照 id 合併。同一個 id 用舊版的（放在新版原本的位置），只有新版有的照留，舊版多的接在後面。"""
-    new_list = [x for x in new_list or [] if isinstance(x, dict) and x.get("id")]
-    old_list = [x for x in old_list or [] if isinstance(x, dict) and x.get("id")]
-    old_by = {x["id"]: x for x in old_list}
-    out = [old_by.get(x["id"], x) for x in new_list]
-    have = {x["id"] for x in new_list}
-    out += [x for x in old_list if x["id"] not in have]
+def _ms(data, field: str) -> int:
+    """存檔裡的時間（毫秒）。沒有、不是數字：0（看不出先後）。"""
+    v = data.get(field) if isinstance(data, dict) else None
+    return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < 1e15 else 0
+
+
+def _with_id(rows) -> list:
+    return [x for x in rows or [] if isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"]]
+
+
+def plan_by_id(new_list, old_list, *, seen=None, file_at=(0, 0)) -> dict:
+    """群組、牌組、自製牌：舊版的每一個要怎麼處理，{add, replace, keep, gone} 各是一串 id。
+    replace：兩邊都有、舊版改得比較晚。keep：兩邊都有、留新版的（一樣晚、有一邊沒記時間也是）。
+    gone：之前搬過（seen：{id: 那時舊版的 updatedAt}）、現在新版沒有＝在新版刪掉了，舊版也沒再改過：不搬回來。
+    file_at：(新版, 舊版) 整份檔的時間，兩邊都沒有自己的 updatedAt 時（偏好卡牌的群組）拿它比。"""
+    seen = seen or {}
+    new_by = {x["id"]: x for x in _with_id(new_list)}
+    out = {"add": [], "replace": [], "keep": [], "gone": []}
+    for x in _with_id(old_list):
+        mine, at = new_by.get(x["id"]), _ms(x, "updatedAt")
+        if mine is None:
+            out["gone" if x["id"] in seen and at <= seen[x["id"]] else "add"].append(x["id"])
+            continue
+        here = _ms(mine, "updatedAt")
+        if not at and not here:
+            here, at = file_at
+        out["replace" if here and at > here else "keep"].append(x["id"])
     return out
+
+
+def merge_by_id(new_list, old_list, **kw) -> list:
+    """照 plan_by_id 合併：換成舊版的放在新版原本的位置，只有新版有的照留，舊版多的接在後面。"""
+    plan = plan_by_id(new_list, old_list, **kw)
+    old_by = {x["id"]: x for x in _with_id(old_list)}
+    take, add = set(plan["replace"]), set(plan["add"])
+    return [old_by[x["id"]] if x["id"] in take else x for x in _with_id(new_list)] + [x for i, x in old_by.items() if i in add]
+
+
+def _seen_path(dst: Path) -> Path:
+    return dst.with_name("import_seen.json")
+
+
+def _seen(key: str, dst: Path) -> dict:
+    """這一項以前從舊版搬過哪些：{id: 那時舊版的 updatedAt}。
+    新版的存檔不見了、或記下之後壞過（旁邊有 .corrupt-…）：少掉的不是使用者刪的，當成沒搬過，可以整份再搬回來。"""
+    data = _read_json(_seen_path(dst))
+    rec = data.get(key) if isinstance(data, dict) else None
+    if not isinstance(rec, dict) or not isinstance(rec.get("ids"), dict) or not dst.is_file():
+        return {}
+    for p in dst.parent.glob(dst.name + ".corrupt-*"):
+        try:
+            if p.stat().st_mtime * 1000 >= _ms(rec, "at"):
+                return {}
+        except OSError:
+            pass
+    return {i: _ms(rec["ids"], i) for i in rec["ids"]}
+
+
+def _remember_seen(key: str, dst: Path, old_list) -> None:
+    """記下這次搬了哪些。寫不了不算這一項失敗：頂多下次刪掉的又搬回來。"""
+    path = _seen_path(dst)
+    try:
+        ids = _seen(key, dst)
+        for x in _with_id(old_list):
+            ids[x["id"]] = max(ids.get(x["id"], 0), _ms(x, "updatedAt"))
+        with file_lock.locked(path):
+            data = _read_json(path)
+            data = data if isinstance(data, dict) else {"v": 1}
+            data[key] = {"at": int(time.time() * 1000), "ids": ids}
+            file_lock.write_text(path, json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    except OSError as exc:
+        print(f"[搬資料] 記不下搬過哪些（{path.name}）：{exc}", flush=True)
 
 
 def list_of(kind: str, data) -> list:
@@ -340,7 +453,7 @@ def _scan_one(it: dict, root: Path) -> dict:
     srcs = [root / rel for rel in it["src"]]
     dsts = _dsts(key)
     info = {"key": key, "on": it["on"], "secret": bool(it.get("secret")), "restart": bool(it.get("restart")),
-            "found": any(p.exists() and _inside(p, root) for p in srcs), "total": 0, "add": 0, "replace": 0, "files": 0, "bytes": 0}
+            "found": any(p.exists() and _inside(p, root) for p in srcs), "total": 0, "add": 0, "replace": 0, "keep": 0, "gone": 0, "files": 0, "bytes": 0}
     if not info["found"]:
         return info
     try:
@@ -355,14 +468,16 @@ def _scan_one(it: dict, root: Path) -> dict:
             if busy:
                 info["busy"] = busy
         elif kind == "taglist":
-            old, new = _read_json(srcs[0]) or {}, _read_json(dsts[0]) or {}
+            old, new = _read_source(srcs[0], kind) or {}, _read_json(dsts[0]) or {}
             have = set(new.get("tags") or []) if isinstance(new, dict) else set()
             tags = old.get("tags") or [] if isinstance(old, dict) else []
             info.update(total=len(tags), add=sum(1 for t in tags if t not in have))
         elif kind in FIELD:
-            have = {x.get("id") for x in list_of(kind, _read_json(dsts[0])) if isinstance(x, dict)}
-            ids = [x.get("id") for x in list_of(kind, _read_json(srcs[0])) if isinstance(x, dict) and x.get("id")]
-            info.update(total=len(ids), add=sum(1 for i in ids if i not in have), replace=sum(1 for i in ids if i in have))
+            new, old = _read_json(dsts[0]), _read_source(srcs[0], kind)
+            plan = plan_by_id(list_of(kind, new), list_of(kind, old), seen=_seen(key, dsts[0]), file_at=(_ms(new, "at"), _ms(old, "at")))
+            info.update({k: len(v) for k, v in plan.items()}, total=sum(len(v) for v in plan.values()))
+            if kind == "groups":
+                _read_source(srcs[1], "picks")  # 只看讀不讀得到
             if kind == "custom":
                 files = _files_under(srcs[1])
                 info.update(files=len(files), bytes=sum(p.stat().st_size for p in files))
@@ -372,14 +487,14 @@ def _scan_one(it: dict, root: Path) -> dict:
                         replace=sum(1 for p in files if (dsts[0] / p.relative_to(srcs[0])).exists()))
             info["add"] = info["total"] - info["replace"]
         elif kind == "jsonl":
-            old_lines = srcs[0].read_text(encoding="utf-8", errors="replace").splitlines()
+            old_lines = _source_log(srcs[0])
             new_lines = dsts[0].read_text(encoding="utf-8", errors="replace").splitlines() if dsts[0].is_file() else []
             old_g, new_g = _gen_ids(old_lines), _gen_ids(new_lines)
             info.update(total=len(old_g), add=len(old_g - new_g))
         elif kind == "usage":
-            info.update(total=len(norm_usage(_read_json(srcs[0]))["counts"]))
+            info.update(total=len(norm_usage(_read_source(srcs[0], kind))["counts"]))
         elif kind == "dict":
-            info.update(total=sum(1 for p in srcs if p.is_file()))
+            info.update(total=sum(1 for p in srcs if _read_source(p, kind) is not None))
     except Exception as exc:  # noqa: BLE001  一項讀不懂只標那一項，其他照常偵測
         info["error"] = str(exc) or type(exc).__name__
     return info
@@ -477,12 +592,22 @@ def _commit_json(path: Path, merge, stamp: str, *, secret: bool = False) -> None
 
 
 def _copy_dir(src: Path, dst: Path, stamp: str) -> None:
+    """整個資料夾照相對路徑搬。壞掉的 .json（作品）改用旁邊的 .bak，沒有就不搬那一個、不蓋掉新版好的；其他的照搬，最後說壞了幾個。"""
+    bad = []
     for p in _files_under(src):
         target = dst / p.relative_to(src)
+        if p.suffix.lower() == ".json" and _read_json(p) is None:
+            p = file_lock.backup_path(p)
+            if _read_json(p) is None:
+                bad.append(target.name)
+                _tick()
+                continue
         if target.exists():
             _backup(target, stamp, dst)
         _copy_file(p, target)
         _tick()
+    if bad:
+        raise ImportError_(f"舊版有 {len(bad)} 個檔壞了、沒有搬，其他的都搬好了：{', '.join(bad[:3])}{'…' if len(bad) > 3 else ''}")
 
 
 def _baking(cards: Path) -> str:
@@ -540,39 +665,48 @@ def _run_one(it: dict, root: Path, stamp: str) -> str:
     if kind == "cards":
         return _run_cards(srcs, dsts, stamp)
     if kind == "taglist":
-        old = _read_json(srcs[0])
+        old = _read_source(srcs[0], kind)
         _commit_json(dsts[0], lambda new: merge_taglist(new, old), stamp)
     elif kind in FIELD:
         field = FIELD[kind]
+        # 舊版的先全部讀好：有一份壞了又沒有備份，這一項整個不動。
+        old = _read_source(srcs[0], kind)
+        old_picks = _read_source(srcs[1], "picks") if kind == "groups" else None
         # 自製牌：先把圖檔搬好，再寫牌（後面失敗時不會留下指到缺檔的牌）。
         if kind == "custom" and srcs[1].is_dir():
             _copy_dir(srcs[1], dsts[1], stamp)
         merged_ids = None
-        if srcs[0].is_file():
-            old_list = list_of(kind, _read_json(srcs[0]))
+        if old is not None:
+            old_list, seen = list_of(kind, old), _seen(key, dsts[0])
 
-            def merge(new, old_list=old_list):
+            def merge(new):
                 nonlocal merged_ids
-                out = merge_by_id(list_of(kind, new), old_list)
+                out = merge_by_id(list_of(kind, new), old_list, seen=seen, file_at=(_ms(new, "at"), _ms(old, "at")))
                 merged_ids = {x["id"] for x in out}
-                return {"v": 1, field: out}
+                # 偏好卡牌的群組要記整份的時間（跟 card_decks 存的一樣），下次搬才比得出先後。
+                return {"v": 1, **({"at": int(time.time() * 1000)} if kind == "favgroups" else {}), field: out}
 
             _commit_json(dsts[0], merge, stamp)
+            _remember_seen(key, dsts[0], old_list)
             _tick()
-        if kind == "groups" and srcs[1].is_file():
-            old = _read_json(srcs[1])
-            # 每段勾的群組：舊版存的那一份（存過空的＝清空，也照搬），只留合併後還在的群組。
-            if isinstance(old, dict) and isinstance(old.get("picks"), dict):
-                if merged_ids is None:
-                    with file_lock.locked(dsts[0]):
-                        merged_ids = {g.get("id") for g in list_of("groups", _read_target_locked(dsts[0])) if isinstance(g, dict)}
-                picks = {}
-                for sec, p in old["picks"].items():
-                    if isinstance(p, dict):
-                        keep = [i for i in p.get("ids") or [] if i in merged_ids]
-                        if keep:
-                            picks[sec] = {**p, "ids": keep}
-                _commit_json(dsts[1], lambda _new: {"v": 1, "at": int(time.time() * 1000), "picks": picks}, stamp)
+        if old_picks is not None:
+            # 每段勾的群組：整份比時間，舊版存得比較晚才換（存過空的＝清空，也照搬），只留合併後還在的群組。
+            if merged_ids is None:
+                with file_lock.locked(dsts[0]):
+                    merged_ids = {g.get("id") for g in list_of("groups", _read_target_locked(dsts[0])) if isinstance(g, dict)}
+            picks = {}
+            for sec, p in old_picks["picks"].items():
+                if isinstance(p, dict):
+                    keep = [i for i in p.get("ids") or [] if i in merged_ids]
+                    if keep:
+                        picks[sec] = {**p, "ids": keep}
+
+            def merge_picks(new):
+                if _source_ok("picks", new) and not (_ms(new, "at") and _ms(old_picks, "at") > _ms(new, "at")):
+                    return None  # 新版的比較晚（或看不出先後）：不動
+                return {"v": 1, "at": int(time.time() * 1000), "picks": picks}
+
+            _commit_json(dsts[1], merge_picks, stamp)
             _tick()
         return "done"
     elif kind == "dir":
@@ -583,7 +717,7 @@ def _run_one(it: dict, root: Path, stamp: str) -> str:
         with gen_log._LOCK:
             dst = dsts[0]
             new_lines = dst.read_text(encoding="utf-8", errors="replace").splitlines() if dst.is_file() else []
-            old_lines = srcs[0].read_text(encoding="utf-8", errors="replace").splitlines()
+            old_lines = _source_log(srcs[0])
             merged = merge_jsonl(new_lines, old_lines)
             _backup(dst, stamp)
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -592,12 +726,12 @@ def _run_one(it: dict, root: Path, stamp: str) -> str:
             os.replace(tmp, dst)
             gen_log._cache["key"] = None
     elif kind == "usage":
-        old = _read_json(srcs[0])
+        old = _read_source(srcs[0], kind)
         _commit_json(dsts[0], lambda new: merge_usage(new, old), stamp)
     elif kind == "dict":
-        for src, dst in zip(srcs, dsts):
-            old = _read_json(src)
-            if not isinstance(old, dict):
+        # 先全部讀好再寫：有一份壞了又沒有備份，這一項整個不動。
+        for old, dst in [(_read_source(src, kind), dst) for src, dst in zip(srcs, dsts)]:
+            if old is None:
                 continue
             _commit_json(dst, lambda new, old=old: merge_dict(new if isinstance(new, dict) else {}, old), stamp, secret=bool(it.get("secret")))
     _tick()

@@ -243,10 +243,33 @@ def _load() -> list[dict]:
         out.append({**row, "mark": m} if m else row)
     # 時間一樣的照編號排：翻頁的游標是 (at, id)，排序要跟它一致。at 一律是數字，才不會跟壞資料比大小。
     out.sort(key=lambda r: (_at_or_zero(r), str(r.get("id") or "")), reverse=True)
+    _attach_base(out)
     with _LOCK:
         _cache["key"] = key
         _cache["items"] = out
     return out
+
+
+def _attach_base(rows: list[dict]) -> None:
+    """Hires、修臉那筆附上原圖的種子、尺寸、模型（base）：它自己的種子是放大那一步另外抽的，拿來重印會是別的構圖。
+    rows 新的在前。沿 hires.from 找比它早、同一個檔的那筆（修臉疊在 Hires 上就再往前找）；找不到就不附。"""
+    made: dict[str, list[tuple]] = {}
+    for i, r in enumerate(rows):
+        s = src_of(r.get("image")) if r.get("ok") else None
+        if s:
+            made.setdefault(s[0], []).append((i, s[1], r))
+    for i, r in enumerate(rows):
+        cur, at = r, i
+        for _ in range(12):
+            if not cur or cur.get("kind") != "hires":
+                break
+            spec = cur.get("hires")
+            s = src_of(spec.get("from")) if isinstance(spec, dict) else None
+            # 檔名會被重用：兩邊都有指紋時要一樣。
+            hit = next(((j, x) for j, h, x in made.get(s[0], ()) if j > at and (not h or not s[1] or h == s[1])), None) if s else None
+            at, cur = hit or (at, None)
+        if cur is not None and cur.get("kind") != "hires" and cur is not r:
+            rows[i] = {**r, "base": {k: cur.get(k) for k in ("seed", "width", "height", "ckpt", "loras")}}
 
 
 def page(limit: int = 200, before: int | None = None, before_id: str | None = None) -> dict:

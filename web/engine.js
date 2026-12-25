@@ -540,7 +540,7 @@ const DAY_MARK = new Set([
   // 2026-10-24 第四輪：早晨。以前不在這張表，預設 1500 張有十幾張早晨配月光、星空。
   "morning",
 ]);
-const NIGHT_MARK = new Set(["night", "starry sky", "moonlight", "market stall", "crescent moon", "star (sky)"]);
+const NIGHT_MARK = new Set(["night", "starry sky", "moonlight", "crescent moon", "star (sky)"]);
 // 這些光源本身就交代了「天是暗的」：篝火、火把、燭光、油燈、街燈。
 // 它們不在 NIGHT_MARK 裡，因為 NIGHT_MARK 的成員彼此互斥（一張圖只能有一個
 // 夜的講法），而光源是另一個槽，可以和 night 並存 —— 只是不能和白天並存。
@@ -3920,6 +3920,16 @@ function pinContext(lex, pinned) {
   return { needFemale, needMale, needPair, needGroup, needCrowd, needFive, need2Male, need2Female, needYuri, needYaoi, girlCrowd, charGirls, charBoys, heatLists, eraLists };
 }
 
+/**
+ * 釘的牌要有對象（情侶、親吻、兩個角色…）：人數只寫一個人，收尾也不補 solo，跟 chooseCast 選人時同一條。
+ * 自己釘了 solo、pov（對象就是看圖的人）的照舊。
+ */
+function pinsNeedPartner(lex, pinned) {
+  if (pinned.has("solo") || pinned.has("pov") || pinned.has("pov crotch")) return false;
+  const c = pinContext(lex, pinned);
+  return c.needPair || c.needGroup || c.needCrowd || c.needFive;
+}
+
 function intersectOrUnion(lists) {
   if (!lists.length) return null;
   let acc = lists[0].slice();
@@ -4024,7 +4034,9 @@ function chooseCast(lex, settings, pinned, banned, rand, ctx, heat) {
   if (pinned.has("solo") && n > 1 && !ctx.needPair) {
     // 1girl、1boy 是單數，以前的 /^(\d+)boys$/ 對不上，1boy 會留下來變成「1girl, 1boy, solo」。
     parts = parts.filter((t) => !FEMALE_COUNT.has(t) && !MALE_COUNT.has(t));
-    if (ctx.needFemale || settings.girl !== false) parts.unshift("1girl");
+    // 只釘了 1boy 又釘 solo：就是那個男生一個人。以前照「人物有開女生」換成 1girl，跟釘的 1boy 一起寫成「1girl, 1boy, solo」。
+    const boyOnly = pinned.has("1boy") && !forced.some((t) => FEMALE_COUNT.has(t));
+    if (ctx.needFemale || (settings.girl !== false && !boyOnly)) parts.unshift("1girl");
     else parts.unshift("1boy");
     parts.push("solo");
   }
@@ -4088,6 +4100,17 @@ function chooseEra(settings, pinned, lex, rand, ctx) {
   const weights = {};
   for (const e of pool) weights[e] = e === "modern" ? 1.4 : 1;
   return pickWeighted(weights, rand) || pool[0];
+}
+
+/**
+ * AI補牌（AI）要照的時代。混合：mixed，伺服器不擋。只勾一個：就是那一個。
+ * 勾好幾個：跟引擎抽牌一樣（chooseEra）先定一個，池裡有指定時代的牌就挑合得來的，沒有就用 roll 挑。
+ * 以前勾好幾個也送 mixed，江戶＋中世紀會補進水手服、太空衣（2026-12-25）。
+ */
+export function aiEraOf(lex, settings, pins = [], roll = 0) {
+  if (settings.eraMix || !Array.isArray(settings.eras) || !settings.eras.length) return "mixed";
+  if (settings.eras.length === 1) return settings.eras[0];
+  return chooseEra(settings, new Set(pins), lex, mulberry32((Number(roll) ^ 0x3e7a51) >>> 0));
 }
 
 export function eraMismatches(lex, pinned, era) {
@@ -5096,7 +5119,7 @@ export function reconcile(lex, used, female, male, people, pinned = new Set(), l
   if (people > 1) keep = keep.filter((i) => i.tag !== "solo" || pinned.has("solo"));
   // 2026-11-30 專案主：廢字簍裡的 solo 不能在收尾補回來。池子裡本來就有的不在這裡拿掉。
   const soloBlocked = userBanned && userBanned.has && userBanned.has("solo") && !pinned.has("solo");
-  if (people === 1 && !keep.some((i) => i.tag === "solo") && !soloBlocked) {
+  if (people === 1 && !keep.some((i) => i.tag === "solo") && !soloBlocked && !pinsNeedPartner(lex, pinned)) {
     const solo = lex.byTag.get("solo");
     if (solo) keep.push(solo);
   }
@@ -6310,7 +6333,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (item.tag === "convenient hair" && !askedFor && !hasUsed((t) => FULL_NUDE.has(t))) return false;
     // 只有「嚴格白天」和「嚴格夜側」互斥，而且兩邊對稱。
     // sunset / dusk 是日夜過渡，兩側都相容，刻意不參與這條硬擋 —— 黃昏看見星星或
-    // 月光本來就合理，夜市在日落時分開張也是。它們和 day / night 同屬 day_night
+    // 月光本來就合理。它們和 day / night 同屬 day_night
     // 互斥，該擋的那一半互斥系統已經擋掉了。
     if (NIGHT_MARK.has(item.tag) && hasUsed((t) => DAY_MARK.has(t))) return false;
     if (DAY_MARK.has(item.tag) && hasUsed((t) => NIGHT_MARK.has(t))) return false;
@@ -9867,7 +9890,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   // 2026-11-30 專案主：廢字簍裡的 solo／solo focus 不能在組提示詞時補回來。釘在池子裡的仍照寫。
   const soloBlocked = userBanned && userBanned.has && userBanned.has("solo") && !pinned.has("solo");
   const focusBlocked = userBanned && userBanned.has && userBanned.has("solo focus") && !pinned.has("solo focus");
-  if (people === 1 && !subject.includes("solo") && !soloBlocked && (pinned.has("solo") || (!pinned.has("solo focus") && !subject.includes("solo focus")))) subject.push("solo");
+  if (people === 1 && !subject.includes("solo") && !soloBlocked && (pinned.has("solo") || (!pinned.has("solo focus") && !subject.includes("solo focus"))) && !pinsNeedPartner(lex, pinned)) subject.push("solo");
 
   for (const tag of kept) {
     const item = lex.byTag.get(tag);

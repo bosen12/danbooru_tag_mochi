@@ -65,6 +65,50 @@ assert.equal(t('找不到「紅髮」'), 'No results for “紅髮”', 'Search 
 assert.equal(t('你的 5 張・引擎補 30 張'), '5 pinned · 30 engine additions');
 assert.equal(t('seed 123, (red hair:1.2), <lora:demo>'), 'seed 123, (red hair:1.2), <lora:demo>', 'Machine values must remain intact');
 assert.equal(t('天氣'), 'Weather');
+// 從舊版搬資料：每一項的說明是照「、」拼起來的，錯誤訊息包在「讀不到：…」裡（2026-12-25）
+// 路徑從 i18n.js 旁邊找（開源版的資料夾名不一樣）；畫面用的 import 拿掉，只要裡面的純函式。
+const importSource = readFileSync(new URL('./data-import.js', pathToFileURL(resolve(root, 'web/i18n.js'))), 'utf8');
+const { importSummary } = await import('data:text/javascript;base64,' + Buffer.from(importSource.replace(/^import .*$/gm, '')).toString('base64'));
+const deckRow = { key: 'decks', found: true, total: 9, add: 2, replace: 1, keep: 4, gone: 2 };
+assert.equal(importSummary(deckRow), '9 個：新的 2 個、舊版改得比較晚的 1 個換成舊版的、兩邊都有的 4 個留新版的、搬過又在新版刪掉的 2 個不搬');
+assert.equal(t(importSummary(deckRow)), '9: 2 new, 1 replaced from the old install (edited later there), 4 in both kept from this install, 2 skipped (deleted here after an earlier move)');
+assert.equal(t(importSummary({ ...deckRow, total: 4, add: 0, replace: 0, gone: 0 })), '4: 0 new, 4 in both kept from this install');
+assert.equal(importSummary({ ...deckRow, total: 2, replace: 0, keep: 0, gone: 0 }), '2 個，都是新的');
+for (const error of ['舊版的 card_decks.json 壞了，旁邊的備份（.bak）也不能用', '舊版的 gen_log.jsonl 壞了，一行都讀不懂', '舊版有 2 個檔壞了、沒有搬，其他的都搬好了：w-1.json, w-2.json']) {
+  const text = t(importSummary({ key: 'decks', found: true, error }));
+  assert.ok(text.startsWith("Can't read: ") && !/[\u3400-\u9fff]/.test(text), text);
+}
+// 視窗裡整句的中文都要有英文（這個檔的字不會在別處被掃到）
+for (const [, text] of importSource.replace(/\/\*[\s\S]*?\*\/|\/\/ .*$/gm, '').matchAll(/"([^"\n]*[\u3400-\u9fff][^"\n]*)"/g)) assert.ok(!/[\u3400-\u9fff]/.test(t(text)), `Import dialog text must be translated: ${text}`);
+// 疊印台套上一組牌的提示（fuse.js 的 applyDeck）：動詞、來源、跳過幾張拼成一句，要整句對得上。
+assert.equal(t('疊上AI補牌 3 張'), 'Layered 3 cards from Smart fill');
+assert.equal(t('疊上AI補牌 1 張'), 'Layered 1 card from Smart fill');
+assert.equal(t('換成牌組「雨夜」（2 張這一級出不了或在廢字簍，先跳過）'), 'Replaced with deck “雨夜” (2 unavailable or blocked cards skipped)');
+assert.equal(t('換成從圖認出的牌'), 'Replaced with the cards from the image');
+assert.equal(t('換成這 3 張牌'), 'Replace with 3 cards');
+assert.equal(t('換成原本自選的 1 張'), 'Back to your 1 card');
+// 疊印台「撤回」鈕的提示：動作名和來源拼成一段，要整段翻。
+assert.equal(t('撤回：補牌：AI補牌（Z）'), 'Undo · Smart fill (Z)');
+assert.equal(t('撤回：退回：退回自選牌（Z）'), 'Undo · Back to your picks (Z)');
+assert.equal(t('撤回：牌組：雨夜（Z）'), 'Undo · Deck: 雨夜 (Z)', 'User deck names must remain intact');
+assert.equal(t('等 ComfyUI 開好，還有 2 張'), 'Waiting for ComfyUI · 2 left');
+// 角色名自己帶「·」：排在一串牌名裡不能從中間切開（「吉爾·斯汀雷」以前變成 gilgamesh (fate)·斯汀雷）。
+const lexicon = JSON.parse(readFileSync(resolve(root, 'web/lexicon.json'), 'utf8'));
+for (const { zh } of lexicon.tags.filter((x) => x.zh?.includes('·'))) {
+  assert.equal(t(`雨傘・${zh}・微笑`), `umbrella · ${t(zh)} · smile`);
+  assert.equal(t(`雨傘 · ${zh}、微笑…`), `umbrella · ${t(zh)}, smile…`);
+  assert.equal(t(`${zh} 1.2`), `${t(zh)} 1.2`);
+}
+// 助手的錯誤訊息（assistant.py）：每一句都要有英文，出錯時最需要看得懂。
+const assistant = readFileSync(resolve(root, 'assistant.py'), 'utf8');
+const errors = [...assistant.matchAll(/AssistantError\("\w+", "([^"]+)"[,)]/g), ...assistant.slice(assistant.indexOf('ERRORS = {'), assistant.indexOf('TOOL_NAME')).matchAll(/": "([^"]+)"/g)].map((m) => m[1]);
+assert.ok(errors.length > 30, `assistant messages found: ${errors.length}`);
+for (const text of errors) assert.ok(!/[\u3400-\u9fff]/.test(t(text)), `Assistant error must be translated: ${text}`);
+// 補牌解析自己帶英文字：花色、尺度的叫法跟這本字典同一套。
+const replayHand = readFileSync(new URL('./replay-hand.js', pathToFileURL(resolve(root, 'web/i18n.js'))), 'utf8');
+for (const [key, zh] of [['tease', '誘惑'], ['flash', '走光'], ['sex', '性愛'], ['cast', '人數'], ['chara', '角色'], ['look', '長相'], ['wear', '服裝'], ['pose', '姿勢'], ['scene', '場景'], ['style', '風格']]) {
+  assert.ok(replayHand.includes(`${key}: "${t(zh)}"`), `replay-hand.js must call ${zh} “${t(zh)}”`);
+}
 // 牌系（tagmap-view.js）：牌名照詞庫翻、方位標題、擠掉幾張（2026-12-02）
 assert.equal(t('擠掉 帽子'), 'Squeezes out hat');
 assert.equal(t('擠掉 帽子 等 3 張'), 'Squeezes out 3, incl. hat');

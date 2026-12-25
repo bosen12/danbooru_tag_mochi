@@ -183,9 +183,10 @@ const server = createServer(async (req, res) => {
   const recipeOne = url.pathname.match(/^\/api\/recipes\/([^/]+)$/);
   if (recipeOne && req.method === "DELETE") {
     state.deletes.push(decodeURIComponent(recipeOne[1]));
+    const recipe = [...state.recipes, ...state.works].find((r) => r.id === decodeURIComponent(recipeOne[1]));
     state.recipes = state.recipes.filter((r) => r.id !== decodeURIComponent(recipeOne[1]));
     state.works = state.works.filter((w) => w.id !== decodeURIComponent(recipeOne[1]));
-    return send(res, { ok: true });
+    return send(res, { ok: true, recipe });
   }
   if (url.pathname === "/api/recipes" && state.worksDown) return send(res, { ok: false, error: "down" }, 503);
   if (url.pathname === "/api/recipes") {
@@ -331,6 +332,12 @@ test("11 重新讀完 id 沒變：詳情用新資料，刪除照 id 拿掉", asy
   await page.locator('.album-tile[data-id="w-1"]').waitFor({ state: "detached" });
   assert.deepEqual(state.deletes, ["w-1"]);
   assert.equal(await page.locator('.album-tile[data-id="w-2"]').count(), 1);
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset?.id), "w-2", "焦點交給補上來的那一件，不掉回頁首");
+  // 提示上的「復原」：整筆送回去、帶 restore，牆上那一格回來。
+  await page.locator(".toast-action", { hasText: "復原" }).click();
+  await page.locator('.album-tile[data-id="w-1"]').waitFor();
+  const back = state.posts.at(-1);
+  assert.deepEqual([back.id, back.name, back.restore], ["w-1", "New Name", true]);
 });
 
 test("10 從日誌補收藏帶時代，關掉詳情那一列立刻有星號", async (page) => {

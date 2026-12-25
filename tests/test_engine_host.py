@@ -387,6 +387,10 @@ ok("深度 Hires：內建引擎找不到放大模型時講清楚、快速可以�
 server.models_from_comfy = lambda kind: ["RealESRGAN_x4plus_anime_6B.pth"] if kind == "upscale" else []
 got = try_hires("deep")
 ok("深度 Hires：有放大模型就照做", isinstance(got, dict) and any(n.get("class_type") == "ImageUpscaleWithModel" for n in got.values()), str(got)[:160])
+ok("問不到底模清單：照原本那顆送，不說「不在了」", isinstance(got, dict) and any(n.get("inputs", {}).get("ckpt_name") == "waiIllustriousSDXL_v170.safetensors" for n in got.values()), str(got)[:160])
+server.models_from_comfy = lambda kind: ["other.safetensors"] if kind == "checkpoints" else []
+got = try_hires("quick")
+ok("清單裡真的沒有那顆：講清楚、不換別顆", isinstance(got, str) and "不在了" in got, str(got)[:120])
 server.api, server.comfy_upload_image, server.models_from_comfy, server.prune_hires_inputs = _api_before, _upload_before, _models_before, _prune_before
 try:
     server.prepare_workflow({"positive": "1girl", "pose": {"name": "danbooru_pose/pose_0123456789abcdef.png", "strength": 1, "end": 1}})
@@ -421,6 +425,44 @@ _ur.urlopen = _orig_open
 ok("面板：顯示卡名稱只留名字", sysinfo and sysinfo["devices"][0]["name"] == "NVIDIA GeForce RTX 5070 Ti", str(sysinfo))
 ok("面板：PyTorch、Python 版本", sysinfo and sysinfo["pytorch"] == "2.11.0+cu130" and sysinfo["python"] == "3.13.12", str(sysinfo))
 ok("引擎沒在跑：面板沒有系統資訊", server.engine_system() is None)
+
+# ---------- 紀錄檔：重開時上一份留成 engine.log.1（當掉的原因不能被蓋掉）----------
+hl, _cl, _sl = make({COMFY: False})
+hl.log_path = TMP / "rot" / "engine.log"
+rot = hl.log_path.with_name("engine.log.1")
+real_popen = engine_host.subprocess.Popen
+popen_logs = []
+
+
+def fake_popen(cmd, **kw):
+    kw["stdout"].write(b"new run\n")
+    popen_logs.append(kw["stdout"].name)
+    return FakeProc()
+
+
+engine_host.subprocess.Popen = fake_popen
+try:
+    rt = {"python": "python.exe"}
+    hl._spawn_process(rt, 1)
+    ok("紀錄檔：第一次開沒有上一份", hl.log_path.read_bytes() == b"new run\n" and not rot.exists())
+    hl.log_path.write_bytes(b"Traceback: CUDA crash\n")
+    hl._spawn_process(rt, 1)
+    ok("紀錄檔：重開後當掉的那份還在 engine.log.1，新的從頭寫", rot.read_bytes() == b"Traceback: CUDA crash\n" and hl.log_path.read_bytes() == b"new run\n")
+    hl.log_path.write_bytes(b"")
+    hl._spawn_process(rt, 1)
+    ok("紀錄檔：空的不蓋掉上一份", rot.read_bytes() == b"Traceback: CUDA crash\n")
+    real_replace = engine_host.os.replace
+
+    def busy(*_a):
+        raise PermissionError("in use")
+
+    engine_host.os.replace = busy
+    try:
+        ok("紀錄檔：檔案被占用、換不了名，引擎照樣開", isinstance(hl._spawn_process(rt, 1), FakeProc))
+    finally:
+        engine_host.os.replace = real_replace
+finally:
+    engine_host.subprocess.Popen = real_popen
 
 # ---------- 預熱進度（頂欄的進度條）----------
 sp = engine_host.startup_progress

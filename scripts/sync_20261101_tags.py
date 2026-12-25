@@ -249,7 +249,7 @@ bloodshot eyes|眼睛布滿血絲|feature|eyes|eye_shape|all|-|-|-|any|-|normal
 unworn hair ornament|拿下的髮飾|env|other|obj_hand|all|-|-|-|any|-|normal
 purple armor|紫色盔甲|clothing|era|era_west|all|onepiece|-|armor|any|-|garment
 cat on shoulder|肩上的貓|pose|tease|pose_situ|all|-|-|cat|any|-|normal
-frilled wrist cuffs|荷葉邊袖套|clothing|acc|acc_jewel|all|-|-|wrist cuffs|any|-|accessory
+frilled wrist cuffs|荷葉邊腕套|clothing|acc|acc_jewel|all|-|-|wrist cuffs|any|-|accessory
 maple leaf print|楓葉印花|clothing|fabric|fab_material|all|-|-|-|any|-|garment
 shippou (pattern)|七寶紋|clothing|fabric|fab_material|all|-|-|-|any|-|garment
 pig ears|豬耳|feature|other|nonhuman|all|animal_ear|-|animal ears|any|-|normal
@@ -276,7 +276,7 @@ bikini shorts|比基尼短褲|clothing|underwear|uw_bottom|all|underwear_bottom|
 red wine|紅酒|env|other|obj_food|all|-|-|-|any|-|normal
 combat knife|戰鬥刀|env|other|obj_weapon|all|-|-|-|any|-|normal
 deer tail|鹿尾巴|feature|other|nonhuman|all|-|-|tail|any|-|normal
-blue outline|藍色外框線|quality|style|style_tech|all|-|-|outline|any|-|normal
+blue outline|藍色描邊|quality|style|style_tech|all|-|-|outline|any|-|normal
 drugged|下藥|pose|sex|sex_fetish|sex|-|-|-|any|-|normal
 """.strip().splitlines()
 

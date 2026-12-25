@@ -67,7 +67,7 @@ function harness() {
     t: s => s, cue() {}, refuse() {}, toast() {}, clearSafelight() {}, sfx: { deal() {}, roll() {} }, recordUses() {}, tagsOfPositive: () => [],
     shotNode: shot => ({ id: shot.id, querySelector: () => null }), enter() {}, trimWall() {},
     S: { saveShots() {} }, generator: { busy: false, pending: 0, enqueue: shot => sent.push(shot.id), stop() {} }, renderGoBar() {}, reducedMotion: () => false, DUR: { micro: 120, short: 220 }, CURVE: {}, css: () => "ease",
-    looping: false, infinite: false, hand: null, seedNode: null, discord: null, weights: new Map(), wallBusy,
+    looping: false, infinite: false, comfyHeld: false, hand: null, seedNode: null, discord: null, weights: new Map(), wallBusy,
     // 無限抽「印幾張停」（ui.loopMax，0＝不限）：這裡不限。
     ui: { loopMax: 0 }, loopSent: 0, loopMaxPicker: () => ({}),
     autoAiFillBar: () => null, autoAiFillHintText: () => "",
@@ -79,7 +79,7 @@ function harness() {
     joinTriggerParts: (parts) => parts.filter(Boolean).join(", "),
     // Hires／修臉（hires.js）：這裡沒有在跑的。
     hiresBusy: () => false, faceBusy: () => false,
-    aiHeatOf: () => ({ heat: "mixed", exclude: [] }), ...cast, AbortController,
+    aiEraOf: () => "modern", aiHeatOf: () => ({ heat: "mixed", exclude: [] }), ...cast, AbortController,
   };
   vm.createContext(ctx);
   // Read the same history helper as the page, without loading its DOM dependencies.
@@ -341,7 +341,7 @@ test("Smart Fill sends the lit heat and never asks for cards of a dark one", asy
   for (const [name, n] of [["app.js", 3], ["fuse.js", 1]]) {
     const url = new URL("../web6/" + name, import.meta.url);
     const text = readFileSync(existsSync(url) ? url : new URL("../web/" + name, import.meta.url), "utf8");
-    for (const part of ["fetch(\"/api/complete\"", "heat: aiHeat.heat,", "need: aiHeat.need,", "ratingFree ? { pickedRating: ratingOf({ ...", "...aiHeat.exclude", "...castExclude(lex, "]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
+    for (const part of ["fetch(\"/api/complete\"", "aiEraOf(lex, ", "heat: aiHeat.heat,", "need: aiHeat.need,", "ratingFree ? { pickedRating: ratingOf({ ...", "...aiHeat.exclude", "...castExclude(lex, "]) assert.equal(text.split(part).length - 1, n, `${name}: ${part}`);
   }
 });
 
@@ -383,6 +383,60 @@ test("AI first follows the setting; engine first follows who was actually drawn"
   await b.ctx.drawBatch(false, { n: 1 });
   assert(asked[1].includes("beard") && !asked[1].includes("skirt"), "兩個性別都開、這張只有女生：不補男生的牌");
 });
+// 補牌面板單點一張之後，建議要照新的池子重算（2026-12-25）：以前單點的牌被當成上次的補牌排除掉，每次送出的都一樣。
+// 直接拿 app.js、fuse.js 開面板那一段來跑，openPoolComplete 換成把選項留下來。
+function panelOf(file) {
+  const url = new URL("../web6/" + file, import.meta.url);
+  const text = readFileSync(existsSync(url) ? url : new URL("../web/" + file, import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const fuse = file === "fuse.js";
+  const begin = text.indexOf(fuse ? '$("ai-fill-btn")?.addEventListener("click"' : '$("pool-ai-fill")?.addEventListener("click"');
+  const close = fuse ? "\n  });\n" : "\n});\n";
+  assert(begin > 0, file);
+  const block = text.slice(begin, text.indexOf(close, begin) + close.length);
+  const all = ["1girl", "beach", "old-ai", "sunset", "new"];
+  const byTag = new Map(all.map((t) => [t, { tag: t, item: { tag: t } }]));
+  const add = (_, pins, banned, tag) => ({ pinned: new Set([...pins, tag]), userBanned: banned });
+  const sent = [], got = {}, filled = new Set(["old-ai"]);
+  const start = ["1girl", "beach", "old-ai"];
+  const ctx = {
+    $: () => ({ addEventListener: (_, fn) => { got.click = fn; }, querySelectorAll: () => [] }),
+    openPoolComplete: (_, options) => { got.panel = options; },
+    data: {}, lib: { byTag }, lex: {}, settings: {}, bans: new Set(), weights: new Map(), english: false, orderedPins: false, poolNote: null,
+    pool: new Set(start), bed: { pins: start, weights: {} }, aiFilled: filled, aiFilledFuse: filled, saveAiFilled() {}, saveAiFilledFuse() {},
+    randomSeed: () => 1, ratingOf: () => "general", ratingBlocked: () => false, rankOk: () => true, cardOf: () => ({}), isCustomTag: () => false,
+    aiHeatOf: () => ({ heat: "mixed", exclude: [] }), aiEraOf: () => "modern", aiContextTags: () => [], fuseAiContextTags: () => [], readAiSkip: () => [], castExclude: () => [],
+    applyPin: add, pinFor: add, pinOpts: () => ({}), deps: () => ({}), flyInto() {}, commitPins() {}, poolUndoToast() {}, reducedMotion: () => true, t: (s) => s,
+    placeCard: (bed, tag) => ({ bed: { ...bed, pins: [...bed.pins, tag] } }),
+    pin: (tag) => ctx.pool.add(tag), place: (tag) => { ctx.bed = { ...ctx.bed, pins: [...ctx.bed.pins, tag] }; }, applyDeck: (deck) => { ctx.bed = { pins: deck.tags, weights: {} }; },
+    fetch: async (_, req) => { sent.push(JSON.parse(req.body).tags); return { ok: true, json: async () => ({ items: [{ tag: "sunset" }, { tag: "new" }] }) }; },
+  };
+  vm.createContext(ctx);
+  vm.runInContext(block, ctx);
+  got.click();
+  return { panel: got.panel, sent, filled, now: () => [...(fuse ? ctx.bed.pins : ctx.pool)], ask: () => got.panel.query({ section: "all", chain: true, limit: 12 }) };
+}
+for (const file of ["app.js", "fuse.js"]) {
+  test(`Smart Fill panel (${file}): a card picked from the list feeds the next suggestions and survives a swap`, async () => {
+    const p = panelOf(file);
+    await p.ask();
+    assert.deepEqual(p.sent[0], ["1girl", "beach"], "上次的補牌照舊不算進來");
+    assert.equal(p.panel.onPickOne({ tag: "sunset" }), true);
+    const next = await p.ask();
+    assert.deepEqual(p.sent[1], ["1girl", "beach", "sunset"]);
+    assert.deepEqual([...next.items].map((it) => it.tag), ["new"], "點過的不再列出來");
+    assert.equal(p.panel.getAiCount(), 1, "剛點的不算在要換掉的那幾張");
+    p.panel.onReplace([{ tag: "new" }]);
+    assert.deepEqual(p.now(), ["1girl", "beach", "sunset", "new"], "只換掉上次那批");
+    assert.deepEqual([...p.filled].sort(), ["new", "sunset"], "兩張都還有 AI 記號，清掉補牌清得到");
+  });
+  test(`Smart Fill panel (${file}): without a single pick, a swap still replaces the whole previous fill`, async () => {
+    const p = panelOf(file);
+    p.panel.onReplace([{ tag: "new" }]);
+    assert.deepEqual(p.now(), ["1girl", "beach", "new"]);
+    assert.deepEqual([...p.filled], ["new"]);
+  });
+}
+
 // 補牌伺服器不回應，以前整個抽不了，按停也沒用。
 const never = (calls) => (_, req) => new Promise((_, reject) => { calls.push(1); req.signal.addEventListener("abort", () => reject(new Error("abort"))); });
 test("a silent Smart Fill times out once, then the whole batch draws without it", async () => {
@@ -405,6 +459,25 @@ test("Stop releases a draw that is waiting for Smart Fill", async () => {
   await h.drain(); await pending;
   assert.equal(h.sent.length, 0);
   assert(!h.toasts.some((s) => s.includes("AI補牌")));
+});
+
+// 勾了群組的那幾段留給引擎照群組抽（2026-12-25）：AI 先補的牌算釘選，會把那一格佔滿。
+test("AI first leaves the sections with a ticked card group to the engine", async () => {
+  const asked = [];
+  const run = async (order, more) => {
+    const h = fillHarness(async (_, req) => { asked.push(JSON.parse(req.body).exclude); return { ok: true, json: async () => ({ items: [] }) }; }, order);
+    for (const it of h.ctx.lex.data.tags) it.section = it.tag === "skirt" || it.tag === "beard" ? "clothing" : "env";
+    h.ctx.drawWithSeed = () => ({ positive: "1girl", sections: { subject: ["1girl"] } });
+    Object.assign(h.ctx, more);
+    await h.ctx.drawBatch(false, { n: 1 });
+    return asked.at(-1);
+  };
+  const group = (n) => ({ withGroupPools: (s) => ({ ...s, counts: { clothing: n }, groupPools: { clothing: ["skirt"] } }) });
+  const plain = await run("ai", {});
+  assert.deepEqual(plain, ["blocked"], "沒勾群組：照舊");
+  assert.deepEqual(await run("ai", group(3)), ["blocked", "skirt", "beard"]);
+  assert.deepEqual(await run("ai", group(0)), plain, "那一段 0 張：引擎不抽，照舊讓 AI 補");
+  assert.deepEqual(await run("engine", group(3)), await run("engine", {}), "引擎先：照舊");
 });
 
 test("a yielded batch freezes its intent, model fields and pinned identity", async () => {
@@ -496,6 +569,20 @@ test("the actual idle-page Stop button cancels preparation before generation", a
   await h.drain(); await pending;
   assert.equal(h.sent.length, 0);
   assert(!!!findText(h.wallBusy.children, "停"));
+});
+
+test("waiting for ComfyUI is not reported as printing", () => {
+  const h = harness(); h.wireControls();
+  Object.assign(h.ctx.generator, { busy: true, pending: 3 });
+  const said = () => h.ctx.goStatusText(true);
+  assert.equal(said(), "印製中，還有 3 張");
+  h.ctx.comfyHeld = true;
+  assert.equal(said(), "等 ComfyUI 開好，還有 3 張");
+  h.ctx.renderWallBusy();
+  const key = h.wallBusy.dataset.key;
+  h.ctx.comfyHeld = false;
+  h.ctx.renderWallBusy();
+  assert.notEqual(h.wallBusy.dataset.key, key, "the status line repaints when ComfyUI comes back");
 });
 
 test("the actual Escape handler cancels an idle-page draw round", async () => {

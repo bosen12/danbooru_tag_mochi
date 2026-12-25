@@ -30,7 +30,7 @@ Mochi 目前以 GPLv3（GPL-3.0-only）發布，見 LICENSE 與 NOTICE。新 GPL
 
 `README.md`（**英文在上、中文在下**）、`CLAUDE.md`、`start.bat`、`start.sh`、`.gitignore`、`.gitattributes`、`LICENSE`、`.github/`、`CONTRIBUTING.md`、`CHANGELOG.md`、`docs/RELEASE_VERIFICATION.md`。
 
-- CI（GitHub Actions）：Linux Python 3.9／3.13、Windows／macOS Python 3.13 跑編譯與 `tests/run.py`；另一個 Linux 工作跑兩套 Playwright 中英文瀏覽器測試。手動 dispatch 另跑完整歷史引擎回歸。新增頁面或唯讀 API 時加進 smoke test 的清單。新 CI 必須推送後才有遠端結果，不能拿舊版綠燈當作新版證明。
+- CI（GitHub Actions）：Linux Python 3.9／3.13、Windows Python 3.13 跑編譯與 `tests/run.py`；macOS 另在 `macos.yml`，每週一次或手動跑（GitHub 常排不到 Mac 機器，放在每次推送會一直紅），發版前手動跑一次；另一個 Linux 工作跑兩套 Playwright 中英文瀏覽器測試。手動 dispatch 另跑完整歷史引擎回歸。新增頁面或唯讀 API 時加進 smoke test 的清單。新 CI 必須推送後才有遠端結果，不能拿舊版綠燈當作新版證明。
 
 - `.bat` 一律 CRLF（`.gitattributes` 管）：LF 的批次檔 `goto` 會失效。
 - 卡面插畫從**這個 repo 的 Release** `card-art-v14` 下載：`card-art-thumbs.zip`（縮圖＋清單，約 96 MB，先抓）、`card-art-full.zip`（原圖，約 313 MB），以及只放新增、重畫那些卡的 `card-art-update.zip`（有上一版的人只抓這包）。上游發新卡面包時，這邊也要發同樣三個檔（`gh release create card-art-vN card-art-thumbs.zip card-art-full.zip card-art-update.zip -R bosen12/danbooru_tag_mochi`）。

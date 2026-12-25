@@ -212,7 +212,7 @@ const PANEL_PAGE = page(`
       query: async ({ signal, ...rest }) => {
         const name = same ? "same" : "c" + window.calls.length;
         window.calls.push(JSON.parse(JSON.stringify(rest)));
-        return { available: true, ms: 1, poolCount: 1, items: Array.from({ length: 12 }, (_, i) => ({ tag: name + "-" + i, zh: "", prob: 0.5, section: "env" })) };
+        return { available: true, ms: 1, poolCount: window.poolCount ?? 1, items: Array.from({ length: 12 }, (_, i) => ({ tag: name + "-" + i, zh: "", prob: 0.5, section: "env" })) };
       },
       onPickOne: () => true,
       onBring: (chosen) => window.brought.push(chosen.map((it) => it.tag)),
@@ -292,6 +292,38 @@ await check("fresh browser: switch on, memory empty", async () => {
   await remember(p, []);
   assert.deepEqual(await read(p), [], "an empty hand is not remembered");
   assert.deepEqual(await handKeys(p), [], "an empty hand writes nothing");
+  await ctx.close();
+});
+
+await check("panel: Avoid repeats looks idle for one category or an empty pool, and still keeps its setting", async () => {
+  const ctx = await context();
+  const p = await tab(ctx, "/panel.html");
+  await p.evaluate(() => window.openPanel());
+  const btn = p.locator(".aif-pop .aif-style-btn", { hasText: "避開重複" });
+  const idle = () => btn.evaluate((b) => b.classList.contains("is-idle"));
+  const suit = async (name) => {
+    const n = await p.evaluate(() => window.calls.length);
+    await p.locator(".aif-pop .rf-seg", { hasText: name }).first().click();
+    await p.waitForFunction((k) => window.calls.length > k && !document.querySelector(".aif-pop").dataset.loading, n);
+  };
+  await p.waitForFunction(() => window.calls.length && document.querySelector(".aif-pop") && !document.querySelector(".aif-pop").dataset.loading);
+  assert.equal(await idle(), false, "全部花色、有牌：照常");
+  assert.match(await btn.getAttribute("title"), /^連抽時少出現/);
+  await suit("場景");
+  assert.equal(await idle(), true);
+  assert.match(await btn.getAttribute("title"), /^現在用不到/);
+  assert.equal(await btn.getAttribute("aria-pressed"), "true");
+  assert.equal(await on(p), true, "存的開關不動");
+  await btn.click();
+  assert.equal(await on(p), false, "還是可以切");
+  await btn.click();
+  await suit("全部");
+  assert.equal(await idle(), false);
+  await p.evaluate(() => { window.poolCount = 0; });
+  await p.evaluate(() => window.openPanel());
+  await p.waitForFunction(() => window.calls.length && document.querySelector(".aif-pop") && !document.querySelector(".aif-pop").dataset.loading);
+  assert.equal(await idle(), true, "合成池沒有牌");
+  assert.equal(await on(p), true);
   await ctx.close();
 });
 

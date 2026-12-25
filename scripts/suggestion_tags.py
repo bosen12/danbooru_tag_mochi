@@ -159,7 +159,7 @@ def build() -> list[dict]:
     A(_row("star (sky)", "夜空星", e))
     # 火是畫面上著火，跟爆炸、燃燒同一格特效，不當光線（Opus 2026-10-12）。
     # 太陽、蔭影只在白天的室外，昏暗不在白天：engine.js 的 DAY_MARK／OUTDOOR_LEFTOVER／DARK_LIGHT。
-    A(_row("fire", "火光", e, mutex="effect"))
+    A(_row("fire", "火焰", e, mutex="effect"))
     for tag, zh in (
         ("sun", "太陽"), ("shade", "蔭影"),
         ("dark", "昏暗"), ("stage lights", "舞台燈"),
@@ -194,7 +194,7 @@ def build() -> list[dict]:
 
     # 髮色外觀，不佔髮色格，才能跟底色疊。
     for tag, zh in (
-        ("colored tips", "挑染"), ("alternate hair color", "換髮色"), ("roots (hair)", "髮根色"),
+        ("colored tips", "髮尾染色"), ("alternate hair color", "換髮色"), ("roots (hair)", "髮根色"),
     ):
         A(_row(tag, zh, f))
 
@@ -213,7 +213,7 @@ def build() -> list[dict]:
         ("huge ahoge", "超大呆毛", ("ahoge",)),
         ("heart ahoge", "愛心呆毛", ("ahoge",)),
         ("single sidelock", "單側鬢髮", ("sidelocks",)),
-        ("single hair intake", "單根翹髮", ("hair intakes",)),
+        ("single hair intake", "單側內彎鬢髮", ("hair intakes",)),
     ):
         A(_row(tag, zh, f, implies=implies))
     for tag, zh in (

@@ -242,6 +242,91 @@ with contextlib.redirect_stdout(out):
     rc = fc.main()
 ok("沒有上一版的標記：照舊抓兩個整包", rc == 0 and "Card art update" not in out.getvalue() and "thumbnails first" in out.getvalue(), out.getvalue())
 
+# 分段下載：網路一直斷，但每次都往前就抓得完；連續 4 次沒進度才放棄。
+import errno  # noqa: E402
+
+seg = tmp / "seg"
+seg.mkdir()
+BLOB = bytes(range(256)) * 40
+calls = []
+
+
+class Drop(io.BytesIO):
+    status = 206
+
+
+def flaky(give):
+    """每次連線只給 give(第幾次) 個位元組就斷。"""
+    def urlopen(req, timeout=0):
+        calls.append(req.get_header("Range"))
+        a = int(calls[-1].split("=")[1].split("-")[0])
+        return Drop(BLOB[a:][: give(len(calls))])
+    return urlopen
+
+
+def segment(give, i):
+    calls.clear()
+    fc.urllib.request.urlopen = flaky(give)
+    try:
+        fc._fetch_segment("http://x.test/a", seg, i, 0, len(BLOB) - 1, [0] * 9)
+        return ""
+    except OSError as err:
+        return str(err)
+
+
+real_open, real_sleep = fc.urllib.request.urlopen, fc.time.sleep
+fc.time.sleep = lambda s: None
+try:
+    said = segment(lambda n: 1000, 0)
+    ok("分段：斷 10 次、每次都有進度，照樣抓完而且內容對", said == "" and len(calls) == 11 and (seg / "part-0").read_bytes() == BLOB, f"{said} {len(calls)}")
+    said = segment(lambda n: 0, 1)
+    ok("分段：連續 4 次沒進度就放棄", "segment 1" in said and len(calls) == 4, f"{said} {len(calls)}")
+    said = segment(lambda n: 1000 if n == 3 else 0, 2)
+    ok("分段：中間有進度就重新算 4 次", "segment 2" in said and len(calls) == 7, f"{said} {len(calls)}")
+    BLOB_ALL, BLOB = BLOB, BLOB * 2
+    calls.clear()
+    fc.urllib.request.urlopen = flaky(lambda n: len(BLOB))
+    try:
+        fc._fetch_segment("http://x.test/a", seg, 3, 0, len(BLOB_ALL) - 1, [0] * 9)
+        said = ""
+    except OSError as err:
+        said = str(err)
+    ok("分段：伺服器給得比要的多，不會一直重抓", "segment 3" in said and len(calls) == 4, f"{said} {len(calls)}")
+
+    # 磁碟滿了：不重試，退出碼 5，說原因。
+    def full(req, timeout=0):
+        calls.append(1)
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    calls.clear()
+    fc.urllib.request.urlopen = full
+    try:
+        fc._fetch_segment("http://x.test/a", seg, 4, 0, 9, [0] * 9)
+        said = None
+    except OSError as err:
+        said = err.errno
+    ok("磁碟滿了：分段不重試", said == errno.ENOSPC and len(calls) == 1, f"{said} {len(calls)}")
+finally:
+    fc.urllib.request.urlopen, fc.time.sleep = real_open, real_sleep
+
+
+def no_space(*a, **k):
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+real_download, real_verify, real_unpack = fc.download, fc.verify, fc.unpack
+try:
+    for name, swap in (("下載", {"download": no_space}), ("解壓", {"download": lambda *a, **k: None, "verify": lambda *a: True, "unpack": no_space})):
+        fc.download, fc.verify, fc.unpack = real_download, real_verify, real_unpack
+        for k, v in swap.items():
+            setattr(fc, k, v)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = fc.fetch_pack({"name": "a.zip"}, tmp, "")[0]
+        ok(f"{name}時磁碟滿了：退出碼 5，說空間不足", rc == fc.DISK_FULL == 5 and "disk space" in out.getvalue(), f"{rc} {out.getvalue()}")
+finally:
+    fc.download, fc.verify, fc.unpack = real_download, real_verify, real_unpack
+
 if failed:
     print(f"\n{failed} failed")
     sys.exit(1)

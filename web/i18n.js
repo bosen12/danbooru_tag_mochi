@@ -89,6 +89,16 @@ export function t(value) {
   return translate(source, 0).replace(one, (_, pre, adj, unit) => `${pre}1 ${adj}${singular[unit]}`).replace(oneVerb, (_, head, verb) => head + VERB[verb]).replace(echo, "$1$2");
 }
 
+/**
+ * 把「雨傘・吉爾·斯汀雷・微笑」切成一段一段。角色名自己帶半形「·」（二十幾個）：先切全形和前後有空白的，
+ * 剩下的一段是詞庫裡的牌名（後面可能接份量、「…」）就不再切，不然會翻成別的角色。
+ */
+function summaryParts(source) {
+  return source.split(/([・\n、]|\s·\s)/).flatMap((part) =>
+    !part.includes("·") || /^\s·\s$/.test(part) || labels.has(part.trim().replace(/(?:…|\s+\d+(?:\.\d+)?)$/, "")) ? [part] : part.split(/(·)/)
+  );
+}
+
 function translate(source, depth) {
   if (!han.test(source)) return source;
   const trim = source.trim();
@@ -107,7 +117,8 @@ function translate(source, depth) {
       if (match) return keep(target.replace(/\{(\d+)(!?)\}/g, (_, i, verbatim) => verbatim ? match[Number(i) + 1] : translate(match[Number(i) + 1], depth + 1).replace(/\s*・\s*/g, " · ")));
     }
     // UI summaries compose independently translated values with these separators.
-    if (/[・·\n、]/.test(trim)) return source.split(/([・·\n、])/).map((part) => /[・·\n、]/.test(part) ? part.replace("・", " · ").replace("、", ", ") : translate(part, depth + 1)).join("");
+    const parts = summaryParts(source);
+    if (parts.length > 1) return parts.map((part) => /^(?:[・·\n、]|\s·\s)$/.test(part) ? part.replace("・", " · ").replace("、", ", ") : translate(part, depth + 1)).join("");
     if (/^[（(].*[）)]$/.test(trim)) return "(" + translate(trim.slice(1, -1), depth + 1) + ")";
     if (trim.endsWith("…")) return translate(trim.slice(0, -1), depth + 1) + "…";
     const weighted = trim.match(/^(.+?)(\s+\d+(?:\.\d+)?)$/);

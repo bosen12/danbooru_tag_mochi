@@ -10,7 +10,8 @@ import { SEARCH_WORDS, SERIES_ALIASES } from "./search-words.js";
 import { ENGLISH_ALIASES, ENGLISH_NEAR } from "./english-names.js";
 
 // 異體字：兩邊都通用的寫法換成同一個（瑜「珈」／瑜「伽」、「瀏」海／「劉」海）。
-const variants = (s) => s.replace(/珈/g, "伽").replace(/浏海/g, "刘海");
+// 簡體打「着」「链」（穿着、项链）：詞庫寫「著」「鍊」，轉簡體是「著」「炼」，對不上。
+const variants = (s) => s.replace(/珈/g, "伽").replace(/浏海/g, "刘海").replace(/著/g, "着").replace(/炼/g, "链");
 // 全形英數（中文輸入法切到全形打出「ｒｅｄ　ｈａｉｒ」）先換回半形：NFKC，兩邊都換，比對不受影響。
 export const searchKey = (s) => variants(toSimplified(String(s ?? "").normalize("NFKC").toLowerCase().replace(/_/g, " "))).replace(/\s+/g, " ").trim();
 
@@ -201,7 +202,9 @@ function guessCards(pool, q, limit = 8) {
 function segmentChinese(q) {
   const raw = [...String(q ?? "").trim()];
   if (raw.length < 2 || raw.some((ch) => /\s/.test(ch))) return null;
-  const simp = raw.map((ch) => toSimplified(ch.toLowerCase()));
+  // 整句先轉再拆（「浏海」是兩個字一起換）。字數不變，下面照位置切原字。
+  const simp = [...variants(toSimplified(raw.join("").toLowerCase()))];
+  if (simp.length !== raw.length) return null;
   if (!simp.some((ch) => HAN.test(ch)) || simp.some((ch) => /[a-z0-9]/i.test(ch))) return null;
   const parts = [];
   let i = 0;

@@ -19,7 +19,7 @@ import { filterResults, stopFilter, countChange } from "./parse-motion.js";
 import { confirmButton, refuse, lightMotion, reducedMotion, CURVE, DUR, css } from "./motion.js";
 import { copyText } from "./copy-text.js";
 import * as S from "./store.js";
-import { PIXAI_MODEL, isPixaiBusy, createPixaiMeter } from "./pixai-progress.js";
+import { PIXAI_MODEL, isPixaiBusy, createPixaiMeter, autoTagger, askPixai } from "./pixai-progress.js";
 
 const SETTINGS_KEY = "mochi.parse.v1";
 const AFTER_KEY = "mochi.parse.after.v1";
@@ -250,8 +250,8 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       failed = "";
       if (!shot.tags) moreBtn.disabled = true;
       const t0 = performance.now();
-      const curCfg = taggerSettings();
-      const isPixai = curCfg.model === PIXAI_MODEL;
+      let curCfg = taggerSettings();
+      let isPixai = curCfg.model === PIXAI_MODEL;
       let qpPixBox = null;
       let qpPixMeter = null;
       let qpPixSawBusy = false;
@@ -309,6 +309,12 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       say();
       clearInterval(tick);
       tick = setInterval(say, 1000);
+      // 沒存過模型：跟解析池一樣，PixAI 裝好了就用它（以前送空的設定，伺服器一律去找 ComfyUI）。
+      if (!curCfg.model) {
+        curCfg = { ...autoTagger(await askPixai(mine.signal)), ...curCfg };
+        if (mine.signal.aborted || closed || ac !== mine) return;
+        isPixai = curCfg.model === PIXAI_MODEL;
+      }
       if (isPixai) {
         pollQpPix();
         qpPixPoll = setInterval(pollQpPix, 300);
@@ -342,7 +348,7 @@ export function mountQuickParse({ where, button = null, lexTags, isCard, zh, ban
       }
       failed = "";
       shot.tags = j.tags || [];
-      shot.settings = j.settings || taggerSettings();
+      shot.settings = j.settings || curCfg;
       shot.secs = (performance.now() - t0) / 1000;
       digest();
       body.dataset.state = "done";

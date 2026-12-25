@@ -13,12 +13,14 @@ git clone 下來的人第一次開墨池、疊印台、排字匣的卡牌模式�
 打包用 scripts/pack_card_art.py。
 敏感、色情分級的卡面不公開，要的話用自己的 ComfyUI 烘：python scripts/bake_card_art.py
 
-退出碼：0 好了（或本來就有）、1 下載失敗（沒網路、GitHub 連不上）、2 檔案對不上（大小或雜湊錯）、3 缺圖（--check）。
+退出碼：0 好了（或本來就有）、1 下載失敗（沒網路、GitHub 連不上）、2 檔案對不上（大小或雜湊錯）、3 缺圖（--check）、
+5 磁碟空間不足（跟 fetch_engine_runtime.py 的 DISK_FULL 同一個數字，setup_tasks 照它寫原因）。
 輸出只用英文：cmd 的主控台字碼頁不是 UTF-8，中文會變亂碼。設 NO_CARD_FETCH=1 可以整個跳過。
 只用標準函式庫。
 """
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -237,6 +239,14 @@ WORKERS = 6
 UA = {"User-Agent": "danbooru-tag-random/card-art"}
 
 
+DISK_FULL = 5
+
+
+def _disk_full(err: BaseException) -> bool:
+    # Windows 的「磁碟已滿」有兩種代碼（39、112），39 不會轉成 ENOSPC。
+    return isinstance(err, OSError) and (err.errno == errno.ENOSPC or getattr(err, "winerror", None) in (39, 112))
+
+
 def _url(pack: dict) -> str:
     return BASE + pack["name"]
 
@@ -256,10 +266,12 @@ def _ranges_ok(url: str) -> bool:
 
 
 def _fetch_segment(url: str, parts: Path, i: int, start: int, end: int, progress: list) -> None:
-    """抓 start..end（含）這一段到 parts/part-i；已經有的部分跳過，從斷的地方接著要。"""
+    """抓 start..end（含）這一段到 parts/part-i；已經有的部分跳過，從斷的地方接著要。
+    連續 4 次沒進度才放棄：有抓到新的就重新算（網路一直斷、但每次都往前的，抓得完）。"""
     part = parts / f"part-{i}"
     want = end - start + 1
-    for attempt in range(4):
+    stuck = 0
+    while True:
         have = part.stat().st_size if part.exists() else 0
         if have > want:
             part.unlink()
@@ -282,9 +294,14 @@ def _fetch_segment(url: str, parts: Path, i: int, start: int, end: int, progress
                 return
             raise OSError(f"segment {i} ended early")
         except (urllib.error.URLError, OSError, TimeoutError) as err:
-            if attempt == 3:
+            if _disk_full(err):
+                raise
+            now = part.stat().st_size if part.exists() else 0
+            # 給得比要的多（now > want）下一輪會整段重抓，不算進度，不然會一直重來。
+            stuck = 0 if have < now < want else stuck + 1
+            if stuck == 4:
                 raise OSError(f"segment {i}: {err}") from err
-            time.sleep(2 + attempt * 3)
+            time.sleep(2 + max(0, stuck - 1) * 3)
 
 
 def _download_parallel(dest: Path, url: str, size: int, parts: Path, label: str) -> None:
@@ -350,6 +367,8 @@ def _download_single(dest: Path, url: str, size: int, label: str) -> None:
                 raise OSError(f"incomplete download ({got} bytes, want {size})")
             return
         except (urllib.error.URLError, OSError, TimeoutError) as err:
+            if _disk_full(err):
+                raise
             last = err
             print(f"  download failed ({err}); retrying...", flush=True)
             time.sleep(2 + attempt * 3)
@@ -511,11 +530,14 @@ def main() -> int:
 
 
 def fetch_pack(pack: dict, tmpdir: Path, label: str) -> tuple[int, int, int]:
-    """抓一包、驗、解。回傳（退出碼, 新放的圖, 補的條目）；退出碼 0 好了、1 下載失敗、2 對不上。"""
+    """抓一包、驗、解。回傳（退出碼, 新放的圖, 補的條目）；退出碼 0 好了、1 下載失敗、2 對不上、5 磁碟滿了。"""
     zpath = tmpdir / pack["name"]
     try:
         download(zpath, pack, label)
     except Exception as err:  # noqa: BLE001 —— 沒網路就退回佔位牌（或縮圖），不要讓啟動檔停下來
+        if _disk_full(err):
+            print(f"Not enough disk space for the card art ({err}). Free some space, then start again.")
+            return DISK_FULL, 0, 0
         print(f"Could not download card art ({err}). Cards show a placeholder glyph for now.")
         return 1, 0, 0
     if not verify(zpath, pack):
@@ -523,7 +545,13 @@ def fetch_pack(pack: dict, tmpdir: Path, label: str) -> tuple[int, int, int]:
         shutil.rmtree(_parts(pack), ignore_errors=True)
         print("The downloaded file does not match. Not unpacking it; cards show a placeholder glyph for now.")
         return 2, 0, 0
-    added, entries = unpack(zpath)
+    try:
+        added, entries = unpack(zpath)
+    except OSError as err:
+        if not _disk_full(err):
+            raise
+        print(f"Not enough disk space to unpack the card art ({err}). Free some space, then start again.")
+        return DISK_FULL, 0, 0
     shutil.rmtree(_parts(pack), ignore_errors=True)
     return 0, added, entries
 

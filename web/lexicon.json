@@ -13979,7 +13979,7 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "套裝"
+      "zh": "西裝"
     },
     {
       "tag": "tuxedo",
@@ -14971,7 +14971,7 @@
       ],
       "group": "onepiece",
       "sub": "op_night",
-      "zh": "睡袍"
+      "zh": "睡裙"
     },
     {
       "tag": "bra",
@@ -15787,7 +15787,7 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "手鍊",
+      "zh": "手環",
       "kin": [
         "jewelry"
       ]
@@ -19388,7 +19388,7 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "斗篷"
+      "zh": "披風"
     },
     {
       "tag": "capelet",
@@ -28187,7 +28187,7 @@
       ],
       "group": "top",
       "sub": "top_tank",
-      "zh": "馬甲",
+      "zh": "背心(外搭)",
       "kin": [
         "shirt"
       ]
@@ -29255,7 +29255,7 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "披風"
+      "zh": "斗篷"
     },
     {
       "tag": "hood",
@@ -34545,7 +34545,7 @@
       ],
       "group": "place",
       "sub": "pl_shop",
-      "zh": "夜市"
+      "zh": "攤位"
     },
     {
       "tag": "apartment",
@@ -37785,7 +37785,7 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "腕環"
+      "zh": "腕套"
     },
     {
       "tag": "sun hat",
@@ -44356,7 +44356,7 @@
       "needs": [
         "female"
       ],
-      "zh": "平口抹胸"
+      "zh": "平口上衣"
     },
     {
       "tag": "living clothes",
@@ -51270,7 +51270,7 @@
       "needs": [
         "pair"
       ],
-      "zh": "捏臉頰"
+      "zh": "擠臉頰"
     },
     {
       "tag": "computer",
@@ -61085,7 +61085,7 @@
       "mutexExtra": [
         "bangs"
       ],
-      "zh": "中分瀏海"
+      "zh": "兩側分線瀏海"
     },
     {
       "tag": "crossed bangs",
@@ -61366,7 +61366,7 @@
       ],
       "group": "eyes",
       "sub": "eye_shape",
-      "zh": "八字眉"
+      "zh": "倒八字眉"
     },
     {
       "tag": "upper teeth only",
@@ -63210,7 +63210,7 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "大腸圈"
+      "zh": "髮圈(scrunchie)"
     },
     {
       "tag": "hair bobbles",
@@ -66864,7 +66864,7 @@
       ],
       "group": "effect",
       "sub": "fx_glow",
-      "zh": "火光"
+      "zh": "火焰"
     },
     {
       "tag": "sun",
@@ -67625,7 +67625,7 @@
       ],
       "group": "hair_color",
       "sub": "hair_color",
-      "zh": "挑染"
+      "zh": "髮尾染色"
     },
     {
       "tag": "alternate hair color",
@@ -67978,7 +67978,7 @@
       ],
       "group": "hair_style",
       "sub": "hair_detail",
-      "zh": "單根翹髮",
+      "zh": "單側內彎鬢髮",
       "kin": [
         "hair intakes"
       ]
@@ -82970,7 +82970,7 @@
       ],
       "group": "style",
       "sub": "style_tech",
-      "zh": "平塗陰影"
+      "zh": "投影（錯位色塊）"
     },
     {
       "tag": "absurdres",
@@ -93233,7 +93233,7 @@
       ],
       "group": "top",
       "sub": "top_tank",
-      "zh": "黑馬甲",
+      "zh": "黑背心(外搭)",
       "kin": [
         "bulletproof vest",
         "cardigan vest",
@@ -98255,7 +98255,7 @@
       ],
       "group": "style",
       "sub": "style_tech",
-      "zh": "外框描邊"
+      "zh": "描邊"
     },
     {
       "tag": "white outline",
@@ -119702,7 +119702,7 @@
       "needs": [
         "male"
       ],
-      "zh": "武士刀"
+      "zh": "武士刀（鏈鋸人）"
     },
     {
       "tag": "hiroi kikuri",
@@ -124107,7 +124107,7 @@
       "needs": [
         "female"
       ],
-      "zh": "小紅帽"
+      "zh": "小紅帽（妮姬）"
     },
     {
       "tag": "blanc (nikke)",
@@ -125935,7 +125935,7 @@
       "needs": [
         "female"
       ],
-      "zh": "飛龍"
+      "zh": "飛龍（艦隊收藏）"
     },
     {
       "tag": "graf zeppelin (kancolle)",
@@ -126160,7 +126160,7 @@
       "needs": [
         "female"
       ],
-      "zh": "扶桑"
+      "zh": "扶桑（艦隊收藏）"
     },
     {
       "tag": "ashigara (kancolle)",
@@ -133839,7 +133839,7 @@
       "needs": [
         "female"
       ],
-      "zh": "魅魔"
+      "zh": "魅魔（東方）"
     },
     {
       "tag": "okazaki yumemi",
@@ -136989,7 +136989,7 @@
       "needs": [
         "female"
       ],
-      "zh": "暗精靈"
+      "zh": "暗精靈（最後起源）"
     },
     {
       "tag": "elhaym van houten",
@@ -144398,7 +144398,7 @@
       "needs": [
         "female"
       ],
-      "zh": "死神"
+      "zh": "死神（原創）"
     },
     {
       "tag": "rockhopper penguin (kemono friends)",
@@ -153921,7 +153921,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_hand",
       "zh": "護喉甲"
     },
     {
@@ -154007,7 +154007,7 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "黑色吊襪帶",
+      "zh": "黑色吊襪吊帶",
       "kin": [
         "thighhighs",
         "argyle thighhighs",
@@ -154208,7 +154208,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "全罩式中世紀頭盔"
     },
     {
@@ -154228,7 +154228,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "蘇格蘭圓扁帽"
     },
     {
@@ -155514,7 +155514,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "三角帽"
     },
     {
@@ -156193,7 +156193,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_face",
       "zh": "呼吸防護面罩"
     },
     {
@@ -156612,7 +156612,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_neck",
       "zh": "頸部花飾"
     },
     {
@@ -156914,7 +156914,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_neck",
       "zh": "波羅領帶"
     },
     {
@@ -157101,7 +157101,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_neck",
       "zh": "交叉領帶"
     },
     {
@@ -157281,7 +157281,7 @@
       ],
       "group": "legs",
       "sub": "legs",
-      "zh": "白色吊襪帶",
+      "zh": "白色吊襪吊帶",
       "kin": [
         "thighhighs",
         "argyle thighhighs",
@@ -157581,7 +157581,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "獵鹿帽"
     },
     {
@@ -157672,7 +157672,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_hand",
       "zh": "護脛"
     },
     {
@@ -158064,7 +158064,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "平頂軍帽(kepi)"
     },
     {
@@ -158106,7 +158106,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_hand",
       "zh": "黑小手（護手）"
     },
     {
@@ -158190,7 +158190,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_face",
       "zh": "呼吸管"
     },
     {
@@ -158526,7 +158526,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "中世紀頭巾帽"
     },
     {
@@ -159084,7 +159084,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "高加索毛帽(papakha)"
     },
     {
@@ -159348,7 +159348,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "假髮"
     },
     {
@@ -159688,7 +159688,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "雙角帽"
     },
     {
@@ -159753,7 +159753,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_hand",
       "zh": "胸型鎧甲"
     },
     {
@@ -160004,7 +160004,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "頭鍊"
     },
     {
@@ -160440,7 +160440,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "單邊髮管"
     },
     {
@@ -160611,7 +160611,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_hand",
       "zh": "肘甲"
     },
     {
@@ -161485,7 +161485,7 @@
       ],
       "group": "acc",
       "sub": "acc_hand",
-      "zh": "單邊吊襪帶"
+      "zh": "單邊吊襪吊帶"
     },
     {
       "tag": "white garter belt",
@@ -161536,7 +161536,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_face",
       "zh": "護耳罩"
     },
     {
@@ -162680,7 +162680,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "主教冠(米特拉)"
     },
     {
@@ -162725,7 +162725,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_hand",
       "zh": "單邊袖套"
     },
     {
@@ -162745,7 +162745,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_hand",
       "zh": "單邊護膝"
     },
     {
@@ -162877,7 +162877,7 @@
         "any"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_head",
       "zh": "綿帽子"
     },
     {
@@ -175574,7 +175574,7 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "兔子屋制服（點兵點將）"
+      "zh": "兔子屋制服（請問您今天要來點兔子嗎？）"
     },
     {
       "tag": "blue robe",
@@ -177314,7 +177314,7 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "修學院高中制服"
+      "zh": "秀華高中制服"
     },
     {
       "tag": "tutu",
@@ -177356,7 +177356,7 @@
       ],
       "group": "onepiece",
       "sub": "op_uniform",
-      "zh": "修央學園制服"
+      "zh": "秀盡學園制服"
     },
     {
       "tag": "wagnaria uniform",
@@ -178831,7 +178831,7 @@
       ],
       "group": "onepiece",
       "sub": "op_body",
-      "zh": "橘色連身衣",
+      "zh": "橘色連身褲",
       "kin": [
         "short jumpsuit"
       ]
@@ -181439,7 +181439,7 @@
       ],
       "group": "top",
       "sub": "top_shirt",
-      "zh": "抹胸帶"
+      "zh": "抹胸"
     },
     {
       "tag": "blue vest",
@@ -184363,9 +184363,9 @@
       "era": [
         "any"
       ],
-      "group": "other",
-      "sub": "obj_plant",
-      "zh": "斯奎恩（斯普拉遁吉祥物）"
+      "group": "effect",
+      "sub": "fx_comic",
+      "zh": "暈眩圈圈（漫畫符號）"
     },
     {
       "tag": "sleep bubble",
@@ -184383,9 +184383,9 @@
       "era": [
         "any"
       ],
-      "group": "other",
-      "sub": "obj_plant",
-      "zh": "斯奎恩（斯普拉遁吉祥物）",
+      "group": "effect",
+      "sub": "fx_comic",
+      "zh": "暈眩圈圈（漫畫符號）",
       "altOf": "squeans"
     },
     {
@@ -185909,7 +185909,7 @@
         "any"
       ],
       "group": "other",
-      "sub": "obj_plant",
+      "sub": "obj_food",
       "zh": "Japari 饅頭"
     },
     {
@@ -197104,7 +197104,7 @@
       ],
       "group": "other",
       "sub": "obj_fest",
-      "zh": "織田信長（梗）"
+      "zh": "織田木瓜紋"
     },
     {
       "tag": "pencil case",
@@ -198014,7 +198014,7 @@
       ],
       "group": "other",
       "sub": "obj_build",
-      "zh": "禦柱"
+      "zh": "御柱"
     },
     {
       "tag": "roundel",
@@ -222589,7 +222589,7 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "荷葉邊袖套"
+      "zh": "荷葉邊腕套"
     },
     {
       "tag": "maple leaf print",
@@ -223195,7 +223195,7 @@
       ],
       "group": "style",
       "sub": "style_tech",
-      "zh": "藍色外框線"
+      "zh": "藍色描邊"
     },
     {
       "tag": "drugged",
@@ -229229,7 +229229,7 @@
       ],
       "group": "era",
       "sub": "era_jp",
-      "zh": "右衽和服"
+      "zh": "左衽和服（往生者穿法）"
     },
     {
       "tag": "santa boots",
@@ -238202,7 +238202,7 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "黑手鍊",
+      "zh": "黑手環",
       "kin": [
         "bead bracelet",
         "flower bracelet",
@@ -239090,7 +239090,7 @@
       ],
       "group": "acc",
       "sub": "acc_head",
-      "zh": "耳上大腸圈"
+      "zh": "耳上髮圈"
     },
     {
       "tag": "egyptian",
@@ -244565,7 +244565,7 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "兩面披風"
+      "zh": "兩面斗篷"
     },
     {
       "tag": "kirisame marisa (cosplay)",
@@ -249069,7 +249069,7 @@
       ],
       "group": "other",
       "sub": "obj_sport",
-      "zh": "滑板車"
+      "zh": "浮板"
     },
     {
       "tag": "honda",
@@ -257701,7 +257701,7 @@
       ],
       "group": "place",
       "sub": "pl_bath",
-      "zh": "綾波泳池"
+      "zh": "那個泳池（例のプール）"
     },
     {
       "tag": "digital dissolve",
@@ -263020,23 +263020,23 @@
     },
     {
       "tag": "igote",
-      "section": "pose",
+      "section": "clothing",
       "gate": "any",
       "heat": [
         "tease",
         "flash",
         "sex"
       ],
-      "mutex": "expression",
+      "mutex": null,
       "bind": [],
       "implies": [],
-      "layer": "normal",
+      "layer": "accessory",
       "era": [
-        "any"
+        "edo"
       ],
-      "group": "face",
-      "sub": "face_mood",
-      "zh": "居高臨下臉"
+      "group": "era",
+      "sub": "era_jp",
+      "zh": "弓道護臂（射籠手）"
     },
     {
       "tag": "depressed",
@@ -263286,7 +263286,7 @@
     },
     {
       "tag": "iei",
-      "section": "pose",
+      "section": "env",
       "gate": "any",
       "heat": [
         "tease",
@@ -263298,11 +263298,11 @@
       "implies": [],
       "layer": "normal",
       "era": [
-        "any"
+        "modern"
       ],
-      "group": "face",
-      "sub": "face_mouth",
-      "zh": "咿欸聲"
+      "group": "other",
+      "sub": "obj_hand",
+      "zh": "遺照"
     },
     {
       "tag": ":s",
@@ -269749,7 +269749,7 @@
       ],
       "group": "top",
       "sub": "top_tank",
-      "zh": "水藍馬甲",
+      "zh": "水藍色背心(外搭)",
       "kin": [
         "bulletproof vest",
         "cardigan vest",
@@ -270932,7 +270932,7 @@
       ],
       "group": "acc",
       "sub": "acc_jewel",
-      "zh": "口紅戒指"
+      "zh": "環狀唇印"
     },
     {
       "tag": "white slingshot swimsuit",
@@ -272515,7 +272515,7 @@
         "modern"
       ],
       "group": "acc",
-      "sub": "acc_carry",
+      "sub": "acc_hand",
       "zh": "單邊護肘"
     },
     {
@@ -274498,7 +274498,7 @@
       ],
       "group": "era",
       "sub": "era_west",
-      "zh": "脫下的斗篷"
+      "zh": "脫下的披風"
     },
     {
       "tag": "undone sarashi",

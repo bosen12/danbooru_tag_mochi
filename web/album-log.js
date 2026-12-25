@@ -21,6 +21,9 @@ import { RATING_LABEL } from "./rules/rating.js";
 import { footMore } from "./foot-more.js";
 import { transferLabel } from "./transfer.js";
 import { recipeOf } from "./store.js";
+
+/** Hires、修臉那筆的種子是放大另外抽的：照這張再印要用原圖的（gen_log.py 的 base）。找不到原圖就不帶種子。 */
+const baseOf = (e) => (e.base ? { ...e, ...e.base } : e.kind === "hires" ? { ...e, seed: null } : e);
 import { waitImage, unwaitImage, retrySrc } from "./img-wait.js";
 
 /** 一張牌的籤：點了打開卡冊那張牌的詳情（book.html 開頁時看 #card=）。作品冊也用這個。 */
@@ -865,9 +868,9 @@ export function createLog(ctx) {
       status: e.ok && !e._gone ? "done" : "failed",
       image: e.image,
       positive: e.positive,
-      seed: e.seed,
-      width: e.width,
-      height: e.height,
+      seed: (e.base || e).seed,
+      width: (e.base || e).width,
+      height: (e.base || e).height,
       ckpt: e.ckpt,
       loras: e.loras || [],
       workflowId: e.workflowId,
@@ -910,7 +913,7 @@ export function createLog(ctx) {
     );
     // 主鈕：照這張再印（牌、份量、時代、種子、底模、LoRA）；只帶牌、收藏、複製、開原圖是次要的，手機上收進「⋯」。
     const again = c.length
-      ? el("button", { class: "btn btn-small btn-primary reprint-btn", type: "button", title: "牌、份量、時代、種子、底模、LoRA 一起帶去墨池", onclick: (ev) => ctx.toMochi(c, `這張的 ${c.length} 張牌`, e, ev.currentTarget, { recipe: recipeOf(e) }) }, transferLabel("pool", "照這張再印"))
+      ? el("button", { class: "btn btn-small btn-primary reprint-btn", type: "button", title: "牌、份量、時代、種子、底模、LoRA 一起帶去墨池", onclick: (ev) => ctx.toMochi(c, `這張的 ${c.length} 張牌`, e, ev.currentTarget, { recipe: recipeOf(baseOf(e)) }) }, transferLabel("pool", "照這張再印"))
       : null;
     const sheet = openSheet(title(e), body, {
       wide: true,

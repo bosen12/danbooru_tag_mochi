@@ -115,6 +115,22 @@ check('打字模式 Ctrl+Z：只退打字的，不動之後放的牌和封鎖的
   assert.deepEqual((await pool(p)).sort(), ['hat', 'red hair'], '之後新打的照樣退得了');
 });
 
+check('打字模式：聯想選單浮在上面，底下的抽牌鈕不會被推下去，整張選單也不會被裁掉', async (c) => {
+  const p = await open(c);
+  await p.locator('#pool-mode-seg [data-mode="type"]').click();
+  await p.locator('.pt-input').click();
+  await p.waitForTimeout(300);
+  const top = () => p.evaluate(() => Math.round(document.querySelector('#go-bar .btn-primary').getBoundingClientRect().top + scrollY));
+  const before = await top();
+  await p.keyboard.type('s');
+  await p.locator('.pt-menu-item').first().waitFor();
+  assert.equal(await top(), before);
+  // 每一項的正中央點下去都是它自己。
+  assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.pt-menu-item')].filter((b) => { const r = b.getBoundingClientRect(); return !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).map((b) => b.textContent)), []);
+  await p.locator('.pt-menu-item').last().click();
+  assert.equal(await p.evaluate(() => document.querySelector('.pool').classList.contains('is-menu-open')), false);
+});
+
 check('切換中英文：合成池裡的自製牌還在', async (c) => {
   const p = await open(c);
   await p.waitForFunction(() => mochi.lib().byTag.has('custom:c1'));
@@ -125,6 +141,29 @@ check('切換中英文：合成池裡的自製牌還在', async (c) => {
   await p.waitForFunction(() => document.documentElement.lang === 'en' && window.mochi?.lib?.()?.byTag.has('custom:c1'));
   await p.waitForTimeout(200);
   assert.deepEqual((await pool(p)).sort(), before);
+});
+
+check('自由詞跟著池子：換房間回來還在、切語言還在，重新整理一起清空', async (c) => {
+  const p = await open(c);
+  const ready = () => p.waitForFunction(() => window.mochi?.lib?.() && document.querySelector('#lib-grid .card'));
+  const free = () => p.evaluate(() => JSON.parse(sessionStorage.getItem('mochi.poolFreeTerms.v1') || '[]'));
+  const pinned = () => p.locator('#pin-text').textContent();
+  await pin(p, 'red hair');
+  await p.locator('#pool-mode-seg [data-mode="type"]').click();
+  await p.locator('.pt-input').fill('zzqqcustom');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => sessionStorage.getItem('mochi.poolFreeTerms.v1'));
+  const away = async () => { await p.goto(origin + '/book.html'); await p.goto(origin + '/?debug'); await ready(); };
+  await away();
+  assert.match(await pinned(), /zzqqcustom/, '換房間回來');
+  await p.evaluate(() => { const s = [...document.querySelectorAll('select')].find((n) => [...n.options].some((o) => o.value === 'zh-Hant')); s.value = 'en'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await p.waitForFunction(() => document.documentElement.lang === 'en' && window.mochi?.lib?.() && document.querySelector('#lib-grid .card'));
+  assert.match(await pinned(), /zzqqcustom/, '切語言');
+  await p.reload();
+  await ready();
+  assert.deepEqual([await pool(p), await free()], [[], []], '重新整理');
+  await away();
+  assert.deepEqual([await pool(p), await free()], [[], []], '重新整理後再換房間回來');
 });
 
 check('自製牌帶到疊印台：攤開成裡面的牌，詞庫外的字也找得到', async (c) => {

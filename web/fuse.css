@@ -3093,6 +3093,21 @@ body.fuse {
   }
 }
 
+/* 浮著付印鈕時，提示浮在它上面：手機上「撤回」以前正好蓋在付印的位置，補完牌馬上按付印會按到撤回。
+ * 高度跟墨池的抽牌列同一套（styles.css 的 .go-float ~ .toast）；上面還疊著「字盒 ↓」時再多讓一顆。 */
+.print-float:not([hidden]) ~ .toast {
+  --above: calc(var(--space-md) + 3.25rem + var(--space-xs) + env(safe-area-inset-bottom));
+  bottom: max(var(--fav-h, 0px), var(--above));
+}
+.case-jump:not([hidden]) ~ .print-float:not([hidden]) ~ .toast {
+  --above: calc(var(--space-md) + 6.5rem + 2 * var(--space-xs) + env(safe-area-inset-bottom));
+}
+@media (max-width: 68.74rem) {
+  :where(body[data-fav-hand-open="true"]) .print-float:not([hidden]) ~ .toast {
+    bottom: calc(var(--fav-h, 0px) + var(--above));
+  }
+}
+
 @keyframes print-float-in {
   from {
     opacity: 0;

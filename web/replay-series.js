@@ -277,6 +277,8 @@ export function mountSeries(root, request, { en = false, image = null } = {}) {
       h("div", { class: "rs-sheetbar" }, h("strong", {}, title), button("", closeLabel, () => dialog.close())),
       ...content);
     dialog.addEventListener("click", (e) => {
+      // 只認點在視窗外面（背景）：鍵盤按裡面的鈕，座標是 0,0，以前也被當成點在外面。
+      if (e.target !== dialog) return;
       const r = dialog.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
     });

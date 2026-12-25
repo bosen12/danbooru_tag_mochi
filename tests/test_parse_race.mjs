@@ -115,6 +115,7 @@ function load(names, extra = {}) {
     pick: 0,
     tick: 0,
     parseAbort: null,
+    pixaiAsked: null,
     savedGen: 0,
     liveText: "",
     AbortController,
@@ -426,6 +427,34 @@ await check("狀態區不再自己朗讀，另有一個只報狀態的區域", a
   const tag = html.match(/<div class="parse-status"[^>]*>/)[0];
   assert.ok(!/aria-live|role=/.test(tag), tag);
   assert.match(html, /id="parse-live"[^>]*aria-live="polite"/);
+});
+
+await check("剛開頁就丟圖：等問到 PixAI 裝好沒，才決定用哪個模型", async () => {
+  const h = load(["take", "run", "keep"]);
+  let answer;
+  h.ctx.model = "wd14";
+  h.ctx.tagger = () => ({ model: h.ctx.model });
+  h.ctx.pixaiAsked = new Promise((r) => (answer = r)).then(() => (h.ctx.model = "pixai"));
+  h.ctx.api.take({ type: "image/png", name: "a.png" });
+  await tick();
+  assert.equal(h.fetches.length, 0, "還沒問到就先等");
+  answer();
+  await tick();
+  assert.equal(JSON.parse(h.fetches[0].opts.body).settings.model, "pixai");
+});
+
+await check("沒存過設定：PixAI 裝好就用它，門檻也用 PixAI 的；存過的照存的", async () => {
+  const px = readFileSync(join(root, W + "/pixai-progress.js"), "utf8");
+  const pick = (re, s) => s.match(re)[0].replace("export ", "");
+  const ctx = vm.createContext({ saved: {}, pixaiInfo: { ready: true }, defaults: { model: "wd-vit-tagger-v3", threshold: 0.35, characterThreshold: 0.85, exclude: "" }, loadTagger: () => ctx.saved });
+  vm.runInContext([pick(/export const PIXAI_MODEL = .*/, px), pick(/export const PIXAI_MIN = .*/, px), pick(/export const autoTagger = .*/, px), pick(/const tagger = \(\) => \{[\s\S]*?\n\};/, src), "this.tagger = tagger;"].join("\n"), ctx);
+  const now = () => JSON.parse(JSON.stringify(ctx.tagger()));
+  assert.deepEqual(now(), { model: "pixai-tagger-v1.0", threshold: 0.25, characterThreshold: 0.45, exclude: "" });
+  ctx.pixaiInfo = { ready: false };
+  assert.equal(now().characterThreshold, 0.85);
+  ctx.pixaiInfo = { ready: true };
+  ctx.saved = { model: "wd-vit-tagger-v3", threshold: 0.4, characterThreshold: 0.9 };
+  assert.deepEqual(now(), { model: "wd-vit-tagger-v3", threshold: 0.4, characterThreshold: 0.9, exclude: "" });
 });
 
 if (failures.length) {

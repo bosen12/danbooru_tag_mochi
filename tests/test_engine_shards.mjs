@@ -74,7 +74,7 @@ const COST = {
   "no mustDraw means empty report": 5,
 };
 
-const lines = readFileSync(SOURCE, "utf8").split("\n");
+const lines = readFileSync(SOURCE, "utf8").replace(/\r\n/g, "\n").split("\n");
 const blocks = []; // [開始行, 結束行]
 for (let i = 0, open = -1; i < lines.length; i++) {
   const s = lines[i].trimEnd();

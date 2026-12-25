@@ -115,19 +115,19 @@ Keep the server window open. After updating, reload the page with **Ctrl+F5**.
 
 | What | Size | How | Skip |
 |---|---|---|---|
-| Card art, all ages (8176 cards) | ~96 MB + ~313 MB | Downloaded from this repo's [release](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/card-art-v14) in two parts: thumbnails first (the card library shows pictures after a couple of minutes, reload when the panel says so), then full-size images in the background. Checked with SHA-256, unpacked into `web/cards/`. Resumes if interrupted; never overwrites cards you baked yourself | `NO_CARD_FETCH=1` |
+| Card art, all ages (8,000+ cards) | ~100 MB + ~300 MB | Downloaded from this repo's [card art releases](https://github.com/bosen12/danbooru_tag_mochi/releases?q=card-art) in two parts: thumbnails first (the card library shows pictures after a couple of minutes, reload when the panel says so), then full-size images in the background. Checked with SHA-256, unpacked into `web/cards/`. Resumes if interrupted; never overwrites cards you baked yourself | `NO_CARD_FETCH=1` |
 | Character card art (1,241 anime and game characters) | — | Not published (copyrighted characters). Every start checks it: up to 20 missing are baked straight away, more than that (about two hours the first time) and the page asks first (Bake / Not now / Never ask) | `.no-character-bake` file or answer *Never ask* |
 | Sensitive / explicit card art | — | Not published. Once the download is in, the page asks whether to bake them with your checkpoint (`scripts/bake_card_art.py`). Missing or outdated all-ages cards are baked without asking | `NO_CARD_BAKE=1` or a `.no-card-bake` file |
 | [Pillow](https://python-pillow.org/) | ~7 MB | Installed into the Python that runs `server.py` (or your user folder) so LoRA and checkpoint previews are shrunk to small WebP files: the checkpoint panel opens with about 1 MB instead of 20 MB. Without it everything still works and previews load at full size | `NO_PILLOW_INSTALL=1` |
 | Hires upscale model `RealESRGAN_x4plus_anime_6B` | ~18 MB | Saved to ComfyUI's `models/upscale_models` | `NO_UPSCALE_FETCH=1` |
 | [ComfyUI LoRA Manager](https://github.com/willmiao/ComfyUI-Lora-Manager) (custom node) | small | The LoRA panel takes its list, preview images and Civitai trigger words from it, and the checkpoint panel its names and previews. Optional: the setup panel asks before installing it into `custom_nodes`, installing packages with ComfyUI's own Python, or adding the Details link patch. Choose Allow / Not now / Never ask; restart ComfyUI after installation | `NO_LORA_MANAGER_FETCH=1` |
-| Pose reference (OpenPose ControlNet + `comfyui_controlnet_aux`) | ~2.5 GB | Optional. The page asks first (install / not now / never); ComfyUI needs one restart afterwards | `NO_POSE_FETCH=1` or answer *A* |
+| Pose reference (OpenPose ControlNet + `comfyui_controlnet_aux`) | ~2.5 GB | Optional. The page asks first (install / not now / never); ComfyUI needs one restart afterwards | `NO_POSE_FETCH=1` or answer *never* |
 | Face fix (FaceDetailer: ComfyUI-Impact-Pack + Impact-Subpack, `face_yolov8m.pt`, SAM `sam_vit_b`) | ~425 MB | Optional. The page asks first; ComfyUI needs one restart afterwards. Adds **Face fix** next to Hires under each image; with SAM only the face shape is redrawn, so bangs and hair ornaments stay as they are | `NO_FACE_FETCH=1` or answer *never* |
 | Image parsing ([ComfyUI-WD14-Tagger](https://github.com/pysssss/ComfyUI-WD14-Tagger), [`wd-vit-tagger-v3`](https://huggingface.co/SmilingWolf/wd-vit-tagger-v3)) | ~380 MB | Optional. The page asks first; ComfyUI needs one restart if the node was missing. Powers the Parse Pool. If you already have the node, only the model is offered | `NO_TAGGER_FETCH=1` or answer *never* |
 
 **One launch does all of it**, on Windows, macOS and Linux alike. The server does the work in the background and a panel in the lower-left corner of the page shows each step, asks before optional LoRA installation/patching, pose setup, face fix, image parsing and adult card baking, and offers **Restart ComfyUI** after something is installed into it (through ComfyUI-Manager; otherwise restart it yourself). If ComfyUI is not running yet, the steps that need it wait and continue as soon as you start it; there is no need to run `start.bat` again. The page opens straight away with placeholder cards; the panel tells you when to reload. Everything is logged in `data/setup.log`. People who already have everything never see the panel.
 
-The latest release is v1.1 (v1.0 was the first public release). See [release notes](CHANGELOG.md) and the [verification record](docs/RELEASE_VERIFICATION.md) for tested environments and limitations.
+Get the newest version from the [latest release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest). See [release notes](CHANGELOG.md) and the [verification record](docs/RELEASE_VERIFICATION.md) for tested environments and limitations.
 
 ## Configuration
 
@@ -227,11 +227,11 @@ Check new tags against Danbooru first with `node scripts/verify_danbooru_tags.mj
 - **"Port 8796 is already in use".** Mochi is probably already running: open <http://127.0.0.1:8796/>. To run a second copy, set `PORT` to another port first.
 - **The top bar keeps saying Comfy is offline.** Start ComfyUI; Mochi finds it on 8188 or ComfyUI Desktop's 8000 by itself and connects within seconds. If ComfyUI runs elsewhere (another port, another computer), click the Comfy indicator and enter its URL.
 - **A phone on the same Wi-Fi gets “not allowed”.** By default only this computer and Tailscale devices can connect. Use Tailscale (works away from home too), or restart Mochi with `ALLOW_NET` including your home network; the page on the phone shows the exact line to use.
-- **Cards show only text, no pictures.** First start is still downloading the card art. Thumbnails (about 43 MB) arrive first, full-size images (about 143 MB) follow; GitHub release downloads can be slow, and the panel shows how many minutes are left; the panel in the lower-left shows progress and tells you when to reload.
+- **Cards show only text, no pictures.** First start is still downloading the card art. Thumbnails arrive first, the larger full-size images follow (sizes are in [Prepared on first start](#prepared-on-first-start)); GitHub release downloads can be slow, and the panel shows how many minutes are left; the panel in the lower-left shows progress and tells you when to reload.
 - **The LoRA panel has no previews or trigger words.** Allow the ComfyUI LoRA Manager install in the setup panel, then restart ComfyUI once.
 - **"Could not load the card library".** Open Mochi through `start.bat`, `start.sh` or `server.py`, not by opening the HTML file.
 - **Generation stops half-way.** Raise `client.streamIdleMs` for slow GPUs.
-- **Moving to a new version.** In the new install open **Settings** (the gear in the top bar) → **Move data from an old install**, paste the old Mochi folder and tick what to bring: card art, favorite characters and cards, groups, decks, custom cards, the gallery, history, usage counts, workflows and server settings. Everything is merged: anything in both takes the old version, things only in the new install stay, card art only fills in what's missing, and every file that changes is first backed up to an `import-backup-<date-time>` folder next to it. Keys and `config.json` are unticked by default. A progress bar shows the copy; reload the page afterwards (restart Mochi if you moved `config.json`). Ink Pool rules, the Results wall and the discard tray live in the browser, so open the new install on the same port to keep them.
+- **Moving to a new version.** In the new install open **Settings** (the gear in the top bar) → **Move data from an old install**, paste the old Mochi folder and tick what to bring: card art, favorite characters and cards, groups, decks, custom cards, the gallery, history, usage counts, workflows and server settings. Everything is merged: decks, groups and custom cards keep whichever side was edited last, gallery works, history and settings take the old version, things only in the new install stay, things you already moved once and then deleted don't come back, card art only fills in what's missing, and every file that changes is first backed up to an `import-backup-<date-time>` folder next to it. Keys and `config.json` are unticked by default. A progress bar shows the copy; reload the page afterwards (restart Mochi if you moved `config.json`). Ink Pool rules, the Results wall and the discard tray live in the browser: open the new install in the same browser on the same port to keep them. The desktop app has its own storage, so these three do not carry over between it and a browser.
 - **A new install is missing cards an older one had baked.** Run `card_tool/merge-cards.bat` (or `python card_tool/merge_cards.py OLD NEW`) and paste the two folders (the `web/cards` folder or the whole install). Cards the new install lacks are copied over with their thumbnails and manifest entries; cards it already has are left alone, never-drawn words and banned characters are skipped, and `manifest.json` is backed up first.
 - **No live preview while an image is drawing (ComfyUI Desktop).** Mochi asks ComfyUI for a latent2rgb preview on each image when ComfyUI was not started with its own `--preview-method`. That needs a recent ComfyUI; on an older one, update ComfyUI Desktop or set its preview method in ComfyUI's own server settings. Set `comfy.previewMethod` in `config.json` (`auto`, `latent2rgb`, `taesd`, `none`) to choose yourself.
 
@@ -354,19 +354,19 @@ cd danbooru_tag_mochi
 
 | 東西 | 大小 | 怎麼來 | 不想要 |
 |---|---|---|---|
-| 卡牌插畫（全年齡 8176 張） | 約 96 MB＋313 MB | 從本 repo 的 [Release](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/card-art-v14) 分兩包下載：先抓縮圖（兩分鐘左右字盒就有圖，面板說可以就重新整理），大圖背景接著抓。驗 SHA-256、解到 `web/cards/`。斷了會接著抓；自己烘的圖不覆蓋 | `NO_CARD_FETCH=1` |
+| 卡牌插畫（全年齡，八千多張） | 約 100 MB＋300 MB | 從本 repo 的[卡面 Release](https://github.com/bosen12/danbooru_tag_mochi/releases?q=card-art) 分兩包下載：先抓縮圖（兩分鐘左右字盒就有圖，面板說可以就重新整理），大圖背景接著抓。驗 SHA-256、解到 `web/cards/`。斷了會接著抓；自己烘的圖不覆蓋 | `NO_CARD_FETCH=1` |
 | 角色卡面（1,241 個動漫、遊戲角色） | — | 不公開（版權角色）。每次啟動都檢查：缺 20 張以內直接烘；更多（第一次約兩小時）網頁上先問（烘／這次不要／不要再問） | `.no-character-bake` 檔或回答「不要再問」 |
 | 敏感／色情分級的卡面 | — | 不公開。卡面下載好之後，網頁上問你要不要用你的底模烘；全年齡卡缺的、過時的直接烘，不問 | `NO_CARD_BAKE=1` 或 `.no-card-bake` 檔 |
 | [Pillow](https://python-pillow.org/) | 約 7 MB | 裝進跑 `server.py` 的 Python（裝不進去就裝到使用者資料夾），LoRA、底模的預覽圖會縮成小的 WebP：底模面板一打開從約 20 MB 變成約 1 MB。沒裝也照樣能用，只是預覽圖給原圖 | `NO_PILLOW_INSTALL=1` |
 | Hires 放大模型 | 約 18 MB | 放進 ComfyUI 的 `models/upscale_models` | `NO_UPSCALE_FETCH=1` |
 | [ComfyUI LoRA Manager](https://github.com/willmiao/ComfyUI-Lora-Manager)（custom node） | 不大 | LoRA 面板的清單、預覽圖、Civitai 觸發詞，底模面板的名稱和預覽圖都從它來。選用：準備面板先問「允許／這次不要／不要再問」，才裝進 `custom_nodes`、用 ComfyUI 自己的 Python 裝套件或補詳情連結；安裝完重開一次 ComfyUI | `NO_LORA_MANAGER_FETCH=1` |
-| 姿勢參考（OpenPose ControlNet＋`comfyui_controlnet_aux`） | 約 2.5 GB | 選用。網頁上先問（安裝／這次不要／不要再問），裝完要重開一次 ComfyUI | `NO_POSE_FETCH=1` 或回答 A |
+| 姿勢參考（OpenPose ControlNet＋`comfyui_controlnet_aux`） | 約 2.5 GB | 選用。網頁上先問（安裝／這次不要／不要再問），裝完要重開一次 ComfyUI | `NO_POSE_FETCH=1` 或回答「不要再問」 |
 | 修臉（FaceDetailer：ComfyUI-Impact-Pack＋Impact-Subpack、`face_yolov8m.pt`、SAM `sam_vit_b`） | 約 425 MB | 選用。網頁上先問，裝完要重開一次 ComfyUI。成品下 Hires 旁邊多一顆「修臉」；有 SAM 只重畫臉的形狀，瀏海、髮飾不跟著變 | `NO_FACE_FETCH=1` 或回答「不要再問」 |
 | 圖片解析（[ComfyUI-WD14-Tagger](https://github.com/pysssss/ComfyUI-WD14-Tagger)、[`wd-vit-tagger-v3`](https://huggingface.co/SmilingWolf/wd-vit-tagger-v3)） | 約 380 MB | 選用。網頁上先問；原本沒有節點的話裝完要重開一次 ComfyUI。解析池用的。已經裝了節點的人只問要不要下載模型 | `NO_TAGGER_FETCH=1` 或回答「不要再問」 |
 
 **啟動一次就全部做完**（Windows、macOS、Linux 都一樣）：伺服器在背景做，網頁左下角的面板顯示每一步、詢問 LoRA 安裝／修補、姿勢參考、修臉、圖片解析與成人卡面烘焙，裝進 ComfyUI 的東西需要重開時給一顆「重開 ComfyUI」（透過 ComfyUI-Manager；沒有就自己重開）。ComfyUI 還沒開的話，要用到它的步驟會等，一開就接著做，不用再跑一次 `start.bat`。網頁照常先開（先是字的佔位牌），面板會告訴你什麼時候重新整理。過程記在 `data/setup.log`。東西都已經有的人完全看不到這個面板。
 
-最新版本是 v1.1（v1.0 是第一個公開版本）。已測環境和限制見 [發布紀錄](CHANGELOG.md) 與 [驗證紀錄](docs/RELEASE_VERIFICATION.md)。
+最新版本在 [Latest Release](https://github.com/bosen12/danbooru_tag_mochi/releases/latest)。已測環境和限制見 [發布紀錄](CHANGELOG.md) 與 [驗證紀錄](docs/RELEASE_VERIFICATION.md)。
 
 ## 設定
 
@@ -392,11 +392,11 @@ LoRA 面板的「詳情」在 ComfyUI 的 LoRA Manager 直接打開那一個 LoR
 - **「8796 已經有程式在用」**：多半是墨池已經開著，直接開 <http://127.0.0.1:8796/>。要同時開第二份，先設 `PORT=別的埠`。
 - **一直顯示 Comfy 未連上**：先開 ComfyUI；一般版 8188、ComfyUI Desktop 的 8000 墨池會自己找到，幾秒內接上。ComfyUI 在別的埠或別台電腦，就點頂欄的 Comfy 燈號填網址。
 - **同一個 Wi-Fi 的手機打開說「還不能連」**：預設只接受這台電腦和 Tailscale 裡的裝置。用 Tailscale（出門也能用），或設 `ALLOW_NET` 加上家用網段再啟動；手機上的說明頁會寫好要填的那一行。
-- **牌只有字、沒有圖**：第一次啟動還在下載卡面：縮圖（約 43 MB）先到、大圖（約 143 MB）接著抓；GitHub Release 下載常常很慢，面板會寫還要幾分鐘，左下角的面板有進度，好了會叫你重新整理。
+- **牌只有字、沒有圖**：第一次啟動還在下載卡面：縮圖先到、大圖接著抓（大小見[第一次啟動會準備的東西](#第一次啟動會準備的東西)）；GitHub Release 下載常常很慢，面板會寫還要幾分鐘，左下角的面板有進度，好了會叫你重新整理。
 - **LoRA 面板沒有預覽圖和觸發詞**：在準備面板允許安裝 ComfyUI LoRA Manager，裝好重開 ComfyUI 一次。
 - **「讀不到詞庫」**：用 `start.bat`／`start.sh`／`server.py` 開，不要直接點 HTML。
 - **生圖到一半停掉**：把 `client.streamIdleMs` 調大。
-- **換到新版**：在新版打開頂欄齒輪的「**設定**」→「**從舊版搬資料**」，貼上舊版墨池的資料夾，勾要搬的：卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊、日誌、使用次數、工作流程、伺服器設定。全部用合併的：兩邊都有的用舊版的，新版自己有的留著，卡面只補缺的，動到的檔先備份到旁邊的 `import-backup-日期時間` 資料夾。金鑰和 `config.json` 預設不勾。搬的時候有進度條，搬完重新整理網頁（搬了 `config.json` 要重開墨池）。墨池的規則、成品牆、廢字簍存在瀏覽器裡，新版用同一個埠開就會沿用。
+- **換到新版**：在新版打開頂欄齒輪的「**設定**」→「**從舊版搬資料**」，貼上舊版墨池的資料夾，勾要搬的：卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊、日誌、使用次數、工作流程、伺服器設定。全部用合併的：牌組、群組、自製牌留改得比較晚的那份，作品、日誌、設定用舊版的，新版自己有的留著，搬過又刪掉的不會再回來，卡面只補缺的，動到的檔先備份到旁邊的 `import-backup-日期時間` 資料夾。金鑰和 `config.json` 預設不勾。搬的時候有進度條，搬完重新整理網頁（搬了 `config.json` 要重開墨池）。墨池的規則、成品牆、廢字簍存在瀏覽器裡：新版用同一個瀏覽器、同一個埠開就會沿用。桌面版有自己的一份，跟瀏覽器之間不會互相帶過去。
 - **新版少了舊版烤過的卡面**：執行 `card_tool/merge-cards.bat`（或 `python card_tool/merge_cards.py 舊版 新版`），貼上兩邊的資料夾（`web/cards` 或整個墨池資料夾）。新版沒有的卡面連縮圖和 manifest 那一筆一起搬過去；新版有的不動，永遠不抽的字、禁用角色不搬，動手前會先備份 `manifest.json`。
 - **生圖中看不到預覽（ComfyUI Desktop）**：ComfyUI 啟動時沒自己設 `--preview-method` 的話，墨池每一張會請它用 latent2rgb 預覽。這要較新的 ComfyUI；舊版請更新 ComfyUI Desktop，或在 ComfyUI 自己的伺服器設定裡開預覽。想自己決定就設 `config.json` 的 `comfy.previewMethod`（`auto`、`latent2rgb`、`taesd`、`none`）。
 

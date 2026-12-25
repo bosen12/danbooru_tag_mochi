@@ -11,6 +11,21 @@ import { el } from "./ui.js";
 import { reducedMotion, CURVE, DUR, css } from "./motion.js";
 
 export const PIXAI_MODEL = "pixai-tagger-v1.0";
+// PixAI 的預設門檻（解析設定上寫的推薦範圍內）。以前拿 WD14 的 0.35／0.85 來用，分數 0.45～0.85 的角色都不會列出來。
+export const PIXAI_MIN = { threshold: 0.25, characterThreshold: 0.45 };
+
+/** 沒存過解析模型的人用哪一套：PixAI 裝好了就用它。解析池、墨池和疊印台的「從圖」同一個規則。 */
+export const autoTagger = (px) => (px?.ready ? { model: PIXAI_MODEL, ...PIXAI_MIN } : {});
+
+/** 只問 PixAI 裝好沒（不碰 ComfyUI，所以很快；/api/parse 沒開 ComfyUI 時要等兩秒）。問不到回 null。 */
+export async function askPixai(signal) {
+  try {
+    const j = await (await fetch("/api/parse/pixai", { cache: "no-store", signal })).json();
+    return j?.ok ? j : null;
+  } catch {
+    return null;
+  }
+}
 
 export const isPixaiBusy = (px) =>
   px?.download?.state === "installing_runtime" || px?.download?.state === "downloading";

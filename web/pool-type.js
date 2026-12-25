@@ -155,10 +155,16 @@ export function mountPoolType(host, opts) {
   );
 
   const menuEl = el("div", { class: "pt-menu", role: "listbox", hidden: true });
+  surface.append(menuEl); // 掛在輸入框裡：照框的下緣定位，浮在底下的東西上面
+  // 面板平常會裁掉超出的部分（styles.css 的 .pool），選單開著時才放開。
+  const showMenu = (on) => {
+    menuEl.hidden = !on;
+    host.closest(".pool")?.classList.toggle("is-menu-open", on);
+  };
   const ghostStrip = el("div", { class: "pt-ghost-strip", hidden: true });
   const statusEl = el("div", { class: "pt-status", hidden: true });
 
-  const wrap = el("div", { class: "pt-wrap" }, topBar, surface, ghostStrip, statusEl, menuEl);
+  const wrap = el("div", { class: "pt-wrap" }, topBar, surface, ghostStrip, statusEl);
   host.replaceChildren(wrap);
 
   function ensureIndex() {
@@ -180,7 +186,7 @@ export function mountPoolType(host, opts) {
       });
     }
     const aliasList = [];
-    for (const [alias, target] of Object.entries(ENGLISH_ALIASES || {})) {
+    for (const [alias, target] of ENGLISH_ALIASES || []) {
       if (L.byTag.has(target)) {
         aliasList.push({ alias: alias.toLowerCase(), tag: target });
       }
@@ -483,9 +489,11 @@ export function mountPoolType(host, opts) {
       } else {
         mirrorGhost.textContent = "";
       }
-      ghostStrip.hidden = true;
+      // 打字時建議列只藏字、位置留著（聯想選單剛好蓋在上面）：收掉的話底下又會往上跳一段。
+      ghostStrip.style.visibility = "hidden";
       return;
     }
+    ghostStrip.style.visibility = "";
 
     // 游標插在膠囊中間且空著時：收斂成俐落文字游標，不在中間撐出大空白
     if (isMid) {
@@ -552,7 +560,7 @@ export function mountPoolType(host, opts) {
     const val = input.value.trim();
     if (!val) {
       menuItems = [];
-      menuEl.hidden = true;
+      showMenu(false);
       menuVisible = false;
       paintGhostAndMirror();
       return;
@@ -604,8 +612,9 @@ export function mountPoolType(host, opts) {
 
     const wasHidden = menuEl.hidden;
     menuEl.replaceChildren(...nodes, footerNote);
-    menuEl.hidden = false;
+    showMenu(true);
     menuVisible = true;
+    if (wasHidden) revealMenu();
     if (wasHidden && !reducedMotion()) {
       menuEl.animate(
         [
@@ -616,6 +625,17 @@ export function mountPoolType(host, opts) {
       );
     }
     paintGhostAndMirror();
+  }
+
+  /** 手機鍵盤開著時，選單常常整個在看得到的範圍外：捲上來一點。最多捲到輸入列貼著頁首，不把正在打的字捲走。 */
+  function revealMenu() {
+    if (!matchMedia("(pointer: coarse)").matches) return;
+    const vv = window.visualViewport;
+    const over = menuEl.getBoundingClientRect().bottom + 8 - (vv ? vv.offsetTop + vv.height : innerHeight);
+    const head = Math.max(vv?.offsetTop || 0, document.querySelector(".mast")?.getBoundingClientRect().bottom || 0);
+    const room = inputWrap.getBoundingClientRect().top - head - 8;
+    const by = Math.min(over, room);
+    if (by > 0) scrollBy({ top: by, behavior: reducedMotion() ? "auto" : "smooth" });
   }
 
   function updateMenuActive() {
@@ -789,7 +809,7 @@ export function mountPoolType(host, opts) {
   input.addEventListener("blur", () => {
     setTimeout(() => {
       if (!wrap.contains(document.activeElement)) {
-        menuEl.hidden = true;
+        showMenu(false);
       }
     }, 120);
   });
@@ -945,7 +965,7 @@ export function mountPoolType(host, opts) {
     if (e.key === "Escape") {
       closeFixPop();
       if (!menuEl.hidden) {
-        menuEl.hidden = true;
+        showMenu(false);
         return;
       }
       if (!hasText && !ghostDismissed && ghostItems.length) {
@@ -1162,7 +1182,7 @@ export function mountPoolType(host, opts) {
       const wasActive = active;
       active = !!v;
       if (!active) {
-        menuEl.hidden = true;
+        showMenu(false);
         menuVisible = false;
         closeFixPop();
         clearTimeout(ghostTimer);

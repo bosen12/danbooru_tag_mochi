@@ -36,7 +36,7 @@ import { reviewFuseTransfer } from "./fuse-transfer.js";
 import { transferLabel, reviewTransfer } from "./transfer.js";
 import * as S from "./store.js";
 import { AFTER_MODES, parseAfter, setParseAfter } from "./quick-parse.js";
-import { PIXAI_MODEL, isPixaiBusy, createPixaiMeter } from "./pixai-progress.js";
+import { PIXAI_MODEL, isPixaiBusy, createPixaiMeter, autoTagger, askPixai } from "./pixai-progress.js";
 
 guardPrerender("parse");
 
@@ -62,6 +62,8 @@ let ratingFreePaint = null;
 let defaults = { model: "wd-vit-tagger-v3", threshold: 0.35, characterThreshold: 0.85, exclude: "" };
 let models = [];
 let pixaiInfo = null;
+// 開頁就先問 PixAI 裝好沒；解析等它問完才決定用哪個模型（不然剛開頁那兩秒丟的圖會用成 WD14）。
+let pixaiAsked = null;
 let sure = 0.7;
 
 // 這一張：圖（data URL）、伺服器回的字、解析時用的設定。
@@ -103,8 +105,7 @@ function loadTagger() {
 }
 const tagger = () => {
   const saved = loadTagger();
-  const autoModel = !saved.model && pixaiInfo?.ready ? PIXAI_MODEL : defaults.model;
-  return { ...defaults, model: autoModel, ...saved };
+  return { ...defaults, ...(saved.model ? {} : autoTagger(pixaiInfo)), ...saved };
 };
 function saveTagger(next) {
   try {
@@ -118,6 +119,8 @@ function saveTagger(next) {
 
 async function boot() {
   initMotion();
+  // 最多等三秒：伺服器卡住也不會一直停在「解析中」。
+  pixaiAsked = Promise.race([askPixai().then((px) => px && (pixaiInfo ||= px)), new Promise((r) => setTimeout(r, 3000))]);
   restingWaves($("parse-drop"));
   mountKeysHelp("parse");
   mountTour("parse");
@@ -433,6 +436,10 @@ async function run() {
   clearInterval(tick);
   // 新的一輪要再念一次「解析中」，即使上一輪也是這句。
   liveText = "";
+  if (pixaiAsked) {
+    await pixaiAsked;
+    if (ac.signal.aborted || mine !== job || shot !== target) return;
+  }
   const curSettings = tagger();
   const isPixai = curSettings.model === PIXAI_MODEL;
   const why = isPixai
@@ -1078,7 +1085,9 @@ function restore() {
 /* ================= 解析設定 ================= */
 
 async function openSettings() {
-  const cur = tagger();
+  let cur = tagger();
+  // 面板開著時自己動過哪幾格：清單晚回來，只換沒動過的。
+  const moved = new Set();
   const modelSel = el("select", { class: "parse-set-model", "aria-label": "解析模型" });
   const modelNote = el("span", { class: "parse-set-note" });
   const pixaiStatusText = el("span", { class: "parse-pixai-status" });
@@ -1097,7 +1106,7 @@ async function openSettings() {
   const fillModels = () => {
     const list = models.length ? [...models] : [cur.model];
     if (!list.includes(cur.model)) list.unshift(cur.model);
-    const keepVal = modelSel.value || cur.model;
+    const keepVal = moved.has("model") ? modelSel.value : cur.model;
     modelSel.replaceChildren(...list.map((m) => el("option", { value: m, selected: m === keepVal }, modelLabel(m))));
     syncModelNote();
   };
@@ -1233,19 +1242,32 @@ async function openSettings() {
       toast(friendlyError(err));
     }
   });
-  modelSel.addEventListener("change", syncModelNote);
+  modelSel.addEventListener("change", () => {
+    moved.add("model");
+    syncModelNote();
+  });
   fillModels();
   fetchOptions().then(() => {
+    // 剛開頁還不知道 PixAI 裝好沒，先填的是 WD14：回來了就換成該用的那一套，不然一存檔就固定在 WD14。
+    cur = tagger();
     fillModels();
+    for (const s of [th, ch]) if (!moved.has(s.key)) s.set(cur[s.key]);
     if (isPixaiBusy(pixaiInfo)) startPoll();
   });
   const slider = (label, key, lo, hi, note) => {
     const out = el("output", { class: "parse-set-val" });
     const input = el("input", { type: "range", min: String(lo), max: String(hi), step: "0.05", value: String(cur[key]), "aria-label": label });
     const sync = () => (out.textContent = Number(input.value).toFixed(2));
-    input.addEventListener("input", sync);
+    input.addEventListener("input", () => {
+      moved.add(key);
+      sync();
+    });
     sync();
-    return { input, row: el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, label, out), input, el("span", { class: "parse-set-note" }, note)) };
+    const set = (v) => {
+      input.value = String(v);
+      sync();
+    };
+    return { key, set, input, row: el("label", { class: "parse-set-row" }, el("span", { class: "parse-set-label" }, label, out), input, el("span", { class: "parse-set-note" }, note)) };
   };
   const th = slider("最低信心", "threshold", 0.05, 0.95, `低一點認得多、也比較會亂猜；${sure.toFixed(2)} 以上的標「確定」。`);
   const ch = slider("角色門檻", "characterThreshold", 0.05, 1, "角色名字要多有把握才列出來；設 1 就不認角色。");
@@ -1273,13 +1295,14 @@ async function openSettings() {
     },
   });
   reset.addEventListener("click", () => {
-    modelSel.value = pixaiInfo?.ready ? PIXAI_MODEL : defaults.model;
+    const base = { ...defaults, ...autoTagger(pixaiInfo) };
+    modelSel.value = base.model;
     afterSel.value = "pick";
-    th.input.value = String(modelSel.value === PIXAI_MODEL ? 0.25 : defaults.threshold);
-    ch.input.value = String(modelSel.value === PIXAI_MODEL ? 0.45 : defaults.characterThreshold);
+    th.set(base.threshold);
+    ch.set(base.characterThreshold);
     ex.value = defaults.exclude || "";
+    for (const k of ["model", th.key, ch.key]) moved.add(k);
     syncModelNote();
-    for (const i of [th.input, ch.input]) i.dispatchEvent(new Event("input"));
   });
   save.addEventListener("click", () => {
     setParseAfter(afterSel.value);

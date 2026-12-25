@@ -27,9 +27,11 @@ MAX_CHAT_BYTES = 400 * 1024
 MAX_MESSAGES = 200
 PROBE_TIMEOUT = 4
 CONNECT_TIMEOUT = 10
-CHAT_TIMEOUT = 120
+CHAT_TIMEOUT = 120  # 這麼久沒收到任何新資料才算逾時（模型還在回字就繼續等）
+CHAT_TOTAL_TIMEOUT = 600  # 一直有資料也只等到這裡
 TEST_TIMEOUT = 25
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+MAX_STREAM_BYTES = 8 * 1024 * 1024  # 串流每個字塊都包一層外殼，推理長的回覆會超過 2 MB
 API_BASES = {
     "openai": "https://api.openai.com/v1",
     "anthropic": "https://api.anthropic.com/v1",
@@ -84,6 +86,9 @@ ERRORS = {
     "timeout": "等待模型回應逾時。請稍後再試。",
     "rate": "模型服務暫時限制請求或額度用完了。請稍後再試，或查看帳號額度。",
     "format": "模型回應的格式不完整或無法辨識。請重試或換一個模型。",
+    "cut": "回覆太長，被模型的長度上限切斷了。請把要求拆小一點再試。",
+    "refused": "模型不願意回答這個內容。請換個說法，或換一個模型。",
+    "context": "對話超過這個模型能讀的長度。請清除對話後再試。",
     "unavailable": "目前連不上模型服務。請檢查連線設定後再試。",
     "aborted": "已停止等待模型回應。",
     "local_only": "這項操作只開放給執行墨池的電腦。",
@@ -557,6 +562,12 @@ def _provider_error(details, status=None, *, cli=False):
         "rate_limit", "rate limit", "too many requests", "overloaded", "insufficient_quota", "credit balance",
     )):
         return AssistantError("rate", status=429)
+    if status == 413 or any(s in hint for s in (
+        "context_length", "context length", "context window", "context size", "prompt is too long",
+    )):
+        return AssistantError("context", status=502)
+    if any(s in hint for s in ("content_filter", "content_policy", "content policy")):
+        return AssistantError("refused", status=502)
     if any(s in hint for s in ("invalid_api_key", "invalid api key", "invalid x-api-key", "incorrect api key")):
         return AssistantError("key", status=401)
     if "model_not_found" in hint or (
@@ -585,6 +596,11 @@ class _CancelScope:
         self._lock = threading.Lock()
         self._cancelled = False
         self._interrupt = None
+        self.last = time.monotonic()
+
+    def touch(self):
+        """收到上游的資料（含不往前端送的推理內容）：重新計算等待時間。"""
+        self.last = time.monotonic()
 
     def stop(self):
         """中斷已經拿到的資源，也阻止遲到的資源繼續服務。"""
@@ -873,11 +889,12 @@ def _api_body(conn, chat, force_tool):
     return body
 
 
-def _sse_frames(response):
+def _sse_frames(response, cancel):
     """SSE 之內可有多行 data，HTTP 分段也可能切在 UTF-8 字中間。"""
-    remaining = MAX_RESPONSE_BYTES
+    remaining = MAX_STREAM_BYTES
     fields = []
     while line := response.readline(remaining + 1):
+        cancel.touch()
         remaining -= len(line)
         if remaining < 0:
             raise AssistantError("format", "模型的回應太長，請縮短問題後再試。", status=502)
@@ -900,7 +917,8 @@ def _sse_frames(response):
 def _call_result(ident, name, args):
     """工具呼叫只接受物件參數，JSON 壞掉整批退回，避免頁面只執行了半個指令。"""
     try:
-        args = _json_value(args) if isinstance(args, str) else args
+        if isinstance(args, str):  # 沒有參數的工具，有些服務送空字串
+            args = _json_value(args) if args.strip() else {}
         if not _name_ok(name) or not isinstance(args, dict):
             raise ValueError
         _json_bytes(args)
@@ -971,7 +989,9 @@ def _chat_completions(frames, tools):
                     part["names"].append(function["name"])
                 if function.get("arguments") is not None:
                     part["arguments"].append(function["arguments"])
-    if (not sentinel and not finish) or finish in ("length", "content_filter", "function_call"):
+    if finish in ("length", "content_filter"):
+        raise AssistantError("cut" if finish == "length" else "refused", status=502)
+    if (not sentinel and not finish) or finish == "function_call":
         raise AssistantError("format", status=502)
     if finish == "tool_calls" and not parts:
         raise AssistantError("format", status=502)
@@ -1010,17 +1030,19 @@ def _anthropic_messages(frames, tools):
                 pending[index][1].append(delta["partial_json"])
         elif kind == "content_block_stop" and index in pending:
             block, fragments = pending.pop(index)
-            args = "".join(fragments) if fragments else block["input"]
-            calls[index] = _call_result(block.get("id"), block["name"], args)
+            # 先收著，等收完再解析：回覆被切斷時參數只有半截，要說「回覆太長」，不是「參數讀不懂」。
+            calls[index] = (block.get("id"), block["name"], "".join(fragments) if fragments else block["input"])
         elif kind == "message_delta":
             reason = frame.get("delta", {}).get("stop_reason") or reason
             usage.update(frame.get("usage") or {})
         elif kind == "message_stop":
             stopped = True
             break
-    if not stopped or pending or reason in ("max_tokens", "refusal") or (reason == "tool_use" and not calls):
+    if reason in ("max_tokens", "refusal"):
+        raise AssistantError("cut" if reason == "max_tokens" else "refused", status=502)
+    if not stopped or pending or (reason == "tool_use" and not calls):
         raise AssistantError("format", status=502)
-    yield from _end_events([call for _, call in sorted(calls.items())], tools, usage)
+    yield from _end_events([_call_result(*call) for _, call in sorted(calls.items())], tools, usage)
 
 
 def _api_events(conn, key, chat, cancel, force_tool):
@@ -1037,7 +1059,7 @@ def _api_events(conn, key, chat, cancel, force_tool):
             yield from _chat_completions([_response_json(raw)], chat["tools"])
         else:
             parse = _anthropic_messages if anth else _chat_completions
-            yield from parse(_sse_frames(response), chat["tools"])
+            yield from parse(_sse_frames(response, cancel), chat["tools"])
 
 
 @contextlib.contextmanager
@@ -1322,6 +1344,8 @@ def chat_events(payload, *, disconnected=None, timeout=None, force_tool=None):
 
 def _stream_chat(chat, disconnected, timeout, force_tool):
     """主執行緒能在模型完全沒回資料時察覺客戶端關閉，並直接中斷活躍資源。"""
+    # 指定 timeout（測試連線）＝總時間；一般聊天＝這麼久沒有新資料，另有總上限。
+    total = CHAT_TOTAL_TIMEOUT if timeout is None else timeout
     timeout = CHAT_TIMEOUT if timeout is None else timeout
     cancel = _CancelScope()
     outgoing = queue.SimpleQueue()
@@ -1346,14 +1370,15 @@ def _stream_chat(chat, disconnected, timeout, force_tool):
     if disconnected and disconnected():
         return
     worker = threading.Thread(target=produce, daemon=True)
-    deadline = time.monotonic() + timeout
+    deadline = time.monotonic() + total
+    cancel.touch()
     worker.start()
     try:
         yield "status", {"stage": "thinking"}
         while True:
             if disconnected and disconnected():
                 return
-            left = deadline - time.monotonic()
+            left = min(deadline, cancel.last + timeout) - time.monotonic()
             if left <= 0:
                 cancel.stop()
                 yield "error", {"code": "timeout", "error": ERRORS["timeout"]}

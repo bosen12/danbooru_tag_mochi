@@ -35,7 +35,7 @@ import { getSfx } from "./sfx.js";
 import { transferLabel, reviewTransfer } from "./transfer.js";
 import * as S from "./store.js";
 import { tagsOfPositive } from "./usage.js";
-import { removeFromAlbum } from "./album-save.js";
+import { removeFromAlbum, restoreToAlbum } from "./album-save.js";
 import { weightsOfPositive } from "./weights.js";
 import { createLog, LOG_FILTERS, cardHref } from "./album-log.js";
 import { createModels } from "./album-models.js";
@@ -1203,8 +1203,9 @@ function openWork(w) {
     clearTimeout(armed);
     del.disabled = true;
     let goneAlready = false;
+    let gone = null;
     try {
-      await removeFromAlbum(w.id);
+      gone = await removeFromAlbum(w.id);
     } catch (err) {
       // 伺服器說找不到：別的分頁、別的裝置已經拿掉了。目的一樣，照拿掉處理，不要寫「拿不掉」、格子還留在牆上
       // （2026-11-20 第五輪 Opus：兩個作品冊並排，一邊刪了，另一邊再刪就卡住，要切走再切回來）。
@@ -1222,8 +1223,31 @@ function openWork(w) {
     if (hashWant === w.id) hashWant = "";
     tileCache.delete(w.id);
     const node = $("album-grid").querySelector(`.album-tile[data-id="${CSS.escape(w.id)}"]`);
-    leave(node, () => render());
-    toast(goneAlready ? `「${w.name}」已經在別的地方拿掉了` : `「${w.name}」拿出作品冊了`);
+    const at = [...$("album-grid").querySelectorAll(".album-tile")].indexOf(node);
+    leave(node, () => {
+      render();
+      // 焦點原本在拿掉的那一格上：交給補上來的那一件，不要掉回頁首（鍵盤要從頭 Tab）。
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const tiles = $("album-grid").querySelectorAll(".album-tile");
+      tiles[Math.min(Math.max(at, 0), tiles.length - 1)]?.focus({ preventScroll: true });
+    });
+    if (goneAlready) return toast(`「${w.name}」已經在別的地方拿掉了`);
+    toast(`「${w.name}」拿出作品冊了`, {
+      action: {
+        label: "復原",
+        run: async () => {
+          try {
+            const back = await restoreToAlbum(gone);
+            loadSeq++;
+            works = [back, ...works.filter((x) => x.id !== back.id)].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+            render();
+            $("album-grid").querySelector(`.album-tile[data-id="${CSS.escape(back.id)}"]`)?.focus();
+          } catch (err) {
+            toast(`復原不了：${friendlyError(err)}`);
+          }
+        },
+      },
+    });
   });
   const body = el(
     "div",

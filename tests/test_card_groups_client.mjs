@@ -97,15 +97,16 @@ class Node {
   focus() {}
   select() {}
   scrollIntoView() {}
-  getBoundingClientRect() { return { height: 0 }; }
+  getBoundingClientRect() { return { height: 0, ...this.rect }; }
 }
 const head = new Node("div"), shelf = new Node("div"), body = new Node("body");
 let store = [{ id: "g-a", name: "長相 A", section: "feature", tags: [], updatedAt: 1 }];
-const subscribers = [], writes = [], messages = [];
+const subscribers = [], writes = [], messages = [], scrolls = [];
 let navigations = 0;
 const cards = ["a", "b"].map(tag => ({ tag, zh: tag, item: { section: "feature" } }));
 const context = {
-  document: { body, documentElement: new Node("html"), getElementById: id => id === "book-shelf" ? shelf : head },
+  document: { body, documentElement: new Node("html"), getElementById: id => id === "book-shelf" ? shelf : head, querySelector: () => null },
+  innerHeight: 844, scrollY: 0, scrollTo: to => scrolls.push(to),
   localStorage: { getItem: () => "0" }, CSS: { escape: x => x },
   el: (tag, attrs, ...children) => new Node(tag, attrs, children),
   cachedGroups: () => store, loadGroups: async () => store,
@@ -205,6 +206,16 @@ assert.equal(store[0].tags.join(), "a", "重試成功：那張牌存進去了");
 assert.equal(retryOnShelf(), null);
 await shelf.querySelector(".bs-tile").click();
 assert.equal(book.active().id, "g-a", "一切恢復");
+assert.equal(await book.clear(), true);
+// 手機書架攤開時標頭在畫面底下：點開那組要捲過去；看得到就不動，關掉也不動（2026-12-25）。
+assert.equal(scrolls.length, 0);
+head.rect = { top: 1254, bottom: 1300 };
+await shelf.querySelector(".bs-tile").click();
+assert.deepEqual(scrolls.map(x => ({ ...x })), [{ top: 1246, behavior: "auto" }], "捲到標頭；減少動態時不用滑的");
+assert.equal(await book.clear(), true);
+head.rect = { top: 480, bottom: 540 };
+await shelf.querySelector(".bs-tile").click();
+assert.equal(scrolls.length, 1, "標頭看得到就不捲");
 assert.equal(await book.clear(), true);
 store.push({ id: "g-c", section: "feature", name: "長相 C", tags: [] });
 const row = book.detailRow(cards[0]);

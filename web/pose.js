@@ -118,6 +118,9 @@ export function poseButton({ recent = () => [], wf = () => "", rating = () => "g
     b.title = state ? "姿勢參考：人物照這張圖的姿勢擺（點一下換或拿掉）" : "姿勢參考：挑一張圖，人物照它的姿勢擺";
   };
   paint();
+  // 換掉的舊鈕現在就放掉：只等換姿勢才清的話，每重畫一次規則就多留整塊規則區（約 730 個節點）。
+  for (const f of listeners) if (f.btn && !f.btn.isConnected) listeners.delete(f);
+  paint.btn = b;
   listeners.add(paint);
   b.addEventListener("click", () => openPosePicker({ recent, rating, size }));
   return b;

@@ -96,10 +96,11 @@ export const tabId = (() => {
  * 存檔裡排著的十幾張永遠「排隊中」—— 以前只有最早開的那個分頁會接著印（whenPrinter），它早就開好了不會再接；
  * 卡住的又算「在跑」不能裁，牆滿 80 張時反而把剛印好的裁掉。
  */
-export const ownerLock = (id) => `mochi-owner-${id}`;
-export function holdOwner() {
+/** room：疊印台用自己的一把（同一個分頁換到別的房間，墨池那邊排著的就算沒人管了）。 */
+export const ownerLock = (id, room = "") => `mochi-owner-${room ? room + "-" : ""}${id}`;
+export function holdOwner(room = "") {
   if (!tabId || !globalThis.navigator?.locks?.request) return;
-  navigator.locks.request(ownerLock(tabId), () => new Promise(() => {})).catch(() => {});
+  navigator.locks.request(ownerLock(tabId, room), () => new Promise(() => {})).catch(() => {});
 }
 /** 現在拿著（或在等）鎖的名字；沒有 Web Locks 回 null（照舊只靠 whenPrinter）。 */
 export async function heldLocks() {
@@ -350,6 +351,8 @@ export function hiresJobOf(t) {
         ...(hi.mode === "face" ? { from: hi.from, stack: !!hi.stack } : {}),
         // 「用目前模型」的 Hires：重新整理後接回去，用的還是那組底模、LoRA 和換過觸發詞的提示詞。
         ...(hi.model ? { model: hi.model } : {}),
+        // 哪個分頁做的：那個分頁重新整理時自己接回去（同成品的 owner）。
+        ...(hi.owner ? { owner: hi.owner } : {}),
       }
     : null;
 }

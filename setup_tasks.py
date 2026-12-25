@@ -423,6 +423,8 @@ def _cards() -> None:
         code = _run("cards", ["fetch_card_art.py"])
         if code == 0:
             _set("cards", "done", "下載好了：重新整理網頁就有圖", reload=True)
+        elif code == DISK_FULL:
+            _set("cards", "error", _failed("磁碟空間不足，請騰出空間後重開墨池"))
         else:
             _set("cards", "error", _failed("下載失敗") + "（下次啟動接著抓）")
     finally:

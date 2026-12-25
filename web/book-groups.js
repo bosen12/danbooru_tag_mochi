@@ -376,7 +376,8 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       type: "text",
       maxlength: "40",
       value: g.name,
-      "aria-label": "群組名字（直接改）",
+      // 名字是使用者的，整格標了 noI18n，標籤要自己翻。
+      "aria-label": tr("群組名字（直接改）"),
       dataset: { noI18n: "" },
     });
     const rename = () => {
@@ -554,6 +555,20 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     );
   }
 
+  /**
+   * 點開、新增一組之後，標頭（名字、加牌）在畫面底下就捲過去。
+   * 手機書架攤開時標頭在一屏半以外：以前只有那一格變色，看起來像沒反應。已經看得到就不動（電腦幾乎都是）。
+   */
+  function revealHead() {
+    if (!activeId || !head || head.hidden) return;
+    const r = head.getBoundingClientRect();
+    if (!(r.bottom > innerHeight)) return;
+    // 手機的頂欄往下捲就收走（motion.js 的 watchMastPeek，同一個寬度）；寬一點的一直黏著，要讓開。
+    const mast = document.querySelector(".mast");
+    const top = mast && !matchMedia("(max-width: 44rem)").matches && getComputedStyle(mast).position === "sticky" ? mast.offsetHeight : 0;
+    scrollTo({ top: scrollY + r.top - top - 8, behavior: reducedMotion() ? "auto" : "smooth" });
+  }
+
   async function pick(id, from) {
     if (!(await readyFor(from))) return;
     activeId = id;
@@ -563,6 +578,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     const sel = shelf?.querySelector(`.bs-tile[data-id="${CSS.escape(id)}"]`);
     if (sel) seat(sel);
     if (from && document.activeElement === from) sel?.focus({ preventScroll: true });
+    revealHead();
   }
 
   async function setEditing(on) {
@@ -660,6 +676,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       const t = shelf?.querySelector(`.bs-tile[data-id="${CSS.escape(g.id)}"]`);
       if (t) enter(t);
       head?.querySelector(".bsh-name")?.select();
+      revealHead();
       toast(`建好「${g.name}」：點${zh}的牌加進去，名字可以直接改`);
     } catch (err) {
       refuse(from);
@@ -808,7 +825,10 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     const byId = groups().find((g) => g.id === v);
     if (byId) await pick(byId.id);
     else changed({ grid: false });
-    shelf?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+    // 打開了某一組、標頭跟書架開頭擠不進同一屏（手機）：停在標頭，不要又捲回書架。
+    const far = byId && head && !head.hidden && head.getBoundingClientRect().bottom - (shelf?.getBoundingClientRect().top || 0) > innerHeight;
+    if (far) revealHead();
+    else shelf?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
     const lane = BOOK_SECTIONS.includes(v) ? shelf?.querySelector(`.bs-lane[data-suit="${SECTION_SUIT[v]}"]`) : null;
     if (lane && !reducedMotion()) lane.animate([{ backgroundColor: "color-mix(in oklch, var(--gp-suit) 22%, transparent)" }, { backgroundColor: "transparent" }], { duration: DUR.breath, easing: css(CURVE.out) });
     return true;

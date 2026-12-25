@@ -65,11 +65,11 @@ with tempfile.TemporaryDirectory() as tmp:
     w(old / "data" / "ai_fill_skip.json", {"v": 1, "tags": ["snow", "rain"]})
     w(new / "data" / "ai_fill_skip.json", {"v": 1, "tags": ["rain", "sky"]})
     w(old / "data" / "fav_hand.json", {"v": 1, "at": 1, "tags": ["smile", "1girl"]})
-    w(old / "data" / "fav_groups.json", {"v": 1, "at": 1, "groups": [
+    w(old / "data" / "fav_groups.json", {"v": 1, "at": 3, "groups": [
         {"id": "fg-same", "name": "舊夏天", "color": "jade", "tags": ["smile"]},
         {"id": "fg-old", "name": "只有舊版", "color": "plum", "tags": ["1girl"]}]})
     w(old / "data" / "card_groups.json", {"v": 1, "groups": [
-        {"id": "g-same", "name": "舊的名字", "section": "pose", "tags": ["sitting"]},
+        {"id": "g-same", "name": "舊的名字", "section": "pose", "tags": ["sitting"], "updatedAt": 20},
         {"id": "g-old", "name": "只有舊版", "section": "feature", "tags": ["long hair"]}]})
     w(old / "data" / "group_picks.json", {"v": 1, "at": 1, "picks": {"pose": {"ids": ["g-same", "g-gone"], "mode": "whole"}}})
     w(old / "data" / "card_decks.json", {"v": 1, "decks": [{"id": "d-old", "name": "舊牌組", "tags": ["smile"]}]})
@@ -96,7 +96,7 @@ with tempfile.TemporaryDirectory() as tmp:
     w(new / "data" / "fav_groups.json", {"v": 1, "at": 2, "groups": [{"id": "fg-same", "name": "新夏天", "color": "ink", "tags": []}]})
     w(new / "data" / "card_groups.json", {"v": 1, "groups": [
         {"id": "g-new", "name": "只有新版", "section": "env", "tags": ["beach"]},
-        {"id": "g-same", "name": "新的名字", "section": "pose", "tags": ["standing"]}]})
+        {"id": "g-same", "name": "新的名字", "section": "pose", "tags": ["standing"], "updatedAt": 10}]})
     w(new / "data" / "recipes" / "w-1.json", {"id": "w-1", "v": "new"})
     w(new / "data" / "recipes" / "w-9.json", {"id": "w-9"})
     w(new / "data" / "gen_log.jsonl", "\n".join(json.dumps(x) for x in [{"t": "gen", "id": "a", "at": 1, "v": "new"}, {"t": "gen", "id": "b", "at": 2}]) + "\n")
@@ -121,7 +121,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # ---- 偵測
     found = {it["key"]: it for it in di.scan(str(old))["items"]}
     ok("偵測：卡面缺 2 張（smile 新版已有）", found["cards"]["add"] == 2 and found["cards"]["files"] == 4, json.dumps(found["cards"]))
-    ok("偵測：群組 1 張新增、1 張同 id", (found["groups"]["add"], found["groups"]["replace"]) == (1, 1))
+    ok("偵測：群組 1 張新增、1 張同 id（舊版改得比較晚：換）", [found["groups"][k] for k in ("add", "replace", "keep", "gone")] == [1, 1, 0, 0])
     ok("偵測：偏好角色多 1 個", found["fav_chars"]["add"] == 1)
     ok("偵測：作品冊 3 個檔、1 個同名", (found["album"]["total"], found["album"]["replace"]) == (3, 1))
     ok("偵測：舊版沒有的項目 found=false", found["workflows"]["found"] is False)
@@ -145,9 +145,9 @@ with tempfile.TemporaryDirectory() as tmp:
     ok("補牌跳過清單：保留原順序、合併去重", r(d / "ai_fill_skip.json")["tags"] == ["snow", "rain", "sky"])
     ok("偏好卡牌：新版沒有就整份搬來", r(d / "fav_hand.json")["tags"] == ["smile", "1girl"])
     fg = r(d / "fav_groups.json")["groups"]
-    ok("偏好卡牌的群組：照 id 合併、同 id 用舊版、舊版獨有的加在後面", [(x["id"], x["name"]) for x in fg] == [("fg-same", "舊夏天"), ("fg-old", "只有舊版")])
+    ok("偏好卡牌的群組：照 id 合併、舊版那份存得比較晚就用舊版、舊版獨有的加在後面", [(x["id"], x["name"]) for x in fg] == [("fg-same", "舊夏天"), ("fg-old", "只有舊版")])
     g = {x["id"]: x for x in r(d / "card_groups.json")["groups"]}
-    ok("群組：同 id 用舊版、新版獨有的留著、舊版獨有的加進來", g["g-same"]["name"] == "舊的名字" and "g-new" in g and "g-old" in g)
+    ok("群組：同 id 用改得比較晚的（舊版）、新版獨有的留著、舊版獨有的加進來", g["g-same"]["name"] == "舊的名字" and "g-new" in g and "g-old" in g)
     ok("群組勾選：用舊版的、已經沒有的群組拿掉", r(d / "group_picks.json")["picks"] == {"pose": {"ids": ["g-same"], "mode": "whole"}})
     ok("牌組搬過來", [x["id"] for x in r(d / "card_decks.json")["decks"]] == ["d-old"])
     ok("自製牌和圖檔搬過來", [x["id"] for x in r(d / "custom_cards.json")["cards"]] == ["c-old"] and (d / "custom_cards" / "art" / "c-old.webp").read_text() == "OLDART")
@@ -341,7 +341,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # 舊版存過清空的群組勾選：照搬（清空）
     old, new = fresh_pair(tmp, "picks")
-    w(old / "data" / "group_picks.json", {"v": 1, "at": 1, "picks": {}})
+    w(old / "data" / "group_picks.json", {"v": 1, "at": 2, "picks": {}})
     w(new / "data" / "group_picks.json", {"v": 1, "at": 1, "picks": {"pose": {"ids": ["g-x"], "mode": "whole"}}})
     di.start(str(old), ["groups"])
     wait_done()
@@ -374,6 +374,150 @@ with tempfile.TemporaryDirectory() as tmp:
     if made:
         found = {it["key"]: it for it in di.scan(str(old))["items"]}
         ok("符號連結指到外面的不搬", found["workflows"]["total"] == 0)
+
+    # ------------------------------------------------------------ 2026-12-25：壞檔、搬第二次、桌面版外層資料夾
+    def scan1(root, key):
+        return {it["key"]: it for it in di.scan(str(root))["items"]}[key]
+
+    def move(root, *keys):
+        di.start(str(root), list(keys))
+        return wait_done()[0]
+
+    def snap(root):
+        return {str(p.relative_to(root)): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+    # 舊版的檔壞了、.bak 是好的：讀 .bak，舊版的資料夾一個位元組都不動
+    deck = {"id": "d-1", "name": "海邊", "tags": ["smile"], "updatedAt": 5}
+    good = {
+        "decks": ("card_decks.json", {"v": 1, "decks": [deck]}),
+        "groups": ("card_groups.json", {"v": 1, "groups": [{"id": "g-1", "name": "群", "section": "pose", "tags": ["sitting"], "updatedAt": 5}]}),
+        "fav_groups": ("fav_groups.json", {"v": 1, "at": 5, "groups": [{"id": "f-1", "name": "夏", "color": "ink", "tags": []}]}),
+        "custom": ("custom_cards.json", {"v": 1, "cards": [{"id": "c_1", "name": "自製", "updatedAt": 5}]}),
+        "fav_chars": ("fav_chars.json", {"v": 1, "at": 5, "tags": ["makima"]}),
+        "usage": ("card_usage.json", {"v": 1, "counts": {"smile": 3}}),
+        "server": ("settings.json", {"comfyApi": "http://old:8188"}),
+    }
+    for why, broken in (("截斷", None), ("空檔", ""), ("樣子不對", "1")):
+        for with_bak in (True, False):
+            old, new = fresh_pair(tmp, f"broken-{why}-{with_bak}")
+            for key, (name, data) in good.items():
+                text = json.dumps(data, ensure_ascii=False)
+                w(old / "data" / name, text[: len(text) // 2] if broken is None else broken)
+                if with_bak:
+                    w(old / "data" / (name + ".bak"), text)
+                w(new / "data" / name, data if key == "server" else {"v": 1, "decks": [], "groups": [], "cards": [], "tags": [], "counts": {}})
+            before, mine = snap(old), snap(new)
+            errs = {k: scan1(old, k).get("error") for k in good}
+            st = move(old, *good)
+            states = {k: v["state"] for k, v in st["items"].items()}
+            if with_bak:
+                ok(f"舊檔{why}、有 .bak：偵測讀得到、七項都搬好", not any(errs.values()) and set(states.values()) == {"done"}, f"{errs} {st['items']}")
+                ok(f"舊檔{why}、有 .bak：牌組真的搬過來", [x["id"] for x in r(new / "data" / "card_decks.json")["decks"]] == ["d-1"] and r(new / "data" / "fav_chars.json")["tags"] == ["makima"])
+            else:
+                ok(f"舊檔{why}、沒有 .bak：偵測標出讀不到、說是哪個檔", all(e and good[k][0] in e for k, e in errs.items()), str(errs))
+                ok(f"舊檔{why}、沒有 .bak：每一項都標失敗，不算搬好", set(states.values()) == {"error"}, str(st["items"]))
+                after = {k: v for k, v in snap(new).items() if not k.endswith(".lock")}
+                ok(f"舊檔{why}、沒有 .bak：這邊的檔都沒動", after == mine, str(set(after) ^ set(mine)))
+            ok(f"舊檔{why}（.bak {with_bak}）：舊版資料夾一個位元組都沒動", snap(old) == before)
+
+    # 檔案不存在＝沒有，不是錯誤（只有 .bak 也一樣）
+    old, new = fresh_pair(tmp, "missing")
+    ok("舊版沒有這個檔：found=false、沒有錯誤", not any(it["found"] or it.get("error") for it in di.scan(str(old))["items"]))
+
+    # 一項裡有兩個檔，壞一個：整項不動；別項照搬
+    old, new = fresh_pair(tmp, "half")
+    w(old / "data" / "card_groups.json", good["groups"][1])
+    w(old / "data" / "group_picks.json", "{broken")
+    w(old / "data" / "card_decks.json", good["decks"][1])
+    st = move(old, "groups", "decks")
+    ok("群組勾選壞了：群組整項標失敗、沒寫一半；牌組照搬", st["items"]["groups"]["state"] == "error" and not (new / "data" / "card_groups.json").exists() and st["items"]["decks"]["state"] == "done", str(st["items"]))
+    ok("群組勾選壞了：偵測就看得到", "group_picks.json" in (scan1(old, "groups").get("error") or ""))
+
+    # 日誌：整份讀不懂才算壞；壞幾行照舊跳過
+    old, new = fresh_pair(tmp, "badlog")
+    w(old / "data" / "gen_log.jsonl", "\x00\x00\x00\n")
+    ok("日誌整份讀不懂：讀不到、不算搬好", scan1(old, "log").get("error") and move(old, "log")["items"]["log"]["state"] == "error")
+    w(old / "data" / "gen_log.jsonl", json.dumps({"t": "gen", "id": "a", "at": 1}) + "\n{\"t\": \"gen")
+    ok("日誌最後一行斷掉：其他照搬", not scan1(old, "log").get("error") and move(old, "log")["items"]["log"]["state"] == "done")
+
+    # 作品：壞的那一件用 .bak；沒有 .bak 就不搬那一件、不蓋掉這邊好的，並且說出來
+    old, new = fresh_pair(tmp, "badalbum")
+    w(old / "data" / "recipes" / "w-1.json", "{broken")
+    w(old / "data" / "recipes" / "w-2.json", "{broken")
+    w(old / "data" / "recipes" / "w-2.json.bak", {"id": "w-2"})
+    w(old / "data" / "recipes" / "w-3.json", {"id": "w-3"})
+    w(new / "data" / "recipes" / "w-1.json", {"id": "w-1", "v": "good"})
+    st = move(old, "album")
+    rec = new / "data" / "recipes"
+    ok("作品壞一件：標失敗、說哪一件，這邊好的沒被蓋", st["items"]["album"]["state"] == "error" and "w-1.json" in st["items"]["album"]["text"] and r(rec / "w-1.json")["v"] == "good", str(st["items"]))
+    ok("作品壞一件：其他照搬、有 .bak 的用 .bak", r(rec / "w-2.json") == {"id": "w-2"} and r(rec / "w-3.json") == {"id": "w-3"} and st["done"] == st["total"])
+
+    # 搬第二次：留改得比較晚的、刪掉的不回來
+    now = int(time.time() * 1000)
+    for key, name, field in (("decks", "card_decks.json", "decks"), ("groups", "card_groups.json", "groups"), ("custom", "custom_cards.json", "cards")):
+        old, new = fresh_pair(tmp, "again-" + key)
+        mk = lambda i, n, at=0: {"id": i, "name": n, **({"updatedAt": at} if at else {})}  # noqa: E731
+        op, np = old / "data" / name, new / "data" / name
+        w(op, {"v": 1, field: [mk("a", "a", 100), mk("b", "b", 100), mk("c", "c", 100), mk("n", "n"), mk("d", "d", 100), mk("e", "e", 100)]})
+        ok(f"{key} 第一次：六個都是新的", scan1(old, key)["add"] == 6)
+        move(old, key)
+        # 這邊：a 改過、b 沒動、n 改過（沒有時間欄位）、d 和 e 刪掉、自己新建 z。舊版：b、e 又改過
+        w(np, {"v": 1, field: [mk("z", "z", now), mk("a", "a 新版改的", now), mk("b", "b", 100), mk("c", "c", 100), mk("n", "n 新版改的")]})
+        w(op, {"v": 1, field: [mk("a", "a", 100), mk("b", "b 舊版後來改的", 200), mk("c", "c", 100), mk("n", "n"), mk("d", "d", 100), mk("e", "e 舊版後來改的", 200)]})
+        s = scan1(old, key)
+        ok(f"{key} 第二次：偵測數得對", [s[k] for k in ("total", "add", "replace", "keep", "gone")] == [6, 1, 1, 3, 1], json.dumps(s))
+        move(old, key)
+        got = [x["name"] for x in r(np)[field]]
+        ok(f"{key} 第二次：新版改過的留著、舊版比較晚的換過來、刪掉的不回來", got == ["z", "a 新版改的", "b 舊版後來改的", "c", "n 新版改的", "e 舊版後來改的"], str(got))
+        move(old, key)
+        ok(f"{key} 第三次：結果一樣", [x["name"] for x in r(np)[field]] == got)
+        # 這邊的檔不見、或壞掉重來過：不是使用者刪的，整份搬回來
+        np.unlink()
+        ok(f"{key}：這邊的檔不見了，整份再搬回來", scan1(old, key)["add"] == 6)
+        w(np, {"v": 1, field: [mk("z", "z", now)]})
+        w(np.with_name(np.name + ".corrupt-20261225-000000"), "{broken")
+        ok(f"{key}：這邊的檔壞過，不把少掉的當成刪掉的", (scan1(old, key)["add"], scan1(old, key)["gone"]) == (6, 0), json.dumps(scan1(old, key)))
+
+    # 偏好卡牌的群組：每組沒有時間，看整份檔的 at
+    old, new = fresh_pair(tmp, "again-fav")
+    fg = lambda i, n: {"id": i, "name": n, "color": "ink", "tags": []}  # noqa: E731
+    op, np = old / "data" / "fav_groups.json", new / "data" / "fav_groups.json"
+    w(op, {"v": 1, "at": 100, "groups": [fg("a", "a"), fg("b", "b")]})
+    move(old, "fav_groups")
+    ok("偏好群組：搬完記下整份的時間", r(np).get("at", 0) >= now)
+    w(np, {"v": 1, "at": now + 1000, "groups": [fg("a", "a 新版改的")]})
+    move(old, "fav_groups")
+    ok("偏好群組第二次：新版改過的留著、刪掉的不回來", [x["name"] for x in r(np)["groups"]] == ["a 新版改的"], str(r(np)))
+    w(op, {"v": 1, "at": now + 9_000_000, "groups": [fg("a", "a 舊版後來改的")]})
+    move(old, "fav_groups")
+    ok("偏好群組：舊版那份存得比較晚就換", [x["name"] for x in r(np)["groups"]] == ["a 舊版後來改的"])
+    w(np, {"v": 1, "groups": [fg("a", "沒記時間")]})
+    move(old, "fav_groups")
+    ok("偏好群組：這邊沒記時間就留這邊的", [x["name"] for x in r(np)["groups"]] == ["沒記時間"])
+
+    # 每段勾的群組：新版後來改的勾選留著
+    old, new = fresh_pair(tmp, "again-picks")
+    w(old / "data" / "card_groups.json", good["groups"][1])
+    w(old / "data" / "group_picks.json", {"v": 1, "at": 100, "picks": {"pose": {"ids": ["g-1"], "mode": "whole"}}})
+    move(old, "groups")
+    ok("群組勾選第一次：照搬", r(new / "data" / "group_picks.json")["picks"] == {"pose": {"ids": ["g-1"], "mode": "whole"}})
+    w(new / "data" / "group_picks.json", {"v": 1, "at": now + 1000, "picks": {}})
+    st = move(old, "groups")
+    ok("群組勾選第二次：新版後來清空的留著", st["items"]["groups"]["state"] == "done" and r(new / "data" / "group_picks.json")["picks"] == {})
+
+    # 桌面版：外面那層資料夾（裡面的 app\\ 才是墨池）
+    desk = tmp / "Local" / "Mochi"
+    w(desk / "app" / "server.py", "# 墨池 server")
+    w(desk / "app" / "data" / "card_decks.json", good["decks"][1])
+    w(desk / "mochi.exe", "")
+    inner = (desk / "app").resolve()
+    ok("桌面版：貼外層、app、app\\data 都找得到", [di.find_root(str(p)) for p in (desk, desk / "app", desk / "app" / "data")] == [inner] * 3)
+    di.configure(di.default_targets(desk / "app"), busy=lambda: "")
+    try:
+        di.find_root(str(desk))
+        ok("桌面版：貼自己的外層也擋下", False)
+    except di.ImportError_ as exc:
+        ok("桌面版：貼自己的外層也擋下", "現在開著" in str(exc), str(exc))
 
 print()
 if failed:

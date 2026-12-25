@@ -3,7 +3,7 @@
  *
  * 一個視窗、五步，換步驟時同一個視窗換內容（swapSheet，高度滑過去）：
  *   1. 貼上舊版的資料夾 → 偵測（/api/import/scan）
- *   2. 勾要搬的（偵測到幾個、會新增幾個、同一個用舊版的幾個；舊版沒有的灰掉；金鑰、config.json 預設不勾）
+ *   2. 勾要搬的（偵測到幾個、會新增幾個、兩邊都有的留哪邊；舊版沒有的灰掉；金鑰、config.json 預設不勾）
  *   3. 確認：合併規則、會先備份、卡面只補缺的
  *   4. 進度條：伺服器在背景搬（/api/import/start），這邊每 300ms 問一次 /api/import/status
  *   5. 好了：每一項結果、備份在哪；重新整理網頁；搬了 config.json 的話提示重開墨池
@@ -53,7 +53,14 @@ export function importSummary(it) {
     case "fav_groups":
     case "decks":
     case "custom":
-      return it.replace ? `${it.total} 個：新的 ${it.add} 個、兩邊都有的 ${it.replace} 個用舊版的` : `${it.total} 個，都是新的`;
+      // 兩邊都有的留改得比較晚的（data_import.py 的 plan_by_id）。只寫有的那幾段；英文版照「、」一段一段翻。
+      if (it.total === it.add) return `${it.total} 個，都是新的`;
+      return [
+        `${it.total} 個：新的 ${it.add} 個`,
+        it.replace ? `舊版改得比較晚的 ${it.replace} 個換成舊版的` : "",
+        it.keep ? `兩邊都有的 ${it.keep} 個留新版的` : "",
+        it.gone ? `搬過又在新版刪掉的 ${it.gone} 個不搬` : "",
+      ].filter(Boolean).join("、");
     case "album":
     case "workflows":
       return it.replace ? `${it.total} 個檔：新的 ${it.add} 個、同名的 ${it.replace} 個用舊版的` : `${it.total} 個檔，都是新的`;
@@ -142,7 +149,7 @@ export async function openDataImport() {
       el(
         "div",
         { class: "di" },
-        el("p", { class: "di-lead" }, "裝了新版之後，把舊版的卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊搬過來。貼上舊版墨池的資料夾（有 start.bat、server.py 的那一層），先看看有哪些可以搬。"),
+        el("p", { class: "di-lead" }, "裝了新版之後，把舊版的卡面、偏好角色、偏好卡牌、群組、牌組、自製牌、作品冊搬過來。貼上舊版墨池的資料夾（有 start.bat、server.py 的那一層；桌面版貼安裝資料夾 Mochi），先看看有哪些可以搬。"),
         el("label", { class: "di-label" }, "舊版的資料夾", input),
         err
       ),
@@ -183,7 +190,7 @@ export async function openDataImport() {
         { class: "di" },
         el("p", { class: "di-from" }, "舊版：", el("code", { dataset: { noI18n: "" } }, scanned.root)),
         el("div", { class: "di-list", role: "group", "aria-label": "要搬的項目" }, rows),
-        el("p", { class: "di-note" }, "墨池的規則（每段抽幾個、尺度格）、成品牆、廢字簍存在瀏覽器裡，不是檔案，這裡搬不了。新版用同一個埠（同一個網址）開，就會自動沿用。")
+        el("p", { class: "di-note" }, "墨池的規則（每段抽幾個、尺度格）、成品牆、廢字簍存在瀏覽器裡，不是檔案，這裡搬不了。用同一個瀏覽器、同一個網址（同一個埠）開新版會自動沿用；桌面版有自己的儲存區，跟瀏覽器互相讀不到，要重新設定。")
       ),
       [el("button", { class: "btn", type: "button", onclick: () => stepPath() }, "換一個資料夾"), start]
     );
@@ -192,6 +199,8 @@ export async function openDataImport() {
   // ---------- 3. 確認
   function stepConfirm() {
     const names = scanned.items.filter((it) => picked.has(it.key)).map((it) => IMPORT_ITEM_ZH[it.key]);
+    // 讀不到的那幾項勾不了、結果也不會列出來：這裡先講，不然會以為全搬完了、把舊版刪掉。
+    const unread = scanned.items.filter((it) => it.found && it.error).map((it) => IMPORT_ITEM_ZH[it.key] || it.key);
     const secret = scanned.items.some((it) => picked.has(it.key) && it.secret);
     show(
       "確定要搬嗎？",
@@ -202,10 +211,13 @@ export async function openDataImport() {
         el(
           "ul",
           { class: "di-warn" },
-          el("li", {}, "合併，不是整份蓋掉：兩邊都有的同一個（同一個群組、牌組、作品…）會換成舊版的；新版自己有的留著。"),
+          el("li", {}, "合併，不是整份蓋掉：新版自己有的都留著。"),
+          el("li", {}, "牌組、群組、自製牌兩邊都有的，留改得比較晚的那個；看不出先後就留新版的。以前搬過、在新版刪掉的不會搬回來。"),
+          el("li", {}, "作品、工作流程、日誌、設定兩邊都有的，換成舊版的。"),
           el("li", {}, "會動到的檔先備份到旁邊的 import-backup-日期時間 資料夾，搬壞了可以拿回來。"),
           el("li", {}, "卡面只補新版沒有的，新版已有的不會被蓋掉。"),
           el("li", {}, "搬的時候先不要在別的分頁改偏好、群組、牌組。"),
+          unread.length ? el("li", { class: "di-warn-strong" }, "有讀不到的，這次不搬，先別刪掉舊版的資料夾：", el("b", {}, unread.join("、"))) : null,
           secret ? el("li", { class: "di-warn-strong" }, "勾了金鑰：舊版的 Discord、Telegram、AI 助手金鑰會換掉新版的。") : null
         )
       ),
@@ -282,6 +294,8 @@ export async function openDataImport() {
   function stepDone(s) {
     const items = Object.entries(s.items || {});
     const bad = items.filter(([, v]) => v.state !== "done");
+    // 一項都沒搬成：不能寫「搬好了」。
+    const none = items.length > 0 && bad.length === items.length;
     const res = items.map(([key, v]) =>
       el(
         "li",
@@ -294,7 +308,7 @@ export async function openDataImport() {
     const backups = (s.backups || []).map((b) => el("code", { dataset: { noI18n: "" } }, b));
     const reload = el("button", { class: "btn btn-primary", type: "button", onclick: () => location.reload() }, "重新整理網頁");
     show(
-      s.state === "error" ? "搬到一半出錯了" : bad.length ? "搬好了（有幾項沒搬）" : "搬好了",
+      s.state === "error" ? "搬到一半出錯了" : none ? "沒有搬成" : bad.length ? "搬好了（有幾項沒搬）" : "搬好了",
       el(
         "div",
         { class: "di" },

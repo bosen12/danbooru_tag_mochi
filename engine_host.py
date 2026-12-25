@@ -399,6 +399,13 @@ class EngineHost:
             cmd += ["--models-dir", rt["modelsDir"]]
         self.output_dir.mkdir(parents=True, exist_ok=True)
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        # 上一份紀錄留成 engine.log.1：引擎當掉後兩秒左右就會重開，直接開新檔會把當掉的原因蓋掉（2026-12-25）。
+        # 不能改成接著寫：_read_stages 從頭讀這個檔算預熱進度。檔案被占用就算了，不擋開引擎。
+        try:
+            if self.log_path.stat().st_size:
+                os.replace(self.log_path, self.log_path.with_name(self.log_path.name + ".1"))
+        except OSError:
+            pass
         log = open(self.log_path, "wb")
         env = {**os.environ, "PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1"}
         return subprocess.Popen(

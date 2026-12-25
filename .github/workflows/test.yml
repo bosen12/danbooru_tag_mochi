@@ -14,7 +14,7 @@ jobs:
           - { os: ubuntu-24.04, python: "3.9" }  # ubuntu-latest 換成 26.04 後裝不到 3.9
           - { os: ubuntu-latest, python: "3.13" }
           - { os: windows-latest, python: "3.13" }
-          - { os: macos-latest, python: "3.13" }
+          # macOS is in macos.yml (weekly / manual): GitHub often has no Mac runner free, which turned every push red.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

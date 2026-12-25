@@ -103,11 +103,11 @@ const SEC_SHORT = {
 };
 
 const SEC_SHORT_EN = {
-  env: "Env",
-  clothing: "Wear",
+  env: "Scene",
+  clothing: "Clothing",
   pose: "Pose",
-  feature: "Look",
-  subject: "Subj",
+  feature: "Appearance",
+  subject: "Cast",
 };
 
 // 沒算成的三種：標題那行、底下說明。跟「尚未安裝本機補牌模型」分開。
@@ -232,16 +232,7 @@ export function openPoolComplete(
     return nameOf({ tag, zh: "" });
   };
 
-  const skipIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  skipIcon.setAttribute("viewBox", "0 0 16 16");
-  skipIcon.setAttribute("width", "12");
-  skipIcon.setAttribute("height", "12");
-  skipIcon.setAttribute("fill", "none");
-  skipIcon.setAttribute("stroke", "currentColor");
-  skipIcon.setAttribute("stroke-width", "2");
-  skipIcon.setAttribute("stroke-linecap", "round");
-  skipIcon.setAttribute("aria-hidden", "true");
-  skipIcon.innerHTML = '<path d="M4 4l8 8M12 4l-8 8"/>';
+  // 直接寫「跳過」：以前是一個叉，放在面板右上角誰都當成關閉（2026-12-25）。
   const skipCountEl = el("b", { class: "aif-skip-n", hidden: true }, "0");
   const skipBtn = el(
     "button",
@@ -253,7 +244,7 @@ export function openPoolComplete(
       title: t("補牌跳過清單：點開後可從字盒大量連點加入不算與跳過的卡牌（只影響AI補牌，不進廢字簍）"),
       onclick: () => setSkipEditing(!skipEditing),
     },
-    skipIcon,
+    el("span", {}, t("跳過")),
     skipCountEl
   );
   const skipClearBtn = el(
@@ -279,7 +270,7 @@ export function openPoolComplete(
   );
   const skipTitleCount = el("b", {}, "0");
   const skipChips = el("div", { class: "aif-skip-chips", role: "list" });
-  const skipEmpty = el("p", { class: "aif-skip-empty" }, t("還沒加入跳過的牌。直接點左邊字盒的牌即可連續加入。"));
+  const skipEmpty = el("p", { class: "aif-skip-empty" }, t("還沒加入跳過的牌。直接點字盒裡的牌即可連續加入。"));
   const skipDrawer = el(
     "div",
     { class: "aif-skip-drawer", hidden: true },
@@ -289,7 +280,7 @@ export function openPoolComplete(
       el("span", { class: "aif-skip-title" }, t("不算／跳過"), " ", skipTitleCount),
       el("span", { class: "aif-skip-acts" }, skipClearBtn, skipDoneBtn)
     ),
-    el("p", { class: "aif-skip-hint" }, t("點左邊字盒的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）")),
+    el("p", { class: "aif-skip-hint" }, t("點字盒裡的牌即可大量加入跳過清單，再點一次移除（只影響AI補牌）")),
     skipChips,
     skipEmpty
   );
@@ -357,13 +348,14 @@ export function openPoolComplete(
     t("暗房風味")
   );
   // 避開重複（V7.3）：跟 mochi.aiFill.v1 分開存（hand-memory.js）。切換從下一批起生效，畫面上這批不重算。
+  const AVOID_TIP = "連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。";
   const avoidBtn = el(
     "button",
     {
       class: "rf-seg pressable aif-style-btn",
       type: "button",
       "aria-pressed": avoidRepeats() ? "true" : "false",
-      title: t("連抽時少出現整套相同的牌，但搭配可能稍微沒那麼貼合。"),
+      title: t(AVOID_TIP),
       onclick: () => {
         setAvoidRepeats(!avoidRepeats());
         paintControls();
@@ -546,11 +538,20 @@ export function openPoolComplete(
     }, 220);
   });
 
+  // 只補一個花色、或合成池沒有牌時，伺服器用不到整手牌記憶（tag_completer.py 的 planned、p_empty）：
+  // 「避開重複」畫淡並說明。還是可以切，存的開關不動。第一批還沒回來、沒算成時不知道池子，先不畫淡。
+  function paintAvoid() {
+    const idle = state.section !== "all" || (meta.answered && !meta.fault && meta.available && meta.poolCount === 0);
+    avoidBtn.classList.toggle("is-idle", idle);
+    avoidBtn.title = t(idle ? "現在用不到：花色選「全部」、合成池裡有牌時才有作用。" : AVOID_TIP);
+  }
+
   function paintControls() {
     secBtns.forEach((b, i) => b.setAttribute("aria-pressed", SECTIONS[i][0] === state.section ? "true" : "false"));
     modeBtns.forEach((b, i) => b.setAttribute("aria-pressed", MODES[i][0] === state.mode ? "true" : "false"));
     chainBtn.setAttribute("aria-pressed", state.chain ? "true" : "false");
     avoidBtn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
+    paintAvoid();
     qualBtn.hidden = !meta.hasQualityCond;
     qualBtn.setAttribute("aria-pressed", state.quality === "top" ? "true" : "false");
     darkroomBtn.hidden = !meta.hasDarkroom;
@@ -597,7 +598,7 @@ export function openPoolComplete(
         : `看池中 ${meta.poolCount} 張牌${oovTxt}推演${msTxt ? ` · ${msTxt}` : ""} · 點單張立刻補入`;
     } else {
       sub.textContent = english
-        ? `Starter picks for current heat${msTxt ? ` · ${msTxt}` : ""}`
+        ? `Starter picks from popular cards${msTxt ? ` · ${msTxt}` : ""}`
         : `依目前熱度推薦起手牌${msTxt ? ` · ${msTxt}` : ""}`;
     }
   }
@@ -737,6 +738,7 @@ export function openPoolComplete(
         oovTags: Array.isArray(res.oovTags) ? res.oovTags : [],
         ms: Number(res.ms) || 0,
         poolCount: Number(res.poolCount) || 0,
+        answered: true,
       };
       items = Array.isArray(res.items) ? res.items : [];
     } else {

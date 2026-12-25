@@ -741,11 +741,14 @@
 
 .parse-set {
   display: grid;
+  /* 欄寬不跟著選項的字撐開：英文的模型名很長，手機上右邊會被切掉。 */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-md);
 }
 
 .parse-set-row {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2xs);
 }
 

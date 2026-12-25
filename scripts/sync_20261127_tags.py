@@ -176,7 +176,7 @@ heart-shaped ornament|愛心飾品|clothing|acc|acc_jewel|all|-|-|-|any|-|access
 black nightgown|黑睡裙|clothing|onepiece|op_night|all|onepiece|-|nightgown|female|victorian,modern|garment
 aqua pants|水藍褲|clothing|bottom|bot_pants|all|bottom|-|pants|any|modern,victorian|garment
 lace-trimmed headwear|蕾絲滾邊頭飾／頭戴物|clothing|acc|acc_head|all|headwear|-|lace trim|any|-|accessory
-aqua vest|水藍馬甲|clothing|top|top_tank|all|top|-|vest|any|modern|garment
+aqua vest|水藍色背心(外搭)|clothing|top|top_tank|all|top|-|vest|any|modern|garment
 aqua scarf|水藍圍巾|clothing|acc|acc_neck|all|neckwear|-|scarf|any|-|accessory
 white hakama|白袴|clothing|era|era_jp|all|bottom|-|hakama|any|edo|garment
 two-tone shorts|雙色短褲|clothing|bottom|bot_pants|all|bottom|-|-|any|modern|garment
@@ -222,7 +222,7 @@ two-tone panties|雙色內褲|clothing|underwear|uw_bottom|flash|underwear_botto
 pants under dress|洋裝裡穿長褲|clothing|bottom|bot_pants|all|bottom|-|pants|female|modern,victorian|garment
 black headphones|黑色耳機|clothing|acc|acc_face|all|headwear|-|-|any|modern|accessory
 cloud hair ornament|雲朵髮飾|clothing|acc|acc_head|all|headwear|-|hair ornament|female|-|accessory
-lipstick ring|口紅戒指|clothing|acc|acc_jewel|all|jewelry|-|-|any|-|accessory
+lipstick ring|環狀唇印|clothing|acc|acc_jewel|all|jewelry|-|-|any|-|accessory
 white slingshot swimsuit|白色彈弓式泳衣|clothing|onepiece|op_swim|all|onepiece|-|slingshot swimsuit|female|modern|garment
 striped belt|條紋皮帶|clothing|acc|acc_hand|all|waist|-|belt|any|-|accessory
 spiked footwear|帶刺的鞋|clothing|feet|feet|all|feet|-|-|any|victorian,modern|garment
@@ -287,7 +287,7 @@ pink sarong|粉色紗龍裙|clothing|bottom|bot_pants|all|bottom|-|sarong|any|mo
 shell earrings|貝殼耳環|clothing|acc|acc_jewel|all|jewelry|-|earrings|any|-|accessory
 hip armor|護髖甲|clothing|era|era_west|all|-|-|-|any|medieval,edo|garment
 liquid halo|液態光環|clothing|acc|acc_head|all|-|-|halo|any|-|accessory
-single elbow pad|單邊護肘|clothing|acc|acc_carry|all|-|-|elbow pads|any|modern|accessory
+single elbow pad|單邊護肘|clothing|acc|acc_hand|all|-|-|elbow pads|any|modern|accessory
 spurs|馬刺|clothing|feet|feet|all|-|-|-|any|-|accessory
 onigiri print|飯糰印花|clothing|fabric|fab_material|all|-|-|food print|any|modern|garment
 grey overalls|灰色吊帶褲|clothing|onepiece|op_uniform|all|onepiece|-|overalls|any|modern|garment
@@ -368,7 +368,7 @@ black straps|黑色細帶|clothing|fabric|fab_detail|all|-|-|-|any|-|garment
 headwear with attached mittens|連手套的帽子|clothing|acc|acc_head|all|headwear|-|-|any|-|accessory
 hat pin|帽針|clothing|acc|acc_head|all|headwear|-|-|any|-|accessory
 see-through shawl|透膚披巾|clothing|era|era_west|flash|outer|-|see-through clothes,shawl|female|victorian,ancient_greece|garment
-unworn cape|脫下的斗篷|clothing|era|era_west|all|-|-|-|any|medieval,victorian,ancient_greece|garment
+unworn cape|脫下的披風|clothing|era|era_west|all|-|-|-|any|medieval,victorian,ancient_greece|garment
 undone sarashi|解開的纏胸布|clothing|top|top_tank|flash|top|female|sarashi|female|modern,edo|garment
 plaid trim|格紋滾邊|clothing|fabric|fab_material|all|-|-|-|any|-|garment
 single earphone removed|摘下一邊耳機|clothing|acc|acc_face|all|-|-|-|any|-|accessory

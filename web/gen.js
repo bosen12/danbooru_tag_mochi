@@ -106,6 +106,17 @@ export function createGenerator(hooks) {
   let kickAhead = null;
   // 按了停：等網路回來的那張也不等了（pump 的 waitOnline）。
   let halted = false;
+  // 連續失敗幾張。放在 pump 外面：一次 1、2 張的無限抽每輪都是新的 pump，放裡面永遠數不到三張（enqueue 的 auto）。
+  let fails = 0;
+  // 手上兩張（正在畫的、提早送的）可能同時在等網路：開始等、等到了各只說一次。
+  let netWaits = 0;
+  // back：真的等到網路回來了；按停、拿掉而不等的是 false，不要說「網路回來了」。
+  const netWaiting = (on, back = true) => {
+    netWaits += on ? 1 : -1;
+    if (netWaits === (on ? 1 : 0)) hooks.waiting?.(on, back);
+  };
+  // 底模不在、伺服器換了一顆：同一顆只說一次。
+  const swappedSaid = new Set();
 
   async function runOne(shot, run = {}) {
     // 每接一次一個新的 AbortController：看門狗、斷線砍掉的是那一條連線，接回去要用新的。
@@ -145,7 +156,13 @@ export function createGenerator(hooks) {
       if (data.seed !== undefined && data.seed !== null) shot.seed = data.seed;
       // 自訂工作流的底模可以是工作流自己那顆（對照設「不改」）：記真的印這張的那顆（伺服器從送出去的圖讀的），
       // 不然收藏、「照這張再印」帶的是頂欄當時選的、沒參與這張圖的底模。預設工作流送的就是頂欄那顆，不動。
-      if (shot.workflowId && data.ckpt) shot.ckpt = data.ckpt;
+      // 內建工作流：原本那顆已經不在、伺服器換了別顆畫的，也記真的那顆，說一聲。
+      const swapped = !shot.workflowId && data.ckpt && shot.ckpt && ckptFile(shot.ckpt) !== ckptFile(data.ckpt) ? shot.ckpt : "";
+      if ((shot.workflowId || swapped) && data.ckpt) shot.ckpt = data.ckpt;
+      if (swapped && !swappedSaid.has(swapped)) {
+        swappedSaid.add(swapped);
+        hooks.ckptSwapped?.(swapped, data.ckpt);
+      }
       // 尺寸也一樣：工作流設「不改」寬高時，伺服器回的是工作流自己的那組（server.py 的 workflow_literal）。
       if (shot.workflowId && data.width > 0 && data.height > 0 && !shot.hires) Object.assign(shot, { width: data.width, height: data.height });
       hooks.update(shot);
@@ -284,7 +301,19 @@ export function createGenerator(hooks) {
         } catch (err) {
           // 連線斷了，或連線沒有回應（伺服器每 5 秒有心跳，收不到東西是這條連線卡住了，不是 Comfy 沒在畫）：
           // 伺服器那邊還留著這張，換一條連線接回去。畫好了的話，接回去就拿到成品。
-          if (err instanceof GenError || shot.status === "cancelled" || !run.job || attempt >= REATTACH_WAITS.length) throw err;
+          if (err instanceof GenError || shot.status === "cancelled" || !run.job) throw err;
+          if (attempt >= REATTACH_WAITS.length) {
+            // 接了六次（約 23 秒）都不行：主機真的連不到就等網路回來再接（畫好的伺服器留 30 分鐘）。
+            // 主機本來就通、只是接不上，才算失敗。等的時候按停要馬上放手，所以用一個還沒砍掉的 ctrl。
+            if (ctrl.signal.aborted) run.ctrl = ctrl = new AbortController();
+            clearTimeout(watchdog);
+            shot.note = "連不到主機，網路回來就接回這張";
+            hooks.update(shot);
+            const waited = await waitOnline(() => shot.status !== "cancelled", netWaiting, ctrl.signal);
+            if (!waited || shot.status === "cancelled") throw err;
+            attempt = -1;
+            continue;
+          }
           shot.note = stalled ? "連線沒有回應，重新接上…" : "連線斷了，重新接上…";
           hooks.update(shot);
           await wait(REATTACH_WAITS[attempt]);
@@ -353,7 +382,6 @@ export function createGenerator(hooks) {
     if (running) return;
     running = true;
     halted = false;
-    let fails = 0;
     let quickNet = 0;
     // 提早送出去的下一張（launch 的回傳）。
     let ahead = null;
@@ -388,7 +416,7 @@ export function createGenerator(hooks) {
         // 以前只有「後面還排著」才等：一次 1 張、無限抽時佇列是空的，直接進下一輪，
         // 斷網幾秒就刷出幾十張「連不到主機」，把印好的成品擠出牆外。
         queue.unshift(shot);
-        const waited = await waitOnline(() => !halted && queue[0] === shot, hooks.waiting);
+        const waited = await waitOnline(() => !halted && queue[0] === shot, netWaiting);
         if (waited) quickNet = 0;
         else if (++quickNet >= NET_RETRY_MAX) {
           // 主機看起來是通的，送出去卻一直失敗：不要空轉，停下來說清楚。
@@ -476,8 +504,12 @@ export function createGenerator(hooks) {
     /**
      * 排進來。重印、再試一次：新的工作（新的編號）。reserved：重新整理前就排著、還沒送出去的那張，
      * 沿用存檔裡的編號 —— 手機走 http 沒有 Web Locks，兩個分頁都會接著印，同一個編號伺服器只畫一次。
+     * auto：無限抽自己接的那幾輪。上一輪的失敗接著數，連續三張才停得下來；其他的都重新數。
      */
-    enqueue(shot, { reserved = null } = {}) {
+    enqueue(shot, { reserved = null, auto = false } = {}) {
+      if (!auto && !running) fails = 0;
+      // 按過停、上一次的等待還沒醒就又排進來的：這張是新的，不算按過停。
+      halted = false;
       // 編號排進來就取好（不是送出去才取）：存檔才存得到，重新整理之後用同一個。
       Object.assign(shot, { job: null, live: false, _savedJob: null, _reserved: reserved || newJobId(), promptId: null, progress: 0, preview: null, result: null, netFail: false });
       shot.status = "queued";
@@ -626,11 +658,15 @@ export function linkEngine() {
   return LINK_ENGINE;
 }
 
-/** 連不到主機時等網路回來（每 4 秒或 online 事件再探）；still() 回 false 就不等了。回傳有沒有真的等過。 */
-async function waitOnline(still, onWait) {
+/** 底模的檔名（不看資料夾、大小寫）：比對伺服器是不是換了別顆畫。 */
+const ckptFile = (name) => String(name || "").replace(/^unet:/i, "").split(/[\\/]/).pop().toLowerCase();
+
+/** 連不到主機時等網路回來（每 4 秒或 online 事件再探）；still() 回 false、signal 被砍就不等了。回傳有沒有真的等過。 */
+async function waitOnline(still, onWait, signal = null) {
   let said = false;
+  const cut = signal && new Promise((resolve) => signal.addEventListener("abort", () => resolve("cut"), { once: true }));
   while (still()) {
-    const st = await linkState();
+    const st = await (cut ? Promise.race([linkState(), cut]) : linkState());
     if (st !== "net") break;
     if (!said && onWait) onWait(true);
     said = true;
@@ -641,10 +677,11 @@ async function waitOnline(still, onWait) {
         window.removeEventListener("online", done);
         resolve();
       }
+      cut?.then(done);
       window.addEventListener("online", done);
     });
   }
-  if (said && onWait) onWait(false);
+  if (said && onWait) onWait(false, still());
   return said;
 }
 

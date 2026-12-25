@@ -6,7 +6,11 @@ const SFW_NSFW_RE =
   /\b(nipples?|areolae?|pussy|pussies|penis|testicl|cum\w*|anus|anal|sex|erections?|bulge|masturbat|fellatio|paizuri|cunnilingus|orgasm|ahegao|condoms?|dildos?|vibrators?|bondage|bdsm|rape|molest|groping|lewd|cameltoe|upskirt|downblouse|crotch|cleavage|naked|nude|topless|bottomless|panties|panty|bra|lingerie|underwear|thong|garter|fundoshi|pubic|drool|ejaculat|lactation)\b/i;
 
 // 這幾個字會被上面的規則誤傷，但它們本身不情色：流汗、淋濕、蒸氣。
-const SFW_KEEP = new Set(["sweat", "wet", "wet hair", "steam"]);
+// 2026-12-25：積雨雲（字首咬到 cum）、男女對打（咬到 sex）、袖箍（咬到 garter）。
+const SFW_KEEP = new Set([
+  "sweat", "wet", "wet hair", "steam",
+  "cumulonimbus cloud", "mixed-sex combat", "sleeve garter", "arm garter",
+]);
 
 // regex 抓不到、但一樣不該出現的。
 const SFW_EXTRA = new Set([
@@ -108,6 +112,11 @@ const SFW_EXTRA = new Set([
   // 破襯衫、破裙子跟破衣一樣，三檔都進，全年齡不行。
   "torn shirt",
   "torn skirt",
+  // 2026-12-25 全詞庫對過同圖比例和 wiki 補的（敏感照樣可以）：脫一半、騷擾和情境、巧合遮擋、繩縛。
+  "shorts around one leg", "skirt around one leg", "sexual harassment", "imminent netorare",
+  "reverse netorare", "saliva trail", "convenient arm", "convenient hair",
+  "shibari", "shibari over clothes", "shibari under clothes", "box tie",
+  "armbinder", "monoglove",
 ]);
 
 // 三段分級，對齊 Danbooru 自己的 rating 階梯。
@@ -245,6 +254,23 @@ const EXPLICIT_ONLY_EXTRA = new Set([
   // 2026-11-01：字面碰不到露點那條 regex。腳鐐鐵球在飾品、沒戴的口塞在環境。
   "ball and chain restraint",
   "unworn gag",
+  // 2026-12-25 全詞庫對過同圖比例和 wiki 補的：名單上已有同族（單數、另一款），這些漏了。
+  "testicle peek", "just shoes", "lipstick ring", "just the tip",
+  "cock ring", ":>=", "nippleless clothes", "clitoris piercing",
+  "artificial vagina", "tenga", "rectum", "futanari pov",
+  "self milking", "lactating into container", "oppai challenge", "multiple condoms",
+  "bikini bottom only",
+  // 乳貼的款式（pasties 本來就在）。
+  "black pasties", "cross pasties", "heart pasties", "star pasties",
+  // 口塞的款式（gag、tape gag 本來就在）。
+  "ball gag", "gagged", "cleave gag", "harness gag",
+  "gag harness", "wiffle gag", "improvised gag", "cloth gag",
+  // 規則只認 rape，認不到 raped。
+  "you gonna get raped",
+  // 2026-12-25 專案主同意：遮胸的前提是沒穿（covering breasts 本來就在）；脫衣規則的 undress 只認整個字，認不到 undressing。
+  "covering chest", "covering one breast", "covering another's breasts",
+  "undressing", "undressing another", "partially undressed",
+  "pants around one leg", "bikini around one leg",
 ]);
 
 // 只有 explicit 能出現：真正的性、裸露、脫衣走光、內衣當外衣。

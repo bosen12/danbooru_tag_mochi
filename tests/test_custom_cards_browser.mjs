@@ -96,6 +96,23 @@ try {
     await page.click('.sheet-foot .btn:has-text("取消")');
     await page.waitForTimeout(800);
     assert.deepEqual(drafts(), [], 'cancel drops the preview');
+    assert.equal(await page.locator('.toast-action').count(), 0, 'cancel means cancel: nothing to bring back');
+    // 沒存就按 Esc：提示上的「繼續編輯」照原樣開回來；沒改過內容的不提示。
+    await page.click('.group-chip.cc-new');
+    await page.waitForSelector('.cce');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.cce', { state: 'detached' });
+    assert.equal(await page.locator('.toast-action').count(), 0, 'nothing changed, nothing to offer');
+    await page.click('.group-chip.cc-new');
+    await page.click('.cce-mode button[data-v="paste"]');
+    await page.fill('.cce-paste', '1girl, (beach:1.2), zzqq word');
+    await page.keyboard.press('Escape'); // 拆詞還在等的時候就關
+    await page.waitForSelector('.cce', { state: 'detached' });
+    await page.click('.toast-action:has-text("繼續編輯")');
+    await page.waitForSelector('.cce-chip[data-tag="beach"]');
+    assert.match(await page.textContent('.cce-fill'), /1girl.*\(beach:1\.2\).*zzqq word/);
+    await page.click('.sheet-foot .btn:has-text("取消")');
+    await page.waitForSelector('.cce', { state: 'detached' });
     assert.deepEqual(errors, []);
     await ctx.close();
   }

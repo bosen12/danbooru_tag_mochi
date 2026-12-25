@@ -7624,7 +7624,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_hand"
   },
   {
     "tag": "thigh ribbon",
@@ -7690,7 +7690,7 @@ ROWS = [
   },
   {
     "tag": "black garter straps",
-    "zh": "黑色吊襪帶",
+    "zh": "黑色吊襪吊帶",
     "section": "clothing",
     "gate": "female",
     "heat": [
@@ -7813,7 +7813,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "tam o' shanter",
@@ -7833,7 +7833,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "diving mask",
@@ -8887,7 +8887,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "yellow sash",
@@ -9466,7 +9466,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_face"
   },
   {
     "tag": "fur-trimmed collar",
@@ -9716,7 +9716,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_neck"
   },
   {
     "tag": "green-framed eyewear",
@@ -9996,7 +9996,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_neck"
   },
   {
     "tag": "broken halo",
@@ -10160,7 +10160,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_neck"
   },
   {
     "tag": "tube",
@@ -10314,7 +10314,7 @@ ROWS = [
   },
   {
     "tag": "white garter straps",
-    "zh": "白色吊襪帶",
+    "zh": "白色吊襪吊帶",
     "section": "clothing",
     "gate": "female",
     "heat": [
@@ -10481,7 +10481,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "white mask",
@@ -10545,7 +10545,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_hand"
   },
   {
     "tag": "purple neckerchief",
@@ -10826,7 +10826,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "huge bow",
@@ -10868,7 +10868,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_hand"
   },
   {
     "tag": "lace choker",
@@ -10954,7 +10954,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_face"
   },
   {
     "tag": "purple sash",
@@ -11232,7 +11232,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "frilled ascot",
@@ -11625,7 +11625,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "grey hairband",
@@ -11729,7 +11729,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "wrist bow",
@@ -12007,7 +12007,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "lace gloves",
@@ -12072,7 +12072,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_hand"
   },
   {
     "tag": "crystal earrings",
@@ -12246,7 +12246,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "green armband",
@@ -12635,7 +12635,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "floating scarf",
@@ -12781,7 +12781,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_hand"
   },
   {
     "tag": "teardrop earrings",
@@ -13424,7 +13424,7 @@ ROWS = [
   },
   {
     "tag": "single garter strap",
-    "zh": "單邊吊襪帶",
+    "zh": "單邊吊襪吊帶",
     "section": "clothing",
     "gate": "any",
     "heat": [
@@ -13483,7 +13483,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_face"
   },
   {
     "tag": "halo behind head",
@@ -14464,7 +14464,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "green headband",
@@ -14506,7 +14506,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_hand"
   },
   {
     "tag": "single knee pad",
@@ -14526,7 +14526,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_hand"
   },
   {
     "tag": "penguin hood",
@@ -14655,7 +14655,7 @@ ROWS = [
       "any"
     ],
     "needs": [],
-    "sub": "acc_carry"
+    "sub": "acc_head"
   },
   {
     "tag": "wing brooch",
@@ -23948,7 +23948,7 @@ ROWS = [
   },
   {
     "tag": "rabbit house uniform",
-    "zh": "兔子屋制服（點兵點將）",
+    "zh": "兔子屋制服（請問您今天要來點兔子嗎？）",
     "section": "clothing",
     "gate": "any",
     "heat": [
@@ -25279,7 +25279,7 @@ ROWS = [
   },
   {
     "tag": "shuka high school uniform",
-    "zh": "修學院高中制服",
+    "zh": "秀華高中制服",
     "section": "clothing",
     "gate": "any",
     "heat": [
@@ -25321,7 +25321,7 @@ ROWS = [
   },
   {
     "tag": "shuujin academy school uniform",
-    "zh": "修央學園制服",
+    "zh": "秀盡學園制服",
     "section": "clothing",
     "gate": "any",
     "heat": [
@@ -26534,7 +26534,7 @@ ROWS = [
   },
   {
     "tag": "orange jumpsuit",
-    "zh": "橘色連身衣",
+    "zh": "橘色連身褲",
     "section": "clothing",
     "gate": "any",
     "heat": [
@@ -28472,7 +28472,7 @@ ROWS = [
   },
   {
     "tag": "bandeau",
-    "zh": "抹胸帶",
+    "zh": "抹胸",
     "section": "clothing",
     "gate": "any",
     "heat": [
@@ -32032,7 +32032,7 @@ SUB_OF = {
   "white bag": "acc_carry",
   "d-pad hair ornament": "acc_head",
   "oni mask": "acc_face",
-  "gorget": "acc_carry",
+  "gorget": "acc_hand",
   "thigh ribbon": "acc_bow",
   "alternate headwear": "acc_head",
   "sleeve garter": "acc_hand",
@@ -32041,8 +32041,8 @@ SUB_OF = {
   "satchel": "acc_carry",
   "multicolored hairband": "acc_head",
   "school emblem": "acc_carry",
-  "helm": "acc_carry",
-  "tam o' shanter": "acc_carry",
+  "helm": "acc_head",
+  "tam o' shanter": "acc_head",
   "diving mask": "acc_face",
   "pearl": "acc_carry",
   "orange neckerchief": "acc_neck",
@@ -32091,7 +32091,7 @@ SUB_OF = {
   "checkered necktie": "acc_neck",
   "leather belt": "acc_hand",
   "skull earrings": "acc_jewel",
-  "tricorne": "acc_carry",
+  "tricorne": "acc_head",
   "yellow sash": "acc_hand",
   "animal bag": "acc_carry",
   "blue collar": "acc_neck",
@@ -32118,7 +32118,7 @@ SUB_OF = {
   "aqua neckerchief": "acc_neck",
   "yellow armband": "acc_hand",
   "eyewear on headwear": "acc_face",
-  "respirator": "acc_carry",
+  "respirator": "acc_face",
   "fur-trimmed collar": "acc_neck",
   "combat helmet": "acc_head",
   "used tissue": "acc_carry",
@@ -32130,7 +32130,7 @@ SUB_OF = {
   "skull mask": "acc_face",
   "ankle strap": "acc_hand",
   "wrist guards": "acc_hand",
-  "neck flower": "acc_carry",
+  "neck flower": "acc_neck",
   "green-framed eyewear": "acc_face",
   "unworn gloves": "acc_hand",
   "linked piercing": "acc_jewel",
@@ -32143,7 +32143,7 @@ SUB_OF = {
   "open belt": "acc_hand",
   "pink-tinted eyewear": "acc_face",
   "sleeve bow": "acc_bow",
-  "bolo tie": "acc_carry",
+  "bolo tie": "acc_neck",
   "broken halo": "acc_head",
   "single strap": "acc_hand",
   "moon (ornament)": "acc_carry",
@@ -32151,7 +32151,7 @@ SUB_OF = {
   "fishnet gloves": "acc_hand",
   "rider belt": "acc_hand",
   "eyewear strap": "acc_face",
-  "cross tie": "acc_carry",
+  "cross tie": "acc_neck",
   "tube": "acc_carry",
   "magatama earrings": "acc_jewel",
   "white headdress": "acc_head",
@@ -32166,10 +32166,10 @@ SUB_OF = {
   "leather gloves": "acc_hand",
   "green bag": "acc_carry",
   "spiked choker": "acc_neck",
-  "deerstalker": "acc_carry",
+  "deerstalker": "acc_head",
   "white mask": "acc_face",
   "bandaid hair ornament": "acc_head",
-  "shin guards": "acc_carry",
+  "shin guards": "acc_hand",
   "purple neckerchief": "acc_neck",
   "earth (ornament)": "acc_carry",
   "pearl bracelet": "acc_jewel",
@@ -32182,13 +32182,13 @@ SUB_OF = {
   "pink wrist cuffs": "acc_jewel",
   "key necklace": "acc_jewel",
   "aqua hat": "acc_head",
-  "kepi": "acc_carry",
+  "kepi": "acc_head",
   "huge bow": "acc_bow",
-  "kurokote": "acc_carry",
+  "kurokote": "acc_hand",
   "lace choker": "acc_neck",
   "no gloves": "acc_hand",
   "star brooch": "acc_jewel",
-  "snorkel": "acc_carry",
+  "snorkel": "acc_face",
   "purple sash": "acc_hand",
   "white hood": "acc_head",
   "noh mask": "acc_face",
@@ -32201,7 +32201,7 @@ SUB_OF = {
   "orange ascot": "acc_neck",
   "hauchiwa": "acc_carry",
   "condom belt": "acc_hand",
-  "coif": "acc_carry",
+  "coif": "acc_head",
   "frilled ascot": "acc_neck",
   "torn scarf": "acc_neck",
   "sleeve ribbon": "acc_bow",
@@ -32219,12 +32219,12 @@ SUB_OF = {
   "nejiri hachimaki": "era_jp",
   "pink ascot": "acc_neck",
   "diving mask on head": "acc_face",
-  "papakha": "acc_carry",
+  "papakha": "acc_head",
   "grey hairband": "acc_head",
   "lace-trimmed gloves": "acc_hand",
   "polka dot headwear": "acc_head",
   "scarf over mouth": "acc_neck",
-  "wig": "acc_carry",
+  "wig": "acc_head",
   "wrist bow": "acc_bow",
   "cat ear hairband": "acc_head",
   "black bridal gauntlets": "acc_hand",
@@ -32237,10 +32237,10 @@ SUB_OF = {
   "pointed crown": "acc_head",
   "green belt": "acc_hand",
   "tail ring": "acc_jewel",
-  "bicorne": "acc_carry",
+  "bicorne": "acc_head",
   "lace gloves": "acc_hand",
   "shoulder sash": "acc_hand",
-  "boobplate": "acc_carry",
+  "boobplate": "acc_hand",
   "crystal earrings": "acc_jewel",
   "no mask": "acc_face",
   "heart collar": "acc_neck",
@@ -32248,7 +32248,7 @@ SUB_OF = {
   "anchor necklace": "acc_jewel",
   "black umbrella": "acc_carry",
   "multicolored hat": "acc_head",
-  "head chain": "acc_carry",
+  "head chain": "acc_head",
   "green armband": "acc_hand",
   "footwear ribbon": "acc_bow",
   "bandolier": "acc_carry",
@@ -32266,14 +32266,14 @@ SUB_OF = {
   "chinstrap": "acc_carry",
   "anchor choker": "acc_neck",
   "horn hairband": "acc_head",
-  "single hair tube": "acc_carry",
+  "single hair tube": "acc_head",
   "floating scarf": "acc_neck",
   "multiple bracelets": "acc_jewel",
   "orange belt": "acc_hand",
   "wrist wrap": "acc_hand",
   "studded bracelet": "acc_jewel",
   "shoulder holster": "acc_hand",
-  "couter": "acc_carry",
+  "couter": "acc_hand",
   "teardrop earrings": "acc_jewel",
   "flower brooch": "acc_jewel",
   "cross choker": "acc_neck",
@@ -32306,7 +32306,7 @@ SUB_OF = {
   "unworn backpack": "acc_carry",
   "single garter strap": "acc_hand",
   "white garter belt": "legs",
-  "ear protection": "acc_carry",
+  "ear protection": "acc_face",
   "halo behind head": "acc_head",
   "pearl hair ornament": "acc_head",
   "checkered sash": "acc_hand",
@@ -32351,16 +32351,16 @@ SUB_OF = {
   "melting halo": "acc_head",
   "skirt bow": "acc_bow",
   "eyelash ornament": "acc_carry",
-  "mitre": "acc_carry",
+  "mitre": "acc_head",
   "green headband": "acc_head",
-  "single arm warmer": "acc_carry",
-  "single knee pad": "acc_carry",
+  "single arm warmer": "acc_hand",
+  "single knee pad": "acc_hand",
   "penguin hood": "acc_head",
   "sam browne belt": "acc_hand",
   "skull necklace": "acc_jewel",
   "dilation tape": "acc_carry",
   "polka dot scrunchie": "acc_hand",
-  "wataboushi": "acc_carry",
+  "wataboushi": "acc_head",
   "wing brooch": "acc_jewel",
   "plaid ribbon": "acc_bow",
   "female service cap": "acc_head",
@@ -33552,7 +33552,7 @@ ZH_CLOTHING = {
   "thigh ribbon": "大腿緞帶",
   "alternate headwear": "替換頭飾",
   "sleeve garter": "袖箍",
-  "black garter straps": "黑色吊襪帶",
+  "black garter straps": "黑色吊襪吊帶",
   "plaid hat": "格紋帽子",
   "satchel": "郵差包／書包",
   "multicolored hairband": "多色髮箍",
@@ -33675,7 +33675,7 @@ ZH_CLOTHING = {
   "candy hair ornament": "糖果髮飾",
   "mask around neck": "口罩掛脖子",
   "grey ribbon": "灰色緞帶",
-  "white garter straps": "白色吊襪帶",
+  "white garter straps": "白色吊襪吊帶",
   "two-tone headwear": "雙色頭飾／頭戴物",
   "orange sailor collar": "橘色水手領",
   "pearl earrings": "珍珠耳環",
@@ -33820,7 +33820,7 @@ ZH_CLOTHING = {
   "shoulder cannon": "肩載砲",
   "purple-framed eyewear": "紫框眼鏡",
   "unworn backpack": "未穿戴的背包",
-  "single garter strap": "單邊吊襪帶",
+  "single garter strap": "單邊吊襪吊帶",
   "white garter belt": "白色吊襪帶腰帶",
   "ear protection": "護耳罩",
   "halo behind head": "頭後光環",
@@ -34309,7 +34309,7 @@ ZH_CLOTHING = {
   "green bodysuit": "綠色連身緊身衣",
   "gradient dress": "漸層洋裝",
   "vocaloid append": "歌姬 Append 服",
-  "rabbit house uniform": "兔子屋制服（點兵點將）",
+  "rabbit house uniform": "兔子屋制服（請問您今天要來點兔子嗎？）",
   "blue robe": "藍色長袍",
   "reindeer costume": "馴鹿裝",
   "diving suit": "潛水裝",
@@ -34371,9 +34371,9 @@ ZH_CLOTHING = {
   "ghost costume": "幽靈裝",
   "tracen swimsuit": "特雷森泳裝",
   "brown leotard": "棕色緊身連衣褲(leotard)",
-  "shuka high school uniform": "修學院高中制服",
+  "shuka high school uniform": "秀華高中制服",
   "tutu": "芭蕾蓬裙(tutu)",
-  "shuujin academy school uniform": "修央學園制服",
+  "shuujin academy school uniform": "秀盡學園制服",
   "wagnaria uniform": "華格納利亞制服",
   "nanairogaoka middle school uniform": "七色之丘中學制服",
   "power suit": "動力外骨骼",
@@ -34429,7 +34429,7 @@ ZH_CLOTHING = {
   "orange leotard": "橘色緊身連衣褲(leotard)",
   "pinstripe suit": "細條紋西裝",
   "virgin killer outfit": "殺死處男的服裝(梗服飾)",
-  "orange jumpsuit": "橘色連身衣",
+  "orange jumpsuit": "橘色連身褲",
   "black slingshot swimsuit": "黑色彈弓式泳衣",
   "black cape": "黑色披風",
   "white capelet": "白色短披肩",
@@ -34515,7 +34515,7 @@ ZH_CLOTHING = {
   "front-tie bikini top": "前綁比基尼上衣",
   "criss-cross halter": "交叉掛頸式",
   "red vest": "紅色背心(外搭)",
-  "bandeau": "抹胸帶",
+  "bandeau": "抹胸",
   "blue vest": "藍色外搭背心",
   "o-ring top": "O環上衣",
   "green vest": "綠色外搭背心",

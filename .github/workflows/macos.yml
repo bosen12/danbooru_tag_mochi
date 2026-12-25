@@ -1,0 +1,23 @@
+name: macOS
+# Kept out of test.yml: GitHub often cannot assign a Mac runner within 15 minutes and cancels the job,
+# so pushes looked broken when nothing was. Run it by hand from the Actions tab before a release.
+on:
+  schedule:
+    - cron: "17 3 * * 1"  # Mondays 03:17 UTC (11:17 in Taipei)
+  workflow_dispatch:
+jobs:
+  core:
+    name: macos-latest · Python 3.13
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Compile Python
+        run: python -m compileall -q setup_tasks.py server.py card_usage.py card_decks.py gen_log.py lora_scan.py recipes.py workflows.py scripts tests
+      - name: Core and isolated HTTP checks
+        run: python tests/run.py

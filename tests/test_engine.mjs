@@ -5787,7 +5787,8 @@ function indoorOutdoorClash(have) {
     // 2026-11-28：黑洞、博麗神社、綾波泳池、紅魔館書庫補上場地互斥，眼睛被遮住、魔物娘、怪物男、非人生物、獸化人補上視線／種族互斥，候選池位移，跟 test_draw_baseline 的 seed 42 一起換；仍是 1girl solo、沒有男生。
     // 2026-12-02：補牌改成抽到才問 allow（分布不變、同 seed 的牌換了），這張跟 test_draw_baseline 的 seed 42 一起換；仍是 1girl solo、沒有男生。
     // 2026-12-22：10 張牌的時代修正（a9d64ac、7ce8143），候選池位移，跟 test_draw_baseline.mjs 的 seed 42 一起換。
-    "1girl, solo, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, swimsuit, underwear writing, clothes writing, nejiri hachimaki, hachimaki, maid apron, fingering, on one knee, knees out of frame, looking around, raised eyebrow, fingering through clothes, through clothes, tent, outdoors, sunrise, spotlight, glowing, baozi, nsfw, explicit, masterpiece, best quality, amazing quality");
+    // 2026-12-25：弓道護臂、遺照從表情移到服裝、環境，候選池位移，跟 test_draw_baseline.mjs 的 seed 42 一起換；仍是 1girl solo、沒有男生。
+    "1girl, solo, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, underwear writing, clothes writing, nejiri hachimaki, hachimaki, maid apron, naked hoodie, fingering, on one knee, knees out of frame, looking around, laughing, pussy juice on fingers, pussy juice, karaoke box, indoors, night, vacuum bed, rose bush, nsfw, explicit, masterpiece, best quality, amazing quality");
   ok("drawOne exposes shadow diagnostics", Array.isArray(shadowIntegrationDraw.shadowViolations));
 
   const eatProneShadow = validateSupportShadow({
@@ -6729,18 +6730,18 @@ function indoorOutdoorClash(have) {
 
   // 嚴格白天 ↔ 嚴格夜側仍然對稱互斥，暮光的改動不能鬆到這裡。
   for (const [pin, never] of [
-    ["market stall", "day"],
-    ["market stall", "sunlight"],
-    ["market stall", "blue sky"],
     ["night", "sunlight"],
     ["night", "blue sky"],
     ["day", "starry sky"],
     ["day", "moonlight"],
-    ["blue sky", "market stall"],
   ]) {
     const seed = seenWith(pin, never);
     ok(`day/night: 釘「${pin}」不該抽到「${never}」`, seed === 0,
       seed ? `seed=${seed} 抽出來了` : "");
+  }
+  // 2026-12-25：market stall 以前中文寫成「夜市」、當夜晚的牌，白天抽不到。它是一般的攤位，白天、夜裡都可以。
+  for (const [pin, want] of [["market stall", "sunlight"], ["blue sky", "market stall"]]) {
+    ok(`攤位白天也抽得到：釘「${pin}」有「${want}」`, seenWith(pin, want, "weird", 2500) > 0);
   }
 }
 
@@ -6814,7 +6815,7 @@ function indoorOutdoorClash(have) {
   let envBad = 0;
   let envBadWhy = "";
   const DAY = new Set(["day", "sunrise", "sunlight", "sunbathing", "blue sky", "orange sky"]);
-  const NIGHT = new Set(["night", "starry sky", "moonlight", "market stall"]);
+  const NIGHT = new Set(["night", "starry sky", "moonlight"]);
   for (const d of highN) {
     const names = tagsOf(d);
     const why = [];

@@ -474,7 +474,9 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
     };
     const keys = (e) => {
       if (finished) return removeEventListener("keydown", keys, true);
+      // 略過用的那一鍵不傳到底下的頁面：以前按 G 略過會真的生圖、按 P 會抽牌。
       e.preventDefault();
+      e.stopImmediatePropagation();
       skip();
     };
     canvas.addEventListener("pointerdown", (e) => (e.preventDefault(), skip()));

@@ -37,9 +37,10 @@ const chipKey = (n) => n.dataset.tag || n.dataset.text;
  *   card：要改的那張（沒有＝新的）。start：新的時候先填好的內容 {name, rating, members, extra}（成品、牌組、分享碼帶來的）。
  *   lib／lex／assets：這一頁的牌庫、詞庫索引、卡面。data：詞庫原檔（放大卡的說明用）。renamed：詞庫的舊名→新名。
  *   onSaved(card)：存好以後。
+ *   resume：沒存就關掉的那份內容（提示上按「繼續編輯」帶回來的，見 offerResume）。
  */
-export function openCustomEditor({ card = null, start = null, lib, lex, assets, data = null, renamed = {}, onSaved }) {
-  const src = card || start || {};
+export function openCustomEditor({ card = null, start = null, lib, lex, assets, data = null, renamed = {}, onSaved, resume = null }) {
+  const src = resume || card || start || {};
   const st = {
     id: card?.id || "",
     updatedAt: card?.updatedAt ?? 0,
@@ -47,7 +48,7 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
     rating: RATINGS.includes(src.rating) ? src.rating : "general",
     members: (src.members || []).filter((m) => lib.byTag.has(m.tag) && !isCustomTag(m.tag)).map((m) => ({ tag: m.tag, w: m.w || 1 })),
     extra: (src.extra || []).map((x) => ({ text: x.text, w: x.w || 1 })),
-    face: { positive: card?.face?.positive || "", manual: !!card?.face?.manual, seed: card?.face?.seed ?? null },
+    face: resume ? { ...resume.face } : { positive: card?.face?.positive || "", manual: !!card?.face?.manual, seed: card?.face?.seed ?? null },
     art: artUrlOf(card),
     banned: [],
     suggest: {},
@@ -68,6 +69,10 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
   let saved = false;
   let closed = false;
   let conflict = "";
+  // 按「取消」、衝突時重新載入：自己說不要的，關掉時不問。
+  let discard = false;
+  // 剛打開時的內容（snapshot）。繼續編輯開回來的一律算改過。
+  let opened = "";
   // 內容畫過一次了沒（第一次畫不演淡入）。
   let painted = false;
 
@@ -75,7 +80,7 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
   const nameIn = el("input", { type: "text", class: "cce-name", maxlength: "24", placeholder: "名字，例如：法琳海邊", autocomplete: "off", "aria-label": "名字" });
   nameIn.value = st.name;
   // 名字空著：照裡面前三張牌自動取（牌組同一套），自己打過字就不再動它。
-  let nameAuto = !st.name;
+  let nameAuto = resume ? resume.nameAuto : !st.name;
   nameIn.addEventListener("input", () => {
     st.name = nameIn.value;
     nameAuto = !st.name;
@@ -233,6 +238,8 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
     // 衝突時「儲存」藏起來、換成「另存一張」：兩顆主按鈕都排在最後（平常是儲存，衝突時是另存）。
     foot: [msg, reloadBtn, cancelBtn, saveBtn, saveCopyBtn],
     onClose: () => {
+      // 貼上的字還在等拆詞：先拆完，收起來的才是最後那一版。
+      flushPaste();
       closed = true;
       clearTimeout(pollTimer);
       clearTimeout(pasteTimer);
@@ -240,10 +247,27 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
       hidePeek?.();
       // 沒存就關：暫存的預覽丟掉。存了的已經轉正，不用丟。
       if (!saved && draft) dropPreview(draft);
+      if (!saved && !saving && !discard) offerResume();
     },
   });
   sheet.sheet?.classList.add("cce-sheet");
-  cancelBtn.addEventListener("click", () => sheet.close());
+  cancelBtn.addEventListener("click", () => {
+    discard = true;
+    sheet.close();
+  });
+
+  /** 現在的內容，跟剛打開時比就知道改過沒。自動取的名字跟著牌走，不算改。 */
+  function snapshot() {
+    return JSON.stringify([nameAuto ? "" : st.name, st.rating, st.members, st.extra, st.face.manual ? st.face.positive : "", seedIn.value.trim()]);
+  }
+  /** 沒存就關掉（Esc、點外面、往下拉、右上角的叉），內容又改過：提示上留一顆「繼續編輯」，按了照原樣開回來。預覽要重烤（種子還在）。 */
+  function offerResume() {
+    if (snapshot() === opened) return;
+    const seed = seedIn.value.trim();
+    const back = { name: st.name, nameAuto, rating: st.rating, members: st.members, extra: st.extra, face: { ...st.face, seed: /^\d{1,15}$/.test(seed) ? Number(seed) : null } };
+    const run = () => openCustomEditor({ card, lib, lex, assets, data, renamed, onSaved, resume: back });
+    toast(st.name.trim() ? `「${st.name.trim()}」還沒存` : "這張自製牌還沒存", { action: { label: "繼續編輯", run }, ms: 8000 });
+  }
   // 關分頁、重新整理：一樣丟掉預覽（伺服器一天後也會清）。
   const onHide = () => !saved && draft && dropPreview(draft);
   addEventListener("pagehide", onHide);
@@ -823,6 +847,7 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
       const cards = await loadCustom({ force: true, strict: true });
       if (closed) return;
       const latest = cards.find((c) => c.id === st.id);
+      discard = true;
       sheet.close();
       if (latest) openCustomEditor({ card: latest, lib, lex, assets, data, renamed, onSaved });
       else toast("這張自製牌已刪除。");
@@ -861,6 +886,8 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
       onSaved?.(out);
     } catch (err) {
       saving = false;
+      // 存到一半就關掉視窗，結果沒存成：內容一樣還給他。
+      if (closed) return offerResume();
       if (err.status === 409) conflict = err.message;
       paintFoot();
       msg.textContent = tr(String(err.message || err));
@@ -876,6 +903,7 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
 
   setMode("pick");
   changed();
+  if (!resume) opened = snapshot();
   if (!st.name) nameIn.focus({ preventScroll: true });
   if (st.banned.length) toast(tr(`擋掉了 ${st.banned.length} 個不能用的字`));
   return sheet;

@@ -185,7 +185,11 @@ export function paintFavOnlyChip(root, count) {
 }
 
 /** 規則上那顆「偏好角色 N」：數字變了彈一下。 */
+// 規則區每次重畫都做新的一顆：舊的（已經不在畫面上）現在就取消訂閱，不等名單下次變動。
+const liveButtons = new Map();
+
 export function favCharsButton(onClick) {
+  for (const [old, stop] of liveButtons) if (!old.isConnected) (stop(), liveButtons.delete(old));
   const count = el("span", { class: "favc-count" }, String(favChars.size));
   const btn = el(
     "button",
@@ -201,6 +205,7 @@ export function favCharsButton(onClick) {
     count.textContent = String(list.length);
     if (!reducedMotion()) pop(count);
   });
+  liveButtons.set(btn, off);
   return btn;
 }
 

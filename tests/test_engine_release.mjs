@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook, aiHeatOf, aiActivityShut, shownHeatOfItem, sanitizeSettings, SKELETON, ratingOf, toggleHeatCell, heatCellSwitch, stepSkeletonKeepHeat } from '../web/engine.js';
+import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook, aiEraOf, aiHeatOf, aiActivityShut, shownHeatOfItem, sanitizeSettings, SKELETON, ratingOf, toggleHeatCell, heatCellSwitch, stepSkeletonKeepHeat } from '../web/engine.js';
 import { genderCount } from '../web/rules/cast.js';
 const data = JSON.parse(readFileSync(resolve(import.meta.dirname, '../web/lexicon.json'), 'utf8'));
 const lex = indexLexicon(data);
@@ -346,6 +346,14 @@ for (const rating of ['general', 'sensitive', 'explicit']) {
   assert.ok(nonhuman('normal') < 0.15, 'Normal scenes rarely add non-human traits on their own');
   assert.ok(nonhuman('weird') > nonhuman('normal'), 'Weird scenes keep the old, uniform free-feature draw');
 }
+// 1boy + solo with both sexes on: that one boy, not a girl added next to him.
+{
+  const settings = { ...defaultSettings(data), girl: true, boy: true, rating: 'general' };
+  for (let i = 1; i <= 15; i++) {
+    const tags = drawOne(lex, settings, new Set(['1boy', 'solo']), new Set(), mulberry32(i), i).positive.split(', ');
+    assert.ok(tags.includes('1boy') && tags.includes('solo') && !tags.includes('1girl'), `1boy + solo stays one boy: ${tags.slice(0, 8).join(', ')}`);
+  }
+}
 // Hand motifs (giant hand, shadow hands…) rewrite the whole picture: Normal scenes only use them when pinned.
 {
   const settings = { ...defaultSettings(data), girl: true, boy: false, rating: 'general', heats: ['tease'], eras: ['modern'], sceneMode: 'normal' };
@@ -393,6 +401,19 @@ for (const rating of ['general', 'sensitive', 'explicit']) {
     }
   }
 }
+// Smart Fill with several eras ticked: settle on one ticked era first, like a draw does.
+{
+  const at = (eras, over = {}) => ({ ...defaultSettings(data), eras, ...over });
+  assert.equal(aiEraOf(lex, at(['edo']), ['1girl'], 7), 'edo', 'One era: unchanged');
+  assert.equal(aiEraOf(lex, at(['edo'], { eraMix: true }), [], 7), 'mixed');
+  assert.equal(aiEraOf(lex, at(['edo', 'medieval'], { eraMix: true }), [], 7), 'mixed', 'Mixed eras stay open');
+  const seen = new Set();
+  for (let i = 1; i <= 40; i++) seen.add(aiEraOf(lex, at(['edo', 'medieval']), ['1girl'], i));
+  assert.deepEqual([...seen].sort(), ['edo', 'medieval'], 'Only ticked eras, and both get their turn');
+  assert.equal(aiEraOf(lex, at(['edo', 'medieval']), [], 9), aiEraOf(lex, at(['edo', 'medieval']), [], 9), 'Same seed, same era');
+  const edoOnly = data.tags.find(t => t.era?.length === 1 && t.era[0] === 'edo').tag;
+  for (let i = 1; i <= 20; i++) assert.equal(aiEraOf(lex, at(['edo', 'medieval']), [edoOnly], i), 'edo', 'A placed card decides');
+}
 // Characters: never drawn unless "Draw characters" is on; banned characters (underage, real people…) are not cards.
 {
   const settings = { ...defaultSettings(data), girl: true, boy: true };
@@ -402,5 +423,17 @@ for (const rating of ['general', 'sensitive', 'explicit']) {
   const ban = new Set(data.characterBan || []);
   assert.ok(ban.has('anya (spy x family)'), 'Underage characters are on the ban list');
   assert.equal(data.tags.filter(t => ban.has(t.tag)).length, 0, 'Banned characters are not cards');
+}
+// Pinned cards that need a partner (couple, kiss…) with a single headcount: never add solo on our own.
+{
+  const settings = { ...defaultSettings(data), girl: true, boy: false, rating: 'general' };
+  const solos = (pins) => {
+    let n = 0;
+    for (let i = 1; i <= 15; i++) if (drawOne(lex, settings, new Set(pins), new Set(), mulberry32(i), i).positive.split(', ').includes('solo')) n++;
+    return n;
+  };
+  for (const partner of ['couple', 'kiss', 'hug']) assert.equal(solos(['1girl', partner]), 0, `1girl + ${partner} is not written as solo`);
+  assert.equal(solos(['1girl']), 15, 'One person alone still gets solo');
+  assert.equal(solos(['1girl', 'couple', 'solo']), 15, 'A solo card you pinned stays');
 }
 console.log(`Release engine invariants: ${draws} draws across three ratings passed`);
