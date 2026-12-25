@@ -67,6 +67,17 @@ async function fresh({ reduced = false, flag = true } = {}) {
 }
 const hasCanvas = (p) => p.evaluate(() => !!document.querySelector("canvas.ink-intro"));
 const sawIntro = (p) => p.evaluate(() => !!globalThis.__sawIntro || !!document.querySelector("canvas.ink-intro"));
+// 等開場收掉，而且要是「略過」淡掉的（只有略過會把畫布調成透明；自己演完是直接拿掉）。
+// 不看花了多久：GitHub 的機器慢，首頁載入會把畫面卡住兩秒以上（2026-12-25）。
+// 畫布一出現就回來，不等網頁載完：慢的機器上，載完時開場可能已經自己演完了。
+const openIntro = async (p) => {
+  await p.goto(origin + "/", { waitUntil: "commit" });
+  await p.waitForFunction(() => (globalThis.__canvas = document.querySelector("canvas.ink-intro")), null, { timeout: 15000 });
+};
+const skipped = async (p) => {
+  await p.waitForFunction(() => !document.querySelector("canvas.ink-intro"), null, { timeout: 15000 });
+  assert.equal(await p.evaluate(() => globalThis.__canvas?.style.opacity), "0");
+};
 const covered = (p) => p.evaluate(() => document.documentElement.dataset.intro ?? null);
 
 try {
@@ -96,11 +107,9 @@ try {
     boot = "cccccccccccc";
     const ctx = await fresh();
     const p = await ctx.newPage();
-    await p.goto(origin + "/", { waitUntil: "domcontentloaded" });
-    assert.equal(await hasCanvas(p), true);
-    await p.waitForTimeout(300);
+    await openIntro(p);
     await p.keyboard.press("Escape");
-    await p.waitForFunction(() => !document.querySelector("canvas.ink-intro"), null, { timeout: 2000 });
+    await skipped(p);
     assert.equal(await covered(p), null);
     await ctx.close();
   });
@@ -109,12 +118,10 @@ try {
     boot = "cccccccccccd";
     const ctx = await fresh();
     const p = await ctx.newPage();
-    await p.goto(origin + "/", { waitUntil: "domcontentloaded" });
-    assert.equal(await hasCanvas(p), true);
+    await openIntro(p);
     await p.evaluate(() => { globalThis.__keys = []; document.addEventListener("keydown", (e) => __keys.push(e.key)); });
-    await p.waitForTimeout(300);
     await p.keyboard.press("g");
-    await p.waitForFunction(() => !document.querySelector("canvas.ink-intro"), null, { timeout: 2000 });
+    await skipped(p);
     assert.deepEqual(await p.evaluate(() => __keys), []);
     await p.keyboard.press("ArrowDown");
     assert.deepEqual(await p.evaluate(() => __keys), ["ArrowDown"]);
