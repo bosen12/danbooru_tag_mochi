@@ -3,7 +3,7 @@
 stdin 收 {runs: [{tags, rounds, chains, from, avoid}], rating, heat, mode, seed, exclude, picked_rating, part, parts}：
 一條 chain 是連抽 rounds 輪，每輪記得同一條前面抽過的牌；rounds 是 1 就是單獨補一手。avoid 是「避開重複」。
 每抽完一手印一行 JSON：[第幾組, 第幾條, 第幾輪, [牌…]]。第 0 份開頭先印一行 {"known": [模型認得的牌]}。
-補牌參數跟 replay_series.py 一樣；第 c 條第 r 輪的種子固定，所以不同組可以一手對一手比。
+同時補好幾手，模型打分合在一起算（見 odds_batch.py）；規則跟正式補牌是同一份。補牌參數跟 replay_series.py 一樣；第 c 條第 r 輪的種子固定，所以不同組可以一手對一手比。
 """
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ def main():
     request = json.load(sys.stdin.buffer)
     import scene_plan as sp
     import tag_completer as tc
+    from odds_batch import Batch
 
     out = sys.stdout.buffer
 
@@ -48,22 +49,28 @@ def main():
             sys.exit(3)  # 伺服器照這個碼說「模型讀不懂這組牌」
     if part == 0:
         say({"known": [by_tag[t]["tag"] for t in known]})
-    for n, job in enumerate(request["runs"]):
-        for chain in range(job["from"], job["from"] + job["chains"]):
-            if chain % parts != part:
-                continue
-            past: list[list[str]] = []  # 新到舊
-            for turn in range(1, job["rounds"] + 1):
-                res = tc.complete(
-                    list(job["tags"]), plan=sp.Config(), exclude=exclude, seed=seed_of(request["seed"], chain, turn),
-                    avoid=list(dict.fromkeys(tc._norm(t) for b in past for t in b))[:AVOID],
-                    scene_history=past[: sp.SPAN] or None, hand_history=past if job["avoid"] else None, **args,
-                )
-                if not res["available"]:
-                    raise SystemExit("[odds] no_model")
-                cards = [it["tag"] for it in res["items"]]
-                say([n, chain, turn, cards])
-                past.insert(0, cards)
+    # 各組輪流：比較好幾組牌時，結果一起慢慢變準，不必等前一組全部抽完。
+    todo = sorted((i, n) for n, job in enumerate(request["runs"]) for i in range(job["chains"]))[part::parts]
+    batch = Batch().install()
+    batch.ready = part != 0  # 第 0 份先單獨補完一手，網頁才會很快就有東西看
+
+    def draw(n, chain):
+        job = request["runs"][n]
+        past: list[list[str]] = []  # 新到舊
+        for turn in range(1, job["rounds"] + 1):
+            res = tc.complete(
+                list(job["tags"]), plan=sp.Config(), exclude=exclude, seed=seed_of(request["seed"], chain, turn),
+                avoid=list(dict.fromkeys(tc._norm(t) for b in past for t in b))[:AVOID],
+                scene_history=past[: sp.SPAN] or None, hand_history=past if job["avoid"] else None, **args,
+            )
+            if not res["available"]:
+                raise SystemExit("[odds] no_model")
+            cards = [it["tag"] for it in res["items"]]
+            say([n, chain, turn, cards])
+            batch.open()
+            past.insert(0, cards)
+
+    batch.run(lambda n=n, chain=request["runs"][n]["from"] + i: draw(n, chain) for i, n in todo)
 
 
 if __name__ == "__main__":

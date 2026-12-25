@@ -11,9 +11,10 @@ import unittest
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 os.environ["OPENBLAS_NUM_THREADS"] = "1"  # 載入 numpy 之前設，跟子程序同一種算法
 
+import numpy as np  # noqa: E402
 import scene_plan  # noqa: E402
 import tag_completer  # noqa: E402
 
@@ -359,6 +360,54 @@ class EndpointTest(unittest.TestCase):
                         hand_history=past if job.get("avoid", True) else None, avoid=list(dict.fromkeys(t for b in past for t in b))[:57])
                     past = [[i["tag"] for i in res["items"]], *past]
                     self.assertEqual(got[n, chain, turn], past[0], (n, chain, turn))
+
+    def test_batched_scores_match_one_by_one(self):
+        """合在一起打分跟一筆一筆打一樣：長短不同、空手、不同分級混在一批；沒有校正值的舊模型也能用。"""
+        import odds_batch
+        model = tag_completer._load_model(tag_completer.MODEL_PATH)
+        asks = [([], 0, 0, 0, 0, 4), ([3], 0, 0, 1, 1, 4), ([3, 40, 500], 1, 1, 1, 2, 4), ([9, 80, 700], 2, 3, 0, 3, 3), (list(range(100, 130)), 0, 0, 1, 2, 4)]
+        for m in (model, {k: v for k, v in model.items() if not k.startswith("cal_")}):
+            rows = [(tag_completer._v4_tokens_matrix(m, ids, n), (h, r, e, q)) for ids, h, r, e, n, q in asks]
+            got = odds_batch.forward(m, [np.concatenate([tag_completer._v4_queries(m, *cond), *parts]) for (parts, _n), cond in rows], [n for (_p, n), _c in rows])
+            for (ids, h, r, e, n, q), row in zip(asks, got):
+                self.assertLess(float(np.abs(row - tag_completer._forward_v4(m, ids, h, r, e, n, q)).max()), 1e-3, ids)
+
+    def test_batched_hands_match_the_real_fill(self):
+        """同時補的手比一批的寬度還多，記憶也不夠放，每一手還是跟正式程式單獨補的一樣。"""
+        import odds_batch
+        real = tag_completer._forward_v4, tag_completer._forward_v4_batch
+        hand = lambda n: [i["tag"] for i in tag_completer.complete(
+            ["1girl", ("fishing", "maid", "beach")[n % 3]], limit=19, chain=True, reroll=True, temperature=1.18, rating="general", heat="tease", seed=500 + n, plan=scene_plan.Config())["items"]]
+        got = {}
+        try:
+            odds_batch.Batch(width=5, memory=4).install().run(lambda n=n: got.__setitem__(n, hand(n)) for n in range(12))
+        finally:
+            tag_completer._forward_v4, tag_completer._forward_v4_batch = real
+        self.assertEqual(got, {n: hand(n) for n in range(12)})
+
+    def test_one_broken_hand_fails_the_whole_request(self):
+        """一手出錯，其他手還在等分數：一定要回失敗。當成抽完的話，少了幾手，機率會悄悄算錯。"""
+        body = dict({k: v for k, v in self.BODY.items() if k != "tags"}, runs=[dict(tags=["1girl"], chains=30)])
+        script = """import sys; sys.path[:0] = ['scripts', '.']
+import replay_odds, tag_completer as tc
+real = tc.complete
+def broken(tags, **kw):
+    if kw['seed'] == 7 + 9 * 101:
+        %s
+    return real(tags, **kw)
+tc.complete = broken
+replay_odds.main()"""
+        for what in ("raise RuntimeError('boom')", "return {'available': False}"):
+            with self.subTest(what):
+                rows = self.odds(body, script % what)[1]
+                self.assertEqual(rows[-1], {"error": "odds_failed"})
+                self.assertNotIn({"done": True}, rows)
+
+    def test_normal_fill_never_uses_the_batch(self):
+        """合批只在查機率自己的行程裡：伺服器載入後，正式補牌用的還是原本的函式。"""
+        code = "import sys; sys.path[:0] = ['.', 'scripts']; import server, tag_completer as t; print('odds_batch' in sys.modules, t._forward_v4.__name__, t._forward_v4_batch.__name__)"
+        out = subprocess.run([sys.executable, "-B", "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.stdout.split()[-3:], ["False", "_forward_v4", "_forward_v4_batch"], out.stderr)
 
     def test_odds_stops_and_fails_cleanly(self):
         body = dict({k: v for k, v in self.BODY.items() if k != "tags"}, runs=[dict(tags=["1girl"], chains=50)])
