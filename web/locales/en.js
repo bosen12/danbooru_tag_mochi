@@ -472,6 +472,14 @@ Python 3 · 標準函式庫，不用裝任何套件|Python 3 · Standard library
 補牌解析|Fill analysis
 影片|Film
 解析|Analysis
+三分鐘看完墨池能做什麼|What Mochi can do, in three minutes
+看影片學放牌、抽牌、付印|Watch how to pin, draw and print
+跟著畫面，一步一步動手做|Try it here, one step at a time
+一張圖是怎麼抽出來的|How cards become a picture
+看 AI 怎麼選牌、多常抽到|How AI picks cards, and how often
+分享作品、問用法，也有 GitHub|Share prints, get help, or see GitHub
+Discord 設定|Discord settings
+印好的圖自動傳到頻道|Send finished prints to a channel
 補牌解析：一步步看 AI 怎麼選牌，也能比較「避開重複」關和開|Fill analysis: see how Smart Fill picks each card, and compare Avoid repeats off and on
 貼上圖片|Paste image
 最近搜尋|Recent searches

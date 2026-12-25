@@ -21,6 +21,21 @@ const DECLINE_LIMIT = 2;
 const PAD = 8;
 const phoneMQ = matchMedia("(max-width: 40rem)");
 
+const icon = (paths) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+/** 桌面選單的一列：圖示、名稱、一句點下去是什麼。 */
+const menuRow = (paths, name, note) => [
+  el("span", { class: "nav-ico", "aria-hidden": "true", html: icon(paths) }),
+  el("span", { class: "nav-text" }, el("b", {}, name), el("small", {}, note)),
+];
+const ICON = {
+  film: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M10.3 9.2v5.6l4.6-2.8z"/>',
+  lesson: '<path d="M12 7.2C10.2 5.7 7.4 5 3.5 5v12.6c3.9 0 6.7.7 8.5 2.2 1.8-1.5 4.6-2.2 8.5-2.2V5c-3.9 0-6.7.7-8.5 2.2zM12 7.2v12.6"/>',
+  tour: '<path d="M9 3.5H5.5a2 2 0 0 0-2 2V9M15 3.5h3.5a2 2 0 0 1 2 2V9M3.5 15v3.5a2 2 0 0 0 2 2H9"/><path d="M12.2 12.2l8 3-3.5 1.5-1.5 3.5z"/>',
+  how: '<circle cx="12" cy="5.5" r="2.3"/><circle cx="6" cy="18.5" r="2.3"/><circle cx="18" cy="18.5" r="2.3"/><path d="M12 7.8V12M6 16.2V14a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2.2"/>',
+  odds: '<rect x="3.5" y="4" width="9.5" height="14" rx="2"/><path d="M6.5 8.5h3.5M6.5 11.5h2"/><circle cx="15.5" cy="14.5" r="3.7"/><path d="M18.2 17.2l3 3"/>',
+  talk: '<path d="M4 4.5h10.5a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H8.5L5 16.5v-3H4A1.5 1.5 0 0 1 2.5 12V6A1.5 1.5 0 0 1 4 4.5z"/><path d="M19 9h1a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 20 18h-1v2.5L15.8 18H12a1.5 1.5 0 0 1-1.4-1"/>',
+};
+
 function seen(room) {
   try {
     return localStorage.getItem(SEEN_KEY(room)) === "1";
@@ -290,23 +305,40 @@ export function mountTour(room) {
     const items = [intro, learn, b, arch].filter(n => n && n.parentElement === links.parentElement);
     const replay = el("a", { class: "mast-extra", href: "replay.html", target: "_blank", rel: "noopener", title: "補牌解析：一步步看 AI 怎麼選牌，也能比較「避開重複」關和開" });
     items.push(replay);
+    const community = communityButton();
+    // 桌面選單裡每一列多圖示和說明；窄螢幕照舊是一排只有名字的字連結。
+    const rows = [
+      [intro, "介紹影片", ICON.film, "三分鐘看完墨池能做什麼"],
+      [learn, "教學", ICON.lesson, "看影片學放牌、抽牌、付印"],
+      [b, "導覽", ICON.tour, "跟著畫面，一步一步動手做"],
+      [arch, "原理", ICON.how, "一張圖是怎麼抽出來的"],
+      [replay, "補牌解析", ICON.odds, "看 AI 怎麼選牌、多常抽到"],
+      [community, "加入 Discord", ICON.talk, "分享作品、問用法，也有 GitHub"],
+    ].filter(([n]) => n);
     // 手機第一排只有三百多 px：六個連結照全名放不下，整排掉到第二行，分頁鈕開頁時往下跳 38px
     // （390 寬，2026-12-24）。連結一個都不少，只把最長的兩個字改短；轉成橫的就換回全名。
     const phone = matchMedia("(max-width: 34rem)");
-    const label = () => {
-      if (intro) intro.textContent = phone.matches ? "影片" : "介紹影片";
-      replay.textContent = phone.matches ? "解析" : "補牌解析";
+    const short = new Map([[replay, "解析"], [intro, "影片"]]);
+    const inSocial = room === "mochi" || room === "fuse";
+    const label = (inMenu) => {
+      for (const [n, name, paths, note] of rows) {
+        // 只有墨池、疊印台有社群選單；其他房間它一直是頂欄上的字連結。
+        if (inMenu && (n !== community || inSocial)) n.replaceChildren(...menuRow(paths, name, note));
+        else n.textContent = n === community ? "社群" : (phone.matches && short.get(n)) || name;
+      }
     };
-    phone.addEventListener("change", label);
-    label();
-    const community = communityButton();
-    if (!("showPopover" in HTMLElement.prototype)) links.append(...items, community);
-    else {
+    label(false);
+    if (!("showPopover" in HTMLElement.prototype)) {
+      phone.addEventListener("change", () => label(false));
+      links.append(...items, community);
+    } else {
       // Keep the original controls and listeners when crossing the desktop breakpoint.
       const menu = (id, label, children) => {
-        const trigger = el("button", { type: "button", class: "desk-trigger", popovertarget: id }, label);
-        const panel = el("div", { id, class: "desk-menu", popover: "auto" });
+        const trigger = el("button", { type: "button", class: "desk-trigger", popovertarget: id }, label,
+          el("span", { class: "desk-caret", "aria-hidden": "true", html: icon('<path d="M7 10l5 5 5-5"/>') }));
+        const panel = el("div", { id, class: "desk-menu nav-menu", popover: "auto" });
         wirePopover(panel, () => trigger);
+        panel.addEventListener("beforetoggle", e => trigger.toggleAttribute("data-open", e.newState === "open"));
         panel.addEventListener("click", e => {
           if (e.target.closest("a,button")) panel.hidePopover();
         }, true);
@@ -314,10 +346,11 @@ export function mountTour(room) {
         return { panel, children };
       };
       const menus = [menu("learn-menu", "學習", items)];
-      const social = room === "mochi" || room === "fuse" ? menu("social-menu", "社群", [community]) : null;
+      const social = inSocial ? menu("social-menu", "社群", [community]) : null;
       if (social) menus.push(social);
       const desktop = matchMedia("(min-width: 64rem)");
       function layout() {
+        label(desktop.matches);
         for (const {panel, children} of menus) {
           panel.hidePopover();
           (desktop.matches ? panel : links).append(...children);
@@ -327,6 +360,7 @@ export function mountTour(room) {
         if (dc) (desktop.matches ? social.panel : document.getElementById("mast-tools")).append(dc);
       }
       desktop.addEventListener("change", layout);
+      phone.addEventListener("change", layout);
       layout();
     }
   }

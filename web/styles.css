@@ -11317,9 +11317,58 @@ a.btn {
   background: var(--color-paper-4);
   color: var(--color-ink);
 }
-#social-menu #dc-btn::after { content: attr(aria-label); }
-#social-menu #dc-btn svg { width: 18px; flex: none; }
-#social-menu #dc-btn { position: relative; }
+/* 頂欄「學習」「社群」的選單：一列一件事，圖示、名稱、一句說明。
+ * 圖示那格是一張小牌：淺底、細邊，移上去才上墨色。 */
+.dc-btn > .nav-ico { display: contents; }
+.dc-btn > :is(.nav-text, .nav-state) { display: none; }
+.nav-menu {
+  width: min(20rem, 95vw);
+  padding: 6px;
+  border-radius: var(--radius-md, 10px);
+  box-shadow: 0 1px 2px #0002, 0 18px 44px -12px #0006;
+}
+.nav-menu:popover-open { gap: 2px; }
+.mast-links .nav-menu :is(a, button) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  place-items: center stretch;
+  gap: 12px;
+  min-height: 52px;
+  padding: 7px 10px 7px 8px;
+  border-radius: var(--radius-sm);
+}
+.nav-menu :is(a, button)::before { content: none; }
+.nav-menu .nav-ico {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  color: var(--color-ink-2);
+}
+.nav-menu .nav-text { display: grid; gap: 1px; min-width: 0; }
+.nav-menu .nav-text b { color: var(--color-ink); font: 700 var(--text-sm)/1.4 var(--font-display); }
+.nav-menu .nav-text small { color: var(--color-ink-2); font: 400 var(--text-xs)/1.45 var(--font-body); }
+.nav-menu :is(a, button):is(:hover, :focus-visible) { background: var(--color-paper-3); }
+.nav-menu :is(a, button):is(:hover, :focus-visible) .nav-ico {
+  border-color: var(--color-pool);
+  background: var(--color-pool-soft);
+  color: var(--color-ink);
+}
+.nav-menu .community-btn .nav-ico { color: oklch(62% 0.2 274); }
+.nav-menu .dc-dot { display: none; }
+.nav-menu .nav-state {
+  display: block;
+  padding: 2px 8px;
+  border: 1px solid var(--color-rule);
+  border-radius: 99px;
+  color: var(--color-ink-2);
+  font: 600 var(--text-xs)/1.4 var(--font-display);
+}
+.nav-menu .nav-state[data-on="1"] { border-color: var(--color-pool); background: var(--color-pool-soft); color: var(--color-ink); }
 #pin-weight { width: min(24rem, 94vw); padding: .9rem; }
 #pin-weight .weight-row { margin: .55rem 0 0; }
 #pin-weight .weight-seg button { min-height: 36px; }
@@ -11361,7 +11410,23 @@ a.btn {
     background: none;
     border: 0;
   }
-  .desk-trigger::after { content: "⌄"; font-size: .85em; margin-left: .24em; }
+  .desk-trigger {
+    gap: 2px;
+    padding-inline: 10px 6px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .desk-trigger[data-open] { background: var(--color-paper-4); color: var(--color-ink); }
+  .desk-caret { display: grid; flex: none; opacity: .7; }
+  .desk-caret svg { width: 14px; height: 14px; stroke-width: 2.4; }
+  .desk-trigger[data-open] .desk-caret { rotate: 180deg; opacity: 1; }
+  /* 1280 以下頂欄剛好擠滿：兩顆收窄，不把它撐成兩排。 */
+  @media (max-width: 80rem) {
+    .desk-trigger { gap: 0; padding-inline: 4px 2px; }
+    .desk-caret svg { width: 12px; height: 12px; }
+    html[lang="en"] .mast .desk-trigger { padding-inline: 3px 1px; font-size: .8125rem; font-weight: 600; }
+  }
   .mast-links { gap: 5px; }
   .rating-free[aria-checked="true"] { background: var(--color-pool-soft); outline: 1px solid var(--color-pool); }
   #wf-pick-btn { margin-right: .35rem; }
@@ -11458,6 +11523,8 @@ a.btn {
   .desk-trigger, .search-recent, .desk-menu :is(a, button), .pin-tag, .motion-picker select {
     transition: color var(--dur-micro), background-color var(--dur-micro), border-color var(--dur-micro), scale var(--dur-micro);
   }
+  .desk-caret { transition: rotate var(--dur-short) var(--ease-out), opacity var(--dur-micro); }
+  .nav-menu .nav-ico { transition: color var(--dur-micro), background-color var(--dur-micro), border-color var(--dur-micro); }
   :is(.desk-trigger, .search-recent, .pin-tag, .desk-menu button):active { scale: .97; }
   html[data-motion="light"] .card.dealt { animation: fade-in var(--dur-micro) var(--ease-out); }
   html[data-motion="light"] :is(.shot.is-called, .gen-badge-ring) { animation: none; }

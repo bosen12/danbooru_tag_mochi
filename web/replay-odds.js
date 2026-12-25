@@ -6,7 +6,12 @@
  *
  * image、find、nameOf 就是 replay-hand.js 的 hand.image／find／nameOf。
  * 每一手抽到哪些牌都留著，機率在這裡數：換一張牌查、同時查好幾張，都不用重抽。
+ *
+ * 連抽一次跑「避開重複」關、開兩邊。單張牌只寫使用者現在設定的那一邊：兩邊幾乎一樣，並排看不出東西（2026-12-25 實測）；
+ * 開關真正的差別在整手牌會不會重複，另外放在「開和關差在哪」。
  */
+import { avoidRepeats, onAvoidChange } from "./hand-memory.js";
+
 const FIRST = 200; // 一開始抽幾手；「再抽」也是這麼多
 const DROP = 100; // 拿掉一張手牌之後各抽幾手
 const DROP_MAX = 8;
@@ -14,6 +19,7 @@ const CHAINS = 40; // 連抽：關、開各跑幾條
 const ROUNDS = 15;
 const ROUNDS_MAX = 30;
 const TAIL = 3; // 「抽過 N 輪之後」取最後幾輪平均，40 條的單一輪太跳
+const PAIRS_MIN = 10; // 關、開都抽完幾串才比
 const TILES = 200; // 格子圖最多畫幾手
 const LIST_STEP = 60;
 const WANT_MAX = 6;
@@ -69,6 +75,7 @@ const TEXT = {
     even: "差不多",
     whyMain: (n) => `主要是「${n}」帶來的。`,
     whyBoth: (list) => `${list.map((n) => `「${n}」`).join("和")}都很重要，少一張就掉很多。`,
+    whyNever: "現在這手牌抽不到它，拿掉哪一張也一樣。",
     whyNone: "拿掉哪一張都差不多，不是單靠某一張手牌帶來的。",
     whyMore: `手牌太多，只比前 ${DROP_MAX} 張。`,
     after: "連抽之後",
@@ -79,8 +86,24 @@ const TEXT = {
     takes: (s) => `大約 ${s}`,
     secs: (n) => `${n} 秒`,
     mins: (n) => `${n} 分鐘`,
-    side: { off: "關", on: "開" },
     sideLong: { off: "避開重複：關", on: "避開重複：開" },
+    setting: { off: "你現在的設定是關，這裡就算關的。在墨池打開，這裡會跟著換。", on: "你現在的設定是開，這裡就算開的。在墨池關掉，這裡會跟著換。" },
+    diff: "開和關差在哪",
+    diffLead: "「避開重複」擋的是整手牌重複，所以這裡比整手牌，不看單張。",
+    diffWait: "按上面的「開始連抽」，抽完就會比。",
+    diffFew: (n) => `關和開都抽完至少 ${n} 串才比得出來。`,
+    diffBig: "跟前面某一手有超過一半的牌相同",
+    diffOf: (hit, n) => `${n} 手裡有 ${hit} 手`,
+    diffLess: "開著比較不會抽到同一套。",
+    diffExtra: "這次開著反而比較常抽到同一套。",
+    diffEven: "這次差不多。輪數多一點、再抽一批，會更清楚。",
+    diffSame: "這組牌不套用「避開重複」，開和關抽到的牌完全一樣。手牌指定了地點時常會這樣，會優先維持場景。",
+    diffSoon: "這幾輪開和關抽到的牌都一樣，多抽幾輪再看。",
+    closest: { off: "關著時最像的兩手", on: "開著時最像的兩手" },
+    sameN: (n, all) => `${all} 張裡 ${n} 張相同`,
+    handN: (n) => `第 ${n} 手`,
+    sameList: (list) => `相同的牌：${list.join("、")}`,
+    sameNone: "沒有相同的牌",
     fresh: "還沒抽過時",
     later: (n) => `抽過 ${n} 輪之後`,
     once: (n) => `這 ${n} 手裡至少出現一次`,
@@ -88,7 +111,7 @@ const TEXT = {
     few: "樣本不夠",
     chart: "已經抽過幾輪",
     chartNow: (n) => (n ? `抽過 ${n} 輪之後` : "還沒抽過時"),
-    chartHelp: "點是那一輪的結果，線是前後三輪平均。",
+    chartHelp: "點和細線是每一輪的結果，粗線是前後三輪平均。粗線會把起伏抹平，想看牌是不是隔幾輪就繞回來，要看細線。",
     slider: "看抽過幾輪之後",
     tailNote: "「抽過之後」取最後三輪平均。",
     errNet: "連不到墨池的伺服器。請確認它開著，再試一次。",
@@ -143,6 +166,7 @@ const TEXT = {
     even: "about the same",
     whyMain: (n) => `Mostly brought in by “${n}”.`,
     whyBoth: (list) => `${list.map((n) => `“${n}”`).join(" and ")} all matter: remove any one and the odds drop sharply.`,
+    whyNever: "This hand doesn’t draw it, and removing a card doesn’t change that.",
     whyNone: "Removing any one card changes little, so no single card brings it.",
     whyMore: `Only your first ${DROP_MAX} cards are compared.`,
     after: "After a series",
@@ -153,8 +177,24 @@ const TEXT = {
     takes: (s) => `About ${s}`,
     secs: (n) => `${n} s`,
     mins: (n) => `${n} min`,
-    side: { off: "Off", on: "On" },
     sideLong: { off: "Avoid repeats: off", on: "Avoid repeats: on" },
+    setting: { off: "Your setting is off, so these figures are for off. Turn it on in Mochi and they switch.", on: "Your setting is on, so these figures are for on. Turn it off in Mochi and they switch." },
+    diff: "What Avoid repeats changes",
+    diffLead: "Avoid repeats works on whole hands, so this compares whole hands instead of single cards.",
+    diffWait: "Draw the series above and the comparison appears here.",
+    diffFew: (n) => `At least ${n} finished series on each side are needed to compare.`,
+    diffBig: "share more than half their cards with an earlier hand",
+    diffOf: (hit, n) => `${hit} of ${n} hands`,
+    diffLess: "With it on, you get the same set less often.",
+    diffExtra: "This time the same set came up more often with it on.",
+    diffEven: "About the same this time. More rounds or another batch will make it clearer.",
+    diffSame: "Avoid repeats is not applied to this hand: on and off draw exactly the same cards. This often happens when your hand names a place, because keeping the scene comes first.",
+    diffSoon: "On and off drew the same cards in these few rounds. Try more rounds.",
+    closest: { off: "Closest two hands when off", on: "Closest two hands when on" },
+    sameN: (n, all) => `${n} of ${all} cards the same`,
+    handN: (n) => `Hand ${n}`,
+    sameList: (list) => `Same cards: ${list.join(", ")}`,
+    sameNone: "No cards in common",
     fresh: "Before any round",
     later: (n) => `After ${n} rounds`,
     once: (n) => `At least once in these ${n} hands`,
@@ -162,7 +202,7 @@ const TEXT = {
     few: "too few samples",
     chart: "Rounds already drawn",
     chartNow: (n) => (n ? `After ${n} ${n === 1 ? "round" : "rounds"}` : "Before any round"),
-    chartHelp: "Dots are single rounds. Lines average three neighboring rounds.",
+    chartHelp: "Dots and the thin line are single rounds. The thick line averages three neighboring rounds, which hides ups and downs, so use the thin line to see whether a card keeps coming back.",
     slider: "Rounds already drawn",
     tailNote: "“After” averages the last three rounds.",
     errNet: "Can’t reach the Mochi server. Make sure it is running, then try again.",
@@ -238,6 +278,8 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
   let again = null; // 出錯後「再試一次」要做什麼
   let speed = 0; // 每秒幾手
   let limit = LIST_STEP;
+  const mine = () => (avoidRepeats() ? "on" : "off"); // 單張牌的數字算哪一邊：跟著使用者的開關
+  const closest = { off: new Map(), on: new Map() }; // 一串 → 整手比對的結果；抽完的串不會再變，算一次就好
 
   /* ---------- 骨架 ---------- */
 
@@ -288,9 +330,13 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
   const axisEnd = h("span", {});
   const readout = h("p", { class: "ro-readout" });
   const facts = h("table", { class: "ro-facts" });
+  const setting = h("p", { class: "ro-small" });
   const afterBody = h("div", { class: "ro-afterbody", hidden: true },
-    facts,
+    h("div", {}, facts, setting),
     h("div", { class: "ro-chart" }, readout, h("div", { class: "ro-plotbox" }, axisTop, plot), slider, h("div", { class: "ro-axis", "aria-hidden": "true" }, h("span", {}, "0"), h("span", {}, T.chart), axisEnd), h("p", { class: "ro-small" }, T.chartHelp, " ", T.tailNote)));
+
+  const diffText = h("p", { class: "ro-verdict" });
+  const diffBody = h("div", { class: "ro-diffbody", hidden: true });
 
   const panel = h("section", { class: "ro", lang: en ? "en" : "zh-Hant", "aria-labelledby": "ro-title" },
     h("header", { class: "ro-head" }, h("h2", { id: "ro-title" }, T.title), h("div", { class: "ro-bar" }, moreBtn, stopBtn, status), button("ro-help", T.help, () => help.showModal())),
@@ -300,7 +346,8 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
       h("div", { class: "ro-left" },
         h("section", { class: "ro-box ro-want", "aria-label": T.want }, h("h3", {}, T.want), wantBox, wantNone, hero),
         h("section", { class: "ro-box", "aria-label": T.why }, h("h3", {}, T.why), whyText, whyList, whyNote),
-        h("section", { class: "ro-box ro-after", "aria-label": T.after }, h("h3", {}, T.after), afterLead, h("div", { class: "ro-afterbar" }, h("label", { for: "ro-rounds" }, T.rounds), roundsIn, goBtn, takes), afterBody)),
+        h("section", { class: "ro-box ro-after", "aria-label": T.after }, h("h3", {}, T.after), afterLead, h("div", { class: "ro-afterbar" }, h("label", { for: "ro-rounds" }, T.rounds), roundsIn, goBtn, takes), afterBody),
+        h("section", { class: "ro-box ro-diff", "aria-label": T.diff }, h("h3", {}, T.diff), h("p", { class: "ro-small" }, T.diffLead), diffText, diffBody)),
       h("section", { class: "ro-box ro-listbox", "aria-label": T.list }, h("h3", {}, T.list), search, listNone, list, listMore)),
     help);
   root.replaceChildren(panel);
@@ -397,6 +444,8 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     if (n !== depth) {
       chains.off = [];
       chains.on = [];
+      closest.off.clear();
+      closest.on.clear();
       depth = look = n;
     }
     const from = Math.max(next(chains.off), next(chains.on));
@@ -469,6 +518,7 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     paintList();
     paintWhy();
     paintAfter();
+    paintDiff();
   }
 
   function paintBar() {
@@ -575,9 +625,11 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     const now = tally(base);
     const got = ready.map((t) => ({ t, ...tally(without.get(t)) })).map((x) => ({ ...x, real: differs(now.hit, now.n, x.hit, x.n), gap: now.p - x.p }));
     got.sort((a, b) => b.gap - a.gap);
+    // 100% 掉到 96% 量得出來，但不能叫「它帶來的」：要少 10 個百分點，或少掉一半。
+    const matters = (gap) => gap >= 0.1 || (gap > 0 && gap >= now.p / 2);
     // 掉得跟最多的那張差不多的也算：少哪一張都抽不到時，不能只說是其中一張帶來的。
-    const main = got.filter((x) => x.real && x.gap > 0 && !differs(x.hit, x.n, got[0].hit, got[0].n));
-    whyText.textContent = main.length > 1 ? T.whyBoth(main.map((x) => nameOf(x.t))) : main.length ? T.whyMain(nameOf(main[0].t)) : T.whyNone;
+    const main = got.filter((x) => x.real && matters(x.gap) && !differs(x.hit, x.n, got[0].hit, got[0].n));
+    whyText.textContent = main.length > 1 ? T.whyBoth(main.map((x) => nameOf(x.t))) : main.length ? T.whyMain(nameOf(main[0].t)) : now.hit || got.some((x) => x.real) ? T.whyNone : T.whyNever;
     const row = (name, p, note, kind) => h("li", { "data-kind": kind, style: `--v:${p}` }, h("span", { class: "ro-name" }, name), h("span", { class: "ro-meter", "aria-hidden": "true" }, h("i", {})), h("b", {}, pct(p)), h("span", { class: "ro-gap" }, note));
     whyList.replaceChildren(row(T.now, now.p, "", "now"), ...got.map((x) => row(T.without(nameOf(x.t)), x.p, !x.real ? T.even : x.gap > 0 ? T.less(pct(x.gap)) : T.extra(pct(-x.gap)), main.includes(x) ? "main" : "")));
   }
@@ -613,27 +665,26 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
     goBtn.textContent = depth === n && chains.on.length ? T.goMore : T.go;
     const secs = speed ? (CHAINS * 2 * (n + 1)) / speed : 0;
     takes.textContent = !secs ? "" : T.takes(secs < 90 ? T.secs(Math.max(5, Math.round(secs / 5) * 5)) : T.mins(Math.round(secs / 60)));
-    const ready = depth && want.length && chains.off.length && chains.on.length;
+    const side = mine();
+    const ready = depth && want.length && chains[side].length;
     afterBody.hidden = !ready;
     if (!ready) return;
     const cell = (x, min = 1) => (x.n >= min ? pct(x.p) : T.few);
-    const off = chainFacts("off");
-    const on = chainFacts("on");
-    const start = tally(base);
-    const line = (name, a, b, main) => h("tr", { "data-main": main }, h("th", { scope: "row" }, name), h("td", { "data-side": "off" }, a), h("td", { "data-side": "on" }, b));
+    const got = chainFacts(side);
+    const line = (name, value, main) => h("tr", { "data-main": main }, h("th", { scope: "row" }, name), h("td", { "data-side": side }, value));
     facts.replaceChildren(
-      h("thead", {}, h("tr", {}, h("td", {}, label(focus)), h("th", { scope: "col", "data-side": "off" }, T.sideLong.off), h("th", { scope: "col", "data-side": "on" }, T.sideLong.on))),
-      h("tbody", {}, line(T.fresh, cell(start), cell(start)), line(T.later(depth), cell(smooth("off", depth)), cell(smooth("on", depth)), true), line(T.once(depth + 1), cell(off.once), cell(on.once)), line(T.again, cell(off.again, 15), cell(on.again, 15))));
+      h("thead", {}, h("tr", {}, h("td", {}, label(focus)), h("th", { scope: "col", "data-side": side }, T.sideLong[side]))),
+      h("tbody", {}, line(T.fresh, cell(tally(base))), line(T.later(depth), cell(smooth(side, depth)), true), line(T.once(depth + 1), cell(got.once)), line(T.again, cell(got.again, 15))));
+    setting.textContent = T.setting[side];
     paintChart();
   }
 
   function paintChart() {
     if (afterBody.hidden) return;
-    const sides = ["off", "on"].map((side) => {
-      const raw = Array.from({ length: depth + 1 }, (_, i) => at(side, i));
-      return { side, raw, flat: raw.map((x, i) => (x.n ? smooth(side, i).p : null)) };
-    });
-    const most = Math.max(0.1, ...sides.flatMap((s) => [s.flat[0] || 0, ...s.raw.slice(1).map((x) => x.p)]));
+    const side = mine();
+    const raw = Array.from({ length: depth + 1 }, (_, i) => (i ? at(side, i) : tally(base)));
+    const flat = raw.map((x, i) => (x.n ? smooth(side, i).p : null));
+    const most = Math.max(0.1, ...raw.map((x) => x.p));
     const top = [0.1, 0.2, 0.3, 0.5, 0.75, 1].find((v) => v >= most) || 1;
     const x = (i) => (i / depth) * 600;
     const y = (p) => 196 - (p / top) * 188;
@@ -643,14 +694,97 @@ export function mountOdds(root, request, { en = false, image = null, find = () =
       ...[0, 0.5, 1].map((v) => svg("line", { class: "ro-grid", x1: 0, x2: 600, y1: y(v * top), y2: y(v * top), "vector-effect": "non-scaling-stroke" })),
       svg("line", { class: "ro-at", x1: x(look), x2: x(look), y1: 0, y2: 200, "vector-effect": "non-scaling-stroke" }),
       // 點用長度 0 的圓頭線畫：圖會被拉寬，圓形會變扁。
-      ...sides.flatMap(({ side, raw }) => raw.map((v, i) => (i && v.n ? svg("path", { class: "ro-dot", "data-side": side, d: `M${x(i)} ${y(v.p)}h0.01`, "vector-effect": "non-scaling-stroke" }) : null)).filter(Boolean)),
-      ...sides.map(({ side, flat }) => svg("polyline", { class: "ro-line", "data-side": side, points: flat.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(" "), "vector-effect": "non-scaling-stroke" })));
+      svg("polyline", { class: "ro-thin", "data-side": side, points: raw.map((v, i) => (v.n ? `${x(i)},${y(v.p)}` : null)).filter(Boolean).join(" "), "vector-effect": "non-scaling-stroke" }),
+      ...raw.map((v, i) => (v.n ? svg("path", { class: "ro-dot", "data-side": side, d: `M${x(i)} ${y(v.p)}h0.01`, "vector-effect": "non-scaling-stroke" }) : null)).filter(Boolean),
+      svg("polyline", { class: "ro-line", "data-side": side, points: flat.map((v, i) => (v == null ? null : `${x(i)},${y(v)}`)).filter(Boolean).join(" "), "vector-effect": "non-scaling-stroke" }));
     slider.max = String(depth);
     slider.value = String(look);
-    const parts = sides.map(({ side, flat }) => [side, flat[look] == null ? "…" : pct(flat[look])]);
-    readout.replaceChildren(h("strong", {}, T.chartNow(look)), ...parts.map(([side, text]) => h("span", { "data-side": side }, T.side[side], " ", h("b", {}, text))));
-    slider.setAttribute("aria-valuetext", `${T.chartNow(look)}${en ? ": " : "："}${parts.map(([side, text]) => `${T.sideLong[side]} ${text}`).join(en ? ", " : "，")}`);
+    const value = flat[look] == null ? "…" : pct(flat[look]);
+    readout.replaceChildren(h("strong", {}, T.chartNow(look)), h("span", { "data-side": side }, h("b", {}, value)));
+    slider.setAttribute("aria-valuetext", `${T.chartNow(look)}${en ? ": " : "："}${value}`);
   }
+
+  /* ---------- 開和關差在哪 ---------- */
+
+  /** 關、開都抽完的串：[[第幾串, 關的每一手, 開的每一手], …]。同一串兩邊同種子，可以一串對一串比。 */
+  function pairs() {
+    const byChain = (hands) => {
+      const out = new Map();
+      for (const x of hands) {
+        if (!out.has(x.chain)) out.set(x.chain, []);
+        out.get(x.chain)[x.turn - 1] = [...x.has].filter((t) => !own.has(t));
+      }
+      return out;
+    };
+    const on = byChain(chains.on);
+    return [...byChain(chains.off)].map(([c, hands]) => [c, hands, on.get(c)]).filter(([, a, b]) => a.length === depth + 1 && b?.length === depth + 1);
+  }
+
+  /** 一串裡每一手跟前面最像的那一手比：half＝幾手有超過一半相同；same、a、b＝整串最像的兩手。 */
+  function likeness(side, chain, hands) {
+    let got = closest[side].get(chain);
+    if (got) return got;
+    got = { half: 0, same: -1, a: [], b: [], from: 0, to: 0 };
+    const sets = hands.map((x) => new Set(x));
+    for (let i = 1; i < hands.length; i++) {
+      let most = 0;
+      for (let j = 0; j < i; j++) {
+        const same = hands[i].filter((t) => sets[j].has(t)).length;
+        most = Math.max(most, same);
+        if (same > got.same) Object.assign(got, { same, a: hands[j], b: hands[i], from: j + 1, to: i + 1 });
+      }
+      if (most * 2 > hands[i].length) got.half++;
+    }
+    closest[side].set(chain, got);
+    return got;
+  }
+
+  let diffShown = "";
+  function paintDiff() {
+    const all = depth ? pairs() : [];
+    if (all.length < PAIRS_MIN) {
+      diffText.textContent = chains.off.length || chains.on.length ? T.diffFew(PAIRS_MIN) : T.diffWait;
+      diffBody.hidden = true;
+      diffShown = "";
+      return;
+    }
+    if (diffShown === `${depth}/${all.length}`) return; // 沒有新抽完的串就不重畫
+    diffShown = `${depth}/${all.length}`;
+    const same = all.every(([, a, b]) => a.every((x, i) => x.join() === b[i].join()));
+    diffBody.hidden = same;
+    if (same) {
+      diffText.textContent = depth < 3 ? T.diffSoon : T.diffSame;
+      return;
+    }
+    const got = all.map(([c, a, b]) => ({ off: likeness("off", c, a), on: likeness("on", c, b) }));
+    // 一串裡的手互相有關，不能當成各自獨立：差距和誤差都以串為單位算。
+    const gaps = got.map((x) => x.off.half - x.on.half);
+    const mean = gaps.reduce((s, x) => s + x, 0) / gaps.length;
+    const err = Math.sqrt(gaps.reduce((s, x) => s + (x - mean) ** 2, 0) / (gaps.length - 1) / gaps.length);
+    diffText.textContent = Math.abs(mean) <= 1.96 * err ? T.diffEven : mean > 0 ? T.diffLess : T.diffExtra;
+    const n = all.length * depth;
+    diffBody.replaceChildren(...["off", "on"].map((side) => {
+      const hit = got.reduce((s, x) => s + x[side].half, 0);
+      const top = got.map((x) => x[side]).reduce((m, x) => (x.same > m.same ? x : m));
+      const [a, b] = [new Set(top.a), new Set(top.b)];
+      const shared = top.a.filter((t) => b.has(t));
+      const strip = (turn, tags, other) => h("div", { class: "ro-striprow" }, h("span", { class: "ro-small" }, T.handN(turn)), h("div", { class: "ro-strip", "aria-hidden": "true" }, ...[...shared, ...tags.filter((t) => !other.has(t))].map((t, i) => {
+        const pic = art(t);
+        pic.title = nameOf(t);
+        pic.toggleAttribute("data-same", i < shared.length);
+        return pic;
+      })));
+      return h("div", { class: "ro-side", "data-kind": side },
+        h("h4", { "data-side": side }, T.sideLong[side]),
+        h("p", { class: "ro-rate", "data-side": side }, pct(hit / n)),
+        h("p", {}, T.diffBig),
+        h("p", { class: "ro-small" }, T.diffOf(hit, n)),
+        h("div", { class: "ro-closest" }, h("h5", {}, T.closest[side]), h("p", {}, T.sameN(top.same, top.b.length)), strip(top.from, top.a, b), strip(top.to, top.b, a), h("p", { class: "ro-small" }, shared.length ? T.sameList(shared.map(nameOf)) : T.sameNone)));
+    }));
+  }
+
+  // 在墨池（別的分頁）切開關：單張牌的數字跟著換。這一頁換成新的一份之後就不再聽。
+  const unwatch = onAvoidChange(() => (root.contains(panel) ? paintAfter() : unwatch()));
 
   paint();
   run(drawBase);

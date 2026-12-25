@@ -54,14 +54,18 @@ let asked = []; // 連抽對照送來的請求，每個測試開始時清掉
 const served = (i) => series.rounds[i];
 
 // 查機率：假的抽牌結果，機率是算好的。有雨：紅眼 60%、洋裝 50%，兩張一起 30%；拿掉雨：紅眼 10%。長髮每手都有。
-// 連抽：關著從第 2 輪起紅眼每 5 條有 2 條，開著每 5 條有 1 條。
+// 連抽：關著從第 2 輪起紅眼每 5 條有 2 條，開著每 5 條有 1 條。每手另有 9 張別手沒有的牌；
+// 關著時每 4 條有 1 條，第 8 手把第 3 手那 9 張整套抽回來。oddsMode "same"＝開關不作用、"flip"＝關開對調。
 let oddsAsked = [];
 let oddsMode = "";
 let oddsClosed = false;
 function oddsHand(job, c, t) {
   const n = c % 10;
-  const red = !job.tags.includes("rain") ? n === 0 : (job.rounds || 1) > 1 && t > 1 ? (c + t) % 5 < (job.avoid ? 1 : 2) : n < 6;
-  return ["long hair", ...(red ? ["red eyes"] : []), ...(n % 2 ? ["dress"] : [])];
+  const series = (job.rounds || 1) > 1;
+  const on = oddsMode === "same" ? false : oddsMode === "flip" ? !job.avoid : job.avoid;
+  const red = !job.tags.includes("rain") ? n === 0 : series && t > 1 ? (c + t) % 5 < (on ? 1 : 2) : n < 6;
+  const set = !on && c % 4 === 0 && t === 8 ? 3 : t;
+  return ["long hair", ...(red ? ["red eyes"] : []), ...(n % 2 ? ["dress"] : []), ...(series ? Array.from({ length: 9 }, (_, i) => `set ${set}-${i}`) : [])];
 }
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
@@ -511,7 +515,7 @@ try {
     assert.equal(await page.locator(".ro-big").textContent(), "60%");
     assert.match(await page.locator(".ro-of").textContent(), /200 手裡有 120 手/);
     assert.equal(await page.locator('.ro-tiles i[data-s="hit"]').count(), 120);
-    assert.match(await page.locator(".ro-verdict").textContent(), /主要是「.*雨.*」/);
+    assert.match(await page.locator(".ro-box:not(.ro-diff) .ro-verdict").textContent(), /主要是「.*雨.*」/);
     assert.deepEqual((await texts(page, ".ro-why li b")).slice(0, 2), ["60%", "10%"]);
     assert.match((await texts(page, ".ro-gap"))[1], /少 50%/);
     await want(page, "dress");
@@ -526,6 +530,12 @@ try {
     await page.locator(".ro-listbox .ro-input").fill("rain");
     assert.equal(await page.locator('.ro-row[title*="（rain）"]').getAttribute("aria-disabled"), "true");
     await page.locator(".ro-listbox .ro-input").fill("");
+    // 拿掉哪張都一樣：不說是誰帶來的；本來就抽不到的，說抽不到。
+    await want(page, "smile");
+    if ((await page.locator(".ro-big").textContent()) !== "0%") await want(page, "smile");
+    assert.match(await page.locator(".ro-verdict").first().textContent(), /抽不到它/);
+    await want(page, "long hair");
+    assert.match(await page.locator(".ro-verdict").first().textContent(), /拿掉哪一張都差不多/);
     // 再抽 200 手：接著沒用過的種子，數字合在一起，手牌比較不重抽。
     await page.locator(".ro-bar .ro-main").click();
     await settled(page);
@@ -544,11 +554,36 @@ try {
     await page.locator(".ro-afterbar .ro-main").click();
     await settled(page);
     assert.deepEqual(oddsAsked.at(-1).runs, [false, true].map((avoid) => ({ tags: PICKS, rounds: 10, chains: 40, from: 0, avoid })));
-    const rows = await page.locator(".ro-facts tbody tr").evaluateAll((all) => all.map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent)));
-    assert.deepEqual(rows.slice(0, 3), [["60%", "60%"], ["40%", "20%"], ["100%", "100%"]]);
-    assert.deepEqual(await texts(page, ".ro-readout b"), ["40%", "20%"], "the chart ends on the same figures as the table");
+    // 單張牌只有一個數字，照「避開重複」的設定（預設開）；別的分頁切了就換邊，不重抽。
+    const rows = () => page.locator(".ro-facts tbody tr").evaluateAll((all) => all.slice(0, 3).map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent)));
+    const set = (v) => page.evaluate((v) => {
+      localStorage.setItem("mochi.avoidRepeats", v);
+      dispatchEvent(new StorageEvent("storage", { key: "mochi.avoidRepeats", newValue: v }));
+    }, v);
+    assert.deepEqual(await rows(), [["60%"], ["20%"], ["100%"]]);
+    assert.match(await page.locator(".ro-facts thead").textContent(), /避開重複：開/);
+    assert.deepEqual(await texts(page, ".ro-readout b"), ["20%"], "the chart ends on the same figure as the table");
+    const asked = oddsAsked.length;
+    await set("0");
+    assert.deepEqual(await rows(), [["60%"], ["40%"], ["100%"]]);
+    assert.match(await page.locator(".ro-facts thead").textContent(), /避開重複：關/);
+    assert.deepEqual(await texts(page, ".ro-readout b"), ["40%"]);
+    assert.equal(await page.locator(".ro-plot [data-side=on]").count(), 0, "only one side is drawn");
     await page.locator(".ro-slider").press("Home");
-    assert.deepEqual(await texts(page, ".ro-readout b"), ["60%", "60%"]);
+    assert.deepEqual(await texts(page, ".ro-readout b"), ["60%"]);
+    await set("1");
+    assert.equal(oddsAsked.length, asked, "switching never draws again");
+    // 開和關差在哪：關著 40 串裡 10 串有一手整套重複（360 手裡 10 手），開著沒有。
+    assert.match(await page.locator(".ro-diff .ro-verdict").textContent(), /開著比較不會抽到同一套/);
+    assert.deepEqual(await texts(page, ".ro-rate"), ["2.8%", "0%"]);
+    assert.match(await page.locator('.ro-side[data-kind="off"]').textContent(), /360 手裡有 10 手/);
+    const off = page.locator('.ro-side[data-kind="off"] .ro-closest');
+    assert.match(await off.textContent(), /第 3 手.*第 8 手/);
+    const lit = await off.locator(".ro-strip").evaluateAll((all) => all.map((x) => [...x.children].filter((n) => n.hasAttribute("data-same")).map((n) => n.title)));
+    assert.deepEqual(lit[0], lit[1], "the same cards line up in both hands");
+    assert.ok(lit[0].includes("set 3-0") && lit[0].length >= 10);
+    assert.match(await off.locator("p").first().textContent(), new RegExp(`${lit[0].length} 張相同`));
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/odds-series.png`, fullPage: true });
     await page.locator(".ro-afterbar .ro-main").click(); // 同樣輪數再抽一批：加在一起
     await settled(page);
     assert.deepEqual(oddsAsked.at(-1).runs.map((r) => r.from), [40, 40]);
@@ -559,6 +594,22 @@ try {
     assert.deepEqual([await page.locator(".ro-big").textContent(), oddsAsked.length], ["60%", sent]);
     await page.context().close();
   });
+
+  for (const [mode, rounds, says, rates] of [["same", 9, /不套用「避開重複」/, []], ["same", 2, /多抽幾輪再看/, []], ["flip", 9, /開著反而/, ["0%", "2.8%"]], ["", 5, /差不多/, ["0%", "0%"]]])
+    await check(`odds: on against off, ${mode || "normal"} draws, ${rounds} rounds`, async () => {
+      const page = await open();
+      await odds(page);
+      await settled(page);
+      assert.match(await page.locator(".ro-diff .ro-verdict").textContent(), /按上面的「開始連抽」/);
+      oddsMode = mode;
+      await page.locator(".ro-rounds").fill(String(rounds));
+      await page.locator(".ro-afterbar .ro-main").click();
+      await settled(page);
+      oddsMode = "";
+      assert.match(await page.locator(".ro-diff .ro-verdict").textContent(), says);
+      assert.deepEqual([await texts(page, ".ro-rate"), await page.locator(".ro-diffbody").isVisible()], [rates, rates.length > 0]);
+      await page.context().close();
+    });
 
   await check("odds: busy, stop, cut off, cards the model can't read", async () => {
     const page = await open();

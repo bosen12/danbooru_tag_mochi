@@ -121,6 +121,7 @@
 .ro .ro-facts tr[data-main] td { font-size: 24px; }
 .ro [data-side="off"] { color: var(--ro-off); }
 .ro [data-side="on"] { color: var(--ro-on); }
+.ro .ro-facts + .ro-small { margin-top: 8px; }
 .ro .ro-chart { min-width: 0; }
 .ro .ro-readout { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
 .ro .ro-plotbox { position: relative; }
@@ -130,9 +131,26 @@
 .ro .ro-plot .ro-grid { color: var(--color-rule-2); }
 .ro .ro-plot .ro-at { color: var(--color-ink-2); stroke-dasharray: 3 4; }
 .ro .ro-plot .ro-dot { stroke-width: 6; stroke-linecap: round; opacity: .45; }
+.ro .ro-plot .ro-thin { stroke-width: 1; opacity: .5; }
 .ro .ro-plot .ro-line { stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .ro .ro-slider { display: block; width: calc(100% + 16px); height: 30px; margin: 0 -8px; accent-color: var(--color-ink-2); cursor: pointer; }
 .ro .ro-axis { display: flex; justify-content: space-between; color: var(--color-ink-2); font-size: 12px; }
+
+/* ---------- 開和關差在哪 ---------- */
+
+.ro .ro-diff .ro-verdict { margin-top: 6px; }
+.ro .ro-diffbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px clamp(20px, 3vw, 44px); margin-top: 14px; }
+.ro .ro-side { min-width: 0; }
+.ro .ro-side :is(h4, h5) { margin: 0; padding: 0; font: 700 14px/1.4 var(--font-display); }
+.ro .ro-rate { font: 700 clamp(38px, 4vw, 56px)/1.15 var(--font-heading); font-variant-numeric: tabular-nums; }
+.ro .ro-closest { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-rule-2); }
+.ro .ro-striprow { margin-top: 8px; }
+.ro .ro-strip { display: grid; grid-template-columns: repeat(auto-fill, 34px); gap: 5px; margin-top: 4px; }
+/* 相同的牌排在前面、上下兩手同一格；不同的調暗。 */
+.ro .ro-strip .ro-pic { border-radius: 4px; opacity: .3; }
+.ro .ro-strip .ro-pic[data-same] { opacity: 1; box-shadow: 0 0 0 2px var(--color-pool); }
+.ro .ro-side[data-kind="off"] .ro-pic[data-same] { box-shadow: 0 0 0 2px var(--color-accent); }
+.ro .ro-closest > .ro-small { margin-top: 10px; overflow-wrap: anywhere; }
 
 .ro .ro-sheet { width: min(620px, 94vw); max-height: 90dvh; padding: 0 24px 24px; border: 1px solid var(--color-rule); border-radius: 14px; background: var(--color-paper); color: var(--color-ink); box-shadow: 0 24px 80px var(--color-shade); }
 .ro .ro-sheet::backdrop { background: rgb(8 16 25 / .52); backdrop-filter: blur(4px); }
@@ -154,6 +172,7 @@
   .ro .ro-left > .ro-box:not(.ro-want) { order: 3; }
 }
 @media (max-width: 640px) {
+  .ro .ro-diffbody { grid-template-columns: minmax(0, 1fr); }
   .ro .ro-head { flex-wrap: wrap; }
   .ro .ro-bar { order: 2; flex-basis: 100%; flex-wrap: wrap; }
   .ro .ro-help { margin-left: auto; }

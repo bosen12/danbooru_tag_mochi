@@ -31,7 +31,8 @@ export function mountDiscord(zh, source, { lib } = {}) {
     btn.type = "button";
     btn.id = "dc-btn";
     btn.className = "ghost icon-btn dc-btn";
-    btn.innerHTML = `${LOGO}<span class="dc-dot" aria-hidden="true"></span>`;
+    // 桌面收進「社群」選單時才看得到後面這兩段字（頂欄上只有標誌和燈號）；無障礙名稱一律用 aria-label。
+    btn.innerHTML = `<span class="nav-ico">${LOGO}</span><span class="dc-dot" aria-hidden="true"></span><span class="nav-text" aria-hidden="true"><b>Discord 設定</b><small>印好的圖自動傳到頻道</small></span><span class="nav-state" aria-hidden="true"></span>`;
     btn.addEventListener("click", openDiscordSettings);
     // 放在聲音鈕前面：跟 LoRA、工作流那排「設定類」的鈕擺在一起，連線燈留在最右邊。
     const sound = document.getElementById("sound-btn");
@@ -40,6 +41,9 @@ export function mountDiscord(zh, source, { lib } = {}) {
     else tools.insertBefore(btn, sound && sound.parentElement === tools ? sound : tools.firstChild);
     onDcStatus((on) => {
       btn.querySelector(".dc-dot").dataset.on = on ? "1" : "0";
+      const state = btn.querySelector(".nav-state");
+      state.dataset.on = on ? "1" : "0";
+      state.textContent = on ? "開著" : "關著";
       const label = `Discord 設定（自動傳送${on ? "開著" : "關著"}）`;
       btn.setAttribute("aria-label", label);
       btn.title = label;
