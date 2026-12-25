@@ -243,18 +243,21 @@ try {
     ok("V. 面板那邊切：抽牌列跟著亮", (await at(a)).on === "true");
     if (process.env.SHOT) await a.locator("#go-bar").screenshot({ path: process.env.SHOT + "/bar-1440.png" });
     await c.close();
-    for (const [width, lang] of [[390, "zh-Hant"], [360, "en"]]) {
+    for (const [width, lang] of [[390, "zh-Hant"], [375, "en"], [360, "en"]]) {
       const m = await context({ width, height: 800, lang });
       const p = await m.newPage();
       await go(p, origin + "/index.html?debug");
       await p.locator("#go-bar .auto-aif-group .switch, #go-bar .auto-aif-group label").first().click();
       await btn(p).waitFor();
+      // 膠囊進場時是縮小的，動畫停了才量得到真的寬度。
+      await p.evaluate(() => Promise.all(document.querySelector("#go-bar .auto-aif-bar").getAnimations().map((x) => x.finished.catch(() => {}))));
       const box = await p.evaluate(() => {
         const r = document.querySelector("#go-bar .auto-aif-bar").getBoundingClientRect();
         const [draw, learn] = [".go-actions > .btn-ghost", ".go-replay"].map((s) => document.querySelector("#go-bar " + s).getBoundingClientRect());
-        return { pair: Math.abs(draw.top - learn.top) < 1 && Math.abs(draw.height - learn.height) < 1 && learn.left > draw.right, right: Math.round(r.right), h: Math.round(r.height), page: document.documentElement.scrollWidth, text: document.querySelector("#go-bar .auto-aif-avoid").textContent };
+        const bar = document.querySelector("#go-bar"), edge = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+        return { fits: r.right <= edge + 0.5, pair: Math.abs(draw.top - learn.top) < 1 && Math.abs(draw.height - learn.height) < 1 && learn.left > draw.right, right: Math.round(r.right), h: Math.round(r.height), page: document.documentElement.scrollWidth, text: document.querySelector("#go-bar .auto-aif-avoid").textContent };
       });
-      ok(`V. 手機 ${width}（${lang}）：膠囊一排、不撐寬頁面`, box.right <= width && box.page <= width && box.pair && (lang !== "en" || box.text === "Avoid repeats"), JSON.stringify(box));
+      ok(`V. 手機 ${width}（${lang}）：膠囊一排、不撐寬頁面`, box.fits && box.right <= width && box.page <= width && box.pair && (lang !== "en" || box.text === "Avoid repeats"), JSON.stringify(box));
       if (process.env.SHOT) await p.locator("#go-bar").screenshot({ path: `${process.env.SHOT}/bar-${width}.png` });
       await m.close();
     }

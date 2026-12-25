@@ -5695,6 +5695,22 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   opacity: 0.5;
 }
 
+/* 窄手機：英文字長，膠囊會凸出抽牌列、右邊被切掉。收左右留白，還是一排。 */
+@media (max-width: 400px) {
+  .auto-aif-opt,
+  .auto-aif-avoid {
+    padding: 0 6px;
+  }
+
+  .auto-aif-n {
+    padding: 0 20px 0 6px;
+  }
+
+  .auto-aif-chev {
+    right: 6px;
+  }
+}
+
 .auto-aif-hint {
   font-size: var(--text-xs);
   color: var(--color-muted);
