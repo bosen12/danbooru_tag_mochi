@@ -159,7 +159,10 @@ const copy = String.raw`
 加入合成池時會換牌|Adding these cards will remove existing cards
 帶牌去疊印台|Take cards to Fuse Bed
 帶牌去墨池|Take cards to Ink Pool
-無法交接選牌，請檢查瀏覽器儲存空間。|Could not transfer cards. Check browser storage.
+牌沒帶過去：瀏覽器存不了資料。要留的牌先存成牌組。|Cards weren't sent: your browser can't save. Save them as a deck first.
+牌沒帶過去：瀏覽器存不了資料。要留的牌先加進偏好卡牌，再存成牌組。|Cards weren't sent: your browser can't save. Add them to Favorite cards, then save those as a deck.
+牌沒帶過去：瀏覽器存不了資料。改成複製提示詞，到墨池貼上。|Cards weren't sent: your browser can't save. Copy the prompt instead and paste it in Ink Pool.
+牌沒帶過去：瀏覽器存不了資料。到墨池或疊印台按「從圖」，一樣能解析這張圖。|Cards weren't sent: your browser can't save. Press From image in Ink Pool or Fuse Bed to read this image there.
 更多規則：每段張數與選格、場景、職業、角色|More rules: counts and slots, scene, jobs, characters
 更多規則：每段張數與選格、場景、職業、角色、補相關牌|More rules: counts and slots, scene, jobs, characters, related cards
 這是候選提示詞，尚未生成圖片。按「付印」才會生圖。|This is a candidate prompt, with no image yet. Press Generate to make it.
@@ -781,6 +784,7 @@ ComfyUI 沒開：可以先只抽牌、挑牌，開了再生圖。|ComfyUI is not
 印製中…|Generating…
 印好|Generated
 印好了|Generated
+抽好了|Drawn
 印好了，後來撤下|Generated, then discarded
 印壞|Failed
 印壞了|Generation failed
@@ -806,7 +810,7 @@ ComfyUI 的輸出資料夾裡找不到這張，可能被刪掉了。|This file i
 撤下了一張|Image discarded
 停下了|Stopped
 停下了，無限抽也關了|Stopped; continuous generation is off too
-瀏覽器的儲存空間滿了（或不允許存）：剛才的變更只在這個分頁，重新整理就不見了。清一下這個網站的瀏覽資料再試|The browser can't save (storage is full or blocked): your latest changes live only in this tab and will be lost on reload. Clear this site's browsing data and try again
+瀏覽器存不了資料（滿了或被擋），剛才的變更重新整理就會不見。要留的牌先存成牌組。別清網站資料，廢字簍和規則會一起不見。|Your browser can't save (storage is full or blocked), so recent changes will be lost on refresh. Save cards you want to keep as a deck. Don't clear site data: that also erases blocked cards and rules.
 連不到伺服器：可以先存檔（用拼貼卡面），或等一下再按「重烤」|Can't reach the server: save now (with the collage face), or press Bake again in a moment
 連不到伺服器，等一下再問…|Can't reach the server, retrying shortly…
 收掉了一張取消的|Cleared a cancelled image
@@ -2239,7 +2243,9 @@ ComfyUI 沒開：先用拼貼卡面，之後再回來烤。|ComfyUI isn’t runn
 把這件用到的牌包成一張自製牌（到卡冊編輯）|Bundle this work’s cards into a custom card (edit it in the Card Book)
 把這組牌包成一張自製牌（到卡冊編輯）|Bundle this deck into a custom card (edit it in the Card Book)
 存成自製牌|Save as custom card
-無法交接，請檢查瀏覽器儲存空間。|Couldn’t hand off; check the browser’s storage.
+沒做成自製牌：瀏覽器存不了資料。先複製提示詞，再到卡冊新增自製牌、貼上。|Custom card not made: your browser can't save. Copy the prompt, then paste it into a new custom card in Card Book.
+沒做成自製牌：瀏覽器存不了資料。要留的牌先存成牌組。|Custom card not made: your browser can't save. Save the cards you want to keep as a deck first.
+沒做成自製牌：瀏覽器存不了資料。這個牌組還在，沒有變。|Custom card not made: your browser can't save. This deck is still here, unchanged.
 自製牌要有名字|A custom card needs a name
 卡面提示詞是空的|The card art prompt is empty
 找不到這張自製牌|Custom card not found
@@ -4186,6 +4192,7 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 已連上 {0}|Connected to {0!}
 連不到 {0}|Cannot reach {0!}
 印好 {0} 張了|{0} images ready
+抽好 {0} 張了|{0} hands drawn
 照這張再印：{0}帶去墨池…|Print this again: sending {0} to Ink Pool…
 {0}・在卡冊看這張牌|{0!} · View this card in the Card Book
 {0}・看這張牌|{0!} · View this card

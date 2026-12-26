@@ -1070,7 +1070,7 @@ function customFromWork(w, mine, rest) {
   const ws = weightsOfPositive(w.positive);
   const tags = [...mine, ...rest].map((t) => (ws[t] && ws[t] !== 1 ? `(${t}:${ws[t]})` : t));
   const start = startFromPrompt(tags.join(", "), { lib, renamed, rating: w.rating || "general", name: String(w.name || "").slice(0, 24) });
-  if (!handOffCustom(start)) toast("無法交接，請檢查瀏覽器儲存空間。");
+  if (!handOffCustom(start)) toast("沒做成自製牌：瀏覽器存不了資料。先複製提示詞，再到卡冊新增自製牌、貼上。", { ms: 6000 });
 }
 
 /**
@@ -1086,7 +1086,7 @@ function toMochi(tags, label, w, button = document.activeElement, { recipe = nul
 function sendToMochi(tags, label, all, recipe, button) {
   if (!S.handOffPool(tags, "album", Object.fromEntries(tags.filter((t) => all[t]).map((t) => [t, all[t]])), recipe)) {
     if (button?.matches?.("button")) refuse(button);
-    toast("無法交接選牌，請檢查瀏覽器儲存空間。");
+    toast("牌沒帶過去：瀏覽器存不了資料。改成複製提示詞，到墨池貼上。", { ms: 6000 });
     return false;
   }
   toast(recipe ? `照這張再印：${label}帶去墨池…` : `${label}帶去墨池…`);

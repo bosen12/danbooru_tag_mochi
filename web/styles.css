@@ -2988,8 +2988,10 @@ body #wf-pick-btn.has {
   margin-inline-start: auto;
   padding-inline: 9px;
 }
-.go-bar > .go-replay.is-idle {
-  opacity: 0.5;
+/* 不用 opacity：連字帶框一起變半透明，字會淡到看不清楚。只把字換成淡一階的墨色。
+ * 多寫 .btn 是要比電腦版那條「.btn.btn-ghost：字色 ink-2」強。 */
+.go-bar > .btn.go-replay.is-idle {
+  --btn-ink: var(--color-muted);
 }
 /* 說明字只用剩下的寬度，放不下就整句不出現（折到第二行、被切掉），不把「補牌解析」擠到第三排。 */
 @media (min-width: 40.01rem) {
@@ -3223,7 +3225,7 @@ html[data-go-float] .wall-busy {
     justify-content: flex-start;
     margin-inline-start: 0;
   }
-  /* 「4 張會一定進圖」自己一行，四顆鈕排一行：以前張數跟鈕擠一行，「清空」被擠到下一行自己一顆。 */
+  /* 「4 張會一定進圖」不跟鈕擠同一行（27rem 以下跟「卡牌／打字」同一行，見下面）：以前擠在一起，「清空」被擠到下一行自己一顆。 */
   .pool > .panel-head > p:last-child > #pool-count:not(:empty) {
     flex-basis: 100%;
     margin-bottom: var(--space-2xs);
@@ -3275,6 +3277,28 @@ html[data-go-float] .wall-busy {
   .go-bar > .auto-aif-group {
     grid-column: 1 / -1;
     justify-self: start;
+  }
+}
+/* 窄手機：標題底下只留一排鈕，合成池的牌才露得出來（390 寬、托盤開著：露 17px → 92px）。
+ * 「N 張會一定進圖」跟「卡牌／打字」同一行，鈕的左右內距 12 → 8px。 */
+@media (max-width: 27rem) {
+  #work .pool > .panel-head > p:last-child > #pool-count:not(:empty) {
+    flex: 1 1 calc(100% - 7rem);
+    margin-bottom: 0;
+  }
+  #work .pool > .panel-head > p:last-child > .btn {
+    padding-inline: var(--space-xs);
+  }
+}
+/* 408 以下還是差一點：「偏好卡牌」只留圖示和張數（字留給讀屏；疊印台 fuse.css 同一做法）。 */
+@media (max-width: 25.5rem) {
+  #work .pool .hand-btn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -6672,6 +6696,10 @@ html[data-scrolling] .done-pill {
     left: var(--tray-c, 50%);
     bottom: calc(var(--fav-h, 0px) - 12px - 58px);
   }
+  /* 矮螢幕抽牌列也浮出來時，--fav-h 已經把它算進去了：不再墊高，不然會飄到合成池的牌上。 */
+  body[data-fav-hand-open="true"] .go-float[data-show="true"] ~ .done-pill {
+    bottom: calc(var(--fav-h, 0px) - 12px - 58px);
+  }
 }
 .done-pill[data-show="true"] {
   opacity: 1;
@@ -7602,6 +7630,13 @@ html[data-vt="back"] .vt-sweep {
     content: "";
     position: absolute;
     inset: -12px -8px;
+  }
+}
+/* 手指點的字按鈕前面已經用 padding 撐過（上下各 10px、左右各 6px），這裡只補到 43px 高。
+ * 照上面那樣再擴一次會疊成 63px 高、左右各 14px：牌組面板的「刪除」會蓋到旁邊的「存成自製牌」。 */
+@media (pointer: coarse) {
+  .link-btn::before {
+    inset: -2px 0;
   }
 }
 
@@ -11506,7 +11541,7 @@ a.btn {
   }
   .btn.btn-small { border-radius: var(--radius-sm); min-height: 32px; }
   .btn.btn-ghost:not([aria-pressed="true"]) { --btn-ink: var(--color-ink-2); --btn-bg: transparent; }
-  .btn[aria-pressed="true"]:not(.btn-primary) { --btn-edge: var(--color-pool); --btn-bg: var(--color-pool-soft); }
+  .btn[aria-pressed="true"]:not(.btn-primary, .hand-btn) { --btn-edge: var(--color-pool); --btn-bg: var(--color-pool-soft); }
   :is(#pool-clear,.btn-danger):not(:disabled) { --btn-ink: var(--color-accent-text); }
   :is(#pool-clear,.btn-danger):hover:not(:disabled) { --btn-edge: var(--color-accent-text); }
   :root:not([data-theme="light"]) {

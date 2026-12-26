@@ -919,7 +919,7 @@ function finishSend(where, btn, list, tags) {
   const ok = where === "pool" ? S.handOffPool(tags, "parse", {}, null, ctx) : S.handOffFuse(tags, {}, "parse", ctx);
   if (!ok) {
     refuse(btn);
-    return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
+    return toast("牌沒帶過去：瀏覽器存不了資料。到墨池或疊印台按「從圖」，一樣能解析這張圖。", { ms: 6000 });
   }
   leaving = true;
   keep();

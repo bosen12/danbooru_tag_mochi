@@ -480,6 +480,104 @@ try {
     await c.close();
   });
 
+  // H. 只抽牌（2026-12-26）：新的那張整個在偏好卡牌托盤後面，浮出「抽好了・看看」；畫面不自己捲，按了才過去。
+  const poolPage = async (opts) => {
+    const c = await context({
+      ...opts,
+      init: () => {
+        if (location.protocol !== "http:" || localStorage.getItem("mochi.hand.v1")) return;
+        localStorage.setItem("mochi.hand.v1", JSON.stringify(["1girl", "solo", "long hair", "dress", "outdoors", "smile"]));
+        localStorage.setItem("mochi.hand.v1.open", "true");
+      },
+    });
+    const p = await c.newPage();
+    await go(p, origin + "/index.html");
+    await p.locator(".starter:not(.starter-more):visible, [class*=starter] button:visible").first().waitFor();
+    await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => /starter/.test(x.className) && !/more/.test(x.className) && x.checkVisibility() && x.querySelector("img, .card"))?.click());
+    await p.locator("#pool-well .card").first().waitFor();
+    await sleep(900);
+    return { c, p };
+  };
+  const pill = (p) =>
+    p.evaluate(() => {
+      const q = document.querySelector(".done-pill");
+      return { show: q?.dataset.show === "true", text: q?.querySelector("b").textContent || "", art: !!q?.querySelector("img")?.getAttribute("src"), y: Math.round(scrollY), open: document.body.dataset.favHandOpen };
+    });
+  const drawBtn = (p, re) => p.locator("#go-bar button", { hasText: re }).first();
+  await step("H. 抽好了", async () => {
+    const { c, p } = await poolPage();
+    await p.evaluate(() => {
+      window.__in = 0;
+      addEventListener("animationstart", (e) => e.animationName === "done-pill-in" && window.__in++, true);
+    });
+    await drawBtn(p, /^只抽牌/).click();
+    await p.waitForFunction(() => document.querySelector(".done-pill")?.dataset.show === "true", null, { timeout: 5000 }).catch(() => {});
+    const one = await pill(p);
+    ok("H. 只抽牌：托盤蓋住新的那張時浮出「抽好了」、有小卡面、畫面沒捲", one.show && one.text === "抽好了" && one.art && one.y === 0 && one.open === "true", JSON.stringify(one));
+    for (let i = 0; i < 2; i++) {
+      await drawBtn(p, /^只抽牌/).click();
+      await sleep(1300);
+    }
+    const three = await pill(p);
+    ok("H. 連抽：張數累加、進場只播一次", three.text === "抽好 3 張了" && (await p.evaluate(() => window.__in)) === 1, JSON.stringify(three));
+    await p.locator(".done-pill").click();
+    await sleep(900);
+    const seen = await p.evaluate(() => {
+      const r = document.querySelector("#wall .shot .shot-frame").getBoundingClientRect();
+      const at = (y) => !!document.elementFromPoint(r.left + r.width / 2, y)?.closest("#wall .shot");
+      return { top: at(r.top + 8), bottom: at(r.bottom - 8), show: document.querySelector(".done-pill").dataset.show };
+    });
+    ok("H. 按了膠囊：那張整張看得到，膠囊收起來", seen.top && seen.bottom && seen.show === "false", JSON.stringify(seen));
+    await c.close();
+  });
+  await step("H2. 抽並生圖", async () => {
+    let free;
+    state.controllers["/api/gen"] = async (req, res) => {
+      res.writeHead(200, { "Content-Type": "text/event-stream", "X-Gen-Job": "fixture" });
+      res.write('event: progress\ndata: {"value":1,"max":2}\n\n');
+      await new Promise((r) => (free = r));
+      res.end("event: done\ndata: " + JSON.stringify({ image: "data:image/png;base64," + PNG, seed: 1, width: 832, height: 1216 }) + "\n\n");
+      return true;
+    };
+    const { c, p } = await poolPage();
+    await drawBtn(p, /^抽並生圖/).click();
+    await sleep(2200);
+    const early = await pill(p);
+    free?.();
+    await p.waitForFunction(() => document.querySelector(".done-pill")?.dataset.show === "true", null, { timeout: 6000 }).catch(() => {});
+    const late = await pill(p);
+    ok("H2. 抽並生圖：送印時不出膠囊，印好了才說「印好了」", !early.show && late.show && late.text === "印好了", JSON.stringify({ early, late, sent: !!free }));
+    delete state.controllers["/api/gen"];
+    await c.close();
+  });
+  await step("H3. 矮螢幕", async () => {
+    for (const [width, height] of [[1366, 768], [1024, 768]]) {
+      const { c, p } = await poolPage({ width, height });
+      await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => /^只抽牌/.test(x.innerText.trim()) && x.checkVisibility()).click());
+      await p.waitForFunction(() => document.querySelector(".done-pill")?.dataset.show === "true", null, { timeout: 5000 }).catch(() => {});
+      await sleep(700);
+      const r = await p.evaluate(() => {
+        const q = document.querySelector(".done-pill").getBoundingClientRect(), t = document.querySelector(".fav-hand").getBoundingClientRect(), w = document.querySelector("#pool-well").getBoundingClientRect();
+        return { pill: [q.top, q.bottom].map(Math.round), tray: Math.round(t.top), well: Math.round(w.bottom) };
+      });
+      ok(`H3. ${width}×${height}：膠囊在托盤標題列，沒飄到合成池的牌上`, Math.abs(r.pill[0] - r.tray) < 24 && r.pill[0] > r.well - 4, JSON.stringify(r));
+      await c.close();
+    }
+  });
+  // I. 手機合成池：按鈕一排，牌露得出來（以前兩排，牌只露 17px）。
+  await step("I. 手機合成池", async () => {
+    for (const width of [390, 360, 320]) {
+      const { c, p } = await poolPage({ width, height: 844 });
+      const r = await p.evaluate(() => {
+        const btns = [...document.querySelectorAll("#work .pool > .panel-head > p:last-child > .btn")].filter((n) => n.checkVisibility());
+        const hand = document.querySelector("#hand-btn");
+        return { rows: new Set(btns.map((n) => Math.round(n.getBoundingClientRect().top))).size, name: hand.textContent.replace(/\s+/g, ""), wide: document.documentElement.scrollWidth - innerWidth, small: Math.min(...btns.map((n) => n.getBoundingClientRect().height)), n: btns.length };
+      });
+      ok(`I. ${width} 寬：${width > 340 ? "鈕一排" : "最多兩排"}、不凸出、讀屏名稱還在`, r.rows <= (width > 340 ? 1 : 2) && r.wide <= 0 && r.name.startsWith("偏好卡牌") && r.small >= 40 && r.n >= 6, JSON.stringify(r));
+      await c.close();
+    }
+  });
+
   ok("沒有頁面錯誤", !errors.length, errors.join("\n"));
 } finally {
   await browser.close();

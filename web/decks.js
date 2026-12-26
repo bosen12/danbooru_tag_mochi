@@ -158,7 +158,7 @@ function showDecks({ where, current, has, zh, apply, paste, weightsNow = () => (
               close();
               const w = weightsNow();
               const tags = now.filter(canSave);
-              handOffCustom({ name: (name.value.trim() || suggestName(tags, zh)).slice(0, 24), rating: "general", members: tags.map((t) => ({ tag: t, w: w[t] || 1 })), extra: [] }) || toast("無法交接，請檢查瀏覽器儲存空間。");
+              handOffCustom({ name: (name.value.trim() || suggestName(tags, zh)).slice(0, 24), rating: "general", members: tags.map((t) => ({ tag: t, w: w[t] || 1 })), extra: [] }) || toast("沒做成自製牌：瀏覽器存不了資料。要留的牌先存成牌組。", { ms: 6000 });
             },
           },
           "或做成一張自製牌（可以調權重、加詞庫沒有的字）"
@@ -236,7 +236,7 @@ function showDecks({ where, current, has, zh, apply, paste, weightsNow = () => (
             title: "把這組牌包成一張自製牌（到卡冊編輯）",
             onclick: () => {
               close();
-              handOffCustom({ name: d.name.slice(0, 24), rating: "general", members: tags.map((t) => ({ tag: t, w: d.weights?.[t] || 1 })), extra: [] }) || toast("無法交接，請檢查瀏覽器儲存空間。");
+              handOffCustom({ name: d.name.slice(0, 24), rating: "general", members: tags.map((t) => ({ tag: t, w: d.weights?.[t] || 1 })), extra: [] }) || toast("沒做成自製牌：瀏覽器存不了資料。這個牌組還在，沒有變。", { ms: 6000 });
             },
           },
           "存成自製牌"

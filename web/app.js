@@ -1925,7 +1925,7 @@ function customFromShot(s) {
   const w = s.weights || {};
   const mine = (s.mine || []).map((t) => (w[t] && w[t] !== 1 ? `(${t}:${w[t]})` : t));
   const start = startFromPrompt([...mine, ...(s.drawn || []).map((d) => d.tag)].join(", "), { lib, renamed: data.renamed || {}, rating: s.rating || "general" });
-  if (!handOffCustom(start)) toast("無法交接，請檢查瀏覽器儲存空間。");
+  if (!handOffCustom(start)) toast("沒做成自製牌：瀏覽器存不了資料。先複製提示詞，再到卡冊新增自製牌、貼上。", { ms: 6000 });
 }
 
 /** 自製牌拆開：自製牌那一格拿掉，裡面的牌留在池子裡變成一般的牌（詞庫外的字就不再接進去）。 */
@@ -5249,7 +5249,10 @@ async function drawBatchNow(gen, intent, epoch) {
   // 抽牌的主秀：手動按的那一下，合成池的牌和引擎補的牌一張張飛進最上面那一格。
   if (!narrow && !intent.auto && epoch === drawEpoch) {
     const top = fresh.find(([s]) => s === made[0]);
-    if (top) dealInto(top[0], top[1]);
+    // 新的那張整個在偏好卡牌托盤後面時，浮出「抽好了・看看」：畫面不自己捲（捲了，手指下的按鈕會換成別顆，連按就按錯）。
+    // 牌全部飛進去才說。要生圖的不說：等印好了再說一次就好。
+    const told = () => { if (!gen) noteDrawn(made); };
+    if (!top || !dealInto(top[0], top[1], told)) told();
   }
   // 回傳這一輪的成品：AI 助手要回報實際抽到幾張、哪幾張（手動按的沒人接，照舊）。
   return made;
@@ -5260,8 +5263,9 @@ async function drawBatchNow(gen, intent, epoch) {
  * （字盒裡看不到的，從合成池中間浮出來），一張接一張畫弧線飛進那一格、縮小沉進去；
  * 最後一張落地時，那一格由內往外暈開一圈墨光、輕輕一沉。無限抽自動接的那幾輪不演（看膩），
  * 手機不演（牆在第三屏，起飛的地方看不到），減少動態不演。
+ * 有演就回傳 true，最後一張落地時叫 done。
  */
-function dealInto(shot, node) {
+function dealInto(shot, node, done = () => {}) {
   if (reducedMotion() || document.hidden) return;
   const frame = node.querySelector(".shot-frame");
   const well = $("pool-well");
@@ -5309,10 +5313,13 @@ function dealInto(shot, node) {
       zIndex: 92,
       onLand: () => {
         landed++;
-        if (landed === sources.length) settleFrame(frame);
+        if (landed !== sources.length) return;
+        settleFrame(frame);
+        done();
       },
     });
   });
+  return true;
 }
 
 /** 最後一張牌沉進去：成品格由內往外暈開一圈墨光、輕輕一沉。 */
@@ -6194,7 +6201,16 @@ function shotInView(node) {
 function noteDone(shot) {
   const node = shotNodeOf(shot);
   if (!node || document.hidden || shotInView(node)) return;
-  doneQueue = [shot, ...doneQueue.filter((s) => s !== shot && shots.includes(s))].slice(0, 20);
+  doneQueue = [shot, ...doneQueue.filter((s) => s !== shot && shots.includes(s))];
+  showDonePill();
+}
+
+/** 只抽牌、還沒有圖的那一批：第一張看不到才說。 */
+function noteDrawn(made) {
+  const list = made.filter((s) => shots.includes(s));
+  const node = list[0] && shotNodeOf(list[0]);
+  if (!node || document.hidden || shotInView(node)) return;
+  doneQueue = [...list, ...doneQueue.filter((s) => !list.includes(s) && shots.includes(s))];
   showDonePill();
 }
 
@@ -6211,8 +6227,11 @@ function showDonePill() {
     document.body.append(donePill);
   }
   // 膠囊上的圖只有 34×46：用牆上那張已經載好的縮圖（wallSrc），以前另外抓一張整張 webp（每批幾百 KB）。
-  donePill.querySelector("img").src = wallSrc(latest.image) || "";
-  donePill.querySelector("b").textContent = doneQueue.length > 1 ? `印好 ${doneQueue.length} 張了` : "印好了";
+  // 只抽牌的還沒有圖：用那手牌的第一張小卡面。張數只算同一種（抽好的、印好的不混著數）。
+  const drawn = latest.status === "drawn";
+  const many = doneQueue.filter((s) => (s.status === "drawn") === drawn).length;
+  donePill.querySelector("img").src = (drawn ? shotNodeOf(latest)?.querySelector(".hand-card img")?.currentSrc : wallSrc(latest.image)) || "";
+  donePill.querySelector("b").textContent = drawn ? (many > 1 ? `抽好 ${many} 張了` : "抽好了") : many > 1 ? `印好 ${many} 張了` : "印好了";
   const fresh = donePill.dataset.show !== "true";
   donePill.dataset.show = "true";
   // 又印好一張：膠囊彈一下、縮圖換上去（第一次出現的進場在 CSS）。
@@ -7540,7 +7559,7 @@ $("pool-to-fuse").addEventListener("click", (e) => {
   e.preventDefault();
   const amounts = Object.fromEntries(weights);
   reviewFuseTransfer(pool, amounts, lib, data, lex, zh, () => {
-    if (!pool.size || !S.handOffFuse(pool, amounts, "", parseContext)) return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
+    if (!pool.size || !S.handOffFuse(pool, amounts, "", parseContext)) return toast("牌沒帶過去：瀏覽器存不了資料。要留的牌先存成牌組。", { ms: 6000 });
     location.href = "fuse.html";
   });
 });

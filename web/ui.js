@@ -632,7 +632,7 @@ let storeFullSaid = false;
 globalThis.addEventListener?.("mochi-store-full", () => {
   if (storeFullSaid) return;
   storeFullSaid = true;
-  toast("瀏覽器的儲存空間滿了（或不允許存）：剛才的變更只在這個分頁，重新整理就不見了。清一下這個網站的瀏覽資料再試", { ms: 12000 });
+  toast("瀏覽器存不了資料（滿了或被擋），剛才的變更重新整理就會不見。要留的牌先存成牌組。別清網站資料，廢字簍和規則會一起不見。", { ms: 12000 });
 });
 
 // 拖一個檔案進來放開，頁面上沒人接（卡冊、作品冊；墨池、疊印台開著視窗或在挑牌時）：瀏覽器會直接打開那個檔、離開墨池

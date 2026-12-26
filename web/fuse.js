@@ -982,7 +982,7 @@ function placeCustom(tag, sourceEl) {
 /** 成品的牌 → 卡冊的「新增自製牌」。品質詞、分級尾巴不要。 */
 function customFromPrint(p) {
   const start = startFromPrompt(p.positive || "", { lib, renamed: data.renamed || {}, rating: p.rating || "general" });
-  if (!handOffCustom(start)) toast("無法交接，請檢查瀏覽器儲存空間。");
+  if (!handOffCustom(start)) toast("沒做成自製牌：瀏覽器存不了資料。先複製提示詞，再到卡冊新增自製牌、貼上。", { ms: 6000 });
 }
 
 /**
@@ -3936,7 +3936,7 @@ function showPos() {
 function sendToPool(e) {
   e.preventDefault();
   reviewTransfer("pool", bed.pins, bed.weights || {}, zh, () => {
-    if (!bed.pins.length || !S.handOffPool(bed.pins, "fuse", bed.weights || {}, null, fuseParseContext)) return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
+    if (!bed.pins.length || !S.handOffPool(bed.pins, "fuse", bed.weights || {}, null, fuseParseContext)) return toast("牌沒帶過去：瀏覽器存不了資料。要留的牌先存成牌組。", { ms: 6000 });
     location.href = "./";
   });
 }

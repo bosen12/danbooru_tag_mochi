@@ -84,7 +84,7 @@ async function test(name, run, reducedMotion = 'reduce') {
 }
 async function book(page) { await page.goto(origin + '/book.html'); await page.locator('.book-cell').first().waitFor(); }
 async function quota(page) { await page.evaluate(() => { const original = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.includes('handoff')) throw new DOMException('Full', 'QuotaExceededError'); return original.call(this, k, v); }; }); }
-async function handoffStayed(page, path) { await page.waitForTimeout(600); assert.equal(new URL(page.url()).pathname, path, 'failed handoff retains the source page'); assert.match(await page.locator('.toast').last().textContent(), /無法交接選牌/); }
+async function handoffStayed(page, path) { await page.waitForTimeout(600); assert.equal(new URL(page.url()).pathname, path, 'failed handoff retains the source page'); assert.match(await page.locator('.toast').last().textContent(), /牌沒帶過去/); }
 async function deckPanel(page, seed = false) {
   await page.goto(origin + '/fixture.html');
   await page.evaluate(async (seed) => { window.deckModule = await import('./decks.js'); if (seed) await deckModule.loadDecks(); }, seed);

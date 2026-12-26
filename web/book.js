@@ -3487,7 +3487,7 @@ function addToPool(selected, button, weights = {}) {
     // weights 是這次成品的份量（含調過的）。空池、池裡已有別張牌，都要帶進便條。
     if (!S.handOffPool(tags, "book", weights)) {
       if (button) refuse(button);
-      return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
+      return toast("牌沒帶過去：瀏覽器存不了資料。要留的牌先加進偏好卡牌，再存成牌組。", { ms: 6000 });
     }
     if (button) button.textContent = "帶過去了…";
     sfx.tap?.();
@@ -3596,7 +3596,7 @@ function updateSend(card, node, rect, adding) {
   if (!ok) {
     sending = was;
     refuse(node);
-    return toast("無法交接選牌，請檢查瀏覽器儲存空間。");
+    return toast("牌沒帶過去：瀏覽器存不了資料。要留的牌先加進偏好卡牌，再存成牌組。", { ms: 6000 });
   }
   const cell = cells.get(card.tag);
   if (cell) paintMark(cell, card.tag);
