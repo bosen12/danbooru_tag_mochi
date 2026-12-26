@@ -5,6 +5,7 @@
 //  12. 手機詳情的「⋯」選單開著按 Esc：只收選單、焦點回「⋯」，詳情還在
 //  13. 手機英文版的種子框不裁字
 //  15. 疊印台印製中：狀態字不是每一步都重播淡入
+//   J. 畫面不閃：成品顯影前後、預覽換張、換房間的托盤（2026-12-26）
 // （3. 交接便條只給寫的那個分頁：在 test_prerender_handoff.mjs）
 //
 //   node scripts/test_astra5_a_browser.mjs
@@ -32,7 +33,7 @@ const root = resolve(import.meta.dirname, "..");
 const front = existsSync(resolve(root, "web6/index.html")) ? "web6" : "web";
 const baseline = {};
 if (process.env.BASELINE) {
-  for (const f of ["app.js", "store.js", "fuse.js", "foot-more.js", "styles.css", "album.js", "album-save.js", "book.js", "book-groups.js"]) baseline[f] = execFileSync("git", ["show", `${process.env.BASELINE}:${front}/${f}`], { cwd: root, maxBuffer: 2 ** 25 });
+  for (const f of ["app.js", "store.js", "fuse.js", "foot-more.js", "styles.css", "fuse.css", "motion.js", "album.js", "album-save.js", "book.js", "book-groups.js"]) baseline[f] = execFileSync("git", ["show", `${process.env.BASELINE}:${front}/${f}`], { cwd: root, maxBuffer: 2 ** 25 });
 }
 
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -577,6 +578,113 @@ try {
       ok(`I. ${width} 寬：${width > 340 ? "鈕一排" : "最多兩排"}、不凸出、讀屏名稱還在`, r.rows <= (width > 340 ? 1 : 2) && r.wide <= 0 && r.name.startsWith("偏好卡牌") && r.small >= 40 && r.n >= 6, JSON.stringify(r));
       await c.close();
     }
+  });
+
+  // J. 畫面閃爍（2026-12-26 專案主：「網頁有時候會閃爍」）：逐格看圖有沒有「露出來又不見」。
+  const printing = async (req, res) => {
+    const pic = (n) => "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="83" height="121"><rect width="83" height="121" fill="hsl(${n * 40} 60% 60%)"/></svg>`);
+    res.writeHead(200, { "Content-Type": "text/event-stream", "X-Gen-Job": "flicker" });
+    for (let i = 1; i <= 5; i++) {
+      res.write("event: progress\ndata: " + JSON.stringify({ value: i, max: 6 }) + "\n\nevent: preview\ndata: " + JSON.stringify({ image: pic(i) }) + "\n\n");
+      await sleep(330);
+    }
+    res.end("event: done\ndata: " + JSON.stringify({ image: pic(8), width: 832, height: 1216, seed: 9 }) + "\n\n");
+    return true;
+  };
+  // 每一格記下：主圖看得到幾分（自己的不透明度；顯影還沒開始就整張露出來也算）、底下有沒有墊著上一幀。
+  const watchFrames = (p, box, underClass) =>
+    p.evaluate(([box, underClass]) => {
+      window.__frames = [];
+      const tick = () => {
+        const host = document.querySelector(box);
+        const img = host?.querySelector("img:not(." + underClass + ")");
+        if (img) {
+          const s = getComputedStyle(img);
+          window.__frames.push({ src: img.getAttribute("src").slice(-60), o: Number(s.opacity), anim: s.animationName, under: !!host.querySelector("." + underClass), dev: host.classList.contains("is-developing"), t: Math.round(performance.now()) });
+        }
+        window.__raf = requestAnimationFrame(tick);
+      };
+      tick();
+    }, [box, underClass]);
+  const judge = (frames) => {
+    const last = frames.at(-1).src;
+    const done = frames.filter((f) => f.src === last);
+    const began = done.findIndex((f) => f.dev);
+    const ended = done.findLastIndex((f) => f.dev);
+    return {
+      developed: began >= 0 && ended > began && ended < done.length - 5,
+      early: done.slice(0, Math.max(0, began)).filter((f) => f.o > 0.05).length, // 顯影前整張先露出來
+      again: done.slice(ended + 1).filter((f) => f.o < 0.95).length, // 顯影完又變黑、再淡入一次
+      thin: frames.filter((f) => f.src !== last && f.anim === "none" && f.o > 0.02 && f.o < 0.98).length, // 預覽自己半透明：換張時透出底下的紙
+    };
+  };
+  await step("J. 墨池印好不閃", async () => {
+    state.controllers["/api/gen"] = printing;
+    const { c, p } = await poolPage();
+    await watchFrames(p, "#wall .shot .shot-frame", "shot-under");
+    await drawBtn(p, /^抽並生圖/).click();
+    await p.waitForFunction(() => window.__frames.some((f) => f.dev), null, { timeout: 12000 });
+    await sleep(2200);
+    const r = judge(await p.evaluate(() => window.__frames));
+    ok("J. 墨池：成品顯影前不先露出來、顯影完不會變黑再淡入一次", r.developed && !r.early && !r.again, JSON.stringify(r));
+    delete state.controllers["/api/gen"];
+    await c.close();
+  });
+  await step("J2. 疊印台印好不閃", async () => {
+    state.controllers["/api/gen"] = printing;
+    const c = await context({ width: 1366, height: 768 });
+    const p = await c.newPage();
+    await go(p, origin + "/fuse.html");
+    await p.locator("#trials button").nth(1).click();
+    await watchFrames(p, ".pv-sheet", "pv-under");
+    await p.locator(".pb-go").click();
+    await p.waitForFunction(() => window.__frames.some((f) => f.dev), null, { timeout: 12000 });
+    await sleep(2200);
+    const r = judge(await p.evaluate(() => window.__frames));
+    ok("J2. 疊印台：同上；預覽換張時不透出底下的白紙", r.developed && !r.early && !r.again && !r.thin, JSON.stringify(r));
+    delete state.controllers["/api/gen"];
+    await c.close();
+  });
+  await step("J3. 換房間托盤不糊", async () => {
+    // 轉場外框上的毛玻璃會比轉場晚幾格收掉，蓋在真的托盤上：整條糊一下。外框一格都不能有毛玻璃。
+    const { c, p } = await poolPage();
+    await p.addInitScript(() => {
+      window.__blur = [];
+      const tick = () => {
+        if (document.documentElement.dataset.vt) window.__blur.push(getComputedStyle(document.documentElement, "::view-transition-group(favorite-tray)").backdropFilter);
+        if (performance.now() < 4000) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await p.locator('.page-switch a[href="fuse.html"]').first().click();
+    await p.waitForURL(/fuse\.html/);
+    await p.waitForFunction(() => window.__blur.length && !document.documentElement.dataset.vt, null, { timeout: 8000 });
+    const blur = await p.evaluate(() => window.__blur);
+    ok("J3. 換房間：托盤的轉場外框沒有毛玻璃", blur.length > 2 && blur.every((b) => b === "none"), JSON.stringify({ n: blur.length, kinds: [...new Set(blur)] }));
+    await c.close();
+  });
+
+  await step("J4. 動畫第一格不露出終點", async () => {
+    // 起點排在這一格之後時（瀏覽器偶爾差 0.02ms），要擺在起點，不是先露出演完的樣子再跳回來。這裡直接把起點往後推，每次都重現。
+    const { c, p } = await poolPage();
+    const r = await p.evaluate(() => {
+      const look = (options) => {
+        const n = document.body.appendChild(document.createElement("div"));
+        n.style.cssText = "position:fixed;height:90px;width:1px";
+        const a = n.animate([{ height: "10px" }, { height: "90px" }], options);
+        a.startTime = document.timeline.currentTime + 500;
+        const h = getComputedStyle(n).height;
+        const back = a.effect.getTiming();
+        a.finish();
+        const end = getComputedStyle(n).height;
+        a.cancel();
+        n.remove();
+        return { h, end, fill: back.fill, duration: back.duration };
+      };
+      return { plain: look({ duration: 300 }), number: look(300), forwards: look({ duration: 300, fill: "forwards" }), delayed: look({ duration: 300, delay: 100 }) };
+    });
+    ok("J4. 沒有延遲的動畫：還沒開始那一格擺在起點，有延遲的照原本", r.plain.h === "10px" && r.number.h === "10px" && r.number.duration === 300 && r.forwards.h === "10px" && r.delayed.h === "90px", JSON.stringify(r));
+    await c.close();
   });
 
   ok("沒有頁面錯誤", !errors.length, errors.join("\n"));

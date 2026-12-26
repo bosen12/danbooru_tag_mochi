@@ -1873,16 +1873,20 @@ function renderPreview({ develop = false } = {}) {
         }
         under.src = (p && p._hiresUnder) || prevSrc;
         if (p) p._hiresUnder = null;
+        // 載好、動畫開始之前先藏著（app.js paintShot 同一段）：不然成品先整張露出兩格，跳回預覽才開始顯影。
+        img.classList.add("is-waiting");
+        img.addEventListener("error", () => img.classList.remove("is-waiting"), { once: true });
         if (!develop) {
           const fade = () => {
             if (img.getAttribute("src") !== src) return;
+            img.classList.remove("is-waiting");
             img.classList.remove("is-pv-in");
             void img.offsetWidth;
             img.classList.add("is-pv-in");
           };
           img.addEventListener("load", fade, { once: true });
         }
-      }
+      } else img.classList.remove("is-waiting");
       img.src = src;
     }
     img.alt = `試印 ${t.letter} 的成品`;
@@ -1907,6 +1911,7 @@ function renderPreview({ develop = false } = {}) {
     const go = () => {
       if (img.getAttribute("src") !== src) return;
       sheet.classList.remove("is-developing");
+      img.classList.remove("is-waiting", "is-pv-in"); // 不拿掉的話，顯影一收淡入就重播，成品整張變黑再浮出來（app.js 同一段）
       void sheet.offsetWidth;
       sheet.classList.add("is-developing");
       setTimeout(() => {

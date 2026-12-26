@@ -3396,6 +3396,11 @@ html[data-go-float] .wall-busy {
   animation: pv-in var(--dur-short) var(--ease-out);
 }
 
+/* 新的圖還沒載好、動畫還沒開始：先藏著，看到的是墊底的上一幀（paintShot）。 */
+.shot-frame img.is-waiting {
+  opacity: 0;
+}
+
 @keyframes pv-in {
   from {
     opacity: 0;
@@ -7201,6 +7206,12 @@ body[data-fav-hand="true"] .tray-bridge { display: none; }
   ::view-transition-old(mast-rating) { animation: none; opacity: 0; }
   ::view-transition-new(mast-rating) { animation: none; }
 
+  /* 托盤的毛玻璃：瀏覽器把它掛在轉場的外框（group）上，不在快照裡。轉場演完時外框會晚幾格才收掉，
+   * 那幾格剛好蓋在真的托盤上，整條托盤糊成一片再變回清楚 —— 每次換房間都閃一下（2026-12-26 逐格錄到）。
+   * 轉場那 0.2 秒不用毛玻璃，托盤底色本來就有九成不透明。!important：瀏覽器自己的 keyframes 也寫了 backdrop-filter。 */
+  ::view-transition-group(favorite-tray) {
+    backdrop-filter: none !important;
+  }
   ::view-transition-old(favorite-tray),
   ::view-transition-new(favorite-tray) {
     animation-duration: var(--dur-short);

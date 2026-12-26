@@ -5746,13 +5746,21 @@ function paintShot(node, shot) {
           frame.append(under);
         }
         under.src = shot._hiresUnder || prevSrc;
-      }
+        // 新的圖載好、動畫開始之前先藏著，畫面上是墊底的那張：load 事件常比畫面晚一兩格，
+        // 不藏的話新圖會先整張露出來，再跳回上一幀、從頭淡入或顯影。
+        img.classList.add("is-waiting");
+        img.addEventListener("error", () => img.classList.remove("is-waiting"), { once: true });
+      } else img.classList.remove("is-waiting");
       shot._hiresUnder = null;
       img.src = src;
       const start = () => {
         if (img.getAttribute("src") !== src) return; // 已經又換了下一幀
+        img.classList.remove("is-waiting");
         if (developing && motion) {
           frame.classList.remove("is-developing");
+          // 預覽的淡入（is-pv-in）要先拿掉：顯影蓋過它，顯影一收它就從頭重播，墊在底下的那張又同時撤走，
+          // 印好約 1.3 秒後整張圖變黑再淡入一次（有預覽圖才會；2026-12-26 逐格錄到）。
+          img.classList.remove("is-pv-in");
           void frame.offsetWidth;
           frame.classList.add("is-developing");
           setTimeout(() => {

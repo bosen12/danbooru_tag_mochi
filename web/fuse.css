@@ -1708,8 +1708,23 @@ body.fuse {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: var(--print-o, 1);
+}
+
+/* 印製中越印越濃：淡的那幾分用一層紙色蓋在圖上，圖本身不透明。
+ * 以前是圖自己半透明：兩幀疊著換的時候，新的一幀從透明淡進來，底下的白紙先透出來，每換一張預覽就亮一下
+ *（2026-12-26 逐格錄到）。兩張半透明疊起來的濃度是 1-(1-o)²，紙色層照這個算，看起來跟以前一樣濃。 */
+.pv-sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--proof-paper);
+  opacity: calc((1 - var(--print-o, 1)) * (1 - var(--print-o, 1)));
   transition: opacity var(--dur-long) var(--ease-out);
+  pointer-events: none;
+}
+.pv-blank {
+  z-index: 2;
 }
 
 /* 印好的那一刻：像紙從滾筒下面出來，由上往下顯影。 */
@@ -1729,6 +1744,10 @@ body.fuse {
 
 .pv-sheet img.is-pv-in {
   animation: pv-in var(--dur-short) var(--ease-out);
+}
+
+.pv-sheet img.is-waiting {
+  opacity: 0;
 }
 
 @keyframes develop {

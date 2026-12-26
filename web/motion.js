@@ -16,6 +16,20 @@ export const reducedMotion = () => ["minimal", "off"].includes(motionMode()) ||
   (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 export const lightMotion = () => motionMode() === "light" || reducedMotion();
 
+/* ---------- 動畫的第一格不露出終點 ----------
+ * 瀏覽器偶爾把動畫的起點排在這一格之後（量到 currentTime 是 -0.02ms）：那一格動畫不算開始，畫面直接露出演完的樣子，
+ * 下一格才跳回起點。卡冊往下捲、工具列收起來時，整面牌往下跳 50px 再跳回來（2026-12-26 專案主：整個網頁有時候會閃一下）。
+ * 沒有延遲的動畫一律補上 backwards：還沒開始的那一格先擺在起點。有延遲的照原本寫的，等待時要長什麼樣是各處自己決定的。 */
+if (typeof Element === "function" && Element.prototype.animate) {
+  const animate = Element.prototype.animate;
+  const FILL = { none: "backwards", auto: "backwards", forwards: "both" };
+  Element.prototype.animate = function (frames, options) {
+    const o = typeof options === "number" ? { duration: options } : options || {};
+    const fill = !o.delay && FILL[o.fill || "none"];
+    return animate.call(this, frames, fill ? { ...o, fill } : options);
+  };
+}
+
 /* ---------- 動態詞彙：兩個房間的曲線與時間（跟 tokens.css 的 --ease-*／--dur-* 同一套） ---------- */
 
 /**
