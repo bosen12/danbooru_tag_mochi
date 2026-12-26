@@ -8,6 +8,7 @@
 // （3. 交接便條只給寫的那個分頁：在 test_prerender_handoff.mjs）
 //
 //   node scripts/test_astra5_a_browser.mjs
+//   NOART=1 node scripts/test_astra5_a_browser.mjs         # 沒有卡面包的電腦（CI 就是這樣）
 //   BASELINE=HEAD node scripts/test_astra5_a_browser.mjs   # 拿舊版 app.js、store.js、fuse.js、foot-more.js、styles.css 對照（應該紅）
 //
 // 假伺服器：/api/gen 是自己的假 SSE，不連 ComfyUI；不寫 data/。
@@ -77,6 +78,7 @@ const server = createServer(async (req, res) => {
     }
     const name = decodeURIComponent(p.slice(1)) || "index.html";
     if (baseline[name]) return res.writeHead(200, { "Content-Type": name.endsWith(".css") ? "text/css" : "text/javascript" }), res.end(baseline[name]);
+    if (process.env.NOART && /\.webp$/.test(name)) return res.writeHead(404).end(); // 模擬沒下載卡面包（CI）
     let file = resolve(root, front, name);
     if (!existsSync(file)) file = resolve(root, "web", name);
     if (!file.startsWith(root + sep) || !existsSync(file)) return res.writeHead(404).end();
@@ -492,8 +494,7 @@ try {
     });
     const p = await c.newPage();
     await go(p, origin + "/index.html");
-    await p.locator(".starter:not(.starter-more):visible, [class*=starter] button:visible").first().waitFor();
-    await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => /starter/.test(x.className) && !/more/.test(x.className) && x.checkVisibility() && x.querySelector("img, .card"))?.click());
+    await p.locator(".starter-choice").first().click(); // CI 沒有卡面包：不能靠卡圖找
     await p.locator("#pool-well .card").first().waitFor();
     await sleep(900);
     return { c, p };
@@ -501,7 +502,7 @@ try {
   const pill = (p) =>
     p.evaluate(() => {
       const q = document.querySelector(".done-pill");
-      return { show: q?.dataset.show === "true", text: q?.querySelector("b").textContent || "", art: !!q?.querySelector("img")?.getAttribute("src"), y: Math.round(scrollY), open: document.body.dataset.favHandOpen };
+      return { show: q?.dataset.show === "true", text: q?.querySelector("b").textContent || "", art: !!q?.querySelector("img")?.getAttribute("src"), frame: !!q?.querySelector(".done-pill-art")?.checkVisibility(), y: Math.round(scrollY), open: document.body.dataset.favHandOpen };
     });
   const drawBtn = (p, re) => p.locator("#go-bar button", { hasText: re }).first();
   await step("H. 抽好了", async () => {
@@ -513,7 +514,7 @@ try {
     await drawBtn(p, /^只抽牌/).click();
     await p.waitForFunction(() => document.querySelector(".done-pill")?.dataset.show === "true", null, { timeout: 5000 }).catch(() => {});
     const one = await pill(p);
-    ok("H. 只抽牌：托盤蓋住新的那張時浮出「抽好了」、有小卡面、畫面沒捲", one.show && one.text === "抽好了" && one.art && one.y === 0 && one.open === "true", JSON.stringify(one));
+    ok("H. 只抽牌：托盤蓋住新的那張時浮出「抽好了」、有卡圖才留小卡面、畫面沒捲", one.show && one.text === "抽好了" && one.art === one.frame && (one.art || !existsSync(resolve(root, "web/cards/1girl.webp")) || !!process.env.NOART) && one.y === 0 && one.open === "true", JSON.stringify(one));
     for (let i = 0; i < 2; i++) {
       await drawBtn(p, /^只抽牌/).click();
       await sleep(1300);

@@ -6230,7 +6230,9 @@ function showDonePill() {
   // 只抽牌的還沒有圖：用那手牌的第一張小卡面。張數只算同一種（抽好的、印好的不混著數）。
   const drawn = latest.status === "drawn";
   const many = doneQueue.filter((s) => (s.status === "drawn") === drawn).length;
-  donePill.querySelector("img").src = (drawn ? shotNodeOf(latest)?.querySelector(".hand-card img")?.currentSrc : wallSrc(latest.image)) || "";
+  const art = (drawn ? shotNodeOf(latest)?.querySelector(".hand-card img")?.currentSrc : wallSrc(latest.image)) || "";
+  donePill.querySelector("img").src = art;
+  donePill.querySelector(".done-pill-art").hidden = !art; // 還沒下載卡面包：不留一格空框
   donePill.querySelector("b").textContent = drawn ? (many > 1 ? `抽好 ${many} 張了` : "抽好了") : many > 1 ? `印好 ${many} 張了` : "印好了";
   const fresh = donePill.dataset.show !== "true";
   donePill.dataset.show = "true";
