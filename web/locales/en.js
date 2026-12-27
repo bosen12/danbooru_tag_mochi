@@ -4151,6 +4151,8 @@ Hires 好了：{0}×{1}|Upscale ready · {0}×{1}
 等 ComfyUI・還有 {0} 張|Waiting for ComfyUI · {0} left
 牌 · {0}|Cards · {0}
 拖進合成池就釘住，丟進廢字簍就封鎖|Drag to pin or block
+AI 補的 {0} 張|{0} from Smart Fill
+AI 補的牌|Added by Smart Fill
 點牌：放進合成池或丟進廢字簍|Tap a card to pin or block it
 Hires {0}×{1}（原圖 {2}×{3}）|Upscale {0}×{1} (original {2}×{3})
 {0}：{1} {2} 張，合成池共 {3} 張|{0} · {1} {2} cards · {3} pinned in total

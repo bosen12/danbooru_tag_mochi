@@ -57,7 +57,7 @@ function harness() {
       records.push({ settings: structuredClone(settings), pins: [...pins], banned: [...banned], seed });
       return { positive: "draw" + seed };
     },
-    makeShot(drawn, seed, pins, snapshot) { return { id: "s" + seed, positive: drawn.positive, seed, width: snapshot?.width ?? ctx.settings.width, pins: [...pins], mine: [...pins], drawn: [] }; },
+    makeShot(drawn, seed, pins, snapshot, info, byAi) { return { byAi: Object.fromEntries(byAi || []), id: "s" + seed, positive: drawn.positive, seed, width: snapshot?.width ?? ctx.settings.width, pins: [...pins], mine: [...pins], drawn: [] }; },
     currentTriggerText: () => "trigger", currentLorasPayload: () => [], currentCkpt: () => "model", currentWorkflowId: () => "wf", currentSampling: () => ({ steps: 19, cfg: 4 }),
     // 後來加的：姿勢參考、偏好角色、實際尺度、背景執行緒抽牌（這裡回 null，照舊在這邊抽，才數得到每一張）。
     currentPose: () => null, withFavChars: s => s, withEffectiveHeats: s => s, drawInWorker: async () => null, hasDrawWorker: () => false, renderOverreach() {}, syncHandBtn() {}, afterPaint: fn => fn(), matchMedia: () => ({ matches: false }), innerHeight: 800, flip: (n, f) => f(), wallFlip: f => f(), noteDrawn() {},
@@ -251,6 +251,29 @@ test("Avoid repeats: engine first uses the same switch and memory as AI first, a
   assert.deepEqual(off.queries, on.queries.map(withoutHands), "apart from handHistory the requests are identical");
   assert.deepEqual(off.h.records, on.h.records);
   assert.deepEqual(off.h.hands.calls, on.h.hands.calls, "memory keeps recording while off");
+});
+
+test("Finished images remember which cards the AI picked, in both orders; cards that came along are marked as included", async () => {
+  for (const order of ["ai", "engine"]) {
+    const h = harness();
+    h.ctx.pool.clear();
+    handFill(h, { order });
+    h.ctx.settings.samePerson = true;
+    h.ctx.identityPins = () => new Set(["1-0", "1-0-dep", "pinned"]);
+    h.ctx.identityBans = () => new Set();
+    h.ctx.applyPin = (_, pins, banned, tag) => ({ pinned: new Set([...pins, tag, `${tag}-dep`]), userBanned: banned });
+    await h.ctx.drawBatch(false, { n: 2 });
+    const [second, one] = h.ctx.shots;
+    const of = (s, src) => Object.keys(s.byAi).filter((t) => s.byAi[t] === src);
+    assert(of(one, "ai").length && of(one, "ai").every((t) => /^1-\d+$/.test(t)), order + JSON.stringify(one.byAi));
+    assert(of(one, "implies").every((t) => /-dep$/.test(t)) && of(one, "implies").length === of(one, "ai").length, order);
+    assert(!("pinned" in one.byAi), order + ": the engine's card is not the AI's");
+    // 同一個人：第一張 AI 補的長相帶到第二張，還是 AI 補的。
+    assert.equal(second.byAi["1-0"], "ai", order);
+    assert.equal(second.byAi["1-0-dep"], "implies", order);
+    assert(of(second, "ai").some((t) => /^2-/.test(t)), order);
+    assert(!("pinned" in second.byAi), order);
+  }
 });
 
 test("Avoid repeats: the page uses hand-memory.js and the switch has its Chinese and English copy", () => {

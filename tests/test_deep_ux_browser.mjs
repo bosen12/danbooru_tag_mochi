@@ -237,12 +237,15 @@ try {
       // 跟墨池的成品一樣只收牌：品質詞、分級詞不算（app.js 的 makeShot）。
       const tags = [...new Set(['subject', 'feature', 'clothing', 'pose', 'env', 'style'].flatMap((k) => d.sections[k] || []))];
       S.saveShots([{ id: 'fx-done', seed: 12345, positive: d.positive, mine: [], drawn: tags.map((tag) => ({ tag, src: 'random' })), era: d.era, rating: 'general', width: 832, height: 1216, loras: [], ckpt: '', status: 'done', image: '/api/image?filename=fx.png&type=output', at: new Date().toISOString() }]);
-      return tags;
+      // 要換的那張：自己抽到、也沒帶別張進來的。荷葉邊枕頭會帶出枕頭：換枕頭會再被帶回來，換荷葉邊枕頭則是枕頭已經佔著那一格。
+      const source = new Map(d.trace.kept.map((k) => [k.tag, k.source]));
+      const parents = new Set(d.trace.kept.map((k) => k.parent).filter(Boolean));
+      return { tags, swap: ['clothing', 'env'].flatMap((k) => d.sections[k] || []).filter((t) => source.get(t) === 'random' && !parents.has(t)).at(-1) };
     });
     await page.reload();
     await page.locator('.shot .shot-toggle').first().click();
-    // 點一張衣服牌（人數牌由規則決定，換掉它不是常見的用法）。
-    const target = page.locator('.sheet-shot .fans .fan:not([data-suit="cast"]) .card[data-tag]').last();
+    // 點一張衣服或場景牌（人數牌由規則決定，換掉它不是常見的用法）。
+    const target = page.locator(`.sheet-shot .fans .card[data-tag="${before.swap}"]`);
     const tag = await target.getAttribute('data-tag');
     await target.click();
     const reroll = page.locator('.sheet .reroll-card');
@@ -263,7 +266,7 @@ try {
     assert.equal(fresh.seed, 12345, 'same seed');
     const after = [...fresh.mine, ...fresh.drawn.map((d) => d.tag)];
     assert.ok(!after.includes(tag), 'the clicked card is gone');
-    const kept = before.filter((t) => t !== tag && !fresh.swap.from.includes(t));
+    const kept = before.tags.filter((t) => t !== tag && !fresh.swap.from.includes(t));
     assert.ok(kept.every((t) => after.includes(t)), 'every other card stays');
     assert.ok(blocked.some((u) => new URL(u).pathname === '/api/gen'), 'a printed shot is sent to print again (blocked in test)');
     await page.waitForTimeout(300);

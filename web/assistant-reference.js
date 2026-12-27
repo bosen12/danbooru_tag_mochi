@@ -16,6 +16,7 @@ export const REFERENCE_SOURCE = {
   implies: "附帶",
   bind: "綁定帶入",
   group: "群組帶入",
+  ai: "AI補牌",
   unknown: "來源未記錄",
 };
 

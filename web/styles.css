@@ -4433,6 +4433,62 @@ html[data-go-float] .wall-busy {
   margin-left: min(4px, (100cqw - var(--n, 2) * var(--fan-w)) / (var(--n, 2) - 1));
 }
 
+/* AI 補的牌排在前面，上面一條水線括起來；跟後面引擎抽的隔開一小段（那一格不算進疊牌的間距）。 */
+.fan[data-ai] {
+  --step: min(4px, (100cqw - var(--n) * var(--fan-w)) / max(1, var(--n) - 1));
+  position: relative;
+  padding-top: 20px;
+}
+
+.fan[data-ai="some"] {
+  --step: min(4px, (100cqw - 12px - var(--n) * var(--fan-w)) / max(1, var(--n) - 2));
+}
+
+.fan[data-ai="some"] .card + .card {
+  margin-left: var(--step);
+}
+
+.fan[data-ai="some"] .card + .card.after-ai {
+  margin-left: 12px;
+}
+
+.fan-ai {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--m) * var(--fan-w) + (var(--m) - 1) * var(--step));
+  height: 15px;
+  border-bottom: 2px solid var(--color-pool);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  letter-spacing: 0.06em;
+  color: color-mix(in oklch, var(--color-pool) 72%, var(--color-ink));
+  animation: fade-in var(--dur-long) var(--ease-out);
+}
+
+.deal-ai {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: color-mix(in oklch, var(--color-pool) 72%, var(--color-ink));
+  white-space: nowrap;
+}
+
+.deal-ai[data-line="true"]::before {
+  content: "";
+  width: 18px;
+  height: 2px;
+  translate: 0 -0.3em;
+  background: var(--color-pool);
+}
+
+.deal-label:has(> .deal-ai) {
+  flex-wrap: wrap;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .fan button.card:hover {
     --lift: -6px;
@@ -6412,6 +6468,10 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   flex: none;
   width: calc(var(--n, 1) * (var(--fan-w) + 4px));
   max-width: 100%;
+}
+
+.sd-cards .fan[data-ai="some"] {
+  width: calc(var(--n) * (var(--fan-w) + 4px) + 12px);
 }
 
 .sd-prompt {

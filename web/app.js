@@ -4918,6 +4918,7 @@ async function drawBatchNow(gen, intent, epoch) {
   const n = intent.settings.n;
   const groupUsable = (t) => !groupCardBlocked(t, intent.settings);
   let first = null;
+  let firstByAi = null; // 「同一個人」：第一張裡 AI 補的長相，帶到後面幾張還是算 AI 補的
   // 同一個人＋整組一起：第 2 張起沿用第 1 張挑中的長相群組（不然可能 A 的髮色配 B 的妝容）。
   let firstGroupIds = null;
   let aiFillEnabled = !!intent.autoAiFill?.on;
@@ -5045,8 +5046,12 @@ async function drawBatchNow(gen, intent, epoch) {
     if (epoch !== drawEpoch) break;
     let pins = new Set(intent.pool);
     let banned = new Set(intent.bans);
+    const byAi = new Map(); // AI 補的牌 → 來歷（ai；它附帶的是 implies），記到成品上
     if (intent.settings.samePerson && first) {
-      for (const t of identityPins(lex, first)) pins.add(t);
+      for (const t of identityPins(lex, first)) {
+        if (!pins.has(t) && firstByAi?.has(t)) byAi.set(t, firstByAi.get(t));
+        pins.add(t);
+      }
       for (const t of identityBans(lex, first)) if (!pins.has(t)) banned.add(t);
     }
     const seed = randomSeed();
@@ -5073,6 +5078,7 @@ async function drawBatchNow(gen, intent, epoch) {
           if (ratingBlocked(card.item, gotAi.rNow)) continue;
           const next = applyPin(lex, pins, banned, it.tag, pinOpts());
           if ([...anchorSnapshot].some((t) => !next.pinned.has(t))) continue;
+          for (const t of next.pinned) if (!pins.has(t)) byAi.set(t, t === it.tag ? "ai" : "implies");
           pins = next.pinned;
           banned = next.userBanned;
           addedThisShot.push(it.tag);
@@ -5120,7 +5126,9 @@ async function drawBatchNow(gen, intent, epoch) {
             const sec = nc.item.section || "env";
             if (!Array.isArray(drawn.sections[sec])) drawn.sections[sec] = [];
             if (!drawn.sections[sec].includes(nt)) drawn.sections[sec].push(nt);
-            if (Array.isArray(drawn.trace?.kept)) drawn.trace.kept.push({ tag: nt, source: "ai" });
+            const from = nt === it.tag ? "ai" : "implies";
+            byAi.set(nt, from);
+            if (Array.isArray(drawn.trace?.kept)) drawn.trace.kept.push({ tag: nt, source: from });
             addedThisShot.push(nt);
           }
           curSet = next.pinned;
@@ -5155,10 +5163,11 @@ async function drawBatchNow(gen, intent, epoch) {
     if (drawn.positive && String(drawn.positive).trim()) {
       if (!first) {
         first = drawn.positive;
+        firstByAi = byAi;
         firstGroupIds = drawSettings.groupIds || null;
       }
       // 抽牌種子每張隨機；固定的生圖種子跟這輪其他設定一起保存。
-      made.push(makeShot(drawn, intent.fixedSeed ?? seed, intent.pool, intent.shot, drawSettings));
+      made.push(makeShot(drawn, intent.fixedSeed ?? seed, intent.pool, intent.shot, drawSettings, byAi));
     }
     if (i + 1 < n && performance.now() - workStart >= 8) {
       // 前景等一格，背景用 task；等的途中切到背景也有保底，不掛在 rAF 上。
@@ -5354,7 +5363,7 @@ function printKey(s) {
   return JSON.stringify([s.positive, s.seed, s.rating, s.width, s.height, s.ckpt, s.loras, s.workflowId, s.sampling, s.pose]);
 }
 
-function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
+function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null, byAi = null) {
   // 角色群組由引擎照種子挑組（drawn.characterGroup），跟其他段的群組名一起記在成品上
   const groupNames = drawn.characterGroup?.length ? { ...(groupInfo?.groupNames || {}), character: drawn.characterGroup } : groupInfo?.groupNames;
   const source = new Map(((drawn.trace && drawn.trace.kept) || []).map((k) => [k.tag, k.source]));
@@ -5365,7 +5374,7 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null) {
     for (const t of drawn.sections[sec] || []) {
       if (!lib.byTag.has(t)) continue;
       if (poolAtDraw.has(t)) mine.push(t);
-      else got.push({ tag: t, src: source.get(t) || "random" });
+      else got.push({ tag: t, src: byAi?.get(t) || source.get(t) || "random" });
     }
   }
   const missing = [...poolAtDraw].filter((t) => !inPos.has(t));
@@ -5692,10 +5701,25 @@ function shotCards(shot, deal) {
     if (!bySuit.has(card.suit)) bySuit.set(card.suit, []);
     bySuit.get(card.suit).push(d);
   }
-  // --n：這把扇子幾張（疊多緊由 CSS 照寬度算，見 styles.css 的 .fan）。
-  const fans = CARD_SUITS.filter((s) => bySuit.has(s)).map((s) =>
-    el("div", { class: "fan", dataset: { suit: s }, style: `--n: ${bySuit.get(s).length}`, "aria-label": CARD_SUIT_INFO[s].zh }, bySuit.get(s).map((d) => dealt(resultCard(d.tag, SRC_ZH[d.src] || null, undefined, shot))))
-  );
+  // AI 補的：每一花色排在前面，上面一條水線括起來（.fan-ai）。除了附帶的牌全是 AI 補的就不畫線，標題寫張數就好。
+  const drawnCards = [...bySuit.values()].flat();
+  const aiCount = drawnCards.filter((d) => d.src === "ai").length;
+  const lined = aiCount > 0 && drawnCards.some((d) => !["ai", "implies", "bind"].includes(d.src));
+  // --n：這把扇子幾張（疊多緊由 CSS 照寬度算，見 styles.css 的 .fan）；--m：前面幾張是 AI 補的。
+  const fans = CARD_SUITS.filter((s) => bySuit.has(s)).map((s) => {
+    const all = bySuit.get(s);
+    const ai = lined ? all.filter((d) => d.src === "ai") : [];
+    const list = ai.length ? [...ai, ...all.filter((d) => d.src !== "ai")] : all;
+    const cards = list.map((d) => dealt(resultCard(d.tag, SRC_ZH[d.src] || null, undefined, shot)));
+    if (ai.length) cards[ai.length]?.classList.add("after-ai");
+    return el(
+      "div",
+      { class: "fan", dataset: { suit: s, ...(ai.length ? { ai: ai.length < all.length ? "some" : "all" } : {}) }, style: `--n: ${all.length}${ai.length ? `; --m: ${ai.length}` : ""}`, "aria-label": CARD_SUIT_INFO[s].zh },
+      ai.length ? el("span", { class: "fan-ai", title: "AI 補的牌" }, "AI") : null,
+      cards
+    );
+  });
+  const hint = matchMedia("(hover: none)").matches ? "點牌：放進合成池或丟進廢字簍" : "拖進合成池就釘住，丟進廢字簍就封鎖";
   return el(
     "div",
     { class: "shot-cards" },
@@ -5706,7 +5730,9 @@ function shotCards(shot, deal) {
     ),
     el("p", { class: "deal-label", dataset: { kind: "mine" } }, el("b", {}, "你選的"), shot.mine.length ? `${shot.mine.length} 張` : "這張沒有放字，全部是抽的"),
     mineCards.length || missCards.length ? el("div", { class: "deal-row" }, mineCards, missCards) : null,
-    el("p", { class: "deal-label" }, el("b", {}, "抽到的"), `${shot.drawn.length} 張・${matchMedia("(hover: none)").matches ? "點牌：放進合成池或丟進廢字簍" : "拖進合成池就釘住，丟進廢字簍就封鎖"}`),
+    aiCount
+      ? el("p", { class: "deal-label" }, el("b", {}, "抽到的"), el("span", {}, `${shot.drawn.length} 張`), el("span", { class: "deal-ai", dataset: { line: String(lined) } }, `AI 補的 ${aiCount} 張`), el("span", {}, hint))
+      : el("p", { class: "deal-label" }, el("b", {}, "抽到的"), `${shot.drawn.length} 張・${hint}`),
     el("div", { class: "fans" }, fans)
   );
 }

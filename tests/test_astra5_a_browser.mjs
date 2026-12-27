@@ -6,6 +6,7 @@
 //  13. 手機英文版的種子框不裁字
 //  15. 疊印台印製中：狀態字不是每一步都重播淡入
 //   K. 正在畫的那張可以「跳過」：只停這一張，後面的照印（2026-12-27）
+//   L. 成品看得出哪些牌是 AI 補的：排在前面、上面一條水線；重新整理還在（2026-12-27）
 //   J. 畫面不閃：成品顯影前後、預覽換張、換房間的托盤（2026-12-26）
 // （3. 交接便條只給寫的那個分頁：在 test_prerender_handoff.mjs）
 //
@@ -905,6 +906,61 @@ try {
     await c.close();
     delete state.controllers["/api/gen"];
     delete state.controllers["/api/gen/cancel"];
+  });
+
+  // L. 成品標出 AI 補的牌
+  await step("L. 成品標出 AI 補的牌", async () => {
+    const AI = ["1girl", "solo", "smile", "looking at viewer", "outdoors", "sky", "hair ribbon"];
+    state.controllers["/api/complete"] = async (q, res) => {
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ ok: true, items: AI.map((tag) => ({ tag, score: 1 })) }));
+      return true;
+    };
+    const look = (p) =>
+      p.evaluate(() => {
+        const w = [...document.querySelectorAll(".shot-cards")].at(-1);
+        const R = (n) => n.getBoundingClientRect();
+        const fans = [...w.querySelectorAll(".fan")].map((f) => {
+          const cards = [...f.querySelectorAll(".card")];
+          const line = f.querySelector(".fan-ai");
+          const m = Number(f.style.getPropertyValue("--m")) || 0;
+          return { tags: cards.map((c) => c.dataset.tag), m, line: !!line, off: line ? Math.max(Math.abs(R(line).right - R(cards[m - 1]).right), Math.abs(R(line).left - R(cards[0]).left)) : 0, above: !line || R(line).bottom <= R(cards[0]).top, inside: R(cards.at(-1)).right <= R(f).right + 1 };
+        });
+        return { fans, note: w.querySelector(".deal-ai")?.textContent || "", key: w.querySelector(".deal-ai")?.dataset.line, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      });
+    const open = async (p) => {
+      await p.locator("#wall .shot-toggle").first().click();
+      await p.locator(".shot-cards .fan").first().waitFor();
+      await sleep(900);
+    };
+    for (const [order, count, size] of [["ai", 2, { width: 1366, height: 900 }], ["engine", 5, { width: 390, height: 844 }], ["ai", 0, { width: 1366, height: 900 }]]) {
+      const name = `L. ${order === "ai" ? "AI 先" : "引擎先"}、每類抽 ${count} 張`;
+      const c = await context({ ...size, init: `if (location.protocol === "http:") localStorage.getItem("mochi.settings.v1") || localStorage.setItem("mochi.settings.v1", '${JSON.stringify({ rating: "general", counts: { feature: count, clothing: count, pose: count, env: count } })}')` });
+      const p = await c.newPage();
+      await go(p, origin + "/index.html?debug");
+      await p.evaluate(() => { const x = [...document.querySelectorAll("#go-bar label, #go-bar button, #go-bar [role=switch]")].find((e) => e.textContent.trim() === "AI補牌"); (x.querySelector("input") || x).click(); });
+      await sleep(300);
+      await p.evaluate((i) => document.querySelectorAll("#go-bar .auto-aif-opt")[i].click(), order === "ai" ? 0 : 1);
+      await p.evaluate(() => document.querySelector("#go-bar .btn-primary").click());
+      await p.waitForFunction(() => window.mochi.shots[0]?.status === "done", null, { timeout: 15000 });
+      const src = await p.evaluate(() => Object.fromEntries(window.mochi.shots[0].drawn.map((d) => [d.tag, d.src])));
+      const marked = Object.keys(src).filter((t) => src[t] === "ai");
+      ok(`${name}：記得哪些是 AI 補的`, marked.length > 0 && marked.every((t) => AI.includes(t)), JSON.stringify(src));
+      await open(p);
+      const a = await look(p);
+      ok(`${name}：標題寫 AI 補的張數`, a.note === `AI 補的 ${marked.length} 張`, a.note);
+      if (count) {
+        ok(`${name}：AI 補的排在前面、上面有水線，別的沒有`, a.key === "true" && a.fans.some((f) => f.m) && a.fans.every((f) => f.line === f.tags.some((t) => marked.includes(t)) && f.tags.every((t, i) => marked.includes(t) === i < f.m)), JSON.stringify(a.fans));
+        ok(`${name}：水線剛好蓋住那幾張、牌沒超出去`, a.wide <= 0 && a.fans.every((f) => f.off <= 1.5 && f.above && f.inside), JSON.stringify(a.fans.map((f) => [f.tags.length, f.m, f.off, f.above, f.inside])));
+      } else ok(`${name}：全是 AI 補的就不畫線`, a.key === "false" && a.fans.every((f) => !f.line), JSON.stringify(a));
+      await p.reload();
+      await p.waitForFunction(() => window.mochi?.shots?.length, null, { timeout: 15000 });
+      await sleep(600);
+      await open(p);
+      ok(`${name}：重新整理後標記還在`, JSON.stringify(await look(p)) === JSON.stringify(a));
+      await c.close();
+    }
+    delete state.controllers["/api/complete"];
   });
 
   ok("沒有頁面錯誤", !errors.length, errors.join("\n"));
