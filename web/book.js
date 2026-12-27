@@ -43,7 +43,7 @@ import { pingLoop } from "./ping.js";
 import { getSfx } from "./sfx.js";
 import { attachPeek, hidePeek } from "./card-peek.js";
 import { attachTilt } from "./card-tilt.js";
-import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, customOf, deleteCustom, saveCustom, shareCode, readShareCode, startFromPrompt, takeCustomStart, fillText, RATING_NAME } from "./custom-cards.js";
+import { loadCustom, customFailed, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, customOf, deleteCustom, saveCustom, shareCode, readShareCode, startFromPrompt, takeCustomStart, fillText, RATING_NAME } from "./custom-cards.js";
 import { openCustomEditor } from "./custom-editor.js";
 import { createDrag } from "./drag.js";
 import { favChars, paintFavChar, favZone, dropToFav, flyToFav, heartIcon, paintHeart, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty } from "./fav-chars.js";
@@ -2350,6 +2350,15 @@ function rankAt(card, i) {
 
 function emptyNote() {
   if (ui.suit === "custom" && !lib.cards.some((c) => c.suit === "custom")) {
+    // 伺服器剛重開、斷線：是讀不到，不是還沒有。讀到了 onCustomChange 會重畫（custom-cards.js 隔幾秒自己再試）。
+    if (customFailed())
+      return el(
+        "div",
+        { class: "book-empty" },
+        el("b", {}, "讀不到自製牌"),
+        el("span", {}, "網路斷了，或伺服器沒開。讀到了就會自己出現。"),
+        el("div", { class: "book-empty-acts" }, el("button", { class: "btn btn-small btn-primary", type: "button", onclick: (e) => { const b = e.currentTarget; b.disabled = true; loadCustom().then(() => (b.disabled = false)); } }, "重試"))
+      );
     return el(
       "div",
       { class: "book-empty" },

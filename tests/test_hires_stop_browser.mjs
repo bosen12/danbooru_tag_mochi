@@ -33,6 +33,8 @@ const held = new Set();
 const cancels = [];
 const bodies = [];
 let failNext = false;
+let failPlan = []; // 接下來幾張：true 印壞、false 印好（連著印好幾張用）
+let failText = "模型讀取失敗";
 let jobSeq = 0;
 const sse = (res, job) => res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", "X-Gen-Job": job });
 const send = (res, event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -47,9 +49,9 @@ const server = createServer(async (req, res) => {
     bodies.push(p);
     const job = `job${++jobSeq}`;
     sse(res, job);
-    if (!p.hires && failNext) {
+    if (!p.hires && (failPlan.length ? failPlan.shift() : failNext)) {
       failNext = false;
-      send(res, "error", { error: "模型讀取失敗" });
+      send(res, "error", { error: failText });
       return res.end();
     }
     if (!p.hires) {
@@ -261,6 +263,101 @@ try {
   await bad.locator(".shot-empty .btn").click().catch(() => {});
   await page.waitForFunction((n) => document.querySelectorAll(".shot").length === n && !document.querySelector('.shot[data-status="failed"]'), before2 + 1, { timeout: 10000 }).catch(() => {});
   ok("按「重試這張」：在同一格印好，沒有多一張", (await page.locator(".shot").count()) === before2 + 1 && !(await page.locator('.shot[data-status="failed"]').count()));
+
+  // 印壞看得清楚、不在畫面上也會說（2026-12-27）：淺色外觀的「重試這張」以前是深藍底黑字（對比 2.17）；
+  // 說明帶著很長的模型檔名時左右被畫框切掉；捲到別的地方時印壞了完全沒提示。
+  failText = "找不到底模 waiIllustriousSDXL_v170_super_long_checkpoint_name_with_no_breaks_at_all_fp16_pruned_ema.safetensors，請確認檔案還在 models/checkpoints 裡";
+  const press = () => page.evaluate(() => document.querySelector("#go-bar .btn-primary").click());
+  const newest = page.locator('.shot[data-status="failed"]').first();
+  const settled = (n) => page.waitForFunction((want) => [...document.querySelectorAll(".shot")].length === want && !document.querySelector('.shot:is([data-status="queued"], [data-status="running"])'), n, { timeout: 15000 });
+  const count = () => page.locator(".shot").count();
+  const wallInView = () => page.evaluate(() => {
+    const r = document.getElementById("wall").getBoundingClientRect();
+    scrollBy({ top: r.top - 150, behavior: "instant" });
+  });
+  await page.evaluate(() => {
+    window.__toasts = [];
+    const n = document.getElementById("toast");
+    new MutationObserver(() => window.__toasts.push(n.firstChild?.textContent || "")).observe(n, { childList: true });
+  });
+  const failToasts = () => page.evaluate(() => window.__toasts.filter((x) => x.includes("印壞")));
+  let had = await count();
+  await wallInView();
+  await page.waitForTimeout(300);
+  failNext = true;
+  await press();
+  await settled(had + 1);
+  await page.waitForTimeout(300);
+  ok("印壞的那張就在畫面上：不另外跳提示", !(await failToasts()).length, JSON.stringify(await failToasts()));
+  for (const [theme, width] of [["light", 1440], ["dark", 1440], ["light", 390], ["light", 360]]) {
+    await page.evaluate((v) => (document.documentElement.dataset.theme = v), theme);
+    await page.setViewportSize({ width, height: 844 });
+    await page.waitForTimeout(700);
+    await newest.evaluate((n) => scrollBy({ top: n.getBoundingClientRect().top - 150, behavior: "instant" }));
+    await page.waitForTimeout(500);
+    const seen = await newest.evaluate((n) => {
+      const x = document.createElement("canvas").getContext("2d");
+      const lum = (c) => {
+        x.fillStyle = c;
+        x.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...x.getImageData(0, 0, 1, 1).data].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const f = n.querySelector(".shot-frame").getBoundingClientRect();
+      const p = n.querySelector(".shot-empty > p");
+      const b = n.querySelector(".shot-empty > .btn");
+      const inside = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.left >= f.left && r.right <= f.right && r.top >= f.top && r.bottom <= f.bottom;
+      };
+      const r = b.getBoundingClientRect();
+      const [ink, bg] = [lum(getComputedStyle(b).color), lum(getComputedStyle(b).backgroundColor)];
+      return {
+        contrast: (Math.max(ink, bg) + 0.05) / (Math.min(ink, bg) + 0.05),
+        text: inside(p) && p.scrollWidth <= p.clientWidth && p.scrollHeight <= p.clientHeight,
+        btn: inside(b) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b,
+      };
+    });
+    ok(`印壞（${theme}、寬 ${width}）：說明整句在畫框裡、「重試這張」按得到`, seen.text && seen.btn, JSON.stringify(seen));
+    ok(`印壞（${theme}、寬 ${width}）：「重試這張」對比至少 4.5`, seen.contrast >= 4.5, seen.contrast.toFixed(2));
+  }
+  await page.setViewportSize({ width: 1440, height: 500 });
+  await page.waitForTimeout(500);
+  const away = () => page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await away();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => (window.__toasts.length = 0));
+  had = await count();
+  failNext = true;
+  await press();
+  await settled(had + 1);
+  await page.waitForTimeout(300);
+  ok("印壞的那張不在畫面上：說一聲", (await failToasts()).join() === "有一張印壞了", JSON.stringify(await failToasts()));
+  await page.locator("#toast .toast-action").click({ timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(1200);
+  const jumped = await newest.evaluate((n) => {
+    const r = n.getBoundingClientRect();
+    return r.top < innerHeight - 96 && r.bottom > 96;
+  });
+  ok("按「看看」：捲到印壞的那張", jumped);
+  // 一次四張、壞三張（沒有連續三張）：剛剛才說過，這一輪只在最後一張一起說。
+  await page.evaluate(() => {
+    const plus = [...document.querySelectorAll("#go-bar .stepper button")].at(-1);
+    for (let i = 0; i < 3; i++) plus.click();
+    window.mochi.shots.forEach((s) => delete s._failSaid);
+    window.__toasts.length = 0;
+  });
+  await away();
+  await page.waitForTimeout(300);
+  had = await count();
+  failPlan = [true, true, false, true];
+  await press();
+  await settled(had + 4);
+  await page.waitForTimeout(300);
+  await page.locator("#toast .toast-action").click({ timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  const said = await failToasts();
+  ok("連著印壞三張：只說兩次（第一張、最後一起），不是一張一次", said.length === 2 && said[0] === "有一張印壞了" && said[1] === "3 張印壞了", JSON.stringify(said));
 
   ok("沒有頁面錯誤", !errors.length, errors.join("\n"));
   await context.close();

@@ -1333,6 +1333,13 @@ const ART_SKIP_CAST = {};
 
 const ADULT_CAST = new Set(["mature female", "mature male", "adult male"]);
 
+// 不分性別的種族（2026-12-27 從男性專用改過來），卡面還是當初畫的男生。提示詞先照舊，
+// 已經有圖的人才不會被當成舊版重抓。哪天要重畫成女生，把那張從這裡拿掉，再 --write、烤圖。
+const MALE_PICTURE = new Set([
+  "elf", "dark elf", "vampire", "oni", "ogre", "troll", "kobold", "centaur", "satyr", "demon",
+  "werewolf", "lamia", "zombie", "skeleton", "alien", "tanuki",
+]);
+
 /** 畫這張牌要幾個人、誰。依詞庫的 needs／gate 判斷；ART_SKIP_CAST 可以個別拿掉字。 */
 function castFor(item) {
   const cast = grownUps(castOf(item));
@@ -1376,6 +1383,7 @@ function castOf(item) {
   if (tag === "multiple riders") return ["2girls", "multiple girls", "adult"];
   if (tag === "multiple crossover") return ["4girls", "multiple girls", "adult"];
   if (HETERO_PICTURE.has(tag)) return ["1girl", "1boy", "hetero", "adult"];
+  if (MALE_PICTURE.has(tag)) return ["1boy", "solo", "adult male"];
   // 協力性事在 Danbooru 約 97% 是多個女生、約 74% 是兩女一男，不是一個女生加多個男生。
   if (tag === "teamwork (sexual)") return ["2girls", "1boy", "multiple girls", "adult"];
   // 幫忙乳交只寫 2girls 時，乳交特寫會把第二個女生裁掉。

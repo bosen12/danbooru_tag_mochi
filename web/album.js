@@ -41,7 +41,7 @@ import { createLog, LOG_FILTERS, cardHref } from "./album-log.js";
 import { createModels } from "./album-models.js";
 import { GROUPINGS, groupWorks, similarWorks } from "./album-groups.js";
 import { footMore } from "./foot-more.js";
-import { handOffCustom, startFromPrompt } from "./custom-cards.js";
+import { handOffCustom, outsideWords, startFromPrompt } from "./custom-cards.js";
 
 // 背後預先開好的這一頁（prerender.js）：點進去之前這個房間讀的存檔被別頁改過，就重新整理。
 guardPrerender("album");
@@ -1074,12 +1074,14 @@ function customFromWork(w, mine, rest) {
 }
 
 /**
- * 牌交給墨池。recipe（照這張再印）：時代、種子、底模、LoRA 一起帶過去（store.js 的 recipeOf），
+ * 牌交給墨池。recipe（照這張再印）：時代、種子、底模、LoRA、詞庫沒有的字一起帶過去（store.js 的 recipeOf），
  * 墨池收到後套好牌和時代、固定種子，底模、LoRA 問一聲要不要換。
  */
 function toMochi(tags, label, w, button = document.activeElement, { recipe = null, onClose } = {}) {
   // 份量（weights.js）從提示詞讀回來：收藏時調過的牌，帶回去還是那個份量。
   const all = weightsOfPositive(w?.positive);
+  // 詞庫沒有的字（自由詞、自製牌的詞庫外字）也要帶：以前牌帶走了、這些字默默不見。
+  if (recipe) recipe = { ...recipe, extra: outsideWords(w?.positive, { lib, loras: recipe.loras }) };
   return reviewTransfer("pool", tags, all, zh, () => sendToMochi(tags, label, all, recipe, button), { onClose });
 }
 

@@ -4,7 +4,7 @@ import vm from "node:vm";
 // 開源版把 web6/ 合進 web/：兩邊都跑得動。
 import { existsSync as hasPath } from "node:fs";
 const W = hasPath(new URL("../web6", import.meta.url)) ? "web6" : "web";
-const { resolveGroupPools, withGroupPools, loadGroups, freshGroups, saveGroup, cachedGroups, pickOf } = await import("../" + W + "/card-groups.js");
+const { resolveGroupPools, withGroupPools, loadGroups, freshGroups, saveGroup, cachedGroups, pickOf, applyChange } = await import("../" + W + "/card-groups.js");
 const groups = [
   { id: "a", section: "feature", name: "A", tags: ["a"] },
   { id: "b", section: "feature", name: "B", tags: ["b"] },
@@ -110,6 +110,8 @@ const context = {
   localStorage: { getItem: () => "0" }, CSS: { escape: x => x },
   el: (tag, attrs, ...children) => new Node(tag, attrs, children),
   cachedGroups: () => store, loadGroups: async () => store,
+  // 這一段測「瀏覽器存不了」（keepChange 回空字串）：照舊只排在這一頁。記進瀏覽器再補送的在檔尾。
+  applyChange, keepChange: () => "", changeKept: () => true, dropChange() {}, groupsFailed: () => false, onGroupsLost() {}, keepTrying: () => ({ later() {}, done() {} }),
   onGroupsChange: fn => subscribers.push(fn),
   saveGroup: group => new Promise((resolve, reject) => writes.push({ group, reject, finish() {
     store = store.map(g => g.id === group.id ? { ...group, updatedAt: g.updatedAt + 1 } : g);
@@ -284,3 +286,244 @@ await assert.rejects(lifecycle.loadGroups({ strict: true }), /offline/);
 delete globalThis.document;
 delete globalThis.addEventListener;
 console.log("all ok: visibility, BFCache, prerender activation, strict loads");
+
+// ---------- 讀不到會自己再試、沒存完就換房間不會掉牌（2026-12-27） ----------
+// 真的 card-groups.js＋book-groups.js＋keepTrying 跑在同一個環境裡當「一頁」，接一個照 card_groups.py 規矩回的假伺服器。
+// 時間縮成十分之一（每筆存檔 300ms → 30ms，3 秒後再試 → 0.3 秒）。
+const strip = (file) => readFileSync(new URL("../" + W + "/" + file, import.meta.url), "utf8").replace(/^import .*;\r?$/gm, "").replace(/^export (?=async|function|const)/gm, "");
+const keepTryingSource = "function keepTrying" + strip("synced-list.js").split("function keepTrying")[1];
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const until = async (ok, what) => { for (let n = 0; !ok(); n++) { assert.ok(n < 300, "等不到：" + what); await wait(10); } };
+
+function newServer(tags = []) {
+  const s = { groups: [{ id: "g-a", name: "長相 A", section: "feature", tags, createdAt: 1, updatedAt: 1 }], down: false, delay: 0, gets: 0, posts: 0, conflicts: 0, before: null };
+  s.group = () => s.groups.find((g) => g.id === "g-a");
+  s.edit = (patch) => Object.assign(s.group(), patch, { updatedAt: s.group().updatedAt + 1 });
+  s.answer = async (url, opts = {}) => {
+    const reply = (status, body) => ({ ok: status < 300, status, json: async () => structuredClone(body) });
+    if (!opts.method) {
+      s.gets++;
+      if (s.down) throw new Error("Failed to fetch");
+      return reply(200, { groups: s.groups });
+    }
+    s.posts++;
+    if (s.delay) await wait(s.delay);
+    if (s.down) throw new Error("Failed to fetch");
+    s.before?.();
+    const want = JSON.parse(opts.body), hit = s.groups.find((g) => g.id === want.id);
+    if (!hit) return s.conflicts++, reply(409, { ok: false, code: "gone", error: "這個群組已經在別的地方刪掉了" });
+    if (want.updatedAt < hit.updatedAt) return s.conflicts++, reply(409, { ok: false, code: "stale", error: "這個群組剛在別的地方改過，已經換成最新的那份" });
+    Object.assign(hit, { name: want.name, tags: want.tags, updatedAt: hit.updatedAt + 1 });
+    return reply(200, { ok: true, group: hit, groups: s.groups });
+  };
+  return s;
+}
+function newBrowser() {
+  const map = new Map();
+  const ls = { full: false, get length() { return map.size; }, key: (i) => [...map.keys()][i] ?? null, getItem: (k) => map.get(k) ?? null, removeItem: (k) => void map.delete(k), setItem(k, v) { if (ls.full) throw new Error("QuotaExceededError"); map.set(k, String(v)); } };
+  ls.setItem("mochi.book.shelf.v1", "0");
+  ls.ops = () => [...map.keys()].filter((k) => k.startsWith("mochi.group.op."));
+  return ls;
+}
+const six = ["a", "b", "c", "d", "e", "f"].map((tag) => ({ tag, zh: tag, item: { section: "feature" } }));
+/** 開一頁卡冊。leave()：換走 —— 之後送的都到不了伺服器，回來的也收不到。 */
+function openPage(server, localStorage) {
+  let gone = false;
+  const never = new Promise(() => {}), events = new Map(), toasts = [];
+  const on = (name, fn) => events.set(name, [...(events.get(name) || []), fn]);
+  const [headEl, shelfEl] = [new Node("div"), new Node("div")];
+  const ctx = vm.createContext({
+    ...context, localStorage, console, structuredClone, AbortSignal: { timeout: () => undefined },
+    document: { ...context.document, body: new Node("body"), documentElement: new Node("html"), visibilityState: "visible", getElementById: (id) => (id === "book-shelf" ? shelfEl : headEl), addEventListener: on },
+    addEventListener: on, setTimeout: (fn, ms) => setTimeout(() => gone || fn(), ms / 10), clearTimeout,
+    fetch: async (...a) => { if (gone) return never; const r = await server.answer(...a).catch((err) => { if (gone) return never; throw err; }); return gone ? never : r; },
+    toast: (text, opts) => toasts.push({ text, action: opts?.action }),
+  });
+  for (const k of ["applyChange", "keepChange", "changeKept", "dropChange", "groupsFailed", "onGroupsLost", "keepTrying", "cachedGroups", "loadGroups", "onGroupsChange", "saveGroup", "deleteGroup", "GROUP_SECTIONS", "CHARACTER_SECTION", "FAV_GROUP_ID"]) delete ctx[k];
+  vm.runInContext(keepTryingSource + strip("card-groups.js") + strip("book-groups.js") + "\nObject.assign(globalThis, { mount: mountBookGroups, api: { cachedGroups, groupsFailed } });", ctx);
+  const shelfApi = ctx.mount({ lib: { cards: six, byTag: new Map(six.map((c) => [c.tag, c])) }, assets: { art: () => null }, visible: () => true, onChange() {}, toMochi() {} });
+  return {
+    api: ctx.api, shelf: shelfApi, toasts, head: headEl, shelfEl,
+    tile: () => shelfEl.querySelector(".bs-tile"),
+    async edit() { await until(() => ctx.api.cachedGroups(), "群組清單"); await shelfApi.openFromHash("#group=g-a"); await headEl.querySelector(".bsh-edit").onclick(); },
+    leave() { gone = true; },
+  };
+}
+const inGroup = (server) => [...server.group().tags].sort().join("");
+
+{ // 每筆 300ms，連加 6 張馬上換房間：以前只剩 1～3 張
+  const server = newServer(), ls = newBrowser();
+  server.delay = 30;
+  let page = openPage(server, ls);
+  await page.edit();
+  for (const c of six) page.shelf.toggle(c);
+  await wait(45);
+  page.leave();
+  assert.ok(server.group().tags.length < 6, "換走的時候還沒存完");
+  const before = server.posts;
+  page = openPage(server, ls);
+  await until(() => page.api.cachedGroups(), "群組清單");
+  assert.equal(page.api.cachedGroups()[0].tags.length, 6, "一讀到清單就看得到 6 張，不必等補送完");
+  await until(() => !ls.ops().length, "補送完");
+  assert.equal(server.group().tags.length, 6, "6 張都在、沒有重複");
+  assert.equal(inGroup(server), "abcdef");
+  assert.ok(server.posts - before <= 3, `一組合成一次送（${server.posts - before}）`);
+  // 再開一頁：已經送到的不再送
+  const sent = server.posts;
+  page.leave();
+  page = openPage(server, ls);
+  await until(() => page.api.cachedGroups(), "群組清單"); await wait(60);
+  assert.equal(server.posts, sent, "補送成功後不會再送一次");
+}
+{ // 先失敗再成功：同一頁自己補上，不用按重試；換頁時還連不上，下一頁等得到
+  const server = newServer(), ls = newBrowser();
+  let page = openPage(server, ls);
+  await page.edit();
+  server.down = true;
+  for (const c of six.slice(0, 3)) page.shelf.toggle(c);
+  await until(() => page.head.querySelector(".bsh-save")?.children[0] === "存檔失敗 · 重試", "存檔失敗要看得到");
+  server.down = false;
+  await until(() => server.group().tags.length === 3 && !ls.ops().length, "自己再試");
+  await until(() => page.head.querySelector(".bsh-save")?.children[0] === "已儲存", "存好了，重試收掉");
+  server.down = true;
+  for (const c of six.slice(3)) page.shelf.toggle(c);
+  await wait(30);
+  page.leave();
+  page = openPage(server, ls);
+  await until(() => page.api.groupsFailed(), "讀不到");
+  server.down = false;
+  await until(() => server.group().tags.length === 6 && !ls.ops().length, "下一頁讀到之後補送");
+}
+{ // 409：別台剛改過。同一頁、補送都要照新的那份再套，別台的改動留著
+  const server = newServer(), ls = newBrowser();
+  let page = openPage(server, ls);
+  await page.edit();
+  server.edit({ name: "別台改的", tags: ["z"] });
+  for (const c of six) page.shelf.toggle(c);
+  await until(() => !ls.ops().length, "409 之後存好");
+  assert.ok(server.conflicts > 0);
+  assert.equal(server.group().name, "別台改的");
+  assert.equal(inGroup(server), "abcdefz");
+  assert.ok(!page.toasts.some((t) => /剛在別的地方改過/.test(t.text)), "自己接得起來就不用打擾人");
+  page.shelf.toggle(six[0]); // 拿掉一張，還沒送到就換走
+  page.leave();
+  await wait(20);
+  server.edit({ tags: [..."abcdefz"] });
+  server.conflicts = 0;
+  let once = true;
+  server.before = () => { if (once) { once = false; server.edit({ name: "又改了" }); } };
+  page = openPage(server, ls);
+  await until(() => !ls.ops().length, "補送遇到 409");
+  assert.equal(server.conflicts, 1);
+  assert.equal(server.group().name, "又改了");
+  assert.equal(inGroup(server), "bcdefz", "拿掉的照樣拿掉");
+}
+{ // 兩個分頁同時改；加了又拿掉的不會照舊的重播
+  const server = newServer(), ls = newBrowser();
+  server.delay = 20;
+  const one = openPage(server, ls), two = openPage(server, ls);
+  await one.edit(); await two.edit();
+  one.shelf.toggle(six[0]); two.shelf.toggle(six[1]); one.shelf.toggle(six[2]); two.shelf.toggle(six[3]);
+  one.shelf.toggle(six[0]);
+  await until(() => !ls.ops().length, "兩頁都存好");
+  assert.equal(inGroup(server), "bcd");
+  one.shelf.toggle(six[4]); one.shelf.toggle(six[4]);
+  one.leave(); two.leave();
+  await wait(40);
+  const page = openPage(server, ls);
+  await until(() => page.api.cachedGroups() && !ls.ops().length, "補送");
+  assert.equal(inGroup(server), "bcd", "加了又拿掉＝沒有");
+  // 這一頁沒送出去的，另一頁補送了、又拿掉：這一頁之後再試不能把它加回來
+  const stay = openPage(server, ls);
+  await stay.edit();
+  server.down = true;
+  stay.shelf.toggle(six[5]);
+  await until(() => stay.head.querySelector(".bsh-save")?.children[0] === "存檔失敗 · 重試", "存檔失敗");
+  server.down = false;
+  await page.edit();
+  await until(() => inGroup(server) === "bcdf", "另一頁補送");
+  if (page.shelf.has("f")) page.shelf.toggle(six[5]);
+  await until(() => inGroup(server) === "bcd", "另一頁拿掉");
+  await until(() => stay.head.querySelector(".bsh-save")?.children[0] === "已儲存", "這一頁收掉重試");
+  assert.equal(inGroup(server), "bcd");
+  assert.equal(stay.shelf.has("f"), false);
+}
+{ // 群組在別處刪了：不救活，說一聲
+  const server = newServer(), ls = newBrowser();
+  let page = openPage(server, ls);
+  await page.edit();
+  server.down = true;
+  page.shelf.toggle(six[0]); page.shelf.toggle(six[1]);
+  await wait(20);
+  page.leave();
+  server.down = false;
+  server.groups = [];
+  page = openPage(server, ls);
+  await until(() => page.toasts.some((t) => /「長相 A」有 2 筆改動沒存進去/.test(t.text)), "要說沒存進去");
+  assert.deepEqual(ls.ops(), []);
+  assert.equal(server.groups.length, 0);
+}
+{ // 瀏覽器空間滿了：照舊一筆一筆送；同一張先前記著的那一筆不能留下來重播
+  const server = newServer(), ls = newBrowser();
+  const page = openPage(server, ls);
+  await page.edit();
+  server.down = true;
+  page.shelf.toggle(six[0]);
+  assert.equal(ls.ops().length, 1);
+  ls.full = true;
+  page.shelf.toggle(six[0]);
+  assert.equal(ls.ops().length, 0, "拿掉那一筆寫不進去，加的那一筆也不能留");
+  page.shelf.toggle(six[1]);
+  server.down = false;
+  await until(() => server.group().tags.length === 1, "空間滿了照樣存得到");
+  assert.equal(inGroup(server), "b");
+}
+{ // 開頁時讀不到：書架照上次的樣子畫，點了要說讀不到、可以重試；恢復後自己讀到。不狂打伺服器
+  const server = newServer(["a"]), ls = newBrowser();
+  openPage(server, ls);
+  await until(() => ls.getItem("mochi.book.shelfSnap.v1"), "記下書架");
+  server.down = true; server.gets = 0;
+  const page = openPage(server, ls);
+  await until(() => page.api.groupsFailed(), "讀不到");
+  await page.tile().click();
+  assert.match(page.toasts.at(-1).text, /讀不到群組/);
+  assert.equal(page.toasts.at(-1).action.label, "重試");
+  await wait(1000); // ＝10 秒
+  assert.ok(server.gets >= 3 && server.gets <= 6, `10 秒內試 ${server.gets} 次`);
+  server.down = false;
+  await page.toasts.at(-1).action.run();
+  assert.equal(page.shelf.active()?.id, "g-a", "按重試就打開那一組");
+  server.down = true;
+  const later = openPage(server, ls);
+  await until(() => later.api.groupsFailed(), "讀不到");
+  server.down = false;
+  await until(() => later.api.cachedGroups(), "不用按，自己讀到");
+  await later.tile().click();
+  assert.equal(later.shelf.active()?.id, "g-a");
+  // 這台沒記過書架：說讀不到，不要說「建立第一組」
+  server.down = true;
+  const fresh = openPage(server, newBrowser());
+  await until(() => fresh.api.groupsFailed(), "讀不到"); await wait(5);
+  assert.ok(texts(fresh.shelfEl).join("").includes("讀不到"));
+  assert.ok(!texts(fresh.shelfEl).join("").includes("建立第一組"));
+  server.down = false;
+  await until(() => fresh.tile(), "讀到了自己換上");
+  fresh.leave(); later.leave(); page.leave();
+}
+{ // 自製牌讀不到：customFailed，恢復後自己讀到、通知大家
+  let down = true, asked = 0;
+  const ctx = vm.createContext({ HARD_BANNED: [], ENGLISH_ALIASES: {}, CARD_SUIT_INFO: {}, console, clearTimeout, setTimeout: (fn, ms) => setTimeout(fn, ms / 10), addEventListener() {}, document: { visibilityState: "visible", addEventListener() {} }, localStorage: newBrowser(),
+    fetch: async () => { asked++; if (down) throw new Error("Failed to fetch"); return { ok: true, json: async () => ({ cards: [] }) }; } });
+  vm.runInContext(keepTryingSource + strip("custom-cards.js") + "\nglobalThis.api = { loadCustom, customFailed, onCustomChange };", ctx);
+  let told = 0;
+  ctx.api.onCustomChange(() => told++);
+  assert.equal(ctx.api.customFailed(), false, "還沒讀過不算讀不到");
+  await ctx.api.loadCustom();
+  assert.equal(ctx.api.customFailed(), true);
+  down = false;
+  await until(() => told === 1, "自己再讀");
+  assert.equal(ctx.api.customFailed(), false);
+  assert.equal(asked, 2);
+}
+console.log("all ok: kept changes survive leaving, 409, two tabs, deleted groups, full storage; failed loads retry");
+process.exit(0);

@@ -95,10 +95,10 @@ import { handStore } from "./hand-store.js";
 import { createTrashPanel } from "./trash-panel.js";
 import { createGenerator, comfyOnline, viewSrc, tabTitle, markGenLog } from "./gen.js";
 import { pingLoop } from "./ping.js";
-import { genSeed, mountSeedControl, seedUseButton, useSeed } from "./seed-control.js";
+import { genSeed, mountSeedControl, onSeedChange, seedUseButton, useSeed } from "./seed-control.js";
 import { attachPeek, hidePeek } from "./card-peek.js";
 import { attachTilt } from "./card-tilt.js";
-import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, isCustomTag, customOf, customTag, customList, extraText, handOffCustom, startFromPrompt, fillText, RATING_NAME } from "./custom-cards.js";
+import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, isCustomTag, customOf, customTag, customList, extraText, handOffCustom, isBannedWord, normTag, startFromPrompt, fillText, RATING_NAME } from "./custom-cards.js";
 // 牌庫裡現在放的是哪一份自製牌清單（onCustomChanged 用來判斷有沒有換）。
 let customShown = null;
 import { askCommunityAfterFirstImage } from "./community.js";
@@ -115,6 +115,7 @@ import { danbooruLinks } from "./danbooru-link.js";
 import { mountRelated, refreshRelated, relatedTrail, installRelatedPrefetch, trailTo, pickRelated, tagMapButton } from "./related.js";
 import { openRelatedFill, closeRelatedFill, FILL_MAX } from "./related-fill.js";
 import { castExclude, castOf } from "./ai-cast.js";
+import { rerollOne } from "./reroll-card.js";
 import { scrollLocked } from "./scroll-lock.js";
 import { openPoolComplete, rememberAiScene, readAiSkip, hasAiSkip, toggleAiSkip, isAiSkipEditing, stopAiSkipEditing, markAiSkipGrid, onAiSkipChange, onAiFillPrefsChange, aiFillSectionLabel } from "./pool-complete.js";
 import { readHandHistory, rememberHand, avoidRepeats, setAvoidRepeats, onAvoidChange } from "./hand-memory.js";
@@ -152,6 +153,9 @@ let handoffMerged = false;
 let handoffReplaced = null;
 // 作品冊、日誌按「照這張再印」帶來的配方（store.js 的 recipeOf）：時代、種子開機時套好，底模、LoRA 問一聲（greetRecipe）。
 let handoffRecipe = null;
+// 照這張再印還算數的時候（便條開著）：抽出來就是那張原來的牌，引擎、AI補牌都不多補（drawBatch）。
+// key：帶過來時的牌、自由詞、種子；對不上了就收掉，恢復平常的抽法（syncRecipe）。sent：已經送印過一張。
+let recipeLive = null;
 // 解析池／從圖帶來的詞庫外線索（角色、作品、細節詞）：只給 v5 AI補牌作輸入參考，清空合成池時自動清掉。
 let parseContext = [];
 // 空池抽一次，普通重畫保留；放牌後重設，清空時再抽。
@@ -315,6 +319,14 @@ async function boot() {
     // 同上：設定等點進來才存（預開沒被點開的頁不能改共用的設定）。
     if (settings !== prev) whenActive(() => saveSettings(prev));
     if (handoffRecipe.seed != null) useSeed(handoffRecipe.seed);
+    // 自由詞也照那張：換成那張裡詞庫沒有的字。原本打的不混進去，跟原本的牌一起記著，「復原」拿得回來。
+    const words = (handoffRecipe.extra || []).filter((x) => !isBannedWord(x));
+    if (freeTerms.length && freeTerms.join("\n") !== words.join("\n")) {
+      handoffReplaced ||= { orderedPins: !!before?.orderedPins, tags: kept, weights: { ...(before?.weights || {}) }, ai: [...aiFilled] };
+      Object.assign(handoffReplaced, { free: freeTerms, lost: kept.filter((t) => !pool.has(t)).length });
+    }
+    freeTerms = words;
+    whenActive(saveFreeTerms);
   }
   addEventListener("pagehide", () => S.saveTab(S.TAB_POOL, { orderedPins, tags: [...pool], weights: Object.fromEntries(weights), ...(parseContext.length ? { parseContext } : {}) }));
   const languageState = takeLanguageState();
@@ -1864,7 +1876,8 @@ function poolExtras(r = ratingOf(settings)) {
     .filter(Boolean)
     .map(extraText)
     .filter(Boolean);
-  if (poolFreeEnabled && freeTerms.length) {
+  // 照這張再印：那張詞庫外的字放在自由詞裡，自由詞開關關著也要印（不然又是默默少字）。
+  if ((poolFreeEnabled || recipeLive) && freeTerms.length) {
     const hard = new Set([...HARD_BANNED, ...(data?.characterBan || [])].map((x) => x.toLowerCase()));
     for (const ft of freeTerms) {
       const clean = String(ft || "").trim();
@@ -2424,15 +2437,24 @@ function greetHandoff() {
   const was = handoffReplaced;
   handoffReplaced = null;
   if (!was) return void setTimeout(() => toast(`從${from}帶來 ${pool.size} 張牌，已經放進合成池`), DUR.long);
+  const text = !was.free
+    ? `從${from}帶來 ${pool.size} 張牌，換掉了原本的 ${was.tags.length} 張`
+    : was.lost
+      ? `從${from}帶來 ${pool.size} 張牌，換掉了原本的 ${was.tags.length} 張和 ${was.free.length} 個自由詞`
+      : `從${from}帶來 ${pool.size} 張牌，換掉了原本的 ${was.free.length} 個自由詞`;
   setTimeout(
     () =>
-      poolUndoToast(`從${from}帶來 ${pool.size} 張牌，換掉了原本的 ${was.tags.length} 張`, {
+      poolUndoToast(text, {
         label: "復原",
         key: "Z",
         run: () => {
           orderedPins = was.orderedPins;
           pool = new Set(poolBack(was.tags));
           weights = new Map(Object.entries(was.weights).filter(([t, w]) => pool.has(t) && w !== 1));
+          if (was.free) {
+            freeTerms = [...was.free];
+            saveFreeTerms();
+          }
           restoreAiMarks(was.ai);
           commitPins();
         },
@@ -2443,14 +2465,54 @@ function greetHandoff() {
 
 const modelName = (p) => String(p || "").split(/[\\/]/).pop().replace(/\.safetensors$/i, "");
 
+// 換順序不算改牌。
+const recipeKey = () => JSON.stringify([[...pool].sort(), freeTerms, genSeed(null)]);
+/** 帶來的牌、自由詞、種子動過了：便條收掉，之後照平常抽。 */
+function syncRecipe() {
+  if (recipeLive && recipeLive.key !== recipeKey()) recipeLive.close();
+}
+onSeedChange(syncRecipe);
+
+/** 照這張再印那一輪的設定：每段 0 張、不抽角色、不勾群組、不補相關。只換這一輪用的那份，使用者的設定不動。 */
+const asPrinted = (s) => ({
+  ...structuredClone(s),
+  counts: Object.fromEntries(Object.keys(s.counts || {}).map((k) => [k, 0])),
+  mustDraw: {}, groups: null, relatedFill: { ...s.relatedFill, on: false },
+  drawCharacter: false, characterSeries: false, drawJob: false, samePerson: false, pinCompanions: false,
+});
+
+/** 每段都 0 張，引擎偶爾還是會補人數牌（1boy、multiple girls）：不是那張原本有的拿掉。品質字、分級字不是牌，照留。 */
+function keepOnly(drawn, tags) {
+  const ok = (t) => tags.has(t) || !lib.byTag.has(t);
+  drawn.positive = String(drawn.positive || "").split(",").map((s) => s.trim()).filter((t) => t && ok(t)).join(", ");
+  for (const [sec, list] of Object.entries(drawn.sections || {})) if (Array.isArray(list)) drawn.sections[sec] = list.filter(ok);
+  if (Array.isArray(drawn.trace?.kept)) drawn.trace.kept = drawn.trace.kept.filter((k) => ok(k.tag));
+}
+
+/** 逗號分開的一串字裡，seen 已經有的拿掉（順手記進 seen）：LoRA 觸發詞常常本來就在那張的牌、字裡。 */
+function dropSeen(text, seen) {
+  return String(text || "").split(",").map((s) => s.trim()).filter((s) => {
+    const k = normTag(s) || s;
+    if (!s || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).join(", ");
+}
+
 /**
- * 照這張再印（作品冊、日誌）：池子上方一張小便條，說這張的時代、種子已經照那張；
+ * 照這張再印（作品冊、日誌）：合成池最上面一張小便條，說這張的時代、種子已經照那張；
  * 那張的底模、LoRA 跟現在選的不一樣就問「換成這組模型」——換模型要重新載入、很慢，不自己換。
+ * 放在牌的上面：以前在抽牌那排上面，二十幾張牌一攤開就在畫面外（1440×900 量到 y=1597），沒人看到。
+ * 便條開著＝這張的配方還算數（recipeLive）；所以不自己收，等人收、改牌或換種子。
  */
 function greetRecipe() {
   const r = handoffRecipe;
   handoffRecipe = null;
   if (!r) return;
+  recipeLive = { key: recipeKey(), sent: false, close: () => dismiss() };
+  renderPinPreview();
+  const barred = (r.extra || []).filter((x) => isBannedWord(x));
+  const comma = english ? ", " : "、";
   const size = SIZES.find((s) => s.w === r.width && s.h === r.height);
   // 原圖的尺寸墨池沒有（多半是 Hires 之後的大小）：照現在的印，要說一聲，不然構圖不一樣也不知道為什麼。
   const nowSize = SIZES.find((s) => s.w === settings.width && s.h === settings.height);
@@ -2478,7 +2540,7 @@ function greetRecipe() {
   const swap = differ
     ? el("button", { class: "btn btn-small btn-primary", type: "button", onclick: (e) => takeModels(e.currentTarget) }, "換成這組模型")
     : null;
-  const keep = differ ? el("button", { class: "btn btn-small btn-ghost", type: "button", onclick: () => dismiss() }, "不用，照現在的") : null;
+  const keep = differ ? el("button", { class: "btn btn-small btn-ghost", type: "button", onclick: () => fold(line) }, "不用，照現在的") : null;
   const used = el("span", {}, `這張用 ${names.join("＋")}`);
   const line = el("p", { class: "recipe-note-models" }, used, differ ? null : el("small", {}, "（跟現在選的一樣）"), swap, keep);
   // 檔名換成清單上的名字（LoRA 的檔名常常是一串亂碼）：清單讀到了再換，讀不到就留檔名。
@@ -2494,12 +2556,13 @@ function greetRecipe() {
     { class: "recipe-note", id: "recipe-note", role: "status" },
     el("p", { class: "recipe-note-head" }, el("b", {}, "照這張再印"), bits.length ? el("span", {}, bits.join("・")) : null),
     line,
+    freeTerms.length ? el("p", {}, `詞庫沒有的字也帶來了：${freeTerms.join(comma)}`) : null,
+    barred.length ? el("p", {}, `這幾個字不能用，沒帶來：${barred.join(comma)}`) : null,
+    el("p", { class: "recipe-note-as" }, r.seed != null ? "照原來的牌印一張，引擎和 AI 都不多補。改牌、換種子或收起這張便條，就照平常抽。" : "照原來的牌印，引擎和 AI 都不多補。改牌或收起這張便條，就照平常抽。"),
     close
   );
-  $("go-bar").before(note);
+  $("pool-well").before(note);
   if (!reducedMotion()) note.animate([{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: DUR.long, delay: DUR.long, easing: css(CURVE.out), fill: "backwards" });
-  // 模型一樣：只是說一聲，過一下自己收；不一樣的等人決定。
-  if (!differ) setTimeout(() => dismiss(), 9000);
   async function takeModels(btn) {
     btn.disabled = true;
     btn.textContent = "換模型中…";
@@ -2515,14 +2578,20 @@ function greetRecipe() {
     if (missing.length) toast(`換好了，但這台找不到：${missing.map(modelName).join("、")}`);
     else toast("換成這張的底模和 LoRA 了");
     line.replaceChildren(el("span", {}, missing.length ? `這台找不到 ${missing.map(modelName).join("、")}，其他照那張` : `模型換成 ${names.join("＋")} 了`));
-    setTimeout(() => dismiss(), 2400);
   }
   function dismiss() {
-    if (!note.isConnected || note.dataset.out) return;
-    note.dataset.out = "true";
-    if (reducedMotion()) return note.remove();
-    const h = note.getBoundingClientRect().height;
-    note.animate([{ opacity: 1, height: `${h}px` }, { opacity: 0, height: "0px", marginBlock: "0px", paddingBlock: "0px" }], { duration: DUR.medium, easing: css(CURVE.out) }).onfinish = () => note.remove();
+    if (recipeLive) {
+      recipeLive = null;
+      renderPinPreview();
+    }
+    fold(note);
+  }
+  function fold(node) {
+    if (!node.isConnected || node.dataset.out) return;
+    node.dataset.out = "true";
+    if (reducedMotion()) return node.remove();
+    const h = node.getBoundingClientRect().height;
+    node.animate([{ opacity: 1, height: `${h}px` }, { opacity: 0, height: "0px", marginBlock: "0px", paddingBlock: "0px" }], { duration: DUR.medium, easing: css(CURVE.out) }).onfinish = () => node.remove();
   }
 }
 
@@ -2945,6 +3014,7 @@ function promoteAiCard(tag) {
 }
 
 function renderPool(fresh) {
+  syncRecipe();
   updatePickerFoot();
   weightPanel.hidePopover?.();
   renderPinPreview();
@@ -3617,7 +3687,30 @@ const generator = createGenerator({
         noteDone(shot);
         askCommunityAfterFirstImage(busyNow);
       }
-      else if (shot.status === "failed") sfx.fail();
+      else if (shot.status === "failed") {
+        sfx.fail();
+        // 印壞的那張不在畫面上（跟 noteDone 同一套判斷；開著它的詳情也算看得到）：說一聲，按「看看」捲過去。
+        const node = shotNodeOf(shot);
+        shot._failAway = !!node && !document.hidden && !shotInView(node) && liveShotView?.id() !== shot.id;
+        if (shot._failAway) {
+          const away = shots.filter((s) => s._failAway && s.status === "failed");
+          // 連著印的時候不要壞一張跳一次：第一張馬上說，之後隔 30 秒、或這一輪的最後一張，才把張數一起說。
+          const said = Math.max(0, ...away.map((s) => s._failSaid || 0));
+          if (Date.now() - said > 30000 || (generator.pending <= 1 && !infinite)) {
+            shot._failSaid = Date.now();
+            toast(away.length > 1 ? `${away.length} 張印壞了` : "有一張印壞了", {
+              later: true,
+              ms: 8000,
+              action: { label: "看看", run: () => {
+                // 去看過了：下次印壞從頭數。
+                for (const s of away) s._failAway = false;
+                doneQueue = [shot];
+                goToDone();
+              } },
+            });
+          }
+        }
+      }
       shot._heard = shot.status;
     }
     // 按停（或別的地方取消）的那幾張：留一下讓人看到「取消了」，再一起從牆上收掉。
@@ -3862,16 +3955,25 @@ function replayHandoff() {
   const aiFirst = ui.autoAiFillOrder !== "engine";
   const grouped = cachedGroups() ? withGroupPools(settings, cachedGroups(), seed, { usable: (t) => !groupCardBlocked(t, settings) }) : settings;
   const kept = new Set(tags);
-  const skip = new Set([...bans, ...HARD_BANNED, ...readAiSkip(), ...castExclude(lex, settings, tags)]);
+  // 不補的牌，和為什麼（一張一個字母，解析頁照它說原因；對照在 replay-ai.js 的 WHY）。好幾個原因時說第一個。
+  const why = new Map();
+  const off = (list, mark) => { for (const t of list) if (!why.has(t)) why.set(t, mark(t)); };
+  off([...bans, ...HARD_BANNED], () => "b");
+  off(readAiSkip(), () => "s");
+  off(castExclude(lex, settings, tags), (t) => {
+    const who = castOf(lex, [t]);
+    return !who ? "n" : who.boy && !settings.boy ? "m" : "f";
+  });
   // AI 先才有的兩條：抽角色時長相留給角色；勾了群組的那幾段留給引擎抽。
   if (aiFirst) {
-    for (const it of lex.data.tags) {
-      if ((settings.drawCharacter && bringsCharacterLook(lex, it)) || (grouped.groupPools?.[it.section]?.length && grouped.counts?.[it.section] > 0)) skip.add(it.tag);
-    }
+    if (settings.drawCharacter) off(lex.data.tags.filter((it) => bringsCharacterLook(lex, it)).map((it) => it.tag), () => "l");
+    const picked = new Set(Object.values(grouped.groupPoolsAll || {}).flat());
+    off(lex.data.tags.filter((it) => grouped.groupPools?.[it.section]?.length && grouped.counts?.[it.section] > 0).map((it) => it.tag), (t) => (picked.has(t) ? "G" : "g"));
   }
   // 分級擋的那些解析頁自己會加，不用帶。
   const wall = settings.ratingFree ? "explicit" : ratingOf(settings);
   const open = (t) => !kept.has(t) && !ratingBlocked(lex.byTag.get(t), wall);
+  const skip = [...why.keys()].filter((t) => !lex.byTag.has(t) || open(t));
   return {
     tags,
     words: aiContextTags(),
@@ -3880,7 +3982,8 @@ function replayHandoff() {
     picked: ratingOf({ ...settings, ratingFree: false }),
     heat: heat.heat,
     mode: pref.mode,
-    skip: [...skip].filter((t) => !lex.byTag.has(t) || open(t)),
+    skip,
+    skipWhy: skip.map((t) => why.get(t)).join(""),
     heatSkip: heat.exclude.filter(open),
     count,
     order: aiFirst ? "ai" : "engine",
@@ -4831,31 +4934,39 @@ function drawBatch(gen, { auto = false, n = null } = {}) {
   // 「固定」卻不固定，想用同一顆種子比較不同提示詞的人用不了。
   const fixedSeed = genSeed(null);
   // 自製牌的詞庫外字（這一檔分級擋掉的不算）：送出的提示詞一份，另外記一份給「換掉這張重抽」。
-  const extras = poolExtras();
+  // 照這張再印：同一個字只送一次（那張的 LoRA 觸發詞可能已經在牌裡、在帶來的字裡）。
+  const recipe = recipeLive;
+  const seen = recipe ? new Set([...pool].map(normTag)) : null;
+  const trigger = recipe ? dropSeen(currentTriggerText(), seen) : currentTriggerText();
+  const extras = recipe ? dropSeen(poolExtras(), seen) : poolExtras();
   // 原本整輪同步完成，途中設定不會被改。讓出畫面後仍用點下去那刻的同一份意圖。
   const intent = {
     auto,
-    settings: structuredClone(settings),
+    recipe,
+    settings: recipe ? asPrinted(settings) : structuredClone(settings),
     pool: new Set([...pool].filter((t) => !isCustomTag(t))),
     bans: new Set([...bans, ...HARD_BANNED]),
     // 按下去那一刻的群組內容：排隊中別處改了群組，這一輪照舊。還沒讀到是 null（抽之前再讀一次）。
     groups: cachedGroups() ? structuredClone(cachedGroups()) : null,
     fixedSeed,
-    autoAiFill: ui.autoAiFill ? { on: true, count: ui.autoAiFillN, order: ui.autoAiFillOrder } : null,
+    autoAiFill: ui.autoAiFill && !recipe ? { on: true, count: ui.autoAiFillN, order: ui.autoAiFillOrder } : null,
     aiContext: typeof aiContextTags === "function" ? aiContextTags(pool, ratingOf(settings)) : [],
     shot: {
       width: settings.width, height: settings.height, rating: settings.rating,
       loras: structuredClone(currentLorasPayload()), ckpt: currentCkpt(), workflowId: currentWorkflowId(),
-      sampling: currentSampling(), pose: currentPose(), trigger: joinTriggerParts([currentTriggerText(), extras]),
+      sampling: currentSampling(), pose: currentPose(), trigger: joinTriggerParts([trigger, extras]),
       // 自製牌的詞庫外字另外記一份：成品「換掉這張重抽」照這張當時的接回去（不是現在合成池的）。
       extra: extras,
       // 按下去那一刻合成池的份量：這一輪的每一張都用這一份。
-      pinOrder: orderedPins ? [...pool] : null,
+      // 照這張再印也照池子的順序：帶過來的就是那張原本的先後，順序不同畫出來也會不一樣。
+      pinOrder: orderedPins || recipe ? [...pool] : null,
       weights: Object.fromEntries(weights),
     },
   };
   // 只這一輪的張數（AI 助手「這次只抽 3 張」）：畫面上的「一次」不動。
   if (Number.isInteger(n) && n >= 1) intent.settings.n = Math.min(50, n);
+  // 照這張再印：牌一樣、種子也固定，多印幾張都是同一張。
+  if (recipe && fixedSeed != null) intent.settings.n = 1;
   // 無限抽有設張數：自己按的那一下從 0 算起；最後一輪只抽剩下的張數（設 10 張、一次 4 張：4、4、2）。
   if (gen && infinite) {
     if (!auto) loopSent = 0;
@@ -5097,6 +5208,7 @@ async function drawBatchNow(gen, intent, epoch) {
     const viaWorker = hasDrawWorker() ? await drawInWorker({ settings: drawSettings, pins, banned, seeds: [seed], trace: true, ifReady: true }) : null;
     if (epoch !== drawEpoch) break;
     const drawn = viaWorker?.[0] || drawWithSeed(lex, drawSettings, pins, banned, seed, { trace: true });
+    if (intent.recipe) keepOnly(drawn, pins);
     // 模式 2（引擎先）：先由規則引擎隨機開牌，再把這張抽出的牌交給本地 AI 圓場補細節（沿用引擎剛挑的時代）。
     if (aiFillEnabled && aiFillOrder === "engine" && drawn?.sections) {
       const drawnSet = new Set();
@@ -5190,7 +5302,10 @@ async function drawBatchNow(gen, intent, epoch) {
   // 固定種子：提示詞、種子、模型都一樣的組合，ComfyUI 會印出一模一樣的圖。印過（排著、在印、印好）的不再送，
   // 這一輪裡自己重複的也只留一張。無限抽一整輪都是重複就停下 —— 合成池的牌把位子佔滿、引擎沒得抽時，
   // 不然會一直重印同一張。隨機種子不會撞；「同種子重印」是自己按的，照送。
-  if (gen && intent.fixedSeed != null && made.length) {
+  // 照這張再印的第一張一定送：原來那張多半還掛在牆上，這時說「跟印過的一模一樣，沒有再送」就按了沒反應。
+  const reprint = gen && intent.recipe && !intent.recipe.sent;
+  if (reprint) intent.recipe.sent = true;
+  if (gen && intent.fixedSeed != null && made.length && !reprint) {
     const printed = new Set(shots.filter((s) => PRINTED.has(s.status)).map(printKey));
     const kept = made.filter((s) => {
       const k = printKey(s);
@@ -6438,18 +6553,17 @@ function reprint(shot) {
 }
 
 /**
- * 成品詳情裡的「換掉這張重抽」：這張成品其他的牌暫時釘住（不放進合成池）、這張這一次排除，
- * 時代、分級跟著那張，用同一顆種子只抽一次牌；模型、尺寸、份量照那張。新的成品排在牆的最前面，
+ * 成品詳情裡的「換掉這張重抽」：這張成品其他的牌都留著、只換這一張（怎麼換見 reroll-card.js），
+ * 時代、分級跟著那張；生圖種子、模型、尺寸、份量也照那張。新的成品排在牆的最前面，
  * 標「換了：A → B」。那張有印過就接著送去印（兩張擺在一起比較），只抽牌的就只抽牌。
  */
 function rerollCard(shot, tag, btn, closeCard) {
-  const kept = [...shot.mine, ...shot.drawn.map((d) => d.tag)].filter((t) => t !== tag && lib.byTag.has(t));
   const era = shot.era === "mixed" ? { eras: [...ERAS], eraMix: true } : ERAS.includes(shot.era) ? { eras: [shot.era], eraMix: false } : {};
   const base = sanitizeSettings({ ...settings, rating: shot.rating || settings.rating, ...era }, data);
   // 群組：照那張當時用的那幾組（還在的話），現在勾的不管 —— 以前只在「現在勾著的」裡找，改勾別組後換牌會從別組抽。
   // 那張沒用群組就照現在的勾選。
   const rerollSettings = withGroupPools(withFavChars(base), cachedGroups(), shot.seed, shot.groupIds ? { only: shot.groupIds, usable: (t) => !groupCardBlocked(t, base) } : { usable: (t) => !groupCardBlocked(t, base) });
-  const drawn = drawWithSeed(lex, rerollSettings, new Set(kept), new Set([...bans, ...HARD_BANNED, tag]), shot.seed, { trace: true });
+  const got = rerollOne(lex, { settings: rerollSettings, mine: shot.mine, drawn: shot.drawn, tag, banned: [...bans, ...HARD_BANNED], seed: shot.seed });
   const snapshot = {
     width: shot.width, height: shot.height, rating: shot.rating, loras: structuredClone(shot.loras || []), ckpt: shot.ckpt,
     workflowId: shot.workflowId, sampling: shot.sampling || {}, pose: shot.pose || null,
@@ -6459,20 +6573,22 @@ function rerollCard(shot, tag, btn, closeCard) {
     weights: shot.weights || {},
     pinOrder: shot.mine,
   };
-  const next = drawn.positive && String(drawn.positive).trim() ? makeShot(drawn, shot.seed, new Set(shot.mine), snapshot, rerollSettings) : null;
+  const next = got && String(got.drawn.positive || "").trim() ? makeShot(got.drawn, shot.seed, new Set(shot.mine), snapshot, rerollSettings) : null;
   // 只比牌（品質詞、分級詞不算）：換了哪幾張是給人看的。
   const before = new Set([...shot.mine, ...shot.drawn.map((d) => d.tag)].filter((t) => lib.byTag.has(t)));
   const after = next ? new Set([...next.mine, ...next.drawn.map((d) => d.tag)]) : before;
   const to = [...after].filter((t) => !before.has(t));
   if (!next || !to.length) {
     refuse(btn);
-    toast(`「${zh(tag)}」這個位置抽不出別張了：規則、廢字簍把其他的都擋掉了`);
+    toast(lib.byTag.get(tag)?.item.section === "subject"
+      ? `「${zh(tag)}」換不掉：人數是照「人物」設定和留下的牌定的`
+      : `「${zh(tag)}」換不掉：同類的牌都跟留下的牌合不來，或被規則、廢字簍擋著`);
     return;
   }
   const from = [...before].filter((t) => !after.has(t));
   // 留下來的牌標著原本的來歷（附帶、時代…）；它們這次是「暫時釘住」的，不是新抽的。
   const src = new Map(shot.drawn.map((d) => [d.tag, d.src]));
-  next.drawn = next.drawn.map((d) => (src.has(d.tag) ? { ...d, src: src.get(d.tag) } : d));
+  next.drawn = next.drawn.map((d) => ({ ...d, src: src.get(d.tag) || got.src.get(d.tag) || d.src }));
   next.swap = { from, to };
   const gen = shot.status !== "drawn";
   closeCard?.();
@@ -7101,7 +7217,7 @@ function showCard(tag, from, { shot = null, src = null, into = null, trail = [] 
           ? el("button", { class: "btn btn-pool", type: "button", onclick: () => { unpin(tag); sheet.close(); } }, "拿出合成池")
           : el("button", { class: swapShot ? "btn" : "btn btn-primary", type: "button", onclick: () => { const a = artNow(); sheet.close(); pin(tag); if (a) flyInto(tag, a.rect); } }, "放進合成池"),
         swapShot
-          ? el("button", { class: "btn btn-primary reroll-card", type: "button", title: "這張成品的其他牌不動，只把這張換掉、同一顆種子重抽一次", onclick: (e) => rerollCard(swapShot, tag, e.currentTarget, () => sheet.close()) }, "換掉這張重抽")
+          ? el("button", { class: "btn btn-primary reroll-card", type: "button", title: "這張成品的其他牌不動，只換掉這張（和跟它一起來的牌），種子照舊", onclick: (e) => rerollCard(swapShot, tag, e.currentTarget, () => sheet.close()) }, "換掉這張重抽")
           : null,
       ],
     }

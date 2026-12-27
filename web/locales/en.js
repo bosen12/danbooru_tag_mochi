@@ -788,6 +788,7 @@ ComfyUI 沒開：可以先只抽牌、挑牌，開了再生圖。|ComfyUI is not
 印好了，後來撤下|Generated, then discarded
 印壞|Failed
 印壞了|Generation failed
+有一張印壞了|One image failed to generate
 取消了|Canceled
 上次中斷了|Previous generation interrupted
 送去印這張|Generate this image
@@ -1332,6 +1333,21 @@ ComfyUI 重開中，大約半分鐘|ComfyUI is restarting. This takes about half
 下載失敗，詳情在 data/setup.log|Download failed. Details are in data/setup.log
 安裝失敗，詳情在 data/setup.log|Installation failed. Details are in data/setup.log
 烘焙失敗，詳情在 data/setup.log|Baking failed. Details are in data/setup.log
+再試一次…|Trying again…
+這一項現在不用再試|This item doesn’t need a retry now
+先看網路和磁碟空間，再按「再試一次」，已經下載好的不會重抓。先關掉也可以，下次啟動墨池會再試。|Check your connection and disk space, then press Try again. Finished downloads are kept. You can also close this; Mochi tries again on the next launch.
+先關掉也可以，下次啟動墨池會再檢查。|You can close this. Mochi checks again on the next launch.
+還沒下載到的牌先沒有插畫；抽牌、生圖照常|Cards not downloaded yet have no art. Drawing cards and generating images still work
+還沒烘到的牌先沒有插畫；抽牌、生圖照常|Cards not baked yet have no art. Drawing cards and generating images still work
+沒有開 ComfyUI 的話先不能生圖；抽牌照常|Without ComfyUI running, you cannot generate images yet. Drawing cards still works
+內建引擎先不能生圖；抽牌照常|The built-in engine cannot generate images yet. Drawing cards still works
+LoRA 先沒有介紹和預覽圖，照樣能用|LoRAs have no descriptions or previews yet, but still work
+LoRA 的詳情連結先不會直接開到那一個，其他照常|LoRA Details links do not open that LoRA directly yet. Everything else works
+深度 Hires 先不能用，其他功能照常|Detailed Hires is unavailable for now. Everything else works
+姿勢參考先不能用，其他功能照常|Pose reference is unavailable for now. Everything else works
+修臉可能先不能用，其他功能照常|Face fix may be unavailable for now. Everything else works
+圖片解析可能先不能用，其他功能照常|Image parsing may be unavailable for now. Everything else works
+卡面下載好了；還缺的下次啟動再烘|Card art downloaded. Anything still missing is baked on the next launch
 檢查檔案…|Checking the file…
 連線中斷，接著下載…|Connection dropped. Resuming…
 從 GitHub 下載全年齡卡面：先抓縮圖（約 96 MB），再抓大圖（約 313 MB）|Downloading the all-ages card art from GitHub: thumbnails first (about 96 MB), then full size (about 313 MB)
@@ -1745,7 +1761,7 @@ LoRA 面板：換到 LoRA 1／LoRA 2 那一槽|LoRA panel: switch to slot LoRA 1
 跟原圖一樣|Same as this image
 換掉原圖 LoRA 的觸發詞|Swaps this image's LoRA trigger words
 換掉這張重抽|Swap this card and redraw
-這張成品的其他牌不動，只把這張換掉、同一顆種子重抽一次|Keep the other cards, swap only this one, and redraw once with the same seed
+這張成品的其他牌不動，只換掉這張（和跟它一起來的牌），種子照舊|Keep the other cards and swap only this one (plus any cards that came with it); the seed stays the same
 換一張|Swap this one
 四張都一樣：|Same on all four: 
 詞庫裡沒有這張牌了|This card is no longer in the dictionary
@@ -2193,6 +2209,8 @@ GitHub 開源|Open source on GitHub
 繼續編輯|Keep editing
 貼上分享碼|Paste share code
 還沒有自製牌|No custom cards yet
+讀不到自製牌|Couldn't load custom cards
+網路斷了，或伺服器沒開。讀到了就會自己出現。|The network dropped or the server is not running. They'll appear once it's back.
 把常用的幾張牌（可以調權重）加上詞庫沒有的字，包成一張自己的牌；墨池、疊印台放進去就是那幾張。|Bundle cards you use together (with weights) plus words the lexicon lacks into one card of your own. Put it in the Ink Pool or Fuse Bed and you get those cards.
 名字，例如：法琳海邊|Name, e.g. Falin at the beach
 名字|Name
@@ -2296,6 +2314,10 @@ ComfyUI 沒開：先用拼貼卡面，之後再回來烤。|ComfyUI isn’t runn
 群組名字|Group name
 群組名字（直接改）|Group name (edit here)
 讀取群組…|Loading groups…
+讀不到群組：網路斷了，或伺服器沒開|Couldn't load groups: the network dropped or the server is not running
+讀不到群組 · 重試|Couldn't load groups · Retry
+· 讀不到，按這裡重試|· Couldn't load. Click to retry
+群組讀到了|Groups loaded
 空的|Empty
 空|Empty
 空的群組|Empty group
@@ -3517,10 +3539,13 @@ AI 多常補|How often AI adds it
 按 AI補牌，最常補到誰。|What Smart Fill adds most often.
 停了，已補的 {0} 次留著。|Stopped. The {0} fills so far are kept.
 上一份還在收尾，等它結束就接著抽…|The last job is finishing. This starts right after…
-正在補，{0}／{1} 次，數字會越來越準|Filling: {0} of {1}. The numbers get steadier as it goes
-正在看一直按下去會怎樣，{0}／{1} 次|Checking repeated fills: {0} of {1}
+先看第一次按的，已補 {0}／{1} 次，越來越準|First press only for now: {0} of {1}
+正在補，{0}／{1} 次|Filling: {0} of {1}
+先看第一次按的；正在算連著按的平均，{0}／{1} 次|First press only for now; averaging: {0} of {1}
+正在連著按，{0}／{1} 次，好了會更準|Pressing more: {0} of {1}
 正在比是哪張牌帶來的，{0}／{1} 次|Finding which card causes it: {0} of {1}
-% 是按一次會補到它的機會；試了 {0} 次|% = chance that one fill adds it, from {0} test fills
+% 是連著按時，平均每次會補到它的機會；試了 {0} 次|% = average chance per press, from {0} tries
+% 是第一次按會補到它的機會；試了 {0} 次|% = chance on the first press, from {0} tries
 % 是按一次會補到它的機會|% = chance that one fill adds it
 合成池或規則換過了。|The pool or rules changed. 
 正在重新補，好了會自己換；下面還是|Filling again; this will update by itself. Below is still the result for 
@@ -3536,24 +3561,46 @@ AI 多常補|How often AI adds it
 補不到|Never added
 裡面有補牌模型沒學過的牌，補不出來。|One of these is unknown to the fill model, so they can never all be added.
 補牌模型沒學過這張牌，不會補出來。想要就自己放進合成池。|The fill model never learned this card. To use it, add it to the pool yourself.
+不會補|Never added
+AI補牌不補角色和畫質詞。想要就自己放進合成池。|Smart Fill never adds characters or quality words. To use this card, add it to the pool yourself.
+這張超過你選的分級，所以不會補。|This card is above the rating you picked, so it is never added.
+照你選的尺度，這張不會補。|Your content level settings rule this card out, so it is never added.
+照你在墨池的設定，這張不會補。|Your Mochi settings rule this card out, so it is never added.
+這張在你的廢字簍裡，所以不會補。|You blocked this card, so it is never added.
+這張在你的AI補牌跳過清單裡，所以不會補。|This card is on your Smart Fill skip list, so it is never added.
+你沒選男生，這張要有男生，所以不會補。|This card needs a boy and you haven't picked one, so it is never added.
+你沒選女生，這張要有女生，所以不會補。|This card needs a girl and you haven't picked one, so it is never added.
+你選了要有人物，這張是沒有人的畫面，所以不會補。|You picked a character, and this card is for images without people, so it is never added.
+你開了抽角色，長相留給角色決定，所以不會補。|Draw characters is on, so looks are left to the character and this card is never added.
+你勾了{0}群組，這張不在裡面，所以不會補。|Your {0} group is on and this card isn't in it, so it is never added.
+你勾了{0}群組，這張在裡面：抽牌時會從群組抽，AI 不會補。|This card is in your {0} group: it comes from the group when you draw, not from Smart Fill.
+你選了只補{0}，所以這張不會補。|You chose to fill {0} only, so this card is never added.
+這張是別的時代的牌，跟現在的時代不合，所以不會補。|This card belongs to another era, so it is never added.
+「{0}」照現在的設定不會補，所以不會一起出現。|Your settings rule out “{0}”, so these never appear together.
+模型沒學過它，跟手牌沒有關係。|The model never learned it. Your hand makes no difference.
+是設定擋掉的，跟手牌沒有關係。|Your settings rule it out. Your hand makes no difference.
+照現在的設定不會補|Ruled out by your settings
 這次很難|Unlikely
-試了 {0} 次都沒補到；一直按下去，通常第 {1} 次會出現。|Not once in {0} test fills. If you keep pressing, it usually appears by press {1}.
 試了 {0} 次都沒補到；連按 {1} 次也多半補不到。想要就自己放進合成池。|Not once in {0} test fills, and usually not within {1} presses either. To use it, add it to the pool yourself.
 試了 {0} 次都沒補到。|Not once in {0} test fills.
 幾乎每次|Almost always
 按 AI補牌，幾乎每次都有它。|Almost every Smart Fill adds it.
 按 AI補牌，幾乎每次都有這幾張。|Almost every Smart Fill adds all of these.
-按一次 AI補牌，有 {0} 會同時補到這幾張。|One Smart Fill has a {0} chance of adding all of these together.
-按一次 AI補牌，有 {0} 會補到它。|One Smart Fill has a {0} chance of adding it.
-連按 {0} 次，多半還是補不到。|Usually still missing after {0} presses.
+第一次按，有 {0} 會同時補到這幾張。|The first press has a {0} chance of adding all of these.
+第一次按，有 {0} 會補到它。|The first press has a {0} chance of adding it.
+正在算連著按的平均，好了會換。|Working out the average over many presses. This will update.
+連著按的平均還沒算完。|The average over many presses isn't finished.
+連按 {0} 次，大約有 {1} 次會補到它。|Press {0} times and it appears in about {1}.
+連按 {0} 次，大約有 {1} 次會同時補到這幾張。|Press {0} times and all of these appear together in about {1}.
+連按 {0} 次，多半補不到它。|Press {0} times and it usually never appears.
+連按 {0} 次，多半補不到這幾張。|Press {0} times and these usually never appear together.
+第一次幾乎都有，之後每次約 {0}。|Almost certain on the first press, then about {0} each time.
+第一次幾乎都有，之後幾乎沒有。|Almost certain on the first press, then almost never.
+第一次有 {0}，之後每次約 {1}。|{0} on the first press, then about {1} each time.
+第一次有 {0}，之後幾乎沒有。|{0} on the first press, then almost never.
 通常第 1 次就會補到。|It usually appears on the first press.
 通常第 {0} 次會補到。|It usually appears by press {0}.
-第一次沒補到的話，後面幾次更難：同類的牌剛出過。|If the first press misses, the next few are less likely: similar cards just came up.
-最近剛出過，所以下一次很難；連按 {0} 次，多半還是補不到。|It came up recently, so the next press is unlikely, and usually so are {0} presses.
-最近剛出過，所以下一次很難；通常第 1 次就會補到。|It came up recently, but it usually appears on the first press.
 最近剛出過，所以下一次很難；通常第 {0} 次會補到。|It came up recently, so the next press is unlikely. It usually appears by press {0}.
-第一次不容易；連按 {0} 次，多半還是補不到。|The first press is unlikely, and usually so are {0} presses.
-第一次不容易；通常第 1 次就會補到。|It usually appears on the first press.
 第一次不容易；通常第 {0} 次會補到。|The first press is unlikely. It usually appears by press {0}.
 AI 補到 {0}，圖裡 {1}。|AI adds it {0} of the time; {1} of art has it.
 AI 特別愛補這張，不是大家都這樣畫。|A favorite of the AI, more than of artists.
@@ -3583,8 +3630,10 @@ AI 比大家更常用它。|AI uses it more than artists do.
 這幾張一起才會帶出它：|These bring it out together: 
 {0}，少一張就掉很多。|{0}. Take one away and the chance drops sharply.
 主要是{0}。|Mostly {0}. 
-拿掉它，會補到的機會從 {0} 掉到 {1}。|Without it, the chance falls from {0} to {1}.
-拿掉「{0}」反而比較容易補到，從 {1} 變成 {2}。|Taking out “{0}” makes it more likely: from {1} to {2}.
+拿掉它，第一次按會補到的機會從 {0} 掉到 {1}。|Without it, the first-press chance falls from {0} to {1}.
+拿掉「{0}」，第一次按反而比較容易補到，從 {1} 變成 {2}。|Taking out “{0}” makes it more likely on the first press: from {1} to {2}.
+第一次按都沒補到它，拿掉哪一張都比不出來。|It never came on the first press, so there is nothing to compare.
+第一次按|First press
 這手牌很難補到它，拿掉哪一張都一樣。|This hand rarely gets it, whichever card you take out.
 才補到 {0} 次，看不出是哪張牌帶來的。|Added only {0} times, too few to tell which card causes it.
 拿掉哪一張都差不多，不是靠某一張帶來的。|Taking out any card changes little. No single card causes it.
@@ -3613,16 +3662,16 @@ AI 比大家更常用它。|AI uses it more than artists do.
 你在墨池選引擎先抽：底牌每次重抽。這裡用池中的牌起手，當參考。|Mochi is set to Engine first, which redraws the base each time. This starts from your pool, so treat it as a guide.
 「避開重複」現在是開的，這裡照開的算。|“Avoid repeats” is on, so this is counted with it on.
 「避開重複」現在是關的，這裡照關的算。|“Avoid repeats” is off, so this is counted with it off.
-試補的 {0} 次|{0} test fills
+第一次按，試了 {0} 次|First press, tried {0} times
 補到 {0} 次。|Added {0} times. 
 次數有限，真正大概在 {0}～{1}|Limited sample: the true chance is roughly {0} to {1}
 一次都沒有，機會應該低於 {0}|Not once: the chance is probably below {0}
 一格是一次，亮的那幾格有補到。|One square per fill. Lit squares added it.
 一格是一次，亮的那幾格有補到。這裡畫最近 200 次。|One square per fill. Lit squares added it. Showing the latest 200.
 這裡畫最近 200 次。|Showing the latest 200.
-用跟墨池一樣的 AI補牌，把這手牌補 {0} 次，數它出現幾次。一次補 {1} 張。|This hand is filled {0} times with the same Smart Fill as Mochi, and appearances are counted. Each fill adds {1} cards.
+用跟墨池一樣的 AI補牌，把這手牌補 {0} 次，數第一次按會補到幾次。一次補 {1} 張。|This hand is filled {0} times with the same Smart Fill as Mochi, counting how often the first press adds each card. Each fill adds {1} cards.
 「是哪張牌帶來的」：一次拿掉一張再補 {0} 次，看少掉多少。|“Which card causes it”: take out one card at a time, fill {0} more times and see how much the chance drops.
-「接下來 {0} 次」：從現在連按 {1} 次，每一次都記得前面補過什麼；這樣重來 {2} 遍，遍數越多越準。|“Next {0}”: press {1} times in a row, each remembering what came before. Repeated {2} times; more runs are more accurate.
+「接下來 {0} 次」：從現在連按 {1} 次，每一次都記得前面補過什麼；這樣重來 {2} 遍，遍數越多越準。大的 % 就是這些的平均。|“Next {0}”: press {1} times in a row, each remembering what came before. Repeated {2} times; more runs are more accurate. The big % is the average of these.
 「圖裡」是另一回事：同時有合成池這些牌的圖，有多少張也有它。|“In art” is separate: of the images with every pool card, how many also have it.
 避開重複，開和關差在哪|Avoid repeats: on vs off
 開著和關著都連抽過才比得出來。|Both sides need repeated fills before they can be compared.
@@ -3637,7 +3686,9 @@ AI 比大家更常用它。|AI uses it more than artists do.
 最像的兩次是第 {0} 和第 {1} 次，{2} 張一樣：{3}|Closest pair: fills {0} and {1}, sharing {2} cards: {3}
 再抽一批來比|Run more and compare
 幾乎每次都會補到|Added almost every time
-試 {0} 次，補到 {1} 次|Added {1} times in {0} test fills
+連著按，每次約 {0}|About {0} each press
+第一次按約 {0}|About {0} on the first press
+試 {0} 次，一次都沒補到|Not once in {0} tries
 再補 200 次|Run 200 more
 補越多次越準|More fills, more accurate
 下載|Download
@@ -4312,6 +4363,8 @@ LoRA 觸發詞|LoRA trigger
 分級改成{0}|Set rating to {0}
 時代改成「混合」：{0}放回來了，不同時代的牌可以一起出現|Era set to Mixed: {0} back in the pool; cards from different eras can appear together
 從{0}帶來 {1} 張牌，換掉了原本的 {2} 張|Pinned {1} cards from {0}, replacing the {2} you had
+從{0}帶來 {1} 張牌，換掉了原本的 {2} 張和 {3} 個自由詞|Pinned {1} cards from {0}, replacing the {2} you had and your free text ({3})
+從{0}帶來 {1} 張牌，換掉了原本的 {2} 個自由詞|Pinned {1} cards from {0}, replacing your free text ({2})
 「{0}」在{1}看不到|“{0}” is hidden at {1}
 一共 {0} 張搜得到的被擋住；{1}以上才有，或打開分級左邊的「不限制」。|{0} matching cards are hidden; they appear at {1} and above, or turn on No limit next to the rating.
 {0}以上才有，或打開分級左邊的「不限制」。|Appears at {0} and above, or turn on No limit next to the rating.
@@ -4464,6 +4517,7 @@ LoRA 觸發詞|LoRA trigger
 正在印，畫到 {0}%|Generating · {0}%
 還有 {0} 張排著，回去才接著印|{0} queued images will resume when you return
 印好了 {0} 張|{0} images ready
+{0} 張印壞了|{0} images failed to generate
 {0}印好了 {1} 張|{0} generated {1} images
 繪製 {0}/{1}|Generating {0}/{1}
 Comfy 靜默超過 {0} 秒，這張放棄|ComfyUI did not respond for {0} seconds. Generation stopped.
@@ -4544,6 +4598,8 @@ LoRA：沒設定 paths.loraRoot，改問 ComfyUI 也失敗了：{0}|LoRA: no LoR
 第一次使用：等 ComfyUI 開起來（還有 {0} 項）|First-time setup: waiting for ComfyUI ({0!} left)
 第一次使用：{0}（還有 {1} 項）|First-time setup: {0} ({1!} left)
 重開失敗（{0}）：請自己重開 ComfyUI|Restart failed ({0!}). Restart ComfyUI yourself.
+有 {0} 項沒準備好|{0} items did not finish
+沒準備好：{0}|Did not finish: {0}
 {0}（下次啟動接著抓）|{0} (resumes next launch)
 {0}：清掉篩選|{0}: clear filter
 偵測到缺 {0} 張全年齡卡面、{1} 張是舊版（例：{2}）：從 GitHub 下載全年齡卡面：先抓縮圖（約 96 MB），再抓大圖（約 313 MB）|Found {0} all-ages cards missing and {1} outdated (e.g. {2}): downloading the all-ages card art from GitHub, thumbnails first (about 96 MB), then full size (about 313 MB)
@@ -4695,11 +4751,16 @@ LoRA {0} 空著——點一張卡片放進來|LoRA {0} is empty. Pick one from t
 {0}・看這張牌|{0!} · View this card
 時代：{0}|Era: {0}
 這張用 {0}|This image used {0!}
+詞庫沒有的字也帶來了：{0!}|Words outside the lexicon came along: {0!}
+這幾個字不能用，沒帶來：{0!}|These words aren't allowed and were left out: {0!}
+照原來的牌印一張，引擎和 AI 都不多補。改牌、換種子或收起這張便條，就照平常抽。|Prints one image from the original cards; the engine and AI add nothing. Change the cards or seed, or close this note, to draw as usual.
+照原來的牌印，引擎和 AI 都不多補。改牌或收起這張便條，就照平常抽。|Prints the original cards; the engine and AI add nothing. Change the cards or close this note to draw as usual.
 換不了模型：{0}|Could not switch models: {0}
 換好了，但這台找不到：{0}|Switched, but this computer is missing: {0!}
 這台找不到 {0}，其他照那張|Missing {0!} here; everything else matches
 模型換成 {0} 了|Models switched to {0!}
-「{0}」這個位置抽不出別張了：規則、廢字簍把其他的都擋掉了|No other card fits “{0}”'s slot: rules and Blocked cards rule out the rest
+「{0}」換不掉：同類的牌都跟留下的牌合不來，或被規則、廢字簍擋著|“{0}” can't be swapped: every card of its kind clashes with the ones kept, or is ruled out by the rules or Blocked cards
+「{0}」換不掉：人數是照「人物」設定和留下的牌定的|“{0}” can't be swapped: the headcount follows the People setting and the cards kept
 換了：{0} → {1}，送去印了|Swapped: {0} → {1}, sent to print
 換了：{0} → {1}|Swapped: {0} → {1}
 只重抽試印 {0} 的這個位置，其他補的牌不動|Redraw only this slot in proof {0}; other engine cards stay
@@ -4820,6 +4881,7 @@ ComfyUI 不收：{0}|ComfyUI rejected it: {0!}
 完成 · {0} 張|Done · {0} cards
 建好「{0!}」：點{1}的牌加進去，名字可以直接改|Created “{0!}”. Tap {1} cards to add them; rename it right here
 刪掉「{0!}」|Deleted “{0!}”
+「{0!}」有 {1} 筆改動沒存進去：這組可能已經在別的地方刪掉了|Changes to “{0!}” weren't saved ({1}): the group may have been deleted elsewhere
 從「{0!}」拿掉|Remove from “{0!}”
 加進「{0!}」|Add to “{0!}”
 從「{0!}」拿掉了|Removed from “{0!}”

@@ -1,11 +1,24 @@
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import vm from "node:vm";
+import { registerHooks } from "node:module";
 import { test } from "node:test";
 
 // AI補牌照「人物」擋（ai-cast.js）：用真的那一支。開源版的檔在 web/。
 const castFile = new URL("../web6/ai-cast.js", import.meta.url);
 const cast = await import(existsSync(castFile) ? castFile : new URL("../web/ai-cast.js", import.meta.url));
+// 「換掉這張重抽」怎麼換（reroll-card.js）：用真的引擎和詞庫。web6 裡沒有的共用檔（engine.js…）指回 web/。
+const rerollFile = new URL("../web6/reroll-card.js", import.meta.url);
+registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL === rerollFile.href && specifier.startsWith("./")) return next(new URL(`../web/${specifier}`, import.meta.url).href, context);
+    return next(specifier, context);
+  },
+});
+const { rerollOne } = await import(existsSync(rerollFile) ? rerollFile : new URL("../web/reroll-card.js", import.meta.url));
+const engine = await import("../web/engine.js");
+const { drawWithSeed } = await import("../web/draw-with-seed.js");
+const { HARD_BANNED, isCard } = await import("../web/card-art.js");
 
 // 避開重複（hand-memory.js）的替身：照它的約定，最多 100 批、每批 50 個字串、最新在前；開關預設開。
 // 真的那一支（localStorage、跨分頁合併）由 test_hand_memory.mjs、test_v73_browser.mjs 測。
@@ -48,7 +61,7 @@ function harness() {
     setTimeout: fn => { const id = ++sequence; timers.set(id, fn); return id; },
     clearTimeout: id => timers.delete(id),
     document: { hidden: false, activeElement: null, getElementById: () => ({ scrollIntoView() {} }) },
-    settings: { n: 12, samePerson: true, width: 832 }, orderedPins: false, pool: new Set(["pinned"]), bans: new Set(["blocked"]),
+    settings: { n: 12, samePerson: true, width: 832 }, orderedPins: false, recipeLive: null, pool: new Set(["pinned"]), bans: new Set(["blocked"]),
     lex: {}, HARD_BANNED: [], stopAsked: false, shots: [],
     haptic() {}, randomSeed: () => ++seed, genSeed: value => value,
     identityPins: () => new Set(["identity"]), identityBans: () => new Set(["other"]),
@@ -402,6 +415,19 @@ test("Smart Fill's cast filter follows the People setting but never fights a car
   assert.deepEqual(cast.castOf(lex, ["1girl", "beach"]), { girl: true, boy: false });
   assert.equal(cast.castOf(lex, ["beach"]), null);
 });
+// 開了女或男，AI 補牌還補「沒有人物」，整張變成沒有人的風景圖（2026-12-27：女＋公園 20 手有 16 手）。
+test("Smart Fill never empties the picture of people unless you placed No humans yourself", () => {
+  const tags = [...PEOPLE, { tag: "no humans", gate: "any" }, { tag: "scenery", gate: "any" }];
+  const lex = { data: { tags }, byTag: new Map(tags.map((it) => [it.tag, it])) };
+  for (const who of [{ girl: true }, { boy: true }, { girl: true, boy: true }]) {
+    const label = JSON.stringify(who);
+    assert(cast.castExclude(lex, who, ["beach"]).includes("no humans"), label);
+    assert(!cast.castExclude(lex, who, ["beach"]).includes("scenery"), label + "：風景跟人物不衝突，不擋");
+    assert(!cast.castExclude(lex, who, ["no humans", "beach"]).includes("no humans"), label + "：自己放的不擋");
+  }
+  assert.deepEqual(cast.castExclude(lex, { girl: true }, ["1boy"]), ["no humans"], "兩邊的人都在場：只擋沒有人物");
+  assert.deepEqual(cast.castExclude(lex, {}, ["beach"]), [], "兩邊都沒開：不擋");
+});
 
 function fillHarness(fetch, order = "ai") {
   const h = harness();
@@ -615,6 +641,35 @@ test("the actual idle-page Stop button cancels preparation before generation", a
   assert(!!!findText(h.wallBusy.children, "停"));
 });
 
+test("reprinting an image adds nothing: AI fill and section counts sit out that round", async () => {
+  const h = harness();
+  const text = readFileSync(existsSync(new URL("../web6/app.js", import.meta.url)) ? new URL("../web6/app.js", import.meta.url) : new URL("../web/app.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const from = text.indexOf("const asPrinted = ");
+  h.ctx.normTag = (s) => s.trim().toLowerCase();
+  h.ctx.lib = { byTag: new Map([["pinned", {}], ["1boy", {}]]) };
+  vm.runInContext(text.slice(from, text.indexOf("\n/**\n * 照這張再印（作品冊", from)), h.ctx);
+  Object.assign(h.ctx.settings, { n: 4, counts: { env: 3, pose: 2 } });
+  Object.assign(h.ctx.ui, { autoAiFill: true, autoAiFillN: 15, autoAiFillOrder: "ai" });
+  let asked = 0;
+  Object.assign(h.ctx, { fetch: async () => { asked++; throw new Error("offline"); }, genSeed: () => 7, recipeLive: { key: "", sent: false }, currentTriggerText: () => "Pinned, glow", poolExtras: () => "glow, moon gate" });
+  const draw = h.ctx.drawWithSeed, triggers = [];
+  h.ctx.drawWithSeed = (...a) => ({ ...draw(...a), positive: "pinned, 1boy, masterpiece", sections: { subject: ["pinned", "1boy"] } });
+  const make = h.ctx.makeShot;
+  h.ctx.makeShot = (drawn, seed, pins, snapshot, ...rest) => { triggers.push(snapshot.trigger); return make(drawn, seed, pins, snapshot, ...rest); };
+  h.ctx.shots.push({ status: "done" });
+  h.ctx.PRINTED = new Set(["done"]);
+  h.ctx.printKey = () => "same";
+  const pending = h.ctx.drawBatch(true);
+  await h.drain(); const made = await pending;
+  assert.equal(asked, 0, "AI fill is not asked");
+  assert.deepEqual({ ...h.records[0].settings.counts }, { env: 0, pose: 0 });
+  assert.deepEqual({ ...h.ctx.settings.counts }, { env: 3, pose: 2 }, "the user's own counts stay");
+  assert.equal(made.length, 1, "a fixed seed prints one, not four copies");
+  assert.equal(made[0].positive, "pinned, masterpiece", "cards the engine slipped in are taken out");
+  assert.deepEqual(triggers, ["glow, moon gate"], "words already in the cards or trigger are sent once");
+  assert.equal(h.sent.length, 1, "the first reprint is sent even though the original is still on the wall");
+});
+
 test("waiting for ComfyUI is not reported as printing", () => {
   const h = harness(); h.wireControls();
   Object.assign(h.ctx.generator, { busy: true, pending: 3 });
@@ -637,4 +692,64 @@ test("the actual Escape handler cancels an idle-page draw round", async () => {
   await h.drain(); await pending;
   assert.equal(h.sent.length, 0);
   assert(h.records.length < 12);
+});
+
+/* ---------- 換掉這張重抽（reroll-card.js） ---------- */
+const realData = JSON.parse(readFileSync(new URL("../web/lexicon.json", import.meta.url), "utf8"));
+const realLex = engine.indexLexicon(realData);
+const NONE = { feature: 0, pose: 0, clothing: 0, env: 0 };
+const cardsIn = (d) => new Set(Object.values(d.sections).flat().filter((t) => isCard(realLex.byTag.get(t))));
+const sectionOf = (t) => realLex.byTag.get(t).section;
+const swapSettings = (raw) => engine.sanitizeSettings({ rating: "general", girl: true, boy: false, ...raw }, realData);
+/** 引擎抽一手當成品；now：換牌時的設定。 */
+function handOf(seed, raw = {}, pool = [], now = raw) {
+  const d = drawWithSeed(realLex, swapSettings(raw), new Set(pool), new Set(HARD_BANNED), seed, { trace: true });
+  const src = new Map(d.trace.kept.map((k) => [k.tag, k.source]));
+  const tags = [...cardsIn(d)];
+  return {
+    seed, tags, banned: [...HARD_BANNED],
+    settings: swapSettings({ ...now, eras: [d.era] }),
+    mine: tags.filter((t) => pool.includes(t)),
+    drawn: tags.filter((t) => !pool.includes(t)).map((tag) => ({ tag, src: src.get(tag) || "random" })),
+  };
+}
+const quotaCards = (hand) => hand.drawn.map((d) => d.tag).filter((t) => sectionOf(t) !== "subject");
+// 以前照原本的張數再抽一次，那一段早就滿了：純 AI 補（每段 0 張）97% 換不掉（2026-12-27）。
+for (const [name, now] of [["Smart Fill only (0 per section)", { counts: NONE }], ["default counts", {}], ["3 per section", { counts: { feature: 3, pose: 3, clothing: 3, env: 3 } }]]) {
+  test(`Swap this card (${name}): nearly always finds another card of the same section and keeps the rest`, () => {
+    let tried = 0, stuck = 0;
+    for (const seed of [11, 222, 3333]) {
+      const hand = handOf(seed, {}, ["red hair"], now);
+      for (const tag of quotaCards(hand)) {
+        tried += 1;
+        const got = rerollOne(realLex, { ...hand, tag });
+        if (!got) { stuck += 1; continue; }
+        const after = cardsIn(got.drawn);
+        const added = [...after].filter((t) => !hand.tags.includes(t));
+        const lost = hand.tags.filter((t) => !after.has(t));
+        assert(lost.includes(tag), `${tag} 還在`);
+        assert(after.has("red hair"), `換 ${tag} 把自己選的牌換掉了`);
+        assert(added.length && added.every((t) => sectionOf(t) === sectionOf(tag)), `${tag} → ${added.join("、")}：塞了別段的牌`);
+        assert.deepEqual([...got.src.keys()].sort(), added.sort(), "新牌都有來歷");
+        // 一起走的只能是帶它進來、或它帶進來的那一串。
+        const chain = (t, out = new Set()) => { const it = realLex.byTag.get(t); for (const d of [...(it.implies || []), ...(it.bind || [])]) if (!out.has(d)) { out.add(d); chain(d, out); } return out; };
+        const tops = lost.filter((t) => t === tag || chain(t).has(tag));
+        assert(lost.every((t) => tops.includes(t) || tops.some((p) => chain(p).has(t))), `換 ${tag}，不相干的牌掉了：${lost.join("、")}`);
+      }
+    }
+    assert(tried > 50 && stuck / tried < 0.05, `${stuck}/${tried} 換不掉`);
+  });
+}
+test("Swap this card: cards that came together leave together, your own cards never do", () => {
+  const base = { settings: swapSettings({ counts: NONE }), banned: [...HARD_BANNED], seed: 7 };
+  const cards = ["1girl", "solo", "jeans", "pants", "long hair", "classroom", "indoors"];
+  const drawn = (own) => cards.filter((t) => !own.includes(t)).map((tag) => ({ tag, src: tag === "pants" || tag === "indoors" ? "implies" : "ai" }));
+  const swap = (tag, own = []) => cardsIn(rerollOne(realLex, { ...base, mine: own, drawn: drawn(own), tag }).drawn);
+  for (const tag of ["jeans", "pants"]) {
+    const after = swap(tag);
+    assert(!after.has("jeans") && !after.has("pants"), `換 ${tag}：牛仔褲和它帶的長褲一起走`);
+    assert(["1girl", "solo", "long hair", "classroom", "indoors"].every((t) => after.has(t)));
+  }
+  assert(swap("pants", ["jeans"]).has("jeans"), "牛仔褲是自己選的：留著");
+  assert.equal(rerollOne(realLex, { ...base, mine: [], drawn: drawn([]), tag: "solo" }), null, "只開女生的單人圖：單人沒有別張可以換");
 });

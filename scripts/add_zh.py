@@ -1198,7 +1198,7 @@ ZH = {
     "lion boy": "獅男",
     "dragon boy": "龍男",
     "shark boy": "鯊魚男",
-    "tanuki": "狸男",
+    "tanuki": "狸貓",
     "monster boy": "怪物男",
     "ugly bastard": "醜男",
     "fat": "肥胖",

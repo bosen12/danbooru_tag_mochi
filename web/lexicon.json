@@ -29597,7 +29597,7 @@
     {
       "tag": "oni",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29612,9 +29612,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "鬼",
       "kin": [
         "monster boy"
@@ -29623,7 +29621,7 @@
     {
       "tag": "ogre",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29638,9 +29636,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "食人魔",
       "kin": [
         "monster boy"
@@ -29649,7 +29645,7 @@
     {
       "tag": "troll",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29664,9 +29660,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "巨魔",
       "kin": [
         "monster boy"
@@ -29675,7 +29669,7 @@
     {
       "tag": "kobold",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29690,9 +29684,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "狗頭人",
       "kin": [
         "monster boy"
@@ -29753,7 +29745,7 @@
     {
       "tag": "centaur",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29768,10 +29760,8 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
       "kind": "horse",
+      "autoGate": "male",
       "zh": "半人馬",
       "kin": [
         "monster boy",
@@ -29781,7 +29771,7 @@
     {
       "tag": "satyr",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29796,9 +29786,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "羊人",
       "kin": [
         "monster boy"
@@ -29834,7 +29822,7 @@
     {
       "tag": "demon",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29849,10 +29837,8 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
       "kind": "demon",
+      "autoGate": "male",
       "zh": "惡魔",
       "kin": [
         "monster boy"
@@ -29861,7 +29847,7 @@
     {
       "tag": "werewolf",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29876,10 +29862,8 @@
       ],
       "group": "race",
       "sub": "race_kemono",
-      "needs": [
-        "male"
-      ],
       "kind": "wolf",
+      "autoGate": "male",
       "zh": "狼人",
       "kin": [
         "monster boy"
@@ -29888,7 +29872,7 @@
     {
       "tag": "lamia",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29903,9 +29887,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "蛇人",
       "kin": [
         "monster boy",
@@ -29940,7 +29922,7 @@
     {
       "tag": "zombie",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29955,9 +29937,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "殭屍",
       "kin": [
         "monster boy"
@@ -29966,7 +29946,7 @@
     {
       "tag": "skeleton",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -29981,9 +29961,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "骷髏",
       "kin": [
         "monster boy"
@@ -29992,7 +29970,7 @@
     {
       "tag": "alien",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -30007,9 +29985,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "外星人",
       "kin": [
         "monster boy"
@@ -30018,7 +29994,7 @@
     {
       "tag": "elf",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -30033,15 +30009,13 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "精靈"
     },
     {
       "tag": "dark elf",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -30056,9 +30030,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "黑暗精靈",
       "kin": [
         "elf"
@@ -30090,7 +30062,7 @@
     {
       "tag": "vampire",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -30105,9 +30077,7 @@
       ],
       "group": "race",
       "sub": "race_fantasy",
-      "needs": [
-        "male"
-      ],
+      "autoGate": "male",
       "zh": "吸血鬼"
     },
     {
@@ -30410,7 +30380,7 @@
     {
       "tag": "tanuki",
       "section": "feature",
-      "gate": "male",
+      "gate": "any",
       "heat": [
         "tease",
         "flash",
@@ -30425,11 +30395,9 @@
       ],
       "group": "race",
       "sub": "race_kemono",
-      "needs": [
-        "male"
-      ],
       "kind": "tanuki",
-      "zh": "狸男"
+      "autoGate": "male",
+      "zh": "狸貓"
     },
     {
       "tag": "monster boy",

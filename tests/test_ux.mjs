@@ -5,8 +5,16 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { registerHooks } from 'node:module';
 const root = resolve(import.meta.dirname, '..');
 const web = existsSync(resolve(root, 'web6')) ? 'web6' : 'web';
+// web6 的共用檔（card-art.js 等）是伺服器從 web/ 送過去的，web6 資料夾裡沒有：在 node 裡指回 web/。
+registerHooks({
+  resolve(specifier, context, next) {
+    const lost = specifier.startsWith('./') && context.parentURL?.includes('/web6/') && !existsSync(new URL(specifier, context.parentURL));
+    return next(lost ? new URL('../web/' + specifier, context.parentURL).href : specifier, context);
+  },
+});
 const { candidateSummary, trialSummaries } = await import(pathToFileURL(resolve(root, web, 'composition.js')));
 const startersModule = resolve(root, web, 'starters.js');
 assert.ok(existsSync(startersModule), 'Both workspaces share the existing Fuse starter catalog and picker');
@@ -99,6 +107,15 @@ assert.deepEqual(S.recipeOf({ width: 832, height: 1216 }), { width: 832, height:
 assert.equal(S.recipeOf({ width: 832 }), null, 'half a size is no size');
 assert.equal(S.recipeOf({ era: 'Bad Era!', seed: -1, ckpt: 3, loras: 'x' }), null, 'nothing usable means no recipe');
 assert.equal(S.recipeOf(null), null);
+// 詞庫沒有的字也跟著配方走；品質字、分級字（各家底模的寫法）、LoRA 觸發詞重印時會自己加，不帶。
+assert.deepEqual(S.recipeOf({ seed: 1, extra: [' moon gate ', 3, ''] }), { seed: 1, extra: ['moon gate'] });
+{
+  globalThis.addEventListener ||= () => {};
+  const { outsideWords } = await import(pathToFileURL(resolve(root, web, 'custom-cards.js')));
+  const prompt = 'score_9, score_8_up, rating_safe, 1girl, (red hair:1.2), InkStyle, zigzag moon gate, (paper crane arch:1.2), Zigzag Moon Gate, sfw, general, masterpiece, best quality';
+  assert.deepEqual(outsideWords(prompt, { lib: { byTag: lex }, loras: [{ file: 'a', trigger: 'inkstyle, ' }, 'b'] }), ['zigzag moon gate', '(paper crane arch:1.2)'], 'only the words cards cannot carry, each once, weight kept');
+  assert.deepEqual(outsideWords('', { lib: { byTag: lex } }), []);
+}
 assert.equal(S.handOffPool(['red hair', 'kimono'], 'album', { 'red hair': 1.2 }, S.recipeOf({ era: 'mixed', seed: 9, ckpt: 'w.safetensors', loras: [] })), true);
 assert.deepEqual(S.takePool(), ['red hair', 'kimono']);
 assert.equal(S.handoffFrom, 'album');

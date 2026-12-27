@@ -262,3 +262,43 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
   };
   return api;
 }
+
+/**
+ * 沒讀到、沒送到的，隔一陣子自己再試（卡片群組、自製牌：伺服器重開、斷線一下，以前要重新整理才會再讀）。
+ * run()：再試一次；needed()：還要不要試。3 秒起、每次加倍、最多一分鐘一次，看不到的分頁不試；
+ * 切回這一頁、網路回來就馬上試一次。
+ * 回傳 later()：失敗之後叫它排下一次（已經排著就不再排）；done()：好了，下次再從 3 秒算起。
+ */
+export function keepTrying(run, needed) {
+  // 引擎測試在 Node 裡載這些檔：沒有畫面就不排，也不要讓程式關不掉。
+  if (typeof document === "undefined" || typeof addEventListener !== "function") return { later() {}, done() {} };
+  let timer = 0;
+  let wait = 3000;
+  const shown = () => document.visibilityState !== "hidden";
+  const now = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (shown() && needed()) run();
+  };
+  const back = () => {
+    if (!shown()) return;
+    wait = 3000;
+    now();
+  };
+  addEventListener("online", back);
+  addEventListener("pageshow", (e) => e.persisted && back());
+  document.addEventListener("visibilitychange", back);
+  document.addEventListener("prerenderingchange", back);
+  return {
+    later() {
+      if (timer || !needed()) return;
+      timer = setTimeout(now, wait);
+      wait = Math.min(wait * 2, 60000);
+    },
+    done() {
+      clearTimeout(timer);
+      timer = 0;
+      wait = 3000;
+    },
+  };
+}

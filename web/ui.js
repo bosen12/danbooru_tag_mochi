@@ -437,7 +437,7 @@ function hideToast() {
   // 等「復原」收掉才輪到的背景消息（見 toast 的 later）。
   const next = toastLater;
   toastLater = null;
-  if (next) setTimeout(() => toast(next.text, { ms: next.ms }), 180);
+  if (next) setTimeout(() => toast(next.text, { ms: next.ms, action: next.action }), 180);
 }
 
 /** 背景來的消息（Hires 好了、網路回來了…）碰上還掛著「復原」的那則：先排著，等它收掉再出；只留最新一則。 */
@@ -489,8 +489,8 @@ export function toast(text, { action = null, ms = action ? 5200 : 2600, later = 
   wireToast(t);
   // later：不是使用者剛按的、是背景自己發生的事。現在掛著一則帶「復原」的，就別把它擠掉 ——
   // 以前無限抽、Hires 跑著時撤下一張，「復原」幾秒內就被「Hires 好了」蓋掉，按 Z 也沒用了。
-  if (later && !action && toastNow && t.dataset.show === "true") {
-    toastLater = { text, ms };
+  if (later && toastNow && t.dataset.show === "true") {
+    toastLater = { text, ms, action };
     return;
   }
   // 上一則還掛著就換下一則（複製完馬上撤下一張）：字和寬度不要一格就換掉，蓋一下章表示是新的一則。

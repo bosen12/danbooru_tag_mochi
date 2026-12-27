@@ -76,6 +76,23 @@ TITLES = {
 }
 ORDER = list(TITLES)
 
+# 沒完成時面板接著說「影響什麼」：不說的話，使用者不知道是整個不能用，還是只少一樣。
+# numpy 不在這裡：它的錯誤訊息自己就說了 AI補牌不能用。
+IMPACT = {
+    "cards": "還沒下載到的牌先沒有插畫；抽牌、生圖照常",
+    "engine": "沒有開 ComfyUI 的話先不能生圖；抽牌照常",
+    "civitai": "LoRA 先沒有介紹和預覽圖，照樣能用",
+    "engine_warm": "內建引擎先不能生圖；抽牌照常",
+    "lora": "LoRA 先沒有介紹和預覽圖，照樣能用",
+    "upscale": "深度 Hires 先不能用，其他功能照常",
+    "pose": "姿勢參考先不能用，其他功能照常",
+    "face": "修臉可能先不能用，其他功能照常",
+    "tagger": "圖片解析可能先不能用，其他功能照常",
+    "bake": "還沒烘到的牌先沒有插畫；抽牌、生圖照常",
+    "bake_adult": "還沒烘到的牌先沒有插畫；抽牌、生圖照常",
+    "bake_chars": "還沒烘到的牌先沒有插畫；抽牌、生圖照常",
+}
+
 _lock = threading.Lock()
 _state: dict = {k: {"state": "idle", "text": ""} for k in ORDER}
 _events = {"cards_done": threading.Event()}
@@ -107,9 +124,10 @@ def snapshot() -> dict:
     """/api/setup：每一項的狀態、要不要重開 ComfyUI、還有沒有事在做。
 
     state：idle 還沒輪到、wait 等 ComfyUI 開、check 偵測中、run 進行中（progress 0～1 時面板畫進度條）、ask 等你回答、restart 等重開 ComfyUI、
-    done 好了、skip 不用做（或做不了，text 說為什麼）、error 失敗（下次啟動再試）。"""
+    done 好了、skip 不用做（或做不了，text 說為什麼）、error 失敗（下次啟動再試；retry 是現在就能再試，impact 說影響什麼）。"""
     with _lock:
-        items = [{"id": k, "title": TITLES[k], **_state[k]} for k in ORDER
+        items = [{"id": k, "title": TITLES[k], **({"impact": IMPACT[k]} if _state[k]["state"] == "error" and k in IMPACT else {}),
+                  **_state[k]} for k in ORDER
                  if k not in HIDDEN_IDLE or _state[k]["state"] != "idle"]
     restart = any(it["state"] == "restart" for it in items)
     active = any(it["state"] in ("idle", "wait", "check", "run", "ask", "restart") for it in items)
@@ -429,9 +447,9 @@ def _cards() -> None:
         if code == 0:
             _set("cards", "done", "下載好了：重新整理網頁就有圖", reload=True)
         elif code == DISK_FULL:
-            _set("cards", "error", _failed("磁碟空間不足，請騰出空間後重開墨池"))
+            _set("cards", "error", _failed("磁碟空間不足，請騰出空間後重開墨池"), retry=True)
         else:
-            _set("cards", "error", _failed("下載失敗") + "（下次啟動接著抓）")
+            _set("cards", "error", _failed("下載失敗") + "（下次啟動接著抓）", retry=True)
     finally:
         _events["cards_done"].set()
 
@@ -510,7 +528,7 @@ def _numpy() -> None:
         if _pip(["install", "--disable-pip-version-check", "--no-input", "--only-binary", "numpy", *extra, "numpy"]) == 0 and numpy_ready():
             _set("numpy", "done", "裝好了：AI補牌可以用了")
             return
-    _set("numpy", "error", _failed("NumPy 裝不起來，AI補牌先不能用（其他功能照常）"))
+    _set("numpy", "error", _failed("NumPy 裝不起來，AI補牌先不能用（其他功能照常）"), retry=True)
 
 
 def numpy_coming() -> bool:
@@ -606,13 +624,13 @@ def _engine_install() -> None:
             _set("engine", "skip", "已停止安裝內建引擎。重開墨池後可以續傳")
             return
         if code == DISK_FULL:
-            _set("engine", "error", _failed("磁碟空間不足，請騰出空間後重開墨池"))
+            _set("engine", "error", _failed("磁碟空間不足，請騰出空間後重開墨池"), retry=True)
             return
         if code == MANUAL_REQUIRED and script == "fetch_engine_model.py":
             _set("engine", "error", f"請從 Civitai 的 WAI v17 發布頁下載底模，存成 data/engine-models/checkpoints/{MODEL_NAME}，再從設定開啟內建引擎")
             return
         if code:
-            _set("engine", "error", _failed("安裝內建引擎失敗，重開墨池後可以續傳"))
+            _set("engine", "error", _failed("安裝內建引擎失敗，重開墨池後可以續傳"), retry=True)
             return
     # 深度 Hires 的放大模型（約 18 MB）：抓不到不算失敗，快速 Hires 照樣能用
     _set("engine", "run", "正在下載 Hires 放大模型…")
@@ -625,7 +643,7 @@ def _engine_install() -> None:
                 workflows.save_settings({"builtinEngine": True})
     except (OSError, file_lock.StoreCorrupt) as exc:
         _log(f"engine: could not save builtinEngine: {exc}")
-        _set("engine", "error", _failed("無法儲存內建引擎設定，請從設定開啟內建引擎"))
+        _set("engine", "error", _failed("無法儲存內建引擎設定，請從設定開啟內建引擎"), retry=True)
         return
     if cancelled:
         _set("engine", "skip", "已停止安裝內建引擎。重開墨池後可以續傳")
@@ -704,7 +722,7 @@ def _civitai_install() -> None:
         result = civitai_meta.run(dirs, stop=lambda: "civitai" in _stopped, on_progress=progress)
     except Exception as exc:  # noqa: BLE001
         _log(f"civitai: {type(exc).__name__}: {exc}")
-        _set("civitai", "error", _failed("補資料失敗"))
+        _set("civitai", "error", _failed("補資料失敗"), retry=True)
         return
     if _on_lora_ready:
         _on_lora_ready()  # LoRA 清單快取清掉：面板重開就有新的介紹和預覽圖
@@ -734,7 +752,7 @@ def _track_warm(host) -> str:
     if host.state == "ready":
         _set("engine_warm", "done", "開好了，可以生圖了", progress=1.0)
     else:
-        _set("engine_warm", "error", host.error or "內建引擎沒開起來，紀錄在 data/engine.log")
+        _set("engine_warm", "error", host.error or "內建引擎沒開起來，紀錄在 data/engine.log", retry=True)
     return host.state
 
 
@@ -837,7 +855,9 @@ def _lora() -> None:
 def _lora_install(action: str) -> None:
     args = ["fetch_lora_manager.py"] + (["--patch"] if action == "patch" else [])
     if _run("lora", args) != 0:
-        _set("lora", "error", _failed("安裝失敗"))
+        # 只是修補沒成的話 LoRA Manager 本身好好的，影響不一樣。
+        lost = {"impact": "LoRA 的詳情連結先不會直接開到那一個，其他照常"} if action == "patch" else {}
+        _set("lora", "error", _failed("安裝失敗"), retry=True, action=action, **lost)
         return
     if action == "patch" or lora_manager_running():
         _set("lora", "done", "已載入")
@@ -876,7 +896,10 @@ def _upscale() -> None:
         return
     _set("upscale", "run", "下載到 ComfyUI 的 upscale_models（約 18 MB）")
     code = _run("upscale", ["fetch_upscale_model.py"])
-    _set("upscale", "done" if code == 0 else "error", "" if code == 0 else _failed("下載失敗"))
+    if code == 0:
+        _set("upscale", "done", "")
+    else:
+        _set("upscale", "error", _failed("下載失敗"), retry=True)
 
 
 def _pose() -> None:
@@ -896,7 +919,7 @@ def _pose_install() -> None:
         _set("pose", "skip", "停了：下次啟動會再問（下載會接著抓）")
         return
     if rc != 0:
-        _set("pose", "error", _failed("安裝失敗") + "（下次啟動接著做）")
+        _set("pose", "error", _failed("安裝失敗") + "（下次啟動接著做）", retry=True)
         return
     if pose_node_loaded():
         _set("pose", "done", "")
@@ -933,7 +956,7 @@ def _face_install() -> None:
         _set("face", "skip", "停了：下次啟動會再問")
         return
     if rc != 0:
-        _set("face", "error", _failed("安裝失敗") + "（下次啟動接著做）")
+        _set("face", "error", _failed("安裝失敗") + "（下次啟動接著做）", retry=True)
         return
     if face_node_loaded():
         _set("face", "done", "")
@@ -968,7 +991,7 @@ def _tagger_install() -> None:
         _set("tagger", "skip", "停了：下次啟動會再問（下載會接著抓）")
         return
     if rc != 0:
-        _set("tagger", "error", _failed("安裝失敗") + "（下次啟動接著做）")
+        _set("tagger", "error", _failed("安裝失敗") + "（下次啟動接著做）", retry=True)
         return
     if tagger_node_loaded():
         _set("tagger", "done", "")
@@ -995,9 +1018,12 @@ def _bake_run(key: str, args: list[str], text: str) -> int:
         _bake_turn.release()
 
 
-def _bake_failed(key: str, rc: int) -> str:
+def _bake_failed(key: str, rc: int) -> None:
     # 12：別的視窗（例如手動開的烘焙）正在烘，這次沒烘到。
-    return "另一個視窗正在烘：烘完後下次啟動會接著烘" if rc == 12 else _failed("烘焙失敗")
+    if rc == 12:
+        _set(key, "skip", "另一個視窗正在烘：烘完後下次啟動會接著烘")
+    else:
+        _set(key, "error", _failed("烘焙失敗"), retry=True)
 
 
 # 全年齡缺超過這麼多張就先問（大約 6 分鐘以上）：少量的（詞庫新加幾張、提示詞改了）直接烘。
@@ -1011,10 +1037,13 @@ def _bake_general() -> bool:
         _set("bake", "skip", "停了：已經烘好的留著；下次啟動接著烘", reload=True)
         return False
     if rc != 0:
-        _set("bake", "skip" if rc == 12 else "error", _bake_failed("bake", rc))
+        _bake_failed("bake", rc)
         return False
     _set("bake", "done", "烘好了：重新整理網頁就有圖", reload=True)
     return True
+
+
+BAKE_NO_CARDS = "卡面還沒下載好：下次啟動接著抓，不先用你的 ComfyUI 烘"
 
 
 def _bake() -> None:
@@ -1028,7 +1057,7 @@ def _bake() -> None:
     # 卡面沒下載成功（GitHub 連不上、檔案對不上）：缺的是整包兩千多張，不能自己用 ComfyUI 烘好幾個鐘頭。
     # 下次啟動接著下載；真的要烘的人可以自己跑 bake_card_art.py。
     if (_state.get("cards") or {}).get("state") == "error":
-        _set("bake", "skip", "卡面還沒下載好：下次啟動接著抓，不先用你的 ComfyUI 烘")
+        _set("bake", "skip", BAKE_NO_CARDS)
     else:
         code = _check("bake_card_art.py", "--rating", "general")
         if code == 12:
@@ -1083,7 +1112,7 @@ def _bake_chars() -> None:
         _set("bake_chars", "skip", "停了：已經烘好的留著，重新整理就看得到；下次啟動會再問", reload=True)
         return
     if rc != 0:
-        _set("bake_chars", "skip" if rc == 12 else "error", _bake_failed("bake_chars", rc))
+        _bake_failed("bake_chars", rc)
         return
     _set("bake_chars", "done", "烘好了：重新整理網頁就有圖", reload=True)
 
@@ -1094,7 +1123,7 @@ def _bake_adult() -> None:
         _set("bake_adult", "skip", "停了：已經烘好的留著，重新整理就看得到；下次啟動會再問", reload=True)
         return
     if rc != 0:
-        _set("bake_adult", "skip" if rc == 12 else "error", _bake_failed("bake_adult", rc))
+        _bake_failed("bake_adult", rc)
         return
     _set("bake_adult", "done", "烘好了：重新整理網頁就有圖", reload=True)
 
@@ -1231,12 +1260,51 @@ def _comfy_later() -> None:
     _comfy_steps()
 
 
+def _cards_again() -> None:
+    """卡面再抓一次。跟烘焙排隊：兩邊都會改 web/cards/manifest.json，同時寫會蓋掉對方剛加的那幾張
+    （第一次跑的時候烘焙本來就等卡面抓完，見 _bake）。"""
+    with _bake_turn:
+        _cards()
+        if _state["cards"]["state"] == "done" and _state["bake"].get("text") == BAKE_NO_CARDS:
+            _set("bake", "skip", "卡面下載好了；還缺的下次啟動再烘")
+
+
+def _engine_warm_again() -> None:
+    host = _engine_host
+    if host is None or not _engine_in_use():  # 失敗之後把內建引擎關掉了：不用再開
+        _set("engine_warm", "idle")
+        return
+    host.start()
+    _track_warm(host)
+
+
+def retry(key: str) -> tuple[bool, str]:
+    """網頁上的「再試一次」：只重跑失敗的那一步。每支腳本都先看已經有什麼、從斷掉的地方接著抓，不會重頭下載。"""
+    with _lock:
+        cur = _state.get(key) or {}
+        if cur.get("state") != "error" or not cur.get("retry"):
+            return False, "這一項現在不用再試"
+        _stopped.discard(key)
+        # 先領走再開 worker：雙擊、另一個分頁同時按，不能開兩份。
+        _state[key] = {"state": "run", "text": "再試一次…"}
+    if key == "lora":
+        _thread(_lora_install, cur.get("action", "install"))
+    else:
+        _thread({"cards": _cards_again, "numpy": _numpy, "engine": _engine_install, "civitai": _civitai_install,
+                 "engine_warm": _engine_warm_again, "upscale": _upscale, "pose": _pose_install, "face": _face_install,
+                 "tagger": _tagger_install, "bake": _bake_general, "bake_adult": _bake_adult, "bake_chars": _bake_chars}[key])
+    return True, ""
+
+
 def answer(key: str, value: str) -> tuple[bool, str]:
-    """網頁上的回答：pose／face／tagger yes/no/never、bake_adult yes/no、restart；跑著的烘焙、姿勢／修臉下載可以 stop。"""
+    """網頁上的回答：pose／face／tagger yes/no/never、bake_adult yes/no、restart；跑著的烘焙、姿勢／修臉下載可以 stop；
+    失敗的可以 retry。"""
     if key == "restart":
         return restart_comfy()
     if value == "stop":
         return stop(key)
+    if value == "retry":
+        return retry(key)
     with _lock:
         cur = _state.get(key) or {}
         if cur.get("state") != "ask" or value not in (cur.get("answers") or []):

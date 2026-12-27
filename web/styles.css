@@ -261,6 +261,10 @@ p {
   --btn-ink: var(--color-ink);
   --btn-edge: var(--color-pool);
 }
+/* 淺色外觀的 ink 是墨色，壓在深藍底上只有 2.2:1：改用淺字（同朱色鈕那一色）。 */
+:root[data-theme="light"] .btn-pool {
+  --btn-ink: var(--color-accent-ink);
+}
 
 .btn-ghost {
   --btn-bg: transparent;
@@ -3482,6 +3486,34 @@ html[data-go-float] .wall-busy {
   text-align: center;
   font-size: var(--text-sm);
   color: var(--color-muted);
+}
+/* 說明裡常有很長的模型檔名，中間沒有地方可以換行：以前一整行撐出去，左右都被畫框切掉。
+ * ComfyUI 的錯誤偶爾是一大篇，太長的在自己那一塊裡捲，不把「重試這張」推到看不見。 */
+.shot-empty > p {
+  max-width: 100%;
+  max-height: 24em;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.shot-empty > .btn {
+  flex: none;
+}
+/* 印壞、停掉的那張：畫框照圖的比例，手機兩欄、橫圖時很矮，說明加按鈕放不下。放不下就跟著長高（瀑布流會重排）。
+ * 要 clip：overflow 是 hidden 的框，瀏覽器不會為了內容把 aspect-ratio 算出來的高度撐開。
+ * 上下多留一段：電腦上滑過時，上緣的按鈕和下緣那一行會浮出來，不要壓到說明和「重試這張」。 */
+.shot:is([data-status="failed"], [data-status="cancelled"], [data-status="stopped"])[data-bare="true"] > .shot-frame {
+  display: grid;
+  overflow: clip;
+}
+.shot:is([data-status="failed"], [data-status="cancelled"], [data-status="stopped"])[data-bare="true"] > .shot-frame > .shot-empty {
+  position: relative;
+  inset: auto;
+  min-width: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shot:is([data-status="failed"], [data-status="cancelled"], [data-status="stopped"])[data-bare="true"] > .shot-frame > .shot-empty {
+    padding-block: 52px;
+  }
 }
 
 /* 只抽牌的畫框：沒有圖，就把這張抽到的牌握成一手攤開。 */
@@ -10114,6 +10146,7 @@ html[data-warm-stage] :is(.ping-pct, .warm-pct) {
   border-radius: 50%;
 }
 .setup-panel[data-phase="ready"] .setup-drop { color: var(--color-good); }
+.setup-panel[data-phase="failed"] .setup-drop { color: var(--color-accent-text); }
 .setup-panel[data-phase="waiting"] .setup-drop { color: var(--color-ink-2); }
 .setup-panel[data-scanning="1"] .setup-head::after {
   content: "";

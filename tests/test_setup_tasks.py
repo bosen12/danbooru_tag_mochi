@@ -797,6 +797,71 @@ with patch.object(st.civitai_meta, "run", stopping_run), patch.object(st, "_thre
 ok("Civitai：可以停，停了留著補好的", state("civitai") == "skip" and "停了" in st._state["civitai"]["text"], str(st._state["civitai"]))
 st._stopped.discard("civitai")
 
+# 有步驟失敗：說影響什麼、現在就能再試的標 retry；「再試一次」只重跑那一步（2026-12-27，以前面板寫「準備完成」就收走）。
+CARDS_BAD = {("fetch_card_art.py", "--check"): 3, ("fetch_card_art.py",): 1}
+
+
+def item(k):
+    return next(it for it in st.snapshot()["items"] if it["id"] == k)
+
+
+ran = reset(dict(CARDS_BAD))
+ok("沒有失敗：不寫影響、不能再試", all("impact" not in it and "retry" not in it for it in st.snapshot()["items"]))
+st._cards()
+st._bake()
+ok("下載失敗：說影響什麼、可以再試一次", "沒有插畫" in item("cards").get("impact", "") and item("cards").get("retry") is True, str(item("cards")))
+ran.clear()
+queued = []
+with patch.object(st, "_thread", lambda fn, *a: queued.append((fn, a))):
+    ok("再試一次：馬上變成進行中", st.answer("cards", "retry")[0] and state("cards") == "run" and "impact" not in item("cards"))
+    ok("再試一次：連按兩下（或另一個分頁）只開一份", not st.answer("cards", "retry")[0] and len(queued) == 1)
+for fn, a in queued:
+    fn(*a)
+ok("再試還是失敗：照樣說、照樣能再試，沒有動別的步驟", state("cards") == "error" and item("cards").get("retry") is True
+   and {r[0] for r in ran} == {"fetch_card_art.py"}, str(ran))
+with patch.object(st, "_thread", lambda fn, *a: fn(*a)):
+    CARDS_NOW = {("fetch_card_art.py", "--check"): 3}
+    st._run = lambda key, args, show=True: (ran.append(tuple(args)), CARDS_NOW.get(tuple(args), 0))[1]
+    st.answer("cards", "retry")
+    ok("再試成功：卡面好了，烘焙那一項不再說還沒下載好", state("cards") == "done" and "還沒下載好" not in st._state["bake"]["text"], str(st._state["bake"]))
+    ok("好了的、沒問過的：不能按再試", not st.answer("cards", "retry")[0] and not st.answer("pose", "retry")[0])
+    # 每一個能再試的步驟都接得到自己的工作（漏一個會在按下去時出錯）。
+    for key, script in {"upscale": "fetch_upscale_model.py", "pose": "fetch_pose_assets.py", "face": "fetch_face_detailer.py", "tagger": "fetch_tagger.py",
+                        "lora": "fetch_lora_manager.py", "bake": "bake_card_art.py", "bake_adult": "bake_card_art.py", "bake_chars": "bake_card_art.py"}.items():
+        ran = reset({("fetch_upscale_model.py", "--check"): 3})
+        done_run = st._run
+        st._run = lambda key, args, show=True: 3 if "--check" in args else 1
+        {"upscale": st._upscale, "pose": st._pose_install, "face": st._face_install, "tagger": st._tagger_install, "lora": lambda: st._lora_install("patch"),
+         "bake": st._bake_general, "bake_adult": st._bake_adult, "bake_chars": st._bake_chars}[key]()
+        bad = item(key)
+        st._run = done_run
+        reset.world.update(lm=True, pose=True, face=True)
+        good = st.answer(key, "retry")[0]
+        ok(f"再試一次：{key} 說得出影響，只重跑自己那支", bad["state"] == "error" and bad.get("impact") and good and {r[0] for r in ran} == {script}
+           and state(key) != "error", f"{bad} {ran} {st._state[key]}")
+    ran = reset({("fetch_lora_manager.py", "--patch"): 1}, lm=True)
+    st._lora_install("patch")
+    ran.clear()
+    st.answer("lora", "retry")
+    ok("再試一次：LoRA 修補失敗，再試的還是修補（不是重裝）", ran == [("fetch_lora_manager.py", "--patch")], str(ran))
+    # 內建引擎沒開起來：再開一次；失敗之後把開關關掉了就不開。
+    reset({}, comfy=False)
+    host = FakeHost([], end="failed")
+    st._engine_host = host
+    host.start()
+    st._track_warm(host)
+    host.end = "ready"
+    with patch.object(st, "_engine_in_use", lambda: True):
+        ok("再試一次：內建引擎再開一次", item("engine_warm").get("retry") and st.answer("engine_warm", "retry")[0] and host.started == 2 and state("engine_warm") == "done")
+    st._set("engine_warm", "error", "x", retry=True)
+    st.answer("engine_warm", "retry")
+    ok("再試一次：內建引擎已經關掉就不開", host.started == 2 and state("engine_warm") == "idle")
+    st._engine_host = None
+with patch.object(st, "_pick_backend", lambda gpu: {"backend": None, "reason": "driver"}), patch.object(st, "_engine_runtime", lambda: None), \
+        patch.object(st, "_engine_comfy_up", lambda: False), patch.object(st, "_configured_comfy_installed", lambda: False):
+    st._engine()
+ok("驅動太舊：再試也沒用，不給再試", item("engine")["state"] == "error" and "retry" not in item("engine") and not st.answer("engine", "retry")[0], str(st._state["engine"]))
+
 print()
 print("ok" if not failed else f"{failed} failed")
 

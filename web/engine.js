@@ -6105,6 +6105,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     // 逐字指紋不變，而每張快 29%（與 HEAD 交錯跑三輪取中位數）。
     // 守衛在 test_draw_baseline.mjs：指紋一條、順序三條。
     if (!heatOk(item, heat) || !gateOk(item, female, male)) return false;
+    // 不分性別的種族（精靈、鬼、吸血鬼…，詞庫的 autoGate）：使用者自己放的（釘選、群組）跟著畫面上的人，
+    // 引擎自己補的照舊只在有男生時出現。不擋的話種族格一下多 16 個字，只有女生的圖裡種族的比例會整個變掉。
+    if (item.autoGate && !sceneFree(item.tag) && !(item.autoGate === "male" ? male : female)) return false;
     // 尺度格的上限（2026-11-30 專案主：走光可抽誘惑、活動，不能抽性愛；誘惑不能抽走光…）：
     // 引擎補的姿勢不能比這張的方向高；沒有方向時尺度姿勢都不補，只補身體、表情、鏡頭、視線。釘的不受限。
     // 必抽、補相關牌是使用者明講要的，不受這個上限（跟釘選一樣）。

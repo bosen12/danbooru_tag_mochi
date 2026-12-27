@@ -216,6 +216,7 @@ export let handoffContext = [];
  * 便條在 localStorage 裡，別的版本、外掛寫壞了也不能讓墨池開不起來。
  *   era：抽到的時代（"mixed"＝混合）；seed：送 ComfyUI 的那顆；ckpt：底模；loras：[{ file, folder, strength, trigger }]
  *   width、height：原圖的尺寸（Hires 之前；墨池有這個尺寸就換過去）
+ *   extra：那張裡詞庫沒有的字（custom-cards.js 的 outsideWords），墨池放進自由詞
  */
 export function recipeOf(src) {
   if (!src || typeof src !== "object") return null;
@@ -239,6 +240,10 @@ export function recipeOf(src) {
         ...(Number.isFinite(Number(l.strength)) && l.strength !== null && l.strength !== "" ? { strength: Number(l.strength) } : {}),
         ...(typeof l.trigger === "string" ? { trigger: l.trigger.slice(0, 500) } : {}),
       }));
+  }
+  if (Array.isArray(src.extra)) {
+    const extra = src.extra.filter((x) => typeof x === "string" && x.trim()).slice(0, 200).map((x) => x.trim().slice(0, 300));
+    if (extra.length) out.extra = extra;
   }
   return Object.keys(out).length ? out : null;
 }

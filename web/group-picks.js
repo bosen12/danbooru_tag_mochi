@@ -23,7 +23,7 @@
  */
 import { el, openSheet, toast, friendlyError } from "./ui.js";
 import { reducedMotion, DUR, CURVE, css, swapIn, enter } from "./motion.js";
-import { cachedGroups, loadGroups, onGroupsChange, pickOf, saveGroup, CHARACTER_SECTION, FAV_GROUP_ID } from "./card-groups.js";
+import { cachedGroups, loadGroups, onGroupsChange, pickOf, saveGroup, CHARACTER_SECTION, FAV_GROUP_ID, groupsFailed, onGroupsLost } from "./card-groups.js";
 import { favChars, heartIcon } from "./fav-chars.js";
 import { groupSlotKey, heatGroupCellsOf, SLOT_SECTIONS, slotKeyOf, slotSubsOf, slotTuned, GROUP_COUNT_MAX, groupCountOf, setGroupCount, clearGroupCount } from "./engine.js";
 import { english, t } from "./i18n.js";
@@ -132,6 +132,8 @@ export function mountGroupPicks({ settings, setSettings, setCount = null, cardOf
   onGroupsChange(() => {
     for (const section of pills.keys()) paint(section);
   });
+  // 在卡冊加的牌還沒存完就換過來，由這一頁補送（card-groups.js）：送不進去的要說。
+  onGroupsLost(({ name, count }) => toast(`「${name}」有 ${count} 筆改動沒存進去：這組可能已經在別的地方刪掉了`, { later: true }));
   // 偏好角色的名單變了（這一頁或別的分頁）：角色膠囊（空的時寫「空」）和開著的面板跟著換
   favChars.onChange(() => {
     if (pills.has(CHARACTER_SECTION)) paint(CHARACTER_SECTION);
@@ -253,10 +255,15 @@ export function mountGroupPicks({ settings, setSettings, setCount = null, cardOf
     const render = (fresh = null) => {
       const groups = groupsOf(section);
       const { ids } = pickedOf(section);
+      // 讀不到（伺服器剛重開、斷線）：說讀不到、可以重試，不要一直寫「讀取群組…」。讀到了 onGroupsChange 會重畫。
+      const unread = groupsFailed()
+        ? el("p", { class: "gp-empty" }, "讀不到群組：網路斷了，或伺服器沒開", " ", el("button", { class: "btn btn-small", type: "button", onclick: (e) => { e.currentTarget.disabled = true; loadGroups().then(() => render()); } }, "重試"))
+        : null;
       list.replaceChildren(
+        ...(unread ? [unread] : []),
         ...(groups.length
           ? groups.map((g, i) => row(g, ids.includes(g.id), i, fresh === g.id))
-          : [el("p", { class: "gp-empty" }, cachedGroups() ? `還沒有${zh}群組。到卡冊挑牌建立，或把合成池裡的牌存成一組。` : "讀取群組…")])
+          : unread ? [] : [el("p", { class: "gp-empty" }, cachedGroups() ? `還沒有${zh}群組。到卡冊挑牌建立，或把合成池裡的牌存成一組。` : "讀取群組…")])
       );
       seg.sync();
       renderSave();

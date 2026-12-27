@@ -1977,6 +1977,9 @@ def norm(item: dict) -> dict | None:
         out["mutexExtra"] = mutex_extra
     if tag in KIND_OF:
         out["kind"] = KIND_OF[tag]
+    # 只管引擎自己補的時候：有這個性別才抽（種族，見 ANY_GENDER_RACE）。使用者放的不受限。
+    if item.get("autoGate") in ("female", "male"):
+        out["autoGate"] = item["autoGate"]
     return out
 
 
@@ -2690,8 +2693,21 @@ def extra_male_look_tags() -> list[dict]:
     ]
 
 
+# 不分性別的種族（2026-12-27）。以前 extra_race_tags 整批寫成男性專用，放「1girl＋elf」每一手都多一個男生。
+# 照 Danbooru 1,174 萬張圖數：只有女生的圖不比只有男生的少，就不分性別（精靈：只有女 75%、只有男 4%）。
+# 留在男性專用的：lizardman、minotaur、dwarf、merman 以男生為主；goblin、orc 的女生另有 female goblin、
+# female orc 兩張牌，扣掉那些圖之後有男生的佔 81%、92%。
+ANY_GENDER_RACE = {
+    "elf", "dark elf", "vampire", "oni", "ogre", "troll", "kobold", "centaur", "satyr", "demon",
+    "werewolf", "lamia", "zombie", "skeleton", "alien", "tanuki",
+}
+
+
 def extra_race_tags() -> list[dict]:
-    """Male-only species. One race mutex; monster boy is the umbrella parent."""
+    """男性種族，加上 ANY_GENDER_RACE 那幾個不分性別的。共用 race 互斥格；monster boy is the umbrella parent.
+
+    不分性別的帶 autoGate: male：使用者自己放時跟著畫面上的人；引擎隨機補時照舊只在有男生時出現，
+    各種族抽到的比例才不會變（engine.js 的 allow）。"""
     monsters = [
         "goblin",
         "orc",
@@ -2737,14 +2753,14 @@ def extra_race_tags() -> list[dict]:
             {
                 "tag": tag,
                 "section": "feature",
-                "gate": "male",
+                "gate": "any" if tag in ANY_GENDER_RACE else "male",
                 "heat": list(HEATS),
                 "mutex": "race",
                 "bind": [],
                 "implies": ["monster boy"] if tag in monsters else [],
                 "layer": "normal",
                 "era": ["any"],
-                "needs": ["male"],
+                **({"autoGate": "male"} if tag in ANY_GENDER_RACE else {"needs": ["male"]}),
             }
         )
     out.append(

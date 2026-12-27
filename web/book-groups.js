@@ -17,7 +17,8 @@
  */
 import { el, toast, friendlyError } from "./ui.js";
 import { cue, reducedMotion, DUR, CURVE, css, swapIn, enter, seat, refuse, heightChange, ghostOut } from "./motion.js";
-import { loadGroups, cachedGroups, onGroupsChange, saveGroup, deleteGroup, GROUP_SECTIONS, CHARACTER_SECTION } from "./card-groups.js";
+import { loadGroups, cachedGroups, onGroupsChange, saveGroup, deleteGroup, GROUP_SECTIONS, CHARACTER_SECTION, groupsFailed, applyChange, keepChange, changeKept, dropChange, onGroupsLost } from "./card-groups.js";
+import { keepTrying } from "./synced-list.js";
 import { SECTION_ZH, SECTION_SUIT } from "./group-picks.js";
 import { t as tr, english } from "./i18n.js";
 import { groupSlotKey } from "./engine.js";
@@ -138,6 +139,21 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     toast("上次改的群組還沒存到：先按「重試」", retryAction());
     return false;
   }
+  /**
+   * 開頁時沒讀到群組（伺服器剛重開、斷線）：點的當下再讀一次，還是讀不到就說清楚、給「重試」。
+   * 書架是照上次的樣子先畫的，以前點了每一組都沒反應，要重新整理才好。
+   */
+  async function haveGroups(from, again) {
+    if (cachedGroups() !== null) return true;
+    const slow = setTimeout(() => toast("讀取群組…"), SLOW_SAVE_MS);
+    await loadGroups();
+    clearTimeout(slow);
+    if (cachedGroups() !== null) return true;
+    refuse(from);
+    toast("讀不到群組：網路斷了，或伺服器沒開", { action: { label: "重試", run: again } });
+    return false;
+  }
+  const reload = async (from) => (await haveGroups(from, () => reload())) && toast("群組讀到了");
 
   // keepScroll：只是存好了（加牌模式每點一張就存一次），牌還是同一批，不要捲回頂端。
   // 2026-11-20 專案主：加牌時每選一張就跳到最上面，很不好用。
@@ -231,6 +247,8 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     if (!shelf) return;
     const loaded = cachedGroups() !== null;
     const all = loaded ? groups() : shelfSnap() || [];
+    // 這台沒記過書架的樣子、也讀不到：說讀不到，不要畫成「一個群組都沒有」。
+    const unread = groupsFailed() && !all.length;
     if (loaded) {
       try {
         localStorage.setItem(SNAP_KEY, JSON.stringify(all.map(({ id, section, name, tags }) => ({ id, section, name, tags }))));
@@ -240,11 +258,19 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     }
     // 人剛按的那一下用記憶裡的收合（存檔失敗也要在這一頁生效）。其餘重畫再跟存檔、群組數對一次。
     if (!animate) folded = desiredFold(all.length);
-    const sig = JSON.stringify([folded, activeId, english, all.map((g) => [g.id, g.section, g.name])]);
+    const sig = JSON.stringify([folded, activeId, english, unread, all.map((g) => [g.id, g.section, g.name])]);
     if (!animate && sig === shelfSig && !shelf.hidden && shelf.childElementCount) return patchShelf(all), paintShelfSave();
     shelfSig = sig;
     // 只有人按了展開／收起才長高矮。讀清單、別的分頁改群組，不要每次都演。
     const grow = animate ? heightChange(shelf) : null;
+    if (unread) {
+      shelf.dataset.emptyLine = "true";
+      shelf.dataset.folded = "true";
+      shelf.hidden = false;
+      shelf.replaceChildren(el("button", { class: "bs-empty pressable", type: "button", onclick: (e) => reload(e.currentTarget) }, el("b", {}, "群組"), " · 讀不到，按這裡重試"));
+      grow?.done();
+      return;
+    }
     if (!all.length && folded) {
       shelf.dataset.emptyLine = "true";
       shelf.dataset.folded = "true";
@@ -383,7 +409,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     const rename = () => {
       const v = name.value.trim();
       if (!v || v === g.name) return (name.value = g.name);
-      write(g.id, (cur) => ({ ...cur, name: v }), "改好名字了").catch(() => {});
+      write(g.id, { rename: v }, "改好名字了").catch(() => {});
     };
     name.addEventListener("change", rename);
     name.addEventListener("keydown", (e) => {
@@ -570,7 +596,10 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   }
 
   async function pick(id, from) {
+    if (!(await haveGroups(from, () => pick(id)))) return;
     if (!(await readyFor(from))) return;
+    // 書架是照上次的樣子畫的，那組可能已經在別的地方刪掉了。
+    if (id && !groups().some((g) => g.id === id)) return toast("這個群組已經在別的地方刪掉了");
     activeId = id;
     editing = false;
     sub = "";
@@ -600,11 +629,13 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   }
 
   /**
-   * 改一組：change(伺服器上最新的那組) → 要存的那組。依序送，而且每一筆在送出那一刻才從最新的清單算 ——
-   * 連點好幾張牌時，第二筆不會拿第一筆存好之前的舊版去存（那樣會被當成別台改過、409）。
+   * 改一組。op 是改了什麼（card-groups.js 的 applyChange：{ tag, on } 加／拿掉一張，{ rename } 改名），不是整份。
+   * 先記在這個瀏覽器（keepChange）：還沒輪到就換房間、關掉，下一頁會補送，牌不會不見。
+   * 依序送，而且每一筆在送出那一刻才從最新的清單算 —— 連點好幾張牌時，第二筆不會拿第一筆存好之前的舊版去存。
    */
-  function write(id, change, done) {
-    const entry = { id, change, done };
+  function write(id, op, done) {
+    const g = groups().find((x) => x.id === id);
+    const entry = { id, change: (cur) => applyChange(cur, op), done, kept: g ? keepChange(g, op) : "" };
     pending.push(entry);
     // 前面有一筆沒存到：這筆先排著、不會送出去，要說一聲（重試時一起存）。
     if (saveError) toast("上次改的群組還沒存到，這次的先記著：按「重試」一起存", retryAction());
@@ -624,15 +655,30 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     return saving;
   }
 
-  async function send(entry) {
+  /** 別台剛改過（409）：card-groups.js 已經讀回最新的那份，照新的再套一次。改的是「加這張」，不會蓋掉別台的。 */
+  async function saveLatest(entry) {
+    for (let tries = 0; ; tries++) {
+      const cur = (cachedGroups() || []).find(g => g.id === entry.id);
+      if (!cur) throw new Error("這個群組已經在別的地方刪掉了");
+      try {
+        return await saveGroup(entry.change(cur));
+      } catch (err) {
+        if (err.code !== "stale" || tries >= 5) throw err;
+      }
+    }
+  }
+
+  async function send(entry, quietly = false) {
     // 重試也可能已經送過這筆；等在佇列後面的工作不要重送。
     if (!pending.includes(entry)) return;
     try {
-      const cur = (cachedGroups() || []).find(g => g.id === entry.id);
-      if (!cur) throw new Error("這個群組已經在別的地方刪掉了");
-      const g = await saveGroup(entry.change(cur));
+      // 記著的那一筆不在了：別頁已經補送到，或同一張後來又改了主意 —— 不照舊的重送。
+      const moot = !changeKept(entry.kept);
+      const g = moot ? null : await saveLatest(entry);
       pending.splice(pending.indexOf(entry), 1);
-      if (entry.done) toast(entry.done);
+      dropChange(entry.kept);
+      if (moot && !pending.some((p) => p.id === entry.id)) await loadGroups();
+      if (entry.done && !moot) toast(entry.done);
       // 加牌模式裡存好這一組：牌格不用重畫 —— 顯示的是這一段所有的牌（跟組裡有誰無關），章在點下去那一下已經蓋好。
       // 以前每存一筆就整格重畫、工具列那排小分類籤淡出再重做：手機（CPU÷4）每點一張卡 100ms，上方那排閃一下。
       const quiet = editing && entry.id === activeId;
@@ -644,26 +690,41 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       saveError = err;
       // 別台刪掉的組沒有重試對象，也不能讓失敗佇列擋住其他群組。
       if (!(cachedGroups() || []).some(g => g.id === entry.id)) {
-        for (let i = pending.length - 1; i >= 0; i--) if (pending[i].id === entry.id) pending.splice(i, 1);
+        for (let i = pending.length - 1; i >= 0; i--) if (pending[i].id === entry.id) dropChange(pending.splice(i, 1)[0].kept);
         if (!pending.length) saveError = null;
       }
-      toast(errorText(err), saveError ? retryAction() : undefined);
+      // 自己再試的那幾次失敗不用每次都跳出來：「存檔失敗 · 重試」還掛著。
+      if (!quietly || !saveError) toast(errorText(err), saveError ? retryAction() : undefined);
       changed({ keepScroll: true });
+      autoRetry.later();
       throw err;
     }
   }
 
-  function retry() {
+  function retry({ quietly = false } = {}) {
     saving = saving.catch(() => {}).then(async () => {
+      if (quietly) {
+        // 還連不上就先不動，「重試」不要一下消失一下又出現。
+        try {
+          await loadGroups({ strict: true });
+        } catch {
+          return autoRetry.later();
+        }
+      }
       saveError = null;
       changed({ grid: false });
-      await loadGroups();
-      for (const entry of [...pending]) await send(entry);
+      if (!quietly) await loadGroups();
+      for (const entry of [...pending]) await send(entry, quietly);
+      autoRetry.done();
     });
     saving.catch(() => {});
   }
+  // 連不上、伺服器暫時出錯：隔幾秒、網路回來、切回這一頁自己再試。伺服器看過說不收的（4xx）再送也一樣，等人按。
+  const autoRetry = keepTrying(() => retry({ quietly: true }), () => !!saveError && !(saveError.status >= 400 && saveError.status < 500));
 
   async function create(section, from) {
+    // 沒讀到清單就不知道哪些名字用過了。
+    if (!(await haveGroups(from, () => create(section)))) return;
     if (!(await readyFor(from))) return;
     const zh = SECTION_ZH[section];
     // 預設名字：段落＋A、B、C（英文版是 Appearance A）；建好就能在標頭直接改。
@@ -737,7 +798,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       if (!had && !reducedMotion()) node.animate([{ transform: "scale(0.96)" }, { transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) });
     }
     const tag = card.tag;
-    write(g.id, (cur) => ({ ...cur, tags: had ? cur.tags.filter((t) => t !== tag) : cur.tags.includes(tag) ? cur.tags : [...cur.tags, tag] })).catch(() => {});
+    write(g.id, { tag, on: !had }).catch(() => {});
     return true;
   }
 
@@ -747,6 +808,13 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     if (!BOOK_SECTIONS.includes(section) || card.banned || card.custom) return null;
     const box = el("div", { class: "bs-detail", dataset: { suit: SECTION_SUIT[section] } });
     const paint = () => {
+      if (cachedGroups() === null) {
+        // 還沒讀到：說在讀、或讀不到（可以重試），不要畫得像這一段沒有群組。
+        const note = groupsFailed()
+          ? el("button", { class: "bs-chip pressable", type: "button", onclick: async (e) => { if (await haveGroups(e.currentTarget, () => loadGroups())) paint(); } }, "讀不到群組 · 重試")
+          : el("span", { class: "bs-detail-label" }, "讀取群組…");
+        return box.replaceChildren(el("span", { class: "bs-detail-label" }, "群組"), note);
+      }
       const mine = groups().filter((g) => g.section === section);
       box.replaceChildren(
         el("span", { class: "bs-detail-label" }, "群組"),
@@ -769,7 +837,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
                 if (!reducedMotion()) btn.animate([{ transform: "scale(0.96)" }, { transform: "none" }], { duration: DUR.short, easing: css(CURVE.settle) });
                 const tag = card.tag;
                 try {
-                  await write(g.id, (cur) => ({ ...cur, tags: onNow ? cur.tags.filter((t) => t !== tag) : cur.tags.includes(tag) ? cur.tags : [...cur.tags, tag] }), onNow ? `從「${g.name}」拿掉了` : `加進「${g.name}」了`);
+                  await write(g.id, { tag, on: !onNow }, onNow ? `從「${g.name}」拿掉了` : `加進「${g.name}」了`);
                   changed();
                 } catch {
                   /* write 已經說了 */
@@ -802,6 +870,10 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       );
     };
     paint();
+    if (cachedGroups() === null) {
+      const stop = onGroupsChange(() => (stop(), paint()));
+      loadGroups().then(() => cachedGroups() === null && paint());
+    }
     return box;
   }
 
@@ -821,6 +893,7 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     if (!m) return false;
     history.replaceState(null, "", location.pathname + location.search);
     await loadGroups();
+    if (cachedGroups() === null) toast("讀不到群組：網路斷了，或伺服器沒開", { action: { label: "重試", run: () => openFromHash(hash) } });
     const v = decodeURIComponent(m[1]);
     const byId = groups().find((g) => g.id === v);
     if (byId) await pick(byId.id);
@@ -853,8 +926,9 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       onChange({ keepScroll: true });
     }
   });
+  onGroupsLost(({ name, count }) => toast(`「${name}」有 ${count} 筆改動沒存進去：這組可能已經在別的地方刪掉了`, { later: true }));
   // 清單已經在、或有上次的樣子（shelfSnap）：馬上畫。都沒有（第一次開卡冊）才等清單，不先畫一個「0 組」。
-  // 讀回來 onGroupsChange 會畫（跟上次一樣就只換張數、縮圖）；讀不到（斷線）退回空的書架，＋ 照樣能按。
+  // 讀回來 onGroupsChange 會畫（跟上次一樣就只換張數、縮圖）；讀不到（斷線）說讀不到，之後會自己再試。
   if (cachedGroups() !== null || shelfSnap()) renderShelf();
   loadGroups().then(() => {
     if (cachedGroups() === null) renderShelf();

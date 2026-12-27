@@ -20,14 +20,14 @@ const texts = {
   install: '選用：安裝 LoRA Manager 到 ComfyUI，安裝 Python 套件並加入詳情連結補丁；裝完要重開 ComfyUI',
   patch: '選用：修改 LoRA Manager 的 loras.js，讓詳情連結直接開啟指定 LoRA；不用重開 ComfyUI',
 };
-let snap, answers = [];
+let snap, answers = [], afterRetry = null;
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname === '/api/setup') {
     if (req.method === 'POST') {
       let raw = ''; for await (const part of req) raw += part;
       const answer = JSON.parse(raw); answers.push(answer);
-      snap = { ...snap, active: false, items: snap.items.map(it => ({ ...it, state: 'skip', text: '這次先不要' })) };
+      snap = answer.answer === 'retry' ? afterRetry : { ...snap, active: false, items: snap.items.map(it => ({ ...it, state: 'skip', text: '這次先不要' })) };
     }
     res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ ok: true, ...snap })); return;
   }
@@ -137,6 +137,84 @@ try {
     await context.close();
   }
   console.log('Setup panel: mobile warmup progress stays visible without duplicate percentages');
+  // A step failed: the panel used to say "Setup complete" and vanish after about 8 seconds (2026-12-27).
+  const failedSnap = () => ({ started: true, active: false, restart: false, items: [
+    { id: 'pillow', title: '預覽縮圖（Pillow）', state: 'done', text: '' },
+    { id: 'cards', title: '卡面插畫', state: 'error', text: '下載失敗，詳情在 data/setup.log（下次啟動接著抓）', impact: '還沒下載到的牌先沒有插畫；抽牌、生圖照常', retry: true },
+    { id: 'engine', title: '內建生圖引擎', state: 'error', text: '請更新 NVIDIA 顯示卡驅動程式，再重新開啟墨池', impact: '沒有開 ComfyUI 的話先不能生圖；抽牌照常' },
+  ] });
+  for (const locale of ['zh-TW', 'en-US']) for (const width of [1440, 390, 360]) for (const colorScheme of ['light', 'dark']) {
+    // Every combination only when taking screenshots (SHOT_DIR=…); three of them cover the behaviour.
+    if (!process.env.SHOT_DIR && !['zh-TW 1440 light', 'en-US 390 light', 'en-US 360 dark'].includes(`${locale} ${width} ${colorScheme}`)) continue;
+    snap = failedSnap(); answers = [];
+    const { context, page, panel, errors } = await openPage(locale);
+    await page.emulateMedia({ colorScheme });
+    await page.evaluate((c) => { document.documentElement.dataset.theme = c; }, colorScheme);
+    await page.setViewportSize({ width, height: 844 });
+    // Only the first pass sits through the old auto-hide time.
+    await page.waitForTimeout(width === 1440 && colorScheme === 'light' && locale === 'zh-TW' ? 9500 : 900);
+    assert.ok(await panel.isVisible(), 'A failed step does not vanish on its own');
+    const text = await panel.innerText();
+    if (locale === 'zh-TW') {
+      assert.match(text, /有 2 項沒準備好/);
+      assert.doesNotMatch(text, /準備完成/);
+      assert.match(text, /下載失敗[\s\S]*沒有插畫/, 'Says what is affected');
+    } else assert.equal(/[\u3400-\u9fff]/.test(text), false, 'Failure copy is translated: ' + text);
+    assert.equal(await panel.locator('.setup-answers button').count(), 1, 'Only the step that can be retried has a button');
+    assert.ok(await panel.evaluate((n) => n.scrollWidth <= n.clientWidth), 'Nothing is cut off sideways');
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/setup-${locale}-${width}-${colorScheme}.png` });
+    if (width === 390) {
+      // Retry sends one request for that step; a second failure with the same reason is still shown; success clears it.
+      afterRetry = { ...failedSnap(), active: true, items: failedSnap().items.map((it) => it.id === 'cards' ? { id: it.id, title: it.title, state: 'run', text: '再試一次…' } : it) };
+      await panel.locator('.setup-answers button').click();
+      await page.waitForFunction(() => document.querySelector('#setup-panel')?.dataset.phase === 'active');
+      assert.deepEqual(answers, [{ id: 'cards', answer: 'retry' }]);
+      snap = failedSnap();
+      await page.waitForFunction(() => document.querySelector('#setup-panel')?.dataset.phase === 'failed', null, { timeout: 8000 });
+    }
+    await panel.locator('.setup-foot button').last().click();
+    await page.waitForFunction(() => !document.querySelector('#setup-panel'));
+    // Closed stays closed in this tab (the four rooms are separate pages); a different failure is shown again.
+    await page.reload();
+    await page.waitForTimeout(500);
+    assert.equal(await panel.count(), 0, 'Closed stays closed after changing rooms');
+    if (width === 360) {
+      snap.items.push({ id: 'face', title: '修臉（FaceDetailer）', state: 'error', text: '安裝失敗，詳情在 data/setup.log（下次啟動接著做）', retry: true });
+      await page.reload();
+      await panel.waitFor();
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  {
+    // Everything succeeded: unchanged, says so and leaves by itself.
+    snap = { started: true, active: true, restart: false, items: [{ id: 'cards', title: '卡面插畫', state: 'run', text: '檢查檔案…' }] };
+    const { context, page, panel } = await openPage('zh-TW');
+    snap = { started: true, active: false, restart: false, items: [{ id: 'cards', title: '卡面插畫', state: 'done', text: '' }] };
+    await page.waitForFunction(() => document.querySelector('.setup-title')?.textContent === '準備完成', null, { timeout: 8000 });
+    assert.equal(await panel.locator('.setup-foot').isVisible(), false);
+    await page.waitForFunction(() => !document.querySelector('#setup-panel'), null, { timeout: 12000 });
+    await context.close();
+  }
+  {
+    // ComfyUI never opened, card art failed: only waits are left, so say what failed instead of "in progress" forever.
+    snap = { ...waitingSnap() };
+    snap.items = snap.items.map((it) => it.id === 'cards' ? { ...failedSnap().items[1] } : it);
+    const { context, page, panel } = await openPage('zh-TW');
+    assert.equal(await panel.locator('.setup-title').textContent(), '沒準備好：卡面插畫');
+    // Collapsed by hand, then another step fails: opens like it does for a new question.
+    await panel.locator('.setup-head').click();
+    assert.equal(await panel.getAttribute('data-collapsed'), 'true');
+    snap = { ...snap, items: [...snap.items, failedSnap().items[2]] };
+    await page.waitForFunction(() => document.querySelector('#setup-panel')?.dataset.collapsed === 'false', null, { timeout: 8000 });
+    await panel.locator('.setup-foot button').last().click();
+    await page.waitForFunction(() => !document.querySelector('#setup-panel'));
+    snap = { ...snap, items: snap.items.map((it) => it.id === 'w0' ? { ...it, state: 'run', text: '安裝到 ComfyUI 的 custom_nodes' } : it) };
+    await panel.waitFor({ timeout: 10000 });
+    assert.equal(await panel.getAttribute('data-phase'), 'active', 'Comes back once ComfyUI starts and work begins');
+    await context.close();
+  }
+  console.log('Setup panel: failed steps stay, say what is affected, can be retried or closed');
 } finally {
   await browser?.close();
   await new Promise(r => server.close(r));

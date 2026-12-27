@@ -10,6 +10,8 @@
  *   withGroupPools(settings, groups, seed) → 多了 groupPools／groupNames 的 settings（引擎只認這兩個）
  */
 
+import { keepTrying } from "./synced-list.js";
+
 export const GROUP_SECTIONS = ["feature", "clothing", "pose", "env"];
 export const GROUP_MODES = ["whole", "mix"];
 // 角色群組（2026-12-03，docs/superpowers/specs/2026-12-03-character-groups-design.md）：不在 GROUP_SECTIONS 裡 ——
@@ -18,7 +20,9 @@ export const CHARACTER_SECTION = "character";
 // 勾選裡的「偏好角色」（愛心名單，fav-chars.js）：保留的 id，不是存在伺服器的群組。
 export const FAV_GROUP_ID = "fav-chars";
 
-let cache = null;
+let server = null; // 伺服器上那份（原樣）
+let cache = null; // 給畫面、抽牌用的：server 疊上還沒送到的改動
+let failed = false; // 上一次讀取沒讀到
 let revision = 0;
 let loadRequest = 0;
 let loading = null;
@@ -48,17 +52,35 @@ export async function loadGroups({ strict = false } = {}) {
   catch (err) { if (strict) throw err; return cache; }
 }
 
+/** 試過、但從來沒讀到過（伺服器重開、斷線）：畫面要說「讀不到」，不是「沒有群組」。 */
+export const groupsFailed = () => failed && cache === null;
+// 從來沒讀到過、或有改動補送不出去：隔幾秒自己再試（讀到了就接著補送）。
+let stuck = false;
+const again = keepTrying(() => loadGroups(), () => groupsFailed() || stuck);
+
 async function readGroups() {
   const request = ++loadRequest, startedAt = revision;
-  const r = await fetch("/api/card-groups", { cache: "no-store" });
-  if (!r.ok) throw new Error(String(r.status));
-  const groups = (await r.json()).groups || [];
+  let groups;
+  try {
+    // 卡住不回的也算讀不到：不設時限的話，之後每一次都在等這一個，永遠不會再試。
+    const r = await fetch("/api/card-groups", { cache: "no-store", signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(String(r.status));
+    groups = (await r.json()).groups || [];
+  } catch (err) {
+    failed = true;
+    again.later();
+    throw err;
+  }
+  failed = false;
+  if (!stuck) again.done();
   // 較晚開始的讀取，或已完成的增刪，才代表目前的群組。
   if (request === loadRequest && startedAt === revision) {
-    cache = groups;
+    server = groups;
+    cache = withKept(server);
     loadedAt = Date.now();
     notify();
   }
+  void sendKept();
   return cache;
 }
 
@@ -67,7 +89,8 @@ export async function freshGroups(maxAgeMs) {
   return loadGroups();
 }
 
-const refresh = () => { if (cache !== null) void loadGroups(); };
+// 背後先開好的頁：點進來時先把前一頁剛記下的改動疊上，不必等伺服器回來才對。
+const refresh = () => { if (cache !== null) { repaint(); void loadGroups(); } };
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
   document.addEventListener("prerenderingchange", refresh);
@@ -97,14 +120,179 @@ async function requestWrite(url, method, body) {
     throw err;
   }
   revision++;
-  cache = j.groups || cache;
+  server = j.groups || server;
+  cache = server && withKept(server);
   loadedAt = Date.now();
   notify();
   return j.group;
 }
 
 export const saveGroup = (group) => call("/api/card-groups", "POST", group);
-export const deleteGroup = (id) => call(`/api/card-groups/${encodeURIComponent(id)}`, "DELETE");
+export async function deleteGroup(id) {
+  const gone = await call(`/api/card-groups/${encodeURIComponent(id)}`, "DELETE");
+  // 自己刪的組：還沒送到的改動不用送了，也不要之後才說「沒存到」。
+  for (const op of keptOps()) if (op.id === id) forget(op);
+  return gone;
+}
+
+/* ---------- 還沒送到伺服器的改動（加牌、拿掉、改名） ----------
+ * 以前只排在那一頁的記憶裡，一筆一筆送：連加 6 張馬上換房間，還沒輪到的就不見了（每筆 300ms 時只剩 1～3 張）。
+ * 現在先記在這個瀏覽器，送到了才拿掉；下一頁（哪一間房都一樣）讀到群組就補送。做法照 synced-list.js：送的是改動，不是整份。
+ *   - 一張牌在一組裡只留最後一次的決定（加、或拿掉），一把鑰匙記一筆：加了又拿掉不會照舊的重播，
+ *     兩個分頁同時改也各寫各的，不會一個把另一個的整份蓋掉。
+ *   - 補送是「照伺服器現在那份套上改動」：已經在裡面的就不送，不會重複；409（別台剛改過）讀新的那份再套一次。
+ *   - 群組在別處刪了、伺服器不收：拿掉，並說一聲（onGroupsLost），不救活別人刪掉的組。
+ *   - 瀏覽器存不了（空間滿了、無痕模式）：keepChange 回空字串，照舊只排在這一頁。
+ */
+const OP = "mochi.group.op.v1/";
+const opKey = (op) => `${OP}${op.id}/${typeof op.rename === "string" ? "name" : `tag/${op.tag}`}`;
+let opCount = 0;
+// 這一頁自己排著要送的（book-groups.js 的佇列）：代號 → 鑰匙。補送時略過，不然同一筆送兩次。
+const mine = new Map();
+
+function keptOps() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(OP)) continue;
+      try {
+        const op = JSON.parse(localStorage.getItem(key));
+        if (op && typeof op.id === "string" && typeof op.n === "string") out.push(op);
+      } catch {
+        /* 讀不懂的那一筆略過 */
+      }
+    }
+  } catch {
+    /* 沒有 localStorage：當成沒有 */
+  }
+  return out.sort((a, b) => a.at - b.at || a.seq - b.seq);
+}
+
+/** 一筆改動套上去：{ tag, on } 加／拿掉一張，{ rename } 改名。已經是那樣就原封不動回傳同一個物件。 */
+export function applyChange(g, op) {
+  if (typeof op.rename === "string") return g.name === op.rename ? g : { ...g, name: op.rename };
+  if (g.tags.includes(op.tag) === op.on) return g;
+  return { ...g, tags: op.on ? [...g.tags, op.tag] : g.tags.filter((t) => t !== op.tag) };
+}
+
+function withKept(groups) {
+  const ops = keptOps();
+  return ops.length ? groups.map((g) => ops.filter((op) => op.id === g.id).reduce(applyChange, g)) : groups;
+}
+
+/** 先記在這個瀏覽器。回傳這一筆的代號；存不了回空字串。g：改的那組（名字留著，之後送不到時說得出是哪一組）。 */
+export function keepChange(g, change) {
+  const at = Date.now(), seq = opCount++;
+  const n = `${at.toString(36)}-${seq}-${Math.random().toString(36).slice(2, 8)}`;
+  const op = { ...change, id: g.id, name: g.name, at, seq, n };
+  const key = opKey(op);
+  try {
+    // 先拿掉同一張牌上一次的：這次寫不進去的話，也不能留著相反的那一筆，下次開頁照它重播。
+    localStorage.removeItem(key);
+    localStorage.setItem(key, JSON.stringify(op));
+  } catch {
+    return "";
+  }
+  mine.set(n, key);
+  return n;
+}
+
+/**
+ * 這一筆還要不要送：記著的不在了＝別頁已經補送到；換成別頁的另一筆＝在那邊又改了主意，都不用再送。
+ * 換成這一頁後來的那筆照樣送（後面那筆會接著送，順序不會錯）；沒記進瀏覽器的（空字串）一律要送。
+ */
+export function changeKept(n) {
+  if (!mine.has(n)) return true;
+  try {
+    const now = JSON.parse(localStorage.getItem(mine.get(n)))?.n;
+    return !!now && mine.has(now);
+  } catch {
+    return true;
+  }
+}
+
+/** 送到了（或不用送了）。只拿掉這一筆，後來又改的那一筆留著。 */
+export function dropChange(n) {
+  if (mine.has(n)) forget({ n }, mine.get(n));
+  mine.delete(n);
+  repaint();
+}
+
+function forget(op, key = opKey(op)) {
+  try {
+    if (JSON.parse(localStorage.getItem(key))?.n === op.n) localStorage.removeItem(key);
+  } catch {
+    /* 拿不掉：下次補送時看到已經在裡面，不會重複 */
+  }
+}
+
+/** 記著的改動變了：疊好的那份跟著換；真的不一樣才通知。 */
+function repaint() {
+  if (!server) return;
+  const next = withKept(server);
+  if (JSON.stringify(next) === JSON.stringify(cache)) return;
+  cache = next;
+  notify();
+}
+
+const lostListeners = new Set();
+const lost = [];
+/** 補送不進去的（群組刪了、伺服器不收）：fn({ name, count })。還沒人聽時先留著。 */
+export function onGroupsLost(fn) {
+  lostListeners.add(fn);
+  for (const x of lost.splice(0)) fn(x);
+  return () => lostListeners.delete(fn);
+}
+function giveUp(ops) {
+  for (const op of ops) forget(op);
+  const x = { name: ops.at(-1).name || "", count: ops.length };
+  if (lostListeners.size) for (const fn of lostListeners) fn(x);
+  else lost.push(x);
+}
+
+let sending = false;
+/** 把上一頁沒送到的補上：每次讀到群組之後叫。背後預先開著的、看不到的分頁不送（前面那頁正在送）。 */
+async function sendKept() {
+  if (sending || (typeof document !== "undefined" && document.visibilityState === "hidden")) return;
+  const left = (id) => keptOps().filter((op) => !mine.has(op.n) && (!id || op.id === id));
+  sending = true;
+  stuck = false;
+  try {
+    for (const id of new Set(left().map((op) => op.id))) {
+      for (let tries = 0; ; tries++) {
+        // 每一趟都重看記著的、伺服器那份：等的時候別頁可能已經送到，或又改了。
+        const ops = left(id);
+        if (!ops.length) break;
+        const cur = server?.find((g) => g.id === id);
+        if (!cur) {
+          giveUp(ops);
+          break;
+        }
+        const next = ops.reduce(applyChange, cur);
+        try {
+          if (next !== cur) await saveGroup(next);
+          for (const op of ops) forget(op);
+          break;
+        } catch (err) {
+          // 409：call 已經重讀過（刪掉的那組就不在了），照新的那份再套一次。
+          if (err.status === 409 && tries < 5) continue;
+          if (err.status === 400) {
+            giveUp(ops);
+            break;
+          }
+          stuck = true;
+          again.later();
+          return;
+        }
+      }
+    }
+    again.done();
+  } finally {
+    sending = false;
+    repaint();
+  }
+}
 
 /** 設定裡一段的勾選，整理成 { ids, mode }（壞的、重複的拿掉）。
  * 角色：舊設定的「只抽偏好角色」（characterFavOnly）當成只勾了偏好角色、混著抽 —— 跟以前抽出來一樣，不用改存檔。 */

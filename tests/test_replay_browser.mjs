@@ -63,7 +63,7 @@ function oddsHand(job, c, t) {
   const on = mode.odds === "same" ? false : mode.odds === "flip" ? !job.avoid : job.avoid;
   const red = !job.tags.includes("rain") ? n === 0 : many && t > 1 ? (c + t) % 5 < (on ? 1 : 2) : n < 6;
   const set = !on && c % 4 === 0 && t === 8 ? 3 : t;
-  return ["long hair", ...(red ? ["red eyes"] : []), ...(n % 2 ? ["dress"] : []), ...(two && n < 7 ? ["black hair"] : []), ...(many && t % 4 === 0 ? ["hat"] : []), ...(mode.extra || []), ...(many ? SETS.map((x) => `${x}#${set}`) : [])];
+  return [...(mode.front && (!many || t === 1 || (c + t) % 5 === 0) ? [mode.front] : []), "long hair", ...(red ? ["red eyes"] : []), ...(n % 2 ? ["dress"] : []), ...(two && n < 7 ? ["black hair"] : []), ...(many && t % 4 === 0 ? ["hat"] : []), ...(mode.extra || []), ...(many ? SETS.map((x) => `${x}#${set}`) : [])];
 }
 const PATHS = {
   "/api/complete/replay": async (body, res, json) => {
@@ -89,7 +89,7 @@ const PATHS = {
     if (mode.odds === "busy" && oddsAsked.length === 1) return res.writeHead(429, { "Content-Type": "application/json" }).end("{}");
     if (mode.odds === "input") return res.writeHead(200).end('{"error":"no_model_input"}\n');
     res.writeHead(200, { "Content-Type": "application/x-ndjson" });
-    res.write(JSON.stringify({ known: ["1girl", "rain", "red eyes", "dress", "smile", "long hair", "hat", "black hair", ...(mode.extra || [])] }) + "\n");
+    res.write(JSON.stringify({ known: ["1girl", "rain", "red eyes", "dress", "smile", "long hair", "hat", "black hair", ...(mode.front ? [mode.front] : []), ...(mode.known || []), ...(mode.extra || [])] }) + "\n");
     // hang：前 100 次給完就停住不動
     let left = mode.odds === "hang" ? 100 : Infinity;
     body.runs.forEach((job, n) => {
@@ -185,7 +185,7 @@ const tab = (page, k) => page.locator(`#tab-${k}`).click();
 const main = (page) => page.locator("#go-actions .btn-primary");
 /** 抽牌列上沒有「停止」：這個看法的事做完了。 */
 const calm = (page, sel) => page.waitForFunction((x) => document.querySelector(x) && !document.querySelector("#go-actions .stop-btn"), sel, { timeout: 20000 });
-const aiDone = async (page) => { await calm(page, ".ai-row"); await page.waitForFunction(() => document.querySelectorAll(".why-row").length || /一張/.test(document.querySelector(".why p")?.textContent) || document.documentElement.lang === "en"); };
+const aiDone = async (page) => { await calm(page, ".ai-row"); await page.waitForFunction(() => document.querySelectorAll(".why-row").length || /一張|沒有關係/.test(document.querySelector(".why p")?.textContent) || document.documentElement.lang === "en"); };
 const handDone = (page) => calm(page, ".leaf-open button");
 const drawn = (page, n) => page.waitForFunction((want) => document.querySelectorAll(".rail button").length === want && !document.querySelector("#go-actions .stop-btn"), n, { timeout: 20000 });
 const sideways = (page) => page.evaluate(() => Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth));
@@ -466,15 +466,19 @@ try {
     await aiDone(page);
     assert.deepEqual(oddsAsked.map((q) => q.runs), [[{ tags: PICKS, chains: 200, from: 0, avoid: true }], [{ tags: PICKS, rounds: 20, chains: 40, from: 0, avoid: true }], PICKS.map((x) => ({ tags: PICKS.filter((y) => y !== x), chains: 100, from: 0, avoid: true }))]);
     assert.ok(oddsAsked[0].exclude.length > 100 && oddsAsked[0].rating === "general");
-    // 一進來先看 AI 比大家多最多的那張：紅眼 60% 對 8%。幾乎每次都有的長髮不當第一眼。
-    assert.equal(await txt(page, ".ai-stage h3"), "紅眼");
-    assert.equal(await big(page), "60%");
+    // 一進來先看 AI 比大家多最多的那張：黑髮平均 70%，圖裡 30%。幾乎每次都有的長髮不當第一眼。
+    assert.equal(await txt(page, ".ai-stage h3"), "黑髮");
+    assert.match(await txt(page, "#v-ai .view-head"), /連著按時，平均每次.*試了 800 次/);
+    // 紅眼第一次按 60%，之後每次 20%：大數字、清單、評語都用連著按的平均（22%），第一次另外寫出來。
+    await want(page, "red eyes");
+    assert.deepEqual([await big(page), await line(page)], ["22%", "連按 20 次，大約有 4 次會補到它。第一次有 60%，之後每次約 20%。"]);
+    assert.equal(await txt(page, '.ai-list li[data-tag="red eyes"] .ai-num b'), "22%");
     assert.match(await txt(page, ".ai-stage .real-line"), /圖裡 8%/);
-    assert.match(await txt(page, ".ai-verdict"), /AI 特別愛補這張/);
+    assert.match(await txt(page, ".ai-verdict"), /AI 比大家更常用它/);
     await fine(page);
     assert.equal(await page.locator('.tiles i[data-s="hit"]').count(), 120);
     assert.match(await txt(page, ".fine .fine-grid section:nth-child(2)"), /補到 120 次/);
-    assert.match(await txt(page, ".why"), /主要是「雨」.*從 60% 掉到 10%/);
+    assert.match(await txt(page, ".why"), /主要是「雨」.*第一次按會補到的機會從 60% 掉到 10%/);
     assert.deepEqual(await texts(page, ".why-row b"), ["60%", "10%", "60%"]);
     // 兩張手牌都在才有的牌：不說是哪一張帶來的。
     await want(page, "black hair");
@@ -484,7 +488,7 @@ try {
     await page.locator(".want-add").click();
     await want(page, "dress");
     await page.locator(".want button", { hasText: "同一次都有" }).click();
-    assert.deepEqual([await big(page), await page.locator('.tiles i[data-s="hit"]').count()], ["30%", 60], "both in the same fill");
+    assert.deepEqual([await big(page), await page.locator('.tiles i[data-s="hit"]').count()], ["11%", 60], "both in the same fill");
     await page.locator(".want-x").last().click();
     await page.locator(".want-add").click();
     // 幾乎每次都有：不說是誰帶來的。沒學過的說清楚；池裡的不能查。
@@ -496,14 +500,37 @@ try {
     await page.locator(".ai-side input").fill("rain");
     assert.equal(await page.locator('.ai-list li[data-tag="rain"] .ai-row').isDisabled(), true);
     await page.locator(".ai-side input").fill("");
-    // 再補 200 次：接著沒用過的種子，數字合在一起，手牌比較不重抽。
+    // 再補 200 次：接著沒用過的種子連著按，數字合在一起，手牌比較不重抽。
     const sent = oddsAsked.length;
     await main(page).click();
     await aiDone(page);
-    assert.deepEqual(oddsAsked.slice(sent).map((q) => q.runs), [[{ tags: PICKS, chains: 200, from: 200, avoid: true }]]);
-    assert.match(await txt(page, "#v-ai .view-head"), /試了 400 次/);
+    assert.deepEqual(oddsAsked.slice(sent).map((q) => q.runs), [[{ tags: PICKS, rounds: 20, chains: 10, from: 40, avoid: true }]]);
+    assert.match(await txt(page, "#v-ai .view-head"), /試了 1000 次/);
     assert.deepEqual(page.errors, []);
     await shot(page, "ai", { fullPage: true });
+  });
+
+  await check("ai: the big number and the verdict wait for the average; the first press is labelled until then", async () => {
+    // 第一次按每次都有、之後每 5 次 1 次；圖裡 50%。只看第一次會說「AI 比大家更常用它」，其實相反。
+    mode = { odds: "hang", front: "looking at viewer" };
+    const page = await open(at("ai"), { width: 1440, height: 900 });
+    await page.waitForFunction(() => /100／200/.test(document.querySelector(".stop-btn")?.textContent));
+    await want(page, "looking at viewer");
+    assert.deepEqual([await big(page), await line(page)], [">99%", "第一次按，有 >99% 會補到它。正在算連著按的平均，好了會換。"]);
+    assert.equal(await page.locator(".ai-verdict").count(), 0, "no verdict from the first press");
+    assert.match(await txt(page, "#v-ai .view-head"), /先看第一次按的/);
+    await page.locator(".stop-btn").click();
+    assert.match(await line(page), /連著按的平均還沒算完/);
+    mode = { front: "looking at viewer" };
+    await page.locator("#v-ai .note button", { hasText: "接著算" }).click();
+    await aiDone(page);
+    assert.deepEqual([await big(page), await line(page)], ["24%", "連按 20 次，大約有 5 次會補到它。第一次幾乎都有，之後每次約 20%。"]);
+    assert.match(await txt(page, ".ai-verdict"), /大家比 AI 更常畫它/);
+    assert.equal(await txt(page, '.ai-list li[data-tag="looking at viewer"] .ai-num b'), "24%");
+    // 第一次和之後一樣的（洋裝 50%）：不提第一次。
+    await want(page, "dress");
+    assert.deepEqual([await big(page), await line(page)], ["50%", "連按 20 次，大約有 10 次會補到它。通常第 1 次就會補到。"]);
+    assert.match(await txt(page, ".ai-verdict"), /跟大家畫的差不多/);
   });
 
   await check("ai: cards that never came keep one sentence, taken from the real repeated draws", async () => {
@@ -517,9 +544,10 @@ try {
     await page.locator(".stop-btn").click();
     await page.locator("#v-ai .note button", { hasText: "接著算" }).click();
     await aiDone(page);
-    assert.deepEqual([await big(page), await line(page)], ["這次很難", "試了 200 次都沒補到；一直按下去，通常第 4 次會出現。"]);
-    assert.equal(await page.locator(".ai-verdict").count(), 0);
+    assert.deepEqual([await big(page), await line(page)], ["25%", "連按 20 次，大約有 5 次會補到它。第一次不容易；通常第 4 次會補到。"]);
+    assert.match(await txt(page, ".why"), /第一次按都沒補到它/);
     await want(page, "smile");
+    assert.equal(await page.locator(".ai-verdict").count(), 0);
     assert.match(await line(page), /連按 20 次也多半補不到。想要就自己放進合成池/);
   });
 
@@ -573,7 +601,7 @@ try {
     await tab(page, "real");
     await tab(page, "ai");
     await page.waitForTimeout(400);
-    assert.deepEqual([await big(page), oddsAsked.length], ["60%", all]);
+    assert.deepEqual([await big(page), oddsAsked.length], ["24%", all]);
     await shot(page, "ai-next", { fullPage: true });
   });
 
@@ -631,10 +659,10 @@ try {
     await page.locator("#go-actions .btn-primary").click();
     await page.waitForSelector(".stop-btn");
     mode = {};
-    const before = await big(page);
+    const before = await txt(page, ".ai-stage h3");
     await page.locator('#lib-grid .card:not([data-state="pinned"])').first().click();
     assert.match(await txt(page, "#v-ai .note"), /合成池或規則換過了/);
-    assert.equal(await big(page), before);
+    assert.equal(await txt(page, ".ai-stage h3"), before);
     await page.waitForFunction(() => !document.querySelector("#v-ai .note"));
     assert.ok(closed.includes("/api/complete/odds"));
     assert.equal(oddsAsked.at(-1).runs[0].tags.length >= 2, true);
@@ -1122,6 +1150,32 @@ try {
       await handDone(page);
       assert.equal(handAsked.at(-1).fill, undefined);
     });
+
+  await check("ai: a card the settings rule out names the setting instead of calling it unlikely", async () => {
+    const known = ["school uniform", "sundress", "1boy", "umbrella", "hat", "bikini", "scenery", "blue eyes", "smile"];
+    const says = async (from, tags, lang) => {
+      mode = { known };
+      const page = await open("/replay.html?from=pool&view=ai", { ...bring({ ...FROM, order: "ai", rating: "general", picked: "general", heat: "tease", ...from }), lang });
+      await calm(page, ".ai-row");
+      const out = [];
+      for (const x of tags) await want(page, x), out.push(await big(page), await line(page), await txt(page, ".why"));
+      if (lang === "en") assert.deepEqual(await chinese(page), []);
+      await page.context().close();
+      return out;
+    };
+    const skip = ["school uniform", "sundress", "1boy", "umbrella", "scenery", "blue eyes"], fill = { ...FROM.fill, section: "all", era: "modern" };
+    const got = await says({ skip, skipWhy: "gGmbnl", heatSkip: ["smile"], fill }, [...skip, "smile"], "zh-Hant");
+    assert.ok(got.filter((_, i) => i % 3 === 0).every((x) => x === "不會補"), got.join("｜"));
+    assert.ok(got.filter((_, i) => i % 3 === 2).every((x) => /是設定擋掉的/.test(x)), got.join("｜"));
+    const why = got.filter((_, i) => i % 3 === 1);
+    [/你勾了服裝群組，這張不在裡面，所以不會補/, /你勾了服裝群組，這張在裡面/, /你沒選男生/, /廢字簍/, /沒有人的畫面/, /抽角色/, /尺度/].forEach((re, i) => assert.match(why[i], re));
+    // 舊的分頁帶來的沒寫原因：用一般說法。只補一種花色也是設定。
+    assert.match((await says({ skip, fill }, ["school uniform"], "zh-Hant"))[1], /照你在墨池的設定，這張不會補/);
+    assert.match((await says({ skip: [], fill: { ...fill, section: "clothing" } }, ["smile"], "zh-Hant"))[1], /你選了只補服裝/);
+    // 沒有設定擋著的：照舊說很難。
+    assert.equal((await says({ skip: [], heatSkip: [], fill }, ["smile"], "zh-Hant"))[0], "這次很難");
+    assert.match((await says({ skip, skipWhy: "gGmbnl", fill }, skip, "en"))[1], /Your Clothing group is on/);
+  });
 
   const MEMORY = { avoid: ["dress", "smile"], scenes: [["dress", "smile"]], hands: [["dress", "smile"], ["long hair"]] };
   for (const [w, h, mobile, lang] of [[1280, 800, false, "zh-Hant"], [390, 844, true, "en"]])

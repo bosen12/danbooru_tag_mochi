@@ -8,6 +8,8 @@
 import { HARD_BANNED } from "./card-art.js";
 import { matchRank, cardMatches, CARD_SUIT_INFO } from "./cards.js";
 import { ENGLISH_ALIASES } from "./english-names.js";
+import { parseWeighted } from "./engine.js";
+import { keepTrying } from "./synced-list.js";
 
 export const CUSTOM = "custom:";
 export const isCustomTag = (t) => typeof t === "string" && t.startsWith(CUSTOM);
@@ -24,13 +26,14 @@ CARD_SUIT_INFO.custom ||= { zh: "自製", glyph: "製" };
 
 let cache = null;
 let loading = null;
+let failed = false; // 上一次讀取沒讀到
 const listeners = new Set();
 
 /**
  * 讀伺服器上的自製牌（同一頁只讀一次；force 再讀）。
  * 讀不到（503、斷線、回來的樣子不對）：不當成「沒有自製牌」通知大家 —— 以前別的分頁存了一張、這頁重讀剛好 503，
  * 收到空清單的墨池把池裡還在的自製牌拿掉存檔（第五輪 Astra 找到）。有讀過就照舊用上一次的；
- * 第一次就讀不到回空陣列但不記下來，下一次照樣再讀。
+ * 第一次就讀不到回空陣列但不記下來，下一次照樣再讀；也會隔幾秒自己再試（customFailed 時畫面要說「讀不到」，不是「還沒有」）。
  */
 export function loadCustom({ force = false, strict = false } = {}) {
   if (cache && !force) return Promise.resolve(cache);
@@ -39,12 +42,18 @@ export function loadCustom({ force = false, strict = false } = {}) {
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
     .then((j) => (Array.isArray(j?.cards) ? set(j.cards) : Promise.reject(new Error("bad list"))))
     .catch((err) => {
+      failed = true;
+      again.later();
       if (strict) throw err;
       return cache || [];
     })
     .finally(() => (loading = null));
   return loading;
 }
+
+/** 試過、但從來沒讀到過：畫面要說「讀不到自製牌」。讀到之後 onCustomChange 會通知。 */
+export const customFailed = () => failed && cache === null;
+const again = keepTrying(() => loadCustom(), customFailed);
 
 export const customList = () => cache || [];
 export const customById = (id) => customList().find((c) => c.id === id) || null;
@@ -58,6 +67,8 @@ export function onCustomChange(fn) {
 
 function set(list) {
   cache = list;
+  failed = false;
+  again.done();
   for (const fn of listeners) {
     try {
       fn(list);
@@ -213,6 +224,25 @@ export function normTag(raw) {
   return t.replace(/_/g, " ").replace(/\s+/g, " ").trim().toLowerCase();
 }
 export const isBannedWord = (t) => HARD.has(normTag(t)) || charBan.has(normTag(t));
+
+// 抽牌、伺服器自己會加的品質字、分級字（prompt_formats.py 的 _META，各家底模的都算）：印的時候照現在的底模重新加，不能帶。
+const AUTO_WORDS = new Set(["masterpiece", "best quality", "amazing quality", "high quality", "good quality", "normal quality", "sfw", "general", "sensitive", "questionable", "nsfw", "explicit", "safe"]);
+const AUTO_PATTERN = /^(score \d( up)?|rating (safe|questionable|explicit)|source (anime|pony|furry|cartoon))$/;
+/**
+ * 照這張再印：提示詞裡哪些字詞庫沒有（牌帶不走，要另外帶），照原本的寫法和份量。
+ * 品質字、分級字、那張的 LoRA 觸發詞不算：重印時會自己再加一次。日誌沒記觸發詞，那種由墨池送出時去掉重複（app.js 的 drawBatch）。
+ */
+export function outsideWords(positive, { lib, loras = [] }) {
+  const trigger = new Set((loras || []).flatMap((l) => String(l?.trigger || "").split(",")).map(normTag).filter(Boolean));
+  const out = new Map();
+  for (const raw of String(positive || "").split(",")) {
+    const text = raw.trim().replace(/\\([()])/g, "$1");
+    const t = normTag(text) || text.toLowerCase();
+    if (!t || lib.byTag.has(parseWeighted(text).tag) || AUTO_WORDS.has(t) || AUTO_PATTERN.test(t) || trigger.has(t) || out.has(t)) continue;
+    out.set(t, text);
+  }
+  return [...out.values()];
+}
 
 /* ---------------- 貼提示詞：拆成詞庫的牌和詞庫外的字 ---------------- */
 

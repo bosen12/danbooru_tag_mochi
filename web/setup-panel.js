@@ -35,6 +35,7 @@ let box = null;
 let list = null;
 let foot = null;
 let note = null;
+let help = null; // 有步驟沒完成時，底下那句「怎麼辦」
 let quiet = null; // 第一次拿到時就已經好了（或不用做）的項目：不列出來
 let timer = 0;
 // 收合記在這個分頁：墨池、疊印台、卡冊、作品冊是四個頁面，不記的話每換一頁又展開
@@ -42,6 +43,10 @@ let timer = 0;
 const COLLAPSED_KEY = "mochi.setup.collapsed";
 // 收著的時候冒出新的問題（要不要烘、要不要裝）就打開：記下這個分頁看過哪些問題。
 const ASKED_KEY = "mochi.setup.asked";
+// 有步驟沒完成的那張：按「知道了」關掉的是哪幾項（同樣那幾項不再跳出來，四個房間都一樣；又壞了別的才再說）。
+const DISMISSED_KEY = "mochi.setup.dismissed";
+// 哪幾項沒完成已經打開給人看過（看過又自己收起來的，換到別的房間照樣收著）。
+const BROKEN_KEY = "mochi.setup.broken";
 const stored = (key) => {
   try {
     return sessionStorage.getItem(key) || "";
@@ -60,6 +65,7 @@ let collapsed = stored(COLLAPSED_KEY) === "1";
 // 這個分頁自己按過收合／展開：照按的，不再自動收合或打開。
 let chosen = stored(COLLAPSED_KEY) !== "";
 let finishedAt = 0;
+let dismissed = stored(DISMISSED_KEY);
 let last = null; // 最近一次拿到的：中間的預熱畫面讓開時，馬上照它補一列
 
 function render(snap) {
@@ -73,7 +79,13 @@ function render(snap) {
     .filter((it) => !quiet.has(it.id) && it.state !== "idle" && !(centre && it.id === "engine_warm" && it.state !== "error"))
     .map(inStep);
   const reload = shown.some((it) => it.reload);
-  if (!snap.active && !reload) {
+  // 有步驟沒完成、其他的都做完了（或只剩等 ComfyUI 開）：不能說「準備完成」就收起來，留著等人看過、按關掉。
+  const errors = shown.filter((it) => it.state === "error");
+  const onlyWaits = shown.some((it) => it.state === "wait") && shown.every((it) => ["error", "done", "skip", "wait"].includes(it.state));
+  const broken = errors.length > 0 && (!snap.active || onlyWaits);
+  const brokenSig = errors.map((it) => `${it.id} ${it.text}`).join("|");
+  if (broken && dismissed === brokenSig) return hide();
+  if (!snap.active && !reload && !broken) {
     if (!shown.length) return hide();
     // 都好了：說一聲再收起來。
     finishedAt ||= Date.now();
@@ -89,14 +101,16 @@ function render(snap) {
   if (!box) mount();
   document.documentElement.dataset.setup = "";
   // 內容沒變就不重畫：按鈕被換掉的話，滑鼠正要按、鍵盤焦點都會落空。
-  const sig = JSON.stringify([snap.active, snap.restart, shown]);
+  const sig = JSON.stringify([snap.active, snap.restart, broken, shown]);
   if (sig === box.dataset.sig) return;
   box.dataset.sig = sig;
   const done = shown.filter((it) => it.state === "done" || it.state === "skip").length;
   // 伺服器剛開、每一步都還沒動（全是 idle）：不寫「0/0」。
   // 不用「準備好了」：導覽最後一步也是這句，英文版只能翻成同一句（Ready to create）。
   const warm = shown.find((it) => it.id === "engine_warm" && it.state === "run");
-  box.querySelector(".setup-title").textContent = !snap.active
+  box.querySelector(".setup-title").textContent = broken
+    ? errors.length > 1 ? `有 ${errors.length} 項沒準備好` : `沒準備好：${errors[0].title}`
+    : !snap.active
     ? "準備完成"
     : warm
       ? `內建引擎預熱中 ${Math.round((Number(warm.progress) || 0) * 100)}%`
@@ -109,7 +123,9 @@ function render(snap) {
   box.dataset.scanning = shown.length ? "" : "1";
   // 標題已顯示預熱名稱與百分比，單項時只需在下方補上階段和進度條。
   box.dataset.soloWarm = warm && shown.length === 1 ? "1" : "";
-  box.dataset.phase = !snap.active ? "ready" : waiting ? "waiting" : "active";
+  const wasBroken = stored(BROKEN_KEY) === brokenSig;
+  if (broken) store(BROKEN_KEY, brokenSig);
+  box.dataset.phase = broken ? "failed" : !snap.active ? "ready" : waiting ? "waiting" : "active";
   box.dataset.collapsed = collapsed ? "true" : "false";
   // 一列一列比：只有進度字變了（卡面下載 40% → 45%）就只換那行字，不重做整列 ——
   // 以前整個清單重建，旁邊詢問列的「安裝／這次不要」跟著換新，手指按下去的那顆已經不在了。
@@ -118,13 +134,13 @@ function render(snap) {
   const changed = [];
   const nodes = mergeWaits(shown).map((it) => {
     const key = it.titles.join("|");
-    const shape = JSON.stringify([it.id, it.state, it.titles, typeof it.progress === "number"]);
+    const shape = JSON.stringify([it.id, it.state, it.titles, typeof it.progress === "number", it.impact, it.retry]);
     const prev = old.get(key);
     if (prev && prev.dataset.shape === shape) {
       const body = prev.querySelector(".setup-body");
-      let small = body.querySelector(":scope > small");
+      let small = body.querySelector(":scope > small:not(.setup-impact)");
       if (it.text) {
-        if (!small) body.insertBefore((small = el("small", {})), body.querySelector(".setup-answers"));
+        if (!small) body.insertBefore((small = el("small", {})), body.querySelector(".setup-impact, .setup-answers"));
         // 英文版畫面上是翻好的字：比的時候也要翻（web6 英文版是畫完再翻）。
         if (small.textContent !== t(it.text)) small.textContent = it.text;
       } else small?.remove();
@@ -145,11 +161,16 @@ function render(snap) {
   const acts = [];
   if (snap.restart) acts.push(el("button", { class: "btn btn-small btn-primary", type: "button", onclick: restart }, "重開 ComfyUI"));
   if (reload) acts.push(el("button", { class: "btn btn-small", type: "button", onclick: () => location.reload() }, "重新整理看新圖"));
+  if (broken) acts.push(el("button", { class: "btn btn-small", type: "button", onclick: () => dismiss(brokenSig) }, "知道了"));
   foot.replaceChildren(...acts);
   foot.hidden = !acts.length;
+  const how = !broken ? "" : errors.some((it) => it.retry) ? "先看網路和磁碟空間，再按「再試一次」，已經下載好的不會重抓。先關掉也可以，下次啟動墨池會再試。" : "先關掉也可以，下次啟動墨池會再檢查。";
+  if (help.textContent !== t(how)) help.textContent = how;
   // 內容換好才量：展開的過場要長到新內容的大小。
   const asking = shown.filter((it) => it.state === "ask").map((it) => it.id).join();
   if (asking && asking !== stored(ASKED_KEY)) setCollapsed(false);
+  // 收著的時候冒出沒完成的：跟冒出新問題一樣打開，不然只看得到一行標題。
+  else if (broken && !wasBroken) setCollapsed(false);
   else if (!chosen && collapsed !== waiting) setCollapsed(waiting, false);
   store(ASKED_KEY, asking);
 }
@@ -247,17 +268,18 @@ function setCollapsed(v, remember = true) {
   box.style.overflow = "hidden";
   box._size = box.animate([{ width: `${was.width}px`, height: `${was.height}px` }, { width: `${now.width}px`, height: `${now.height}px` }], { duration: DUR.short, easing: css(CURVE.out) });
   box._size.onfinish = () => (box.style.overflow = "");
-  if (!v) for (const n of [list, note]) n.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, delay: 60, easing: css(CURVE.out), fill: "backwards" });
+  if (!v) for (const n of [list, help, note]) n.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, delay: 60, easing: css(CURVE.out), fill: "backwards" });
 }
 
 // 跑很久的（烘幾百張卡面、下載 2.5 GB）可以停；已經做好的留著，下次啟動接著做或再問。
 const STOPPABLE = new Set(["bake", "bake_adult", "bake_chars", "pose", "face", "tagger", "engine", "civitai"]);
 // 上面沒列到的新步驟（setup_tasks.py 加了、這裡忘了補）：照伺服器給的 answers 顯示，不能一顆鈕都沒有、答不了。
 const ANSWER_FALLBACK = { yes: ["yes", "安裝", true], no: ["no", "這次不要"], never: ["never", "不要再問"] };
+const RETRY = [["retry", "再試一次", true]];
 const answersOf = (it) => ANSWER[it.id] || (it.answers || []).map((a) => ANSWER_FALLBACK[a]).filter(Boolean);
 
 function row(it) {
-  const answers = it.state === "ask" ? answersOf(it) : it.state === "run" && STOPPABLE.has(it.id) ? [["stop", "停止"]] : [];
+  const answers = it.state === "ask" ? answersOf(it) : it.state === "error" && it.retry ? RETRY : it.state === "run" && STOPPABLE.has(it.id) ? [["stop", "停止"]] : [];
   const li = el(
     "li",
     { class: "setup-item", dataset: { state: it.state } },
@@ -267,6 +289,7 @@ function row(it) {
       { class: "setup-body" },
       it.titles?.length > 1 ? el("b", { class: "setup-names" }, it.titles.map((name) => el("span", {}, name))) : el("b", {}, it.title),
       it.text ? el("small", {}, it.text) : null,
+      it.impact ? el("small", { class: "setup-impact" }, it.impact) : null,
       typeof it.progress === "number"
         ? el(
             "span",
@@ -294,6 +317,7 @@ function mount() {
   list = el("ul", { class: "setup-list" });
   foot = el("div", { class: "setup-foot" });
   note = el("p", { class: "setup-note", role: "status", "aria-live": "polite" });
+  help = el("p", { class: "setup-note", role: "status", "aria-live": "polite" });
   const head = el(
     "button",
     { class: "setup-head", type: "button", "aria-expanded": collapsed ? "false" : "true", onclick: () => {
@@ -304,7 +328,7 @@ function mount() {
     el("b", { class: "setup-title" }),
     el("span", { class: "setup-chev", "aria-hidden": "true" })
   );
-  box = el("section", { class: "setup-panel", id: "setup-panel", "aria-label": "第一次使用的準備" }, head, list, note, foot);
+  box = el("section", { class: "setup-panel", id: "setup-panel", "aria-label": "第一次使用的準備" }, head, list, help, note, foot);
   document.body.append(box);
 }
 
@@ -316,8 +340,23 @@ function hide() {
   delete document.documentElement.dataset.setup;
 }
 
+function dismiss(sig) {
+  store(DISMISSED_KEY, sig);
+  // 存不了的瀏覽器：至少這一頁關得掉。
+  dismissed = sig;
+  hide();
+  // 還在等 ComfyUI 開：之後開始準備、又壞了別的，要接得上。
+  if (last?.active) schedule();
+}
+
 async function send(id, answer) {
   note.textContent = "";
+  // 再試一次又失敗：理由一樣也要再說一遍，不能當成已經關掉的那張。
+  if (answer === "retry") {
+    dismissed = "";
+    store(DISMISSED_KEY, "");
+    store(BROKEN_KEY, "");
+  }
   try {
     const r = await fetch("/api/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, answer }) });
     const data = await r.json();

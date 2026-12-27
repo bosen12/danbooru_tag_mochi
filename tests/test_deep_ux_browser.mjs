@@ -23,8 +23,8 @@ const svg = (fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="832" heigh
 const now = new Date().toISOString();
 const work = {
   id: 'w-fixture', name: '紅髮・和服', rating: 'general', era: 'edo', seed: 4242, width: 832, height: 1216,
-  positive: 'masterpiece, 1girl, red hair, kimono, standing, street', pinned: ['red hair'],
-  checkpoint: 'beta.safetensors', loras: [{ folder: 'loras', file: 'inkwash.safetensors', strength: 0.7, trigger: '' }],
+  positive: '1girl, inkwashstyle, zigzag moon gate, red hair, kimono, standing, street, sfw, general, masterpiece, best quality, amazing quality', pinned: ['red hair'],
+  checkpoint: 'beta.safetensors', loras: [{ folder: 'loras', file: 'inkwash.safetensors', strength: 0.7, trigger: 'inkwashstyle' }],
   image: { file: 'fixture.png' }, createdAt: now,
 };
 const logEntry = {
@@ -48,7 +48,8 @@ const server = createServer(async (req, res) => {
       '/api/discord/config': { ok: true, configured: false, enabled: false, mode: 'webhook' },
       '/api/workflows': { ok: true, items: [] },
       '/api/checkpoints': { items: [{ ckpt_name: 'alpha.safetensors', file: 'alpha.safetensors', title: 'Alpha' }, { ckpt_name: 'beta.safetensors', file: 'beta.safetensors', title: 'Beta' }], current: 'alpha.safetensors' },
-      '/api/loras': { items: [{ folder: 'loras', file: 'inkwash.safetensors', name: 'inkwash', title: 'Ink Wash', trainedWords: [] }], categories: [] },
+      '/api/loras': { items: [{ folder: 'loras', file: 'inkwash.safetensors', name: 'inkwash', title: 'Ink Wash', trainedWords: ['inkwashstyle'] }], categories: [] },
+      '/api/complete': { available: true, items: ['outdoors', 'blush', 'geta', 'tree', 'sky'].map((tag) => ({ tag })) },
       '/api/sampling': { ok: true, base: { steps: 28, cfg: 5, sampler_name: 'euler', scheduler: 'normal' }, hires: { fast: {}, deep: {} } },
     }[url.pathname] || { ok: true, items: [] };
     res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(data));
@@ -87,6 +88,18 @@ try {
   {
     const { context, page } = await newPage({ width: 1440, height: 960 });
     contexts.push(context);
+    // 抽了沒印的成品不存檔，要從 window.mochi（?debug）讀：交牌過去的網址沒帶，開頁前先補上。
+    await context.addInitScript(() => { if (location.pathname === '/' && !location.search) history.replaceState(null, '', '/?debug'); });
+    const atMochi = (url) => url.pathname === '/';
+    // 最容易多塞牌的設定：AI補牌開著、每段都要補，池裡還留著上次打的自由詞、自由詞開關關著。
+    await page.goto(origin + '/?debug');
+    await page.waitForFunction(() => window.mochi?.lib());
+    await page.evaluate(() => {
+      localStorage.setItem('mochi.settings.v1', JSON.stringify({ ...window.mochi.settings, rating: 'general', n: 2, counts: { feature: 3, clothing: 3, pose: 2, env: 3 } }));
+      localStorage.setItem('mochi.ui.v1', JSON.stringify({ autoAiFill: true, autoAiFillN: 5, autoAiFillOrder: 'ai' }));
+      localStorage.setItem('mochi.poolFree.v1', 'false');
+      sessionStorage.setItem('mochi.poolFreeTerms.v1', JSON.stringify(['old leftover words']));
+    });
     await page.goto(origin + '/album.html');
     await page.locator('.album-tile').first().click();
     const again = page.locator('.sheet-foot .btn-primary');
@@ -100,7 +113,7 @@ try {
     await shot(page, 'album-detail-desktop.png');
     const a0 = Date.now();
     await again.click();
-    await page.waitForURL(origin + '/');
+    await page.waitForURL(atMochi);
     await page.locator('#recipe-note').waitFor();
     timings.reprintToNoteMs = Date.now() - a0;
     const pool = await page.locator('#pool-well .card[data-tag]').evaluateAll((n) => n.map((x) => x.dataset.tag));
@@ -119,7 +132,35 @@ try {
     await page.getByRole('button', { name: '換成這組模型' }).click();
     await page.waitForFunction(() => localStorage.getItem('yz-ckpt') === 'beta.safetensors');
     await page.waitForFunction(() => /Ink Wash/.test(document.querySelector('#lora-pick-btn')?.textContent || ''));
+    // 便條在畫面上（以前在二十幾張牌底下），換好模型也不自己收：開著＝照那張印。
+    const box = await page.locator('#recipe-note').boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 960, 'note is on screen');
+    assert.match(await page.locator('#recipe-note').innerText(), /詞庫沒有的字也帶來了：zigzag moon gate/);
+    // 照這張抽：跟原來一字不差（引擎、AI補牌不多補，舊的自由詞不混進來，觸發詞只有一次）。
+    const words = () => page.evaluate(() => window.mochi.shots.map((s) => s.positive.split(',').map((x) => x.trim())));
+    const drawOnly = page.locator('#go-bar').getByText('只抽牌', { exact: true });
+    await drawOnly.click();
+    await page.waitForFunction(() => window.mochi.shots.length > 0);
+    const made = await words();
+    assert.equal(made.length, 1, 'same cards and seed: one image, not two copies');
+    assert.deepEqual(made[0], work.positive.split(', '), 'reprint has exactly the original words, in order');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mochi.ui.v1')).autoAiFill), true, 'the AI fill switch is untouched');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mochi.settings.v1')).counts.env), 3, 'the per-section counts are untouched');
+    // 收起便條：恢復平常的抽法。
+    await page.locator('.recipe-note-x').click();
     await page.locator('#recipe-note').waitFor({ state: 'detached' });
+    await drawOnly.click();
+    await page.waitForFunction(() => window.mochi.shots.length === 3);
+    assert.ok((await words())[0].length > made[0].length, 'closing the note draws as usual again');
+    // 原本打的自由詞按「復原」拿得回來，便條跟著收。
+    await page.goto(origin + '/album.html');
+    await page.evaluate(() => sessionStorage.setItem('mochi.poolFreeTerms.v1', JSON.stringify(['old leftover words'])));
+    await page.locator('.album-tile').first().click();
+    await page.locator('.sheet-foot .btn-primary').click();
+    await page.waitForURL(atMochi);
+    await page.locator('#toast .toast-action').click();
+    await page.locator('#recipe-note').waitFor({ state: 'detached' });
+    assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('mochi.poolFreeTerms.v1'))), ['old leftover words'], 'undo brings the free words back');
     await context.close();
   }
   /* ---------- 2. 日誌：照這張再印（混合時代）；手機底部只有主鈕＋⋯ ---------- */
@@ -236,7 +277,7 @@ try {
       const d = D.drawWithSeed(lex, settings, new Set(), new Set(), 12345, { trace: true });
       // 跟墨池的成品一樣只收牌：品質詞、分級詞不算（app.js 的 makeShot）。
       const tags = [...new Set(['subject', 'feature', 'clothing', 'pose', 'env', 'style'].flatMap((k) => d.sections[k] || []))];
-      S.saveShots([{ id: 'fx-done', seed: 12345, positive: d.positive, mine: [], drawn: tags.map((tag) => ({ tag, src: 'random' })), era: d.era, rating: 'general', width: 832, height: 1216, loras: [], ckpt: '', status: 'done', image: '/api/image?filename=fx.png&type=output', at: new Date().toISOString() }]);
+      S.saveShots([{ id: 'fx-done', seed: 12345, positive: d.positive, mine: [], drawn: tags.map((tag, i) => ({ tag, src: i % 2 ? 'ai' : 'random' })), era: d.era, rating: 'general', width: 832, height: 1216, loras: [], ckpt: '', status: 'done', image: '/api/image?filename=fx.png&type=output', at: new Date().toISOString() }]);
       // 要換的那張：自己抽到、也沒帶別張進來的。荷葉邊枕頭會帶出枕頭：換枕頭會再被帶回來，換荷葉邊枕頭則是枕頭已經佔著那一格。
       const source = new Map(d.trace.kept.map((k) => [k.tag, k.source]));
       const parents = new Set(d.trace.kept.map((k) => k.parent).filter(Boolean));
@@ -268,6 +309,10 @@ try {
     assert.ok(!after.includes(tag), 'the clicked card is gone');
     const kept = before.tags.filter((t) => t !== tag && !fresh.swap.from.includes(t));
     assert.ok(kept.every((t) => after.includes(t)), 'every other card stays');
+    // 留下的牌照舊標「AI 補」，換上來的是引擎抽的，不標。
+    const srcOf = new Map(fresh.drawn.map((d) => [d.tag, d.src]));
+    assert.ok(kept.every((t) => (srcOf.get(t) === 'ai') === (before.tags.indexOf(t) % 2 === 1)), 'Smart Fill marks stay on the kept cards');
+    assert.ok(fresh.swap.to.every((t) => srcOf.has(t) && srcOf.get(t) !== 'ai'), 'the new card is not marked as Smart Fill');
     assert.ok(blocked.some((u) => new URL(u).pathname === '/api/gen'), 'a printed shot is sent to print again (blocked in test)');
     await page.waitForTimeout(300);
     await shot(page, 'mochi-wall-swapped.png');

@@ -740,7 +740,7 @@ try {
     for (const path of ['/', '/fuse.html']) {
       await page.setViewportSize({ width: 1920, height: 900 }); await page.goto(origin + path);
       await page.waitForFunction(() => document.querySelector('.vram-chip-num')?.textContent === '10.2 GB' && document.querySelector('#gen-badge') && document.querySelector('#ckpt-pick-btn'));
-      for (const width of [1280, 1320, 1366, 1440, 1500, 1536, 1600, 1760, 1920]) {
+      for (const width of [1280, 1320, 1360, 1366, 1400, 1401, 1420, 1440, 1500, 1536, 1600, 1760, 1920]) {
         await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(80);
         const height = await page.evaluate(() => { const b = document.querySelector('#gen-badge'); b.hidden = false; b.querySelector('.gen-badge-text').textContent = '99%'; return document.querySelector('.mast').offsetHeight; });
         assert.ok(height < 70, `${path} at ${width}: masthead ${height}px`);

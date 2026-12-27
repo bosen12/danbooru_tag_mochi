@@ -348,8 +348,8 @@ html[lang="en"][data-book-group="edit"] .book-cell[data-ingroup="true"]::after {
   html[lang="en"] .mast .desk-trigger { padding-inline: 4px; font-size: .8125rem; }
   html[lang="en"] .mast .page-switch a { padding-inline: 6px; }
 }
-/* 1360 以下再差 10～70px（多了顯存小鈕，別的房間在印時還多一顆徽章）：空隙再收，徽章只留那圈進度（幾 % 在滑鼠提示）。 */
-@media (min-width: 75rem) and (max-width: 85rem) {
+/* 1400 以下再差 10～70px（1366 的筆電最常見，以前只收到 1360，疊印台還是會折成兩排；多了顯存小鈕，別的房間在印時還多一顆徽章）：空隙再收，徽章只留那圈進度（幾 % 在滑鼠提示）。 */
+@media (min-width: 75rem) and (max-width: 87.5rem) {
   html[lang="en"] .mast :is(.mast-controls, .mast-tools) { column-gap: 4px; }
   html[lang="en"] .mast .vram-chip:not([hidden]) + .ping:not([data-ok="0"]) { min-width: 14px; }
   html[lang="en"] .mast .gen-badge { min-width: 36px; padding-inline: 6px; }
