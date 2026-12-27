@@ -47,6 +47,7 @@ class Recorder:
         self.active = False
         self.hands = self.held = self.scores = None
         self.forced = 0
+        self.lead = 0  # 先保證了一張：它是第 1 張，後面的往後一格
         self.found: dict[str, dict] = {}
 
     def before(self, hands, held):
@@ -103,6 +104,7 @@ class Recorder:
 
     def changes(self, total):
         """step 是成品裡的第幾張：有構想時，主題牌最後會移到最前面，構想的牌各往後一格。備用的那幾張不列。"""
+        total -= self.lead
         moved = self.forced if self.forced and total > self.forced else 0
 
         def place(at):
@@ -112,7 +114,12 @@ class Recorder:
 
         out = sorted((f for f in self.found.values() if place(f["at"]) <= total), key=lambda f: (not f["win"], -f["gap"]))[:MOST]
         out.sort(key=lambda f: (place(f["at"]), not f["win"], -f["gap"]))
-        return [{"step": place(f["at"]), **f["row"]} for f in out]
+        return [{"step": place(f["at"]) + self.lead, **f["row"]} for f in out]
+
+
+class Mute:
+    """先保證的那一張（complete_level）另外抽，不列進比較。"""
+    before = after = seen = lambda self, *a: None
 
 
 def main():
@@ -131,6 +138,7 @@ def main():
     size = take(request, ARGS)
 
     by_tag, config = tc._load_lex_meta()["by_tag"], sp.Config()
+    fill = tc.complete
     turn = config.turns[sp.rating_key(rating)]
     own = {tc._norm(t) for t in tags}
 
@@ -140,9 +148,16 @@ def main():
 
     def run(history, avoid_repeats):
         avoid, scenes, hands = recall(request, size, tc._norm, history)
-        rec = tc._R = Recorder(np, tc._norm, by_tag, hands)
-        res = tc.complete(
-            list(tags), plan=sp.Config(), exclude=request.get("exclude") or [], avoid=avoid, scene_history=scenes or None,
+        rec = Recorder(np, tc._norm, by_tag, hands)
+
+        def one(pool, **k):
+            tc._R = Mute() if k.get("only") else rec
+            rec.lead = int(not k.get("only") and len(pool) > len(tags))
+            return fill(pool, **k)
+
+        tc.complete = one
+        res = tc.complete_level(
+            list(tags), request.get("need"), plan=sp.Config(), exclude=request.get("exclude") or [], avoid=avoid, scene_history=scenes or None,
             hand_history=hands if avoid_repeats else None,
             **{**ARGS, "rating": rating, "mode": mode, "seed": request["seed"], "heat": request["heat"], "picked_rating": request.get("picked_rating")},
         )

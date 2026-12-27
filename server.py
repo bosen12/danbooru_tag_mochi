@@ -6972,6 +6972,10 @@ def replay_args(payload: dict) -> dict | None:
         args["fill"] = replay_fill(payload["fill"])
         if args["fill"] is None:
             return None
+    if "need" in payload:  # 墨池只選了一種尺度時保證補進一張的那些牌（complete_level）
+        args["need"] = payload["need"]
+        if not isinstance(args["need"], list) or len(args["need"]) > 5000 or not all(isinstance(t, str) and 0 < len(t) <= 512 for t in args["need"]):
+            return None
     if "memory" in payload:
         args["memory"] = replay_memory(payload["memory"])
         if args["memory"] is None:
@@ -6997,19 +7001,27 @@ def odds_request(payload: dict) -> dict | None:
         if not isinstance(job, dict) or not replay_hand_ok(job.get("tags")) or type(job.get("avoid", True)) is not bool:
             return None
         rounds, chains, start = (job.get(k, d) for k, d in (("rounds", 1), ("chains", 1), ("from", 0)))
-        if any(type(n) is not int for n in (rounds, chains, start)) or not (0 < rounds <= ODDS_ROUNDS and 0 < chains and 0 <= start <= 100000):
+        if any(type(n) is not int for n in (rounds, chains, start)) or not (0 < rounds <= ODDS_ROUNDS and 0 <= chains and 0 <= start <= 100000):
             return None
-        hands += rounds * chains
+        # resume：上次連抽到一半的 [第幾條, [抽好的每一手]]，從斷掉的那一輪接下去，不整條重抽。
+        resume = job.get("resume", [])
+        if not isinstance(resume, list) or len(resume) > 200 or not (chains or resume) or not all(
+                isinstance(x, list) and len(x) == 2 and type(x[0]) is int and 0 <= x[0] <= 100000 and
+                isinstance(x[1], list) and 0 < len(x[1]) < rounds and
+                all(isinstance(b, list) and len(b) <= HAND_HISTORY_TAGS and all(isinstance(t, str) and 0 < len(t) <= 512 for t in b) for b in x[1])
+                for x in resume):
+            return None
+        hands += rounds * chains + sum(rounds - len(x[1]) for x in resume)
         if hands > ODDS_HANDS:
             return None
-        clean.append({"tags": job["tags"], "rounds": rounds, "chains": chains, "from": start, "avoid": job.get("avoid", True)})
+        clean.append({"tags": job["tags"], "rounds": rounds, "chains": chains, "from": start, "avoid": job.get("avoid", True), **({"resume": resume} if resume else {})})
     return dict(args, runs=clean)
 
 
 def odds_lines(request: dict, gone):
     """開幾個行程一起補牌，誰先補完一手就先交出那一行（JSON 的 bytes，不含換行）；最後一行是 {"done": true} 或 {"error": …}。
     gone()：網頁關了或按了停止。離開時（包含中途不要了）一定把行程收掉。"""
-    parts = min(max(1, min(6, (os.cpu_count() or 4) // 4)), sum(j["chains"] for j in request["runs"]))
+    parts = min(max(1, min(6, (os.cpu_count() or 4) // 4)), sum(j["chains"] + len(j.get("resume") or []) for j in request["runs"]))
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
     lines: queue.Queue = queue.Queue()
     workers: list[subprocess.Popen] = []
@@ -9250,6 +9262,8 @@ def main() -> None:
     shown = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
     name = "墨池 Mochi" if (WEB / "setup-panel.js").is_file() else "排字匣"
     print(f"{name}  http://{shown}:{port}/   畫面 {WEB.name}")
+    if os.environ.get("MOCHI_TAILSCALE_IP"):  # 啟動檔問到的：手機用這個網址開
+        print(f"Tailscale http://{os.environ['MOCHI_TAILSCALE_IP'].strip()}:{port}/")
     print("allow    " + ",".join(str(n) for n in ALLOW_NETS))
     print(f"設定檔  {CONFIG_PATH}" + ("" if CONFIG else "（沒有，全部用預設值 / not found, using defaults）"))
     # 第一次 clone 下來最常見的兩個「怎麼是空的」就是這兩項沒設定。

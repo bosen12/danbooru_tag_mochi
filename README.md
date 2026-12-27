@@ -53,7 +53,7 @@ It is included from v1.13 on, in the no-install package and with git. The deskto
 
 - **By hand:** put cards in the pool, open **Smart fill**, then add single cards or the whole set. Ask for another set if you don't like it; your own picks stay.
 - **On every draw:** switch on **Smart fill** in the draw bar. **AI first** lets the model fill before the rule engine; **Engine first** does the reverse.
-- **See why:** **Fill analysis** walks through a hand step by step, and shows how often AI adds a card. With an optional 280 MB download, it also shows how common each card is in 11.7 million Danbooru posts.
+- **See why:** **Fill analysis** walks through a hand step by step, and shows how often AI adds a card. With an optional 280 MB download, it also shows how common each card is in 11.7 million Danbooru posts. (That last part and the current Fill analysis page are newer than v1.13: with git now, in the packages from the next release on.)
 
 **How well it fits.** Our own test (December 2026): 29 short SFW prompts, 3 hands each, 15 tags per hand. A tag counts as fitting when it is at least 1.5 times as common in real Danbooru posts with that prompt as in posts overall.
 
@@ -74,7 +74,7 @@ Tags Generator is much faster and knows more tags. The test measures how well ta
 | **Fuse Bed** `/fuse.html` | One card per ink layer. Pinned cards stack into six suit rows; grey shadows are the engine's additions. Four same-seed proofs redraw instantly, so you see what each card changes before you generate. |
 | **Card Book** `/book.html` | How often each card was used, its save and discard rates, and the images it appeared in. Achievements. Make your own **custom cards**. |
 | **Gallery** `/album.html` | Saved images, the full generation history, and a report card for every checkpoint and LoRA. **Print this again** sends a work's cards, weights, era, seed, size, checkpoint and LoRA back to the Ink Pool; tap a card name to open it in the Card Book. |
-| **Parse Pool** `/parse.html` | Drop, paste or pick an image; ComfyUI's [WD14 Tagger](https://github.com/pysssss/ComfyUI-WD14-Tagger) reads its tags in a few seconds, and the ones in the vocabulary become cards, sorted by suit and marked *Sure* or *Likely*. Click a card to leave it out, switch to sure ones only, then take the rest to the Ink Pool or the Fuse Bed. Model, minimum confidence, character threshold and excluded tags live in **Parse settings**. |
+| **Parse Pool** `/parse.html` | Drop, paste or pick an image; ComfyUI's [WD14 Tagger](https://github.com/pysssss/ComfyUI-WD14-Tagger) (or the built-in [PixAI Tagger v1.0](https://huggingface.co/nocturna/pixai-tagger-v1.0-onnx), which works with ComfyUI closed) reads its tags in a few seconds, and the ones in the vocabulary become cards, sorted by suit and marked *Sure* or *Likely*. Click a card to leave it out, switch to sure ones only, then take the rest to the Ink Pool or the Fuse Bed. Model, minimum confidence, character threshold and excluded tags live in **Parse settings**. |
 
 **Card Book on desktop** — Choose Compact, Standard or Large. Press **/** to search, **↓** to browse matches, and **Enter** to open a card. Use **+** to send cards to Ink Pool across searches. Open **Selected** to review them or remove individual cards before returning to Ink Pool.
 
@@ -94,7 +94,7 @@ Tags Generator is much faster and knows more tags. The test measures how well ta
 
 **Custom cards.** Bundle cards you use together, with weights, plus words the lexicon doesn't have, into one card of your own: **Custom** (last suit in the Card Book) → **New custom card**, or **Make custom card** on an Ink Pool / Fuse Bed image or a Gallery work, or **Save as custom card** in the Decks panel. Pick cards from a full card case (the same suits, sub-categories, search and hover preview as the Ink Pool, filtered by the card's rating; Enter adds the first match, and a word the lexicon lacks can be added with one click), or **Paste prompt** and Mochi splits it into lexicon cards and words *not in lexicon* (weights like `(tag:1.2)` are kept; near spellings get a “did you mean…”). The rating can't be lower than the cards inside. **Fill** is what gets generated; **Card art** is only for baking the card's picture (built automatically, editable). **Bake art preview** uses your seed or a random one, and the preview only replaces the art when you save. In the Ink Pool and the Fuse Bed the engine treats a custom card as the cards inside — other sections still fill and conflicts still apply — and words outside the lexicon are added after the cast. It never gets drawn at random. **Copy share code** gives one `mochi-card:` line to post on Discord; **Paste share code** in the Card Book imports it. Words about minors and banned characters are refused when pasted, saved or baked.
 
-**Characters.** 1,241 adult anime and game characters (Yor, Makima, Raiden Shogun, Levi…) are cards in their own suit, grouped by series under Anime and Games (One Piece, Demon Slayer…; Arknights, Genshin Impact…). Pin one or several, or turn on **Draw characters** in the Ink Pool rules to give people of the selected gender named characters (up to three, any series). Pinned characters remain even when their gender is switched off. **Same series only** keeps every drawn character in the pinned character's series, or picks one series that fits the cast when none is pinned. **Add series name** puts the series tag after each character. While a character is in the image the engine stops drawing hair color, hairstyle, eye color, body type and similar traits that would change who it is. Characters who are underage, school students, child-looking, real people or VTubers, non-human, or of unknown age are banned: they are not cards, pasted prompts drop them, and the server refuses any prompt that contains them.
+**Characters.** 1,200+ adult anime and game characters (Yor, Makima, Raiden Shogun, Levi…) are cards in their own suit, grouped by series under Anime and Games (One Piece, Demon Slayer…; Arknights, Genshin Impact…). Pin one or several, or turn on **Draw characters** in the Ink Pool rules to give people of the selected gender named characters (up to three, any series). Pinned characters remain even when their gender is switched off. **Same series only** keeps every drawn character in the pinned character's series, or picks one series that fits the cast when none is pinned. **Add series name** puts the series tag after each character. While a character is in the image the engine stops drawing hair color, hairstyle, eye color, body type and similar traits that would change who it is. Characters who are underage, school students, child-looking, real people or VTubers, non-human, or of unknown age are banned: they are not cards, pasted prompts drop them, and the server refuses any prompt that contains them.
 
 **Card details.** Right-click a card in the library or the Card Book to open its details: the card's Danbooru wiki text (the first paragraph, in English; for deprecated tags, the tags to use instead) and **Related cards**, the cards most often tagged together with it on Danbooru. Three dots show how closely related a card is (hover a card to see the exact value, 0–1). Click a related card to switch the same window to it; a breadcrumb at the top (← school uniform › serafuku › pleated skirt) takes you back, and one close shuts it all. ＋ puts a related card into the pool without leaving. Relatedness is computed from the full Danbooru tag set (about 11.7 million posts), not sampled.
 
@@ -145,7 +145,7 @@ Keep the server window open. After updating, reload the page with **Ctrl+F5**.
 | What | Size | How | Skip |
 |---|---|---|---|
 | Card art, all ages (8,000+ cards) | ~100 MB + ~300 MB | Downloaded from this repo's [card art releases](https://github.com/bosen12/danbooru_tag_mochi/releases?q=card-art) in two parts: thumbnails first (the card library shows pictures after a couple of minutes, reload when the panel says so), then full-size images in the background. Checked with SHA-256, unpacked into `web/cards/`. Resumes if interrupted; never overwrites cards you baked yourself | `NO_CARD_FETCH=1` |
-| Character card art (1,241 anime and game characters) | — | Not published (copyrighted characters). Every start checks it: up to 20 missing are baked straight away, more than that (about two hours the first time) and the page asks first (Bake / Not now / Never ask) | `.no-character-bake` file or answer *Never ask* |
+| Character card art (1,200+ anime and game characters) | — | Not published (copyrighted characters). Every start checks it: up to 20 missing are baked straight away, more than that (about two hours the first time) and the page asks first (Bake / Not now / Never ask) | `.no-character-bake` file or answer *Never ask* |
 | Sensitive / explicit card art | — | Not published. Once the download is in, the page asks whether to bake them with your checkpoint (`scripts/bake_card_art.py`). Missing or outdated all-ages cards are baked without asking | `NO_CARD_BAKE=1` or a `.no-card-bake` file |
 | [Pillow](https://python-pillow.org/) | ~7 MB | Installed into the Python that runs `server.py` (or your user folder) so LoRA and checkpoint previews are shrunk to small WebP files: the checkpoint panel opens with about 1 MB instead of 20 MB. Without it everything still works and previews load at full size | `NO_PILLOW_INSTALL=1` |
 | [NumPy](https://numpy.org/) | ~15 MB | Runs the Smart fill model. Installed the same way as Pillow; no restart needed. Without it only Smart fill is unavailable | `NO_NUMPY_INSTALL=1` |
@@ -154,6 +154,7 @@ Keep the server window open. After updating, reload the page with **Ctrl+F5**.
 | Pose reference (OpenPose ControlNet + `comfyui_controlnet_aux`) | ~2.5 GB | Optional. The page asks first (install / not now / never); ComfyUI needs one restart afterwards | `NO_POSE_FETCH=1` or answer *never* |
 | Face fix (FaceDetailer: ComfyUI-Impact-Pack + Impact-Subpack, `face_yolov8m.pt`, SAM `sam_vit_b`) | ~425 MB | Optional. The page asks first; ComfyUI needs one restart afterwards. Adds **Face fix** next to Hires under each image; with SAM only the face shape is redrawn, so bangs and hair ornaments stay as they are | `NO_FACE_FETCH=1` or answer *never* |
 | Image parsing ([ComfyUI-WD14-Tagger](https://github.com/pysssss/ComfyUI-WD14-Tagger), [`wd-vit-tagger-v3`](https://huggingface.co/SmilingWolf/wd-vit-tagger-v3)) | ~380 MB | Optional. The page asks first; ComfyUI needs one restart if the node was missing. Powers the Parse Pool. If you already have the node, only the model is offered | `NO_TAGGER_FETCH=1` or answer *never* |
+| Image parsing without ComfyUI ([PixAI Tagger v1.0](https://huggingface.co/nocturna/pixai-tagger-v1.0-onnx)) | ~940 MB + its own Python environment (about 2 GB on disk) | Optional. Only when you choose PixAI in the Parse Pool settings or press its download button; it starts on the first image | Don't choose it |
 
 **One launch does all of it**, on Windows, macOS and Linux alike. The server does the work in the background and a panel in the lower-left corner of the page shows each step, asks before optional LoRA installation/patching, pose setup, face fix, image parsing and adult card baking, and offers **Restart ComfyUI** after something is installed into it (through ComfyUI-Manager; otherwise restart it yourself). If ComfyUI is not running yet, the steps that need it wait and continue as soon as you start it; there is no need to run `start.bat` again. The page opens straight away with placeholder cards; the panel tells you when to reload. Everything is logged in `data/setup.log`. People who already have everything never see the panel.
 
@@ -179,7 +180,7 @@ Windows also respects `PORT` and `HOST` set before launch. For example, `set POR
 | `comfy.ckpt` | Default checkpoint. Must match ComfyUI's list **exactly**, including subfolders |
 | `comfy.checkpointDir` | Enables checkpoint preview images. Generation works without it |
 | `paths.loraRoot` | Only without ComfyUI LoRA Manager: scan this folder for LoRA previews and trigger words. Empty = ask ComfyUI for the bare list |
-| `server.port` / `server.host` / `server.allowNet` | Default `8796`, `127.0.0.1`, loopback and Tailscale only |
+| `server.port` / `server.host` / `server.allowNet` | Default `8796`, `127.0.0.1`, loopback and Tailscale only. `start.bat` / `start.sh` use the port from here, but always listen on every network card so your phone can connect; set the `HOST` environment variable to change that |
 | `server.allowHost` | Only if you open Mochi through your own domain (reverse proxy): the names to accept, comma-separated, `*.example.com` works. IP addresses, computer names, `*.ts.net` and `*.local` need nothing |
 | `client.streamIdleMs` | How long ComfyUI may stay silent before an image is abandoned. Raise it for slow GPUs (for example AMD ROCm) |
 | `output.keep` | Keep only the latest N images Mochi saved in ComfyUI's `output/danbooru_case` (default 200); older ones go to the Recycle Bin (deleted on macOS/Linux). Images saved to the Gallery have their own copy. `0` = never clean up |
@@ -331,7 +332,7 @@ v1.13 起才有：免安裝包和 git 都有；桌面版目前還是 v1.12，還
 
 - **自己補**：先在合成池放牌，打開「AI補牌」，可以一張一張加，也可以整批補入。不喜歡就換一批，你自己選的牌會留著。
 - **每次抽牌都補**：在抽牌列打開「AI補牌」。「AI先」是模型先補、規則引擎再補齊；「引擎先」相反。
-- **看它怎麼想**：「補牌解析」會一步步說明這一手是怎麼補出來的，也看得到 AI 多常補到某張牌。選用下載 280 MB 的資料後，還能看每張牌在 1,174 萬張 Danbooru 圖裡多常見。
+- **看它怎麼想**：「補牌解析」會一步步說明這一手是怎麼補出來的，也看得到 AI 多常補到某張牌。選用下載 280 MB 的資料後，還能看每張牌在 1,174 萬張 Danbooru 圖裡多常見。（「多常見」和現在這版補牌解析比 v1.13 新：用 git 的現在就有，免安裝包等下一版。）
 
 **補得搭不搭**　我們自己的測試（2026 年 12 月）：29 組全年齡短題目，每組補 3 手，每手 15 張。某個標籤在符合題目的真實 Danbooru 貼文裡，出現比例至少是平常的 1.5 倍，就算搭。
 
@@ -352,7 +353,7 @@ Tags Generator 快很多，認得的標籤也比較多。這個測試量的是�
 | **疊印台** `/fuse.html` | 一張牌一層墨：放的牌照花色疊進六列卡池，灰色的影子是引擎補的牌。四張同種子的試印即時重抽，看清楚加了這張之後引擎補了什麼，挑一張再付印。 |
 | **卡冊** `/book.html` | 每張牌用過幾次、收藏和撤下的比例、這張牌進過哪些圖。成就牆。做自己的**自製牌**。 |
 | **作品冊** `/album.html` | 收藏的成品、每一張出圖的日誌、每個底模和 LoRA 的成績單；「照這張再印」把牌、份量、時代、種子、尺寸、底模、LoRA 一起帶回墨池；點牌名打開卡冊那張牌。 |
-| **解析池** `/parse.html` | 把圖拖進來、貼上或選一張，ComfyUI 的 [WD14 Tagger](https://github.com/pysssss/ComfyUI-WD14-Tagger) 幾秒內認出畫面裡的字，詞庫有的變成牌，照花色排好、標「確定」或「可能」。點一張就不帶它、可以只要確定的，挑好帶去合成池或疊印台。模型、最低信心、角色門檻、不要的字在「解析設定」裡調。 |
+| **解析池** `/parse.html` | 把圖拖進來、貼上或選一張，ComfyUI 的 [WD14 Tagger](https://github.com/pysssss/ComfyUI-WD14-Tagger) （或內建的 [PixAI Tagger v1.0](https://huggingface.co/nocturna/pixai-tagger-v1.0-onnx)，不用開 ComfyUI）幾秒內認出畫面裡的字，詞庫有的變成牌，照花色排好、標「確定」或「可能」。點一張就不帶它、可以只要確定的，挑好帶去合成池或疊印台。模型、最低信心、角色門檻、不要的字在「解析設定」裡調。 |
 
 **電腦版卡冊**　牌面可切換緊湊、標準或大圖。按 **/** 搜尋，按 **↓** 進入牌格，用方向鍵移動，按 **Enter** 查看卡片。按 **＋** 可跨搜尋選牌，展開「已選」即可檢查、逐張取消或回到墨池。
 
@@ -372,7 +373,7 @@ Tags Generator 快很多，認得的標籤也比較多。這個測試量的是�
 
 **自製牌**：把常用的幾張牌（可以調權重）加上詞庫沒有的字，包成一張自己的牌。卡冊花色最後一格「自製」→「新增自製牌」，或從墨池、疊印台成品、作品冊的「做成自製牌」，牌組面板的「存成自製牌」帶著內容過來。「挑牌」就是完整的字盒（花色、細分類、搜尋、滑鼠停著的放大卡都跟墨池一樣，照這張的分級收牌，Enter 加第一張，字盒沒有的字一鍵加進來），也可以「貼提示詞」：詞庫有的自動變成牌、對不到的放進「詞庫外」（`(tag:1.2)` 的權重會讀進來，拼法很像的會問「是不是…」）。分級不能低於裡面的牌。「填入」是真的送去生圖的，「卡面」只拿來烤這張牌的插畫（自動產生、可以改）。「烤卡面預覽」照你填的種子（或隨機）烤一張，按存檔才換上。墨池、疊印台裡，引擎把它當成裡面那幾張牌（照樣補其他段、照樣檢查互斥），詞庫外的字接在人數後面；引擎隨機抽牌不會抽到它。「複製分享碼」是一行 `mochi-card:` 開頭的文字，貼到 Discord；卡冊的「貼上分享碼」就能匯入。未成年相關的字、禁用角色在貼上、存檔、烤卡面時都會擋。
 
-**角色**：1,241 個成年的動漫、遊戲角色（約兒、瑪奇瑪、雷電將軍、里維…）自己一個花色，分動漫、遊戲兩串，再照作品分格（航海王、鬼滅之刃…；明日方舟、原神…）。可以釘一個或好幾個，或在墨池的規則打開「抽角色」，只替「人物」選中的性別抽角色（最多三個，作品不挑）；手動釘的角色照留。「只抽同系列」打開時，抽的角色都跟釘的角色同一部作品；沒釘就先挑一部人數、性別湊得齊的。「加入系列名」會在角色後面接作品名。畫面裡有角色時，引擎不再抽髮色、髮型、瞳色、體型這些會改掉角色是誰的特徵。未成年、學生、外觀像兒童、真人或 VTuber、非人形、年齡查不到的角色一律禁用：不是牌、貼上提示詞會被拿掉、送去生圖伺服器也會擋。
+**角色**：1,200 多個成年的動漫、遊戲角色（約兒、瑪奇瑪、雷電將軍、里維…）自己一個花色，分動漫、遊戲兩串，再照作品分格（航海王、鬼滅之刃…；明日方舟、原神…）。可以釘一個或好幾個，或在墨池的規則打開「抽角色」，只替「人物」選中的性別抽角色（最多三個，作品不挑）；手動釘的角色照留。「只抽同系列」打開時，抽的角色都跟釘的角色同一部作品；沒釘就先挑一部人數、性別湊得齊的。「加入系列名」會在角色後面接作品名。畫面裡有角色時，引擎不再抽髮色、髮型、瞳色、體型這些會改掉角色是誰的特徵。未成年、學生、外觀像兒童、真人或 VTuber、非人形、年齡查不到的角色一律禁用：不是牌、貼上提示詞會被拿掉、送去生圖伺服器也會擋。
 
 **卡片詳情**：字盒、卡冊的牌按右鍵打開詳情，有這張牌在 Danbooru wiki 的說明（第一段英文原文；已經廢棄的字會列出改用哪些）和「**相關的牌**」：Danbooru 上最常跟它一起出現的牌。三個點代表有多相關（滑鼠移到牌上看數值，0～1）。點相關的牌，同一個視窗就換成那張；最上面一排「← 制服 › 水手服 › 百褶裙」可以點回去，按一次關閉就全關。牌角的 ＋ 放進合成池、不關詳情。相關度是用 Danbooru 全站的標籤資料（約一千一百七十萬張圖）算的，不是抽樣。
 
@@ -414,7 +415,7 @@ cd danbooru_tag_mochi
 | 東西 | 大小 | 怎麼來 | 不想要 |
 |---|---|---|---|
 | 卡牌插畫（全年齡，八千多張） | 約 100 MB＋300 MB | 從本 repo 的[卡面 Release](https://github.com/bosen12/danbooru_tag_mochi/releases?q=card-art) 分兩包下載：先抓縮圖（兩分鐘左右字盒就有圖，面板說可以就重新整理），大圖背景接著抓。驗 SHA-256、解到 `web/cards/`。斷了會接著抓；自己烘的圖不覆蓋 | `NO_CARD_FETCH=1` |
-| 角色卡面（1,241 個動漫、遊戲角色） | — | 不公開（版權角色）。每次啟動都檢查：缺 20 張以內直接烘；更多（第一次約兩小時）網頁上先問（烘／這次不要／不要再問） | `.no-character-bake` 檔或回答「不要再問」 |
+| 角色卡面（1,200 多個動漫、遊戲角色） | — | 不公開（版權角色）。每次啟動都檢查：缺 20 張以內直接烘；更多（第一次約兩小時）網頁上先問（烘／這次不要／不要再問） | `.no-character-bake` 檔或回答「不要再問」 |
 | 敏感／色情分級的卡面 | — | 不公開。卡面下載好之後，網頁上問你要不要用你的底模烘；全年齡卡缺的、過時的直接烘，不問 | `NO_CARD_BAKE=1` 或 `.no-card-bake` 檔 |
 | [Pillow](https://python-pillow.org/) | 約 7 MB | 裝進跑 `server.py` 的 Python（裝不進去就裝到使用者資料夾），LoRA、底模的預覽圖會縮成小的 WebP：底模面板一打開從約 20 MB 變成約 1 MB。沒裝也照樣能用，只是預覽圖給原圖 | `NO_PILLOW_INSTALL=1` |
 | [NumPy](https://numpy.org/) | 約 15 MB | AI補牌的模型用它計算。跟 Pillow 一樣裝進跑 `server.py` 的 Python，裝好不用重開。沒裝只有 AI補牌不能用 | `NO_NUMPY_INSTALL=1` |
@@ -423,6 +424,7 @@ cd danbooru_tag_mochi
 | 姿勢參考（OpenPose ControlNet＋`comfyui_controlnet_aux`） | 約 2.5 GB | 選用。網頁上先問（安裝／這次不要／不要再問），裝完要重開一次 ComfyUI | `NO_POSE_FETCH=1` 或回答「不要再問」 |
 | 修臉（FaceDetailer：ComfyUI-Impact-Pack＋Impact-Subpack、`face_yolov8m.pt`、SAM `sam_vit_b`） | 約 425 MB | 選用。網頁上先問，裝完要重開一次 ComfyUI。成品下 Hires 旁邊多一顆「修臉」；有 SAM 只重畫臉的形狀，瀏海、髮飾不跟著變 | `NO_FACE_FETCH=1` 或回答「不要再問」 |
 | 圖片解析（[ComfyUI-WD14-Tagger](https://github.com/pysssss/ComfyUI-WD14-Tagger)、[`wd-vit-tagger-v3`](https://huggingface.co/SmilingWolf/wd-vit-tagger-v3)） | 約 380 MB | 選用。網頁上先問；原本沒有節點的話裝完要重開一次 ComfyUI。解析池用的。已經裝了節點的人只問要不要下載模型 | `NO_TAGGER_FETCH=1` 或回答「不要再問」 |
+| 不用 ComfyUI 的圖片解析（[PixAI Tagger v1.0](https://huggingface.co/nocturna/pixai-tagger-v1.0-onnx)） | 約 940 MB，另有自己的 Python 環境（裝好約佔 2 GB） | 選用。在解析池的設定選了 PixAI、或按它的下載才抓；第一次解析時會自動開始 | 不選它就不會下載 |
 
 **啟動一次就全部做完**（Windows、macOS、Linux 都一樣）：伺服器在背景做，網頁左下角的面板顯示每一步、詢問 LoRA 安裝／修補、姿勢參考、修臉、圖片解析與成人卡面烘焙，裝進 ComfyUI 的東西需要重開時給一顆「重開 ComfyUI」（透過 ComfyUI-Manager；沒有就自己重開）。ComfyUI 還沒開的話，要用到它的步驟會等，一開就接著做，不用再跑一次 `start.bat`。網頁照常先開（先是字的佔位牌），面板會告訴你什麼時候重新整理。過程記在 `data/setup.log`。東西都已經有的人完全看不到這個面板。
 

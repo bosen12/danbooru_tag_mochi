@@ -730,6 +730,7 @@ function eraDraws(era, n = 60, seed0 = 9000) {
   s.eras = ["modern"];
   s.heats = ["tease"];
   s.weights = { tease: 1, flash: 0, sex: 0 };
+  const EYES_UNSEEN = new Set(["closed eyes", "^ ^", "> <", "= =", "facing up", "facing down", "facing ahead", "x3", "covering own eyes", "head out of frame", "lower body", "eyes out of frame"]);
   let hair = 0;
   let eyes = 0;
   let breasts = 0;
@@ -738,7 +739,8 @@ function eraDraws(era, n = 60, seed0 = 9000) {
     const d = drawOne(lex, s, new Set(), new Set(), mulberry32(18000 + i), 18000 + i);
     const have = tagsOf(d);
     if ([...have].some((t) => lex.byTag.get(t)?.mutex === "hair_color")) hair += 1;
-    if ([...have].some((t) => lex.byTag.get(t)?.mutex === "eye_color")) eyes += 1;
+    // 眼睛看不到的圖（閉著、頭在畫面外）本來就不該有瞳色（2026-12-28）：量過 1600 張，沒瞳色的全是這兩種。
+    if ([...have].some((t) => lex.byTag.get(t)?.mutex === "eye_color" || EYES_UNSEEN.has(t))) eyes += 1;
     if ([...have].some((t) => lex.byTag.get(t)?.mutex === "breast_size")) breasts += 1;
     if (
       // 跟下面「flash always has a body garment」同一個修正：用 mutex 判主衣是錯的，
@@ -755,7 +757,7 @@ function eraDraws(era, n = 60, seed0 = 9000) {
     }
   }
   ok("modern girl usually has hair color", hair >= 36, `hair=${hair}/40`);
-  ok("modern girl usually has eye color", eyes >= 36, `eyes=${eyes}/40`);
+  ok("modern girl usually has eye color when her eyes can be seen", eyes >= 36, `eyes=${eyes}/40`);
   ok("modern girl usually has breast size", breasts >= 36, `breasts=${breasts}/40`);
   ok("modern tease usually has a body garment", body >= 36, `body=${body}/40`);
 }

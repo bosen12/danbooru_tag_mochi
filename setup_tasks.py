@@ -902,11 +902,29 @@ def _upscale() -> None:
         _set("upscale", "error", _failed("下載失敗"), retry=True)
 
 
+def _no_folder(key: str, code: int, loaded, node: str) -> bool:
+    """這個節點沒載入，又看不到 ComfyUI 的資料夾（在別台、或找不到）：說清楚節點沒裝，不要叫人重開 ComfyUI。
+    以前「不是 3」一律當成檔案都在，面板寫「節點在資料夾裡，ComfyUI 卻沒載入：重開 ComfyUI」，重開幾次都一樣（2026-12-28）。"""
+    if not comfy_up() or loaded():
+        return False
+    if not comfy_local():
+        _set(key, "skip", f"ComfyUI 在別台電腦，還沒裝 {node}：請在那台裝")
+        return True
+    if code == 5:
+        _set(key, "skip", f"ComfyUI 還沒裝 {node}，墨池也找不到 ComfyUI 的資料夾：在 ComfyUI Manager 裡裝，"
+                          "或在 config.json 的 comfy.checkpointDir 填 ComfyUI 的 models/checkpoints 資料夾，再重開墨池")
+        return True
+    return False
+
+
 def _pose() -> None:
     if os.environ.get("NO_POSE_FETCH") or (ROOT / ".no-pose-fetch").exists():
         _set("pose", "skip", "")
         return
-    if _check("fetch_pose_assets.py") != 3:
+    code = _check("fetch_pose_assets.py")
+    if _no_folder("pose", code, pose_node_loaded, "ControlNet Aux"):
+        return
+    if code != 3:
         _set("pose", "done", "")
         return
     _set("pose", "ask", "選用：ComfyUI 節點＋OpenPose 模型，約 2.5 GB，裝完要重開 ComfyUI", answers=["yes", "no", "never"])
@@ -932,7 +950,10 @@ def _face() -> None:
     if os.environ.get("NO_FACE_FETCH") or (ROOT / ".no-face-fetch").exists():
         _set("face", "skip", "")
         return
-    if _check("fetch_face_detailer.py") != 3:
+    code = _check("fetch_face_detailer.py")
+    if _no_folder("face", code, face_node_loaded, "Impact Pack"):
+        return
+    if code != 3:
         # 資料夾裡都有、ComfyUI 卻沒載入：可能只是還沒重開，也可能是節點自己壞了（套件沒裝好）。
         # 不掛「重開」等它 —— 壞掉的話重開幾次都一樣，面板會永遠收不起來。說一聲就好。
         if comfy_up() and not face_node_loaded():
@@ -969,7 +990,10 @@ def _tagger() -> None:
     if os.environ.get("NO_TAGGER_FETCH") or (ROOT / ".no-tagger-fetch").exists():
         _set("tagger", "skip", "")
         return
-    if _check("fetch_tagger.py") != 3:
+    code = _check("fetch_tagger.py")
+    if _no_folder("tagger", code, tagger_node_loaded, "WD14 Tagger"):
+        return
+    if code != 3:
         if comfy_up() and not tagger_node_loaded():
             _set("tagger", "skip", "節點在資料夾裡，ComfyUI 卻沒載入：重開 ComfyUI；還是不行，看 ComfyUI 啟動時 WD14 Tagger 的錯誤訊息")
             return

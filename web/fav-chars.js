@@ -50,6 +50,7 @@ const store = createSyncedList({
   opsKey: "mochi.fav.chars.ops",
   url: "/api/fav-chars",
   order: true,
+  onFail: () => toast("偏好角色還沒存進伺服器：先記在這台瀏覽器，連上後會自動補存", { ms: 5000, later: true }),
 });
 
 // 剛拿掉的記住它原本夾在誰中間：十分鐘內再加回來，放回原位，不是跑到第一位（2026-11-23 量：第 169 位按錯再按回來變第 1 位）。

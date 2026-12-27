@@ -62,10 +62,16 @@ function readHandoff() {
 }
 
 async function boot() {
-  let data, manifest;
+  let data, manifest, noPack = false;
+  // 從墨池過來、這台又沒有圖庫資料：先開「AI 多常補」，不要第一眼就是「要下載 280 MB」。
+  const asked = new URLSearchParams(location.search);
+  const pack = asked.get("from") === "pool" && !asked.has("view") && location.hash.length < 2
+    ? Promise.race([fetch("/api/setup?id=ratios", { cache: "no-store" }).then((r) => r.json()).then((j) => !!j.download && !["installed", "own"].includes(j.download.state)), new Promise((ok) => setTimeout(ok, 1500, false))]).catch(() => false)
+    : false;
   try {
     const link = (name) => document.querySelector(`link[rel="preload"][href^="${name}"]`)?.href || name;
     [data, manifest] = await Promise.all(["lexicon.json", "cards/manifest.json"].map((name) => fetch(link(name)).then((r) => r.json())));
+    noPack = await pack;
   } catch (err) {
     return bootFailed(err);
   }
@@ -132,6 +138,8 @@ async function boot() {
       out.count = s.count;
       if (s.count > COUNT) out.fill = { limit: s.count };
     }
+    // 墨池只選一種尺度時會先保證一張；這裡換了分級或尺度就不算數。
+    if (s.mochi && s.heatSkip && from.need?.length) out.need = from.need;
     if (pastSize() && s.past) out.memory = hand && !avoidRepeats() ? { ...from.memory, hands: [] } : from.memory;
     return out;
   }
@@ -278,12 +286,15 @@ async function boot() {
 
   /* ---------- 更多規則 ---------- */
   const more = $("more-in"), moreBtn = $("more-btn");
-  moreBtn.addEventListener("click", () => {
-    const open = $("more-rules").dataset.open !== "true";
+  const moreOpen = () => $("more-rules").dataset.open === "true";
+  function openMore(open) {
     $("more-rules").dataset.open = String(open);
     more.inert = !open;
     moreBtn.setAttribute("aria-expanded", String(open));
-  });
+  }
+  moreBtn.addEventListener("click", () => openMore(!moreOpen()));
+  // 手機上這一塊浮在結果上面：點旁邊就收起來。
+  addEventListener("pointerdown", (e) => pickerMQ.matches && moreOpen() && !anyOverlay() && !e.target.closest?.("#more-rules, #more-btn") && openMore(false), true);
   more.inert = true;
   const pair = (label, ...x) => h("span", { class: "rule-pair" }, h("span", { class: "rule-label" }, label), ...x);
   const seedIn = h("input", { type: "text", inputmode: "numeric", class: "seed-in", "aria-label": "種子", autocomplete: "off" });
@@ -381,7 +392,7 @@ async function boot() {
     if (!(s.rating in HEATS_OF)) s.rating = "general";
     if (!HEATS_OF[s.rating].includes(s.heat)) s.heat = "tease";
     s.mochi &&= !!from;
-    const view = VIEWS.some((v) => v[0] === q.get("view")) ? q.get("view") : /^#./.test(location.hash) ? "hand" : "real";
+    const view = VIEWS.some((v) => v[0] === q.get("view")) ? q.get("view") : /^#./.test(location.hash) ? "hand" : noPack ? "ai" : "real";
     return { hand: list == null ? opening() : list === "-" ? [] : usable(list.split(",").map((x) => x.trim())), view };
   }
   let pickerHand = "";
@@ -429,7 +440,7 @@ async function boot() {
     const box = $("go-actions"), had = box.contains(document.activeElement);
     more.dataset.view = s.view;
     moreBtn.hidden = s.view === "real";
-    if (s.view === "real" && $("more-rules").dataset.open === "true") moreBtn.click();
+    if (s.view === "real" && moreOpen()) openMore(false);
     box.replaceChildren(...views[s.view].actions().filter(Boolean));
     $("more-view").hidden = !views[s.view].rules;
     views[s.view].rules?.($("more-view"));
@@ -502,6 +513,7 @@ async function boot() {
   });
   addEventListener("keydown", (e) => {
     if (e.key === "Escape" && library.isOpen() && !anyOverlay()) return library.closePicker();
+    if (e.key === "Escape" && moreOpen() && !anyOverlay()) return openMore(false), moreBtn.focus();
     if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !anyOverlay() && !/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName)) e.preventDefault(), library.search();
   });
   addEventListener("pagehide", () => Object.values(views).forEach((v) => v.hide()));

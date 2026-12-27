@@ -11956,6 +11956,9 @@ html:is([data-motion="off"], [data-motion="minimal"]) *::after {
 /* ---------- 作品大圖縮放與平移（pan-zoom.js） ---------- */
 [data-pz="true"] {
   overflow: hidden;
+}
+/* 成品詳情那塊（.sd-image）電腦上要黏在畫面上，本來就有 position：這裡再蓋成 relative，往下捲時圖會跟著捲走。 */
+[data-pz="true"]:not(.sd-image) {
   position: relative;
 }
 .pz-img {

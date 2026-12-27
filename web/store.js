@@ -70,6 +70,10 @@ function write(key, value) {
 }
 
 const HANDOFF_MS = 30 * 60 * 1000;
+// 卡冊按「＋」的那幾張：徽章一直亮著「墨池 +N」，在卡冊逛超過半小時才過去也要送到（便條是這個分頁自己的，不會跑到別頁）。
+// 以前跟別的便條一樣 30 分鐘就作廢，徽章還亮著、到了墨池卻是空的（2026-12-28）。
+const BOOK_HANDOFF_MS = 24 * 60 * 60 * 1000;
+const noteFresh = (note) => Date.now() - Number(note?.at) < (note?.from === "book" ? BOOK_HANDOFF_MS : HANDOFF_MS);
 
 /*
  * 這個分頁的編號（sessionStorage：同一個分頁換房間不變，別的分頁各有自己的）。
@@ -132,7 +136,7 @@ function pruneNotes(base) {
       const k = localStorage.key(i);
       if (!k || !k.startsWith(base + ".") || k === tabKey(base)) continue;
       const n = read(k, null);
-      if (!n || !(Date.now() - Number(n.at) < HANDOFF_MS)) localStorage.removeItem(k);
+      if (!n || !noteFresh(n)) localStorage.removeItem(k);
     }
   } catch {
     /* 清不了就算了 */
@@ -184,7 +188,7 @@ export const handOffPool = (tags, from = "", weights = {}, recipe = null, contex
 /** 卡冊的「＋」：看便條裡現在有哪幾張（不拿走）。不是 from 寫的、過期了就是空的。 */
 export function peekPoolHandoff(from) {
   const [, note] = ownNote(KEY.handoff);
-  if (!note || !forThisTab(note) || !Array.isArray(note.tags) || note.from !== from || !(Date.now() - note.at < HANDOFF_MS)) return [];
+  if (!note || !forThisTab(note) || !Array.isArray(note.tags) || note.from !== from || !noteFresh(note)) return [];
   return note.tags.filter((t) => typeof t === "string");
 }
 /** 卡冊的「＋」全部拿回來：便條撕掉。 */
@@ -320,7 +324,7 @@ export function takePool() {
   // 點進去時只撕「讀到的那一張」：讀完之後別頁又寫了新的（卡冊再按一張 ＋、解析池帶過來），新的留著。
   if (globalThis.document?.prerendering) whenActive(() => read(key, null)?.at === note?.at && drop());
   else drop();
-  if (!note || !Array.isArray(note.tags) || !(Date.now() - note.at < HANDOFF_MS)) {
+  if (!note || !Array.isArray(note.tags) || !noteFresh(note)) {
     handoffContext = [];
     return [];
   }

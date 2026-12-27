@@ -55,7 +55,7 @@ export function mountAi(ctx, root) {
   const enough = (r) => r.base.length >= RUN && r.chains[side()].length >= CHAINS * rounds && r.depth === rounds && [...r.without.values()].every((x) => x.length >= DROP_RUNS);
 
   async function draw(kind, runs, onHand) {
-    const r = N || R, all = runs.reduce((n, x) => n + x.chains * (x.rounds || 1), 0);
+    const r = N || R, all = runs.reduce((n, x) => n + x.chains * (x.rounds || 1) + (x.resume || []).reduce((m, [, done]) => m + x.rounds - done.length, 0), 0);
     if (!all) return;
     plan = { kind, got: 0, all };
     paintBar();
@@ -66,21 +66,20 @@ export function mountAi(ctx, root) {
   function runNext(sides) {
     const r = N || R;
     if (r.depth !== rounds) (r.depth = rounds), (r.chains = { on: [], off: [] }), r.like.clear();
-    const jobs = sides(r).filter(([, k]) => k > 0);
-    return draw("next", jobs.map(([on, k]) => ({ tags: r.tags, rounds, chains: k, from: next(r.chains[on]), avoid: on === "on" })), (k, x) => r.chains[jobs[k][0]].push(x));
+    const ask = new Map(sides(r)), jobs = ["off", "on"].map((on) => [on, Math.max(0, ask.get(on) || 0), half(r, on)]).filter(([, k, resume]) => k || resume.length);
+    return draw("next", jobs.map(([on, k, resume]) => ({ tags: r.tags, rounds, chains: k, from: next(r.chains[on]), avoid: on === "on", ...(resume.length ? { resume } : {}) })), (k, x) => r.chains[jobs[k][0]].push(x));
   }
-  const missing = (r) => [[side(), Math.max(0, CHAINS - r.chains[side()].length / rounds)]].map(([a, k]) => [a, Math.ceil(k)]);
+  const missing = (r) => [[side(), Math.max(0, CHAINS - new Set(r.chains[side()].map((x) => x.chain)).size)]];
   function runDrops() {
     const r = N || R, jobs = [...r.without].map(([x, got]) => [x, DROP_RUNS - got.length, next(got)]).filter(([, k]) => k > 0);
     return draw("drop", jobs.map(([x, k, from]) => ({ tags: tagsOf(r, x), chains: k, from, avoid: side() === "on" })), (k, x) => r.without.get(jobs[k][0]).push(x));
   }
-  /** 補到一半停下的那一遍不完整：拿掉重抽，不然後面幾次的分母會偏。 */
-  function trim(r) {
-    for (const on of ["on", "off"]) {
-      const n = new Map();
-      for (const x of r.chains[on]) n.set(x.chain, (n.get(x.chain) || 0) + 1);
-      if ([...n.values()].some((k) => k < r.depth)) r.chains[on] = r.chains[on].filter((x) => n.get(x.chain) >= r.depth);
-    }
+  /** 上次抽到一半的那幾遍（[第幾遍, 抽好的每一手]）：從斷掉的地方接著抽。每一遍是同時在抽的，
+      以前整遍拿掉重抽，算到 604／800 切走再回來等於從 0 開始。 */
+  function half(r, on) {
+    const by = new Map();
+    for (const x of r.chains[on]) (by.get(x.chain) || by.set(x.chain, []).get(x.chain))[x.turn - 1] = [...x.has];
+    return [...by].filter(([, hands]) => hands.length < r.depth);
   }
   /** 一次一件，隨時能停，已算好的留著。 */
   async function run(job) {
@@ -89,7 +88,6 @@ export function mountAi(ctx, root) {
     halted = false;
     fail = "";
     const r = N || R;
-    trim(r);
     ctx.drawGo();
     let bad = "";
     try {

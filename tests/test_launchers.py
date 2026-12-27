@@ -40,16 +40,25 @@ def launch(version="3.13", **settings):
     values=[line.removeprefix('SERVER ') for line in result.stdout.splitlines() if line.startswith('SERVER ')]
     return result, json.loads(values[-1]) if values else None
 
+# 開源版的 start.bat 不自己定連接埠（config.json 的 server.port 才有用，2026-12-28）；這裡的 start-web6.bat 照舊給 8796。
+PORT0 = '8796' if launcher.name == 'start-web6.bat' else None
 failed=0
 for name, version, settings, expected in [
     ('explicit PORT/HOST survive launch','3.13',{'PORT':'18812','HOST':'127.0.0.1'},{'PORT':'18812','HOST':'127.0.0.1'}),
-    ('defaults remain available','3.13',{}, {'PORT':'8796','HOST':'0.0.0.0'}),
+    ('defaults remain available','3.13',{}, {'PORT':PORT0,'HOST':'0.0.0.0'}),
     ('Python 3.8 is rejected before server launch','3.8',{},None),
-    ('Python 3.9 is accepted','3.9',{}, {'PORT':'8796','HOST':'0.0.0.0'}),
+    ('Python 3.9 is accepted','3.9',{}, {'PORT':PORT0,'HOST':'0.0.0.0'}),
 ]:
     result, values=launch(version,**settings)
     passed=values==expected and ((result.returncode==0) if expected is not None else result.returncode!=0)
     print(('ok   ' if passed else 'FAIL ')+name)
+    if not passed:
+        failed+=1; print(result.stdout,result.stderr)
+if launcher.name == 'start.bat':  # 在 zip 視窗裡直接雙擊：旁邊沒有 server.py
+    (stage/'server.py').rename(stage/'server.gone')
+    result, values = launch()
+    passed = values is None and result.returncode != 0 and 'extract' in result.stdout and 'Python 3.9' not in result.stdout
+    print(('ok   ' if passed else 'FAIL ')+'run from inside the ZIP: asks to extract it, does not send people to install Python')
     if not passed:
         failed+=1; print(result.stdout,result.stderr)
 sys.exit(1 if failed else 0)

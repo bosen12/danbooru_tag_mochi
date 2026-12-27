@@ -454,6 +454,7 @@ button.fc:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ser-cards .card-name { font-size: 11.5px; }
 .ser-cards .card-seal { display: none; }
 .seen { position: absolute; right: 4px; bottom: 4px; z-index: 2; padding: 1px 6px; border-radius: 3px; font: 700 var(--text-2xs)/1.5 var(--font-body); color: var(--color-accent-ink); background: var(--color-accent-2); }
+:lang(en) .ser-cards .seen { top: 4px; bottom: auto; } /* 英文牌名橫排在下面，章放上面才不會蓋住 */
 .like { position: relative; display: flex; align-items: flex-end; gap: 4px; min-height: 130px; margin-bottom: 8px; }
 .like::after { content: ""; position: absolute; inset: auto 0 calc(var(--cut) * 14px + 26px); border-top: 1px dashed var(--color-ink-2); pointer-events: none; }
 .like-col { padding: 4px 4px 2px; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; display: grid; grid-template-columns: 1fr 1fr; align-items: end; gap: 2px; width: 38px; font: 500 var(--text-2xs) var(--font-mono); text-align: center; }

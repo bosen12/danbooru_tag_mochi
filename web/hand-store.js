@@ -6,6 +6,7 @@
  * localStorage mochi.hand.v1 照舊是這台的快取（舊資料直接沿用，第一次連上伺服器時併進伺服器那份）。
  */
 import { createSyncedList } from "./synced-list.js";
+import { toast } from "./ui.js";
 
 export const handStore = createSyncedList({
   key: "mochi.hand.v1",
@@ -14,6 +15,7 @@ export const handStore = createSyncedList({
   url: "/api/fav-hand",
   order: true,
   prepend: false,
+  onFail: () => toast("偏好卡牌還沒存進伺服器：先記在這台瀏覽器，連上後會自動補存", { ms: 5000, later: true }),
 });
 
 /** 舊的另一份（疊印台以前自己的 mochi.fuse.hand.v1）：接在後面併進共用那份，舊的那份拿掉。只做一次。 */

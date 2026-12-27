@@ -183,6 +183,11 @@ function say(text, kind) {
   if (!el) return;
   el.textContent = text || "";
   el.dataset.kind = kind || "";
+  // 窄畫面兩欄疊成一欄，這行在最下面：匯入失敗卻看不到半個字（2026-12-28）。看不到就捲過去。
+  if (!text) return;
+  const box = $("wf-modal")?.querySelector(".lora-modal-inner")?.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  if (box && r.height && (r.top < box.top || r.bottom > Math.min(box.bottom, innerHeight))) el.scrollIntoView({ block: "center" });
 }
 
 function previewLine(text) {

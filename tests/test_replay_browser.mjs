@@ -91,8 +91,14 @@ const PATHS = {
     res.writeHead(200, { "Content-Type": "application/x-ndjson" });
     res.write(JSON.stringify({ known: ["1girl", "rain", "red eyes", "dress", "smile", "long hair", "hat", "black hair", ...(mode.front ? [mode.front] : []), ...(mode.known || []), ...(mode.extra || [])] }) + "\n");
     // hang：前 100 次給完就停住不動
+    // half：每一遍同時抽（跟真的一樣），抽了幾輪就停住不動
+    if (mode.odds === "half" && body.runs[0].rounds) {
+      for (let k = 1; k <= 3; k++) for (let c = 0; c < body.runs[0].chains; c++) res.write(JSON.stringify([0, c, k, oddsHand(body.runs[0], c, k)]) + "\n");
+      return;
+    }
     let left = mode.odds === "hang" ? 100 : Infinity;
     body.runs.forEach((job, n) => {
+      for (const [c, done] of job.resume || []) for (let k = done.length + 1; k <= job.rounds; k++) res.write(JSON.stringify([n, c, k, oddsHand(job, c, k)]) + "\n");
       for (let c = job.from || 0; c < (job.from || 0) + job.chains; c++)
         for (let k = 1; k <= (job.rounds || 1); k++) if (left-- > 0) res.write(JSON.stringify([n, c, k, oddsHand(job, c, k)]) + "\n");
     });
@@ -652,6 +658,21 @@ try {
     assert.match(await txt(page, '#v-ai [role="alert"]'), /沒辦法從這手牌開始/);
   });
 
+  await check("ai: leaving half way through picks up where it stopped", async () => {
+    mode = { odds: "half" };
+    const page = await open(at("ai"));
+    await page.waitForFunction(() => /120／800/.test(document.querySelector(".stop-btn")?.textContent));
+    await tab(page, "real");
+    mode = {};
+    const sent = oddsAsked.length;
+    await tab(page, "ai");
+    for (let i = 0; i < 60 && oddsAsked.length === sent; i++) await page.waitForTimeout(50);
+    await aiDone(page);
+    const [job] = oddsAsked[sent].runs;
+    assert.deepEqual([job.chains, job.rounds, job.resume.length], [0, 20, 40], "nothing is drawn again");
+    assert.ok(job.resume.every(([c, done]) => done.length === 3 && done[1].join() === oddsHand(job, c, 2).join()), "each run brings the hands it already has");
+  });
+
   await check("ai: a new hand drops the old request, keeps the old result until the new one is ready", async () => {
     const page = await open(at("ai"));
     await aiDone(page);
@@ -1114,6 +1135,48 @@ try {
     fill: { era: "edo", section: "clothing", style: "base", quality: "top", limit: 12, keepMutex: false, companions: true, eraMix: false, guard: true },
   };
   const bring = (from) => ({ store: { "mochi.replay.from.v1": typeof from === "string" ? from : JSON.stringify(from) } });
+  await check("from Mochi: without the picture data, open on what the AI adds, not on a 280 MB download", async () => {
+    for (const [state, want] of [["none", "ai"], ["installed", "real"]]) {
+      reset({ dl: { offered: true, state, bytes: 1, disk: 1, need: 1, free: 9, can: state === "none" ? ["start"] : ["delete"], progress: state === "none" ? 0 : 1 } });
+      const page = await open("/replay.html?from=pool", bring({ ...FROM, need: ["looking back"] }));
+      await page.waitForSelector(`#v-${want}:not([hidden])`);
+      if (want === "ai") {
+        await aiDone(page);
+        assert.deepEqual(oddsAsked[0].need, ["looking back"], "the guaranteed card for a single content level comes along");
+        await rules(page);
+        await page.locator('#more-rules [role="radiogroup"][aria-label="尺度"] [role="radio"]').first().click();
+        const n = oddsAsked.length;
+        for (let i = 0; i < 40 && oddsAsked.length === n; i++) await page.waitForTimeout(50);
+        assert.equal(oddsAsked.at(-1).need, undefined, "another content level: no longer guaranteed");
+      }
+      await page.context().close();
+    }
+  });
+  await check("phone: the rules panel closes on a tap outside and on Escape", async () => {
+    const page = await open(at("series"), { width: 390, height: 844, mobile: true });
+    await page.waitForSelector(".ser-top");
+    const isOpen = () => page.evaluate(() => document.getElementById("more-rules").dataset.open === "true");
+    await page.locator("#more-btn").click();
+    assert.equal(await isOpen(), true);
+    await page.touchscreen.tap(195, 200);
+    assert.equal(await isOpen(), false);
+    await page.locator("#more-btn").click();
+    await page.keyboard.press("Escape");
+    assert.equal(await isOpen(), false);
+  });
+  await check("data: the server going away mid-download is said, and it recovers by itself", async () => {
+    const dl = { offered: true, bytes: 279536728, disk: 1060200356, need: 1, free: 35e9, state: "running", stage: "download", progress: 0.4, done: 12e7, speed: 1e6, eta: 30, can: ["stop"] };
+    mode = { dl, ratios: () => ({ ok: true, available: false, reason: "no_dataset", download: mode.dl }) };
+    const page = await open(at("real"));
+    await page.waitForFunction(() => /下載中/.test(document.querySelector(".fill h3")?.textContent));
+    await page.route("**/api/setup**", (r) => r.abort());
+    await page.waitForFunction(() => /連不到墨池的伺服器/.test(document.querySelector(".fill h3")?.textContent));
+    assert.doesNotMatch(await txt(page, ".fill"), /大約|會繼續下載/);
+    await page.unroute("**/api/setup**");
+    await page.locator(".fill-acts .btn-primary").click();
+    await page.waitForFunction(() => /下載中/.test(document.querySelector(".fill h3")?.textContent));
+  });
+
   for (const [w, h, mobile, lang] of [[1280, 800, false, "zh-Hant"], [390, 844, true, "en"]])
     await check(`from Mochi ${w}px (${lang}): the pool and settings come along, and can be dropped`, async () => {
       const page = await open("/replay.html?from=pool&view=hand", { width: w, height: h, mobile, lang, ...bring(FROM) });

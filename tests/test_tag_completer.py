@@ -2,10 +2,12 @@
 """Unit tests for tag_completer.py (local pure-NumPy AI pool completion model)."""
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from pathlib import Path
 
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # 小矩陣開多執行緒反而慢好幾倍（跟別的測試一起跑時更明顯）
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
@@ -1215,6 +1217,19 @@ class TestSmartFillV7(unittest.TestCase):
             self.assertEqual({g[0] for g in got}, {"walking", "running"}, mode)
         # 全都不到門檻：不到最可能那張的 5% 也留著。
         self.assertIn("fishing", {g[0] for g in heads({"walking": 0.0019, "fishing": 0.00009}, range(1, 61))})
+
+    def test_hidden_eyes_and_faces_are_not_filled(self):
+        """2026-12-28：頭在畫面外不補臉和眼睛，閉著眼不補瞳色和看哪裡；反過來也一樣。"""
+        meta = tag_completer._load_lex_meta()
+        by_tag = meta["by_tag"]
+        eyes = {t for t, i in by_tag.items() if i["mutex"] in ("eye_color", "gaze")}
+        self.assertIn("blue eyes", eyes)
+        for pool, bad in ((["1girl", "head out of frame"], eyes | {"closed eyes", "smile", "glasses"}),
+                          (["1girl", "closed eyes"], eyes - {"facing up", "facing down", "facing ahead"}),
+                          (["1girl", "blue eyes"], {"closed eyes", "head out of frame"})):
+            for seed in range(12):
+                got = {i["tag"] for i in tag_completer.complete(pool, limit=12, chain=True, rating="general", heat="activity", seed=seed)["items"]}
+                self.assertFalse(got & bad, (pool, seed, got & bad))
 
     def test_every_rating_and_mode_has_its_own_profile(self):
         self.assertEqual(set(self.sp.PROFILES), {"general", "sensitive", "explicit", "free"})

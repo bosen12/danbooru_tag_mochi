@@ -9,7 +9,7 @@ if defined NO_POSE_FETCH exit /b 0
 if exist "%~dp0..\.no-pose-fetch" exit /b 0
 if not defined PY set "PY=python"
 %PY% "%~dp0fetch_pose_assets.py" --check
-if not errorlevel 3 exit /b 0
+if not "%errorlevel%"=="3" exit /b 0
 echo.
 echo Pose reference (optional) needs the ComfyUI node comfyui_controlnet_aux and an
 echo OpenPose ControlNet: about 2.5 GB, installed into your ComfyUI.

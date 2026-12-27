@@ -18,6 +18,23 @@ let IDLE_MS = 90000;
 const IDLE_MIN = 30000;
 const IDLE_MAX = 30 * 60000;
 // 斷線之後重接的間隔。加起來約 23 秒，比伺服器留著等的 30 秒短。
+// 瀏覽器對同一台主機最多同時 6 條連線（HTTP/1.1，所有分頁合計）。每個在印的分頁最多佔兩條（正在畫的、提早送的），
+// 三個分頁一起印就滿了：別的墨池頁打不開，還說「連不到主機」（2026-12-28）。
+// 所以全部分頁合起來最多 STREAMS 條一直開著（用 Web Locks 數）；拿不到的那幾張不佔著，每隔一下接上去看進度再放掉。
+const STREAMS = 4;
+const REST_MS = 1500; // 沒有位子的：隔多久看一次
+const PEEK_MS = 300; // 看一次最多開著多久
+/** 拿一個一直開著的位子：回傳放掉它的函式；滿了回 null。沒有 Web Locks 的（區網 http）不限，跟以前一樣。 */
+export async function streamSlot(locks = globalThis.navigator?.locks) {
+  if (!locks?.request) return () => {};
+  for (let i = 1; i <= STREAMS; i++) {
+    const got = await new Promise((resolve) => {
+      locks.request(`mochi-stream-${i}`, { ifAvailable: true }, (lock) => (lock ? new Promise((free) => resolve(free)) : resolve(null))).catch(() => resolve(() => {}));
+    });
+    if (got) return got;
+  }
+  return null;
+}
 const REATTACH_WAITS = [800, 1500, 2500, 4000, 6000, 8000];
 // 主機探得到、送出去卻一直連不上（沒等到網路斷的那種）：隔一下再試，連續這麼多次就停。
 const NET_RETRY_GAP = 1500;
@@ -214,6 +231,9 @@ export function createGenerator(hooks) {
     // 收過幾則（預覽不算，伺服器那邊也不記）：接回去時只補後面的，進度條不會先跳回 0 再衝回來。
     // 重新整理之後接回來的從 0 開始，整段重播才拿得回進度和說明。
     let seen = 0;
+    let slot = null; // 一直開著的位子；null＝滿了，這一次看完就放掉
+    let peek = 0;
+    let resting = false;
     const open = () =>
       run.job
         ? fetch(`/api/gen/attach?job=${encodeURIComponent(run.job)}&since=${seen}`, { headers: { Accept: "text/event-stream" }, signal: ctrl.signal })
@@ -229,7 +249,17 @@ export function createGenerator(hooks) {
           ctrl = new AbortController();
           run.ctrl = ctrl;
         }
-        stalled = false;
+        stalled = resting = false;
+        slot ||= await streamSlot();
+        // 看一眼就放掉（沒有位子時）：已經進了 ComfyUI、伺服器認得它了才放，收到的進度下次從後面接。
+        const glance = () => {
+          if (slot || peek || !run.job || !run.inComfy) return;
+          const mine = ctrl;
+          peek = setTimeout(() => {
+            resting = true;
+            mine.abort();
+          }, PEEK_MS);
+        };
         kick();
         try {
           const res = await open();
@@ -253,6 +283,7 @@ export function createGenerator(hooks) {
             run.job = job;
             hooks.update(shot);
           }
+          glance();
           for await (const { event, data } of sseEvents(res, kick)) {
             if (event !== "preview") seen++;
             if (data && data.prompt_id && data.prompt_id !== shot.promptId) {
@@ -265,6 +296,7 @@ export function createGenerator(hooks) {
               run.inComfy = true;
               run.onComfy?.();
             }
+            glance();
             if (event === "queued") {
               shot.note = "排隊中";
             } else if (event === "progress") {
@@ -299,6 +331,16 @@ export function createGenerator(hooks) {
           }
           throw new Error("連線中途斷了");
         } catch (err) {
+          clearTimeout(peek);
+          peek = 0;
+          if (resting && !(err instanceof GenError) && shot.status !== "cancelled") {
+            clearTimeout(watchdog);
+            run.ctrl = ctrl = new AbortController();
+            await wait(REST_MS);
+            if (shot.status === "cancelled") throw err;
+            attempt = -1;
+            continue;
+          }
           // 連線斷了，或連線沒有回應（伺服器每 5 秒有心跳，收不到東西是這條連線卡住了，不是 Comfy 沒在畫）：
           // 伺服器那邊還留著這張，換一條連線接回去。畫好了的話，接回去就拿到成品。
           if (err instanceof GenError || shot.status === "cancelled" || !run.job) throw err;
@@ -363,6 +405,8 @@ export function createGenerator(hooks) {
       return false;
     } finally {
       clearTimeout(watchdog);
+      clearTimeout(peek);
+      slot?.();
       active.delete(run);
     }
   }

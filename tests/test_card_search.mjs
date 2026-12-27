@@ -267,6 +267,8 @@ test("Chinese search: gaps between characters, slang, series aliases, variant ch
   assert.equal(first("粉毛"), "pink hair");
   assert.equal(first("死魚眼"), "empty eyes");
   assert.equal(first("超商"), "convenience store");
+  // 2026-12-28：以前搜不到，或第一張不對的日常說法。
+  for (const [q, tag] of Object.entries({ 吃冰: "shaved ice", 寫作業: "studying", 瘦子: "skinny", 洗碗: "washing", 貓女: "cat girl", 犬耳: "dog ears", 拿槍: "holding gun", 學校泳裝: "school swimsuit", 戴帽子: "hat", 戴口罩: "mouth mask", 吃麵: "noodles", 切菜: "cutting board", 拖地: "holding mop", 晾衣服: "clothesline", 遛狗: "holding leash", 拿刀: "holding knife", 照鏡子: "looking at mirror" })) assert.equal(first(q), tag, q);
   // 作品的其他叫法
   assert.ok(find("海賊王").list.length > 10 && find("海賊王").list.every((c) => c.item?.series === "one piece"));
   assert.ok(find("崩鐵").list.length > 10);

@@ -156,6 +156,27 @@ def _bg_clash(tag_norm: str, group: str, mutex: str) -> bool:
     return group == "light" and tag_norm not in _BG_OK_LIGHT
 
 
+# 看不看得到臉、眼睛（web/engine.js 的 FACELESS_CAM、EYELESS_CAM、CLOSED_EYES、EYE_EXTRA）。
+# 2026-12-28：引擎先抽到「頭在畫面外」，AI 40 手有 18 手又補閉眼。
+_FACELESS = frozenset({"head out of frame", "lower body"})
+_EYELESS = frozenset({"eyes out of frame"})
+_EYES_SHUT = frozenset({"closed eyes", "^ ^", "> <", "= =", "facing up", "facing down", "facing ahead", "x3"})
+_EYE_EXTRA = frozenset({"one eye closed", "empty eyes", "sparkling eyes", "half-closed eyes", "rolling eyes", "crazy eyes"})
+
+
+def _needs_open_eyes(tag_norm: str, mutex: str) -> bool:
+    """睜著眼才看得到的：瞳色、看哪裡、半閉眼這些。"""
+    return tag_norm not in _EYES_SHUT and (mutex in ("gaze", "eye_color") or tag_norm in _EYE_EXTRA or tag_norm.startswith("looking "))
+
+
+def _needs_eyes(tag_norm: str, group: str, mutex: str) -> bool:
+    return mutex in ("gaze", "eye_color") or group == "eyes" or tag_norm in _EYE_EXTRA or tag_norm in ("closed eyes", "glasses") or tag_norm.startswith("looking ")
+
+
+def _needs_face(tag_norm: str, group: str, mutex: str) -> bool:
+    return _needs_eyes(tag_norm, group, mutex) or mutex == "expression" or group == "face" or tag_norm in ("tears", "closed mouth")
+
+
 def _compute_extra_mutex(tag_norm: str, mutex: str, mutex_extra: list[str]) -> tuple[str, ...]:
     groups: list[str] = []
     if mutex:
@@ -308,6 +329,12 @@ def _load_lex_meta(lex_path: Path = LEXICON_PATH) -> dict[str, Any]:
         "mutex_of": mutex_of,
         "bg_tags": frozenset(t for t, i in by_tag.items() if i["mutex"] == "background"),
         "bg_clash": frozenset(t for t, i in by_tag.items() if _bg_clash(t, i["group"], i["mutex"])),
+        # 兩邊不能在同一張：（鏡頭或閉眼，看不到的那些牌）。
+        "unseen": tuple((left & by_tag.keys(), frozenset(t for t, i in by_tag.items() if t not in left and hidden(t, i))) for left, hidden in (
+            (_FACELESS, lambda t, i: _needs_face(t, i["group"], i["mutex"])),
+            (_EYELESS, lambda t, i: _needs_eyes(t, i["group"], i["mutex"])),
+            (_EYES_SHUT, lambda t, i: _needs_open_eyes(t, i["mutex"])),
+        )),
         "imply_chain": {},
         "siblings": {},
     }
@@ -1104,6 +1131,7 @@ def complete(
     banned = meta["banned"]
     bg_tags = meta.get("bg_tags", frozenset())
     bg_clash = meta.get("bg_clash", frozenset())
+    unseen = meta.get("unseen", ())
     tag2idx = m["tag2idx"]
 
     norm_pool = [_norm(t) for t in (pool_tags or []) if _norm(t)]
@@ -1462,6 +1490,12 @@ def complete(
             return None, nt, None
         if not bg_tags.isdisjoint(added_tags) and not bg_clash.isdisjoint(cur_pool):
             return None, nt, None
+        # 頭在畫面外就不補臉和眼睛，閉著眼不補瞳色和看哪裡，反過來也一樣。
+        for left, right in unseen:
+            if not left.isdisjoint(cur_pool) and not right.isdisjoint(added_tags):
+                return None, nt, None
+            if not left.isdisjoint(added_tags) and not right.isdisjoint(cur_pool):
+                return None, nt, None
         if policy is not None and (policy.blocked(nt, info) or policy.conflicts(nt, cur_pool)):
             return None, nt, None
         for comp in added_tags:

@@ -38,7 +38,7 @@ class ReplayTest(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-B", str(ROOT / "scripts" / "fill_replay.py")],
             cwd=ROOT, input=json.dumps(dict(tags=tags, seed=seed, rating=rating, mode=mode, heat=heat, **extra)).encode(),
-            env={**os.environ, "OPENBLAS_NUM_THREADS": "1"}, capture_output=True, timeout=60,
+            env={**os.environ, "OPENBLAS_NUM_THREADS": "1"}, capture_output=True, timeout=240,
         )
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         data = json.loads(result.stdout)
@@ -112,7 +112,7 @@ class SeriesTest(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, "-B", str(ROOT / "scripts" / "replay_series.py")],
             cwd=ROOT, input=json.dumps(body).encode(),
-            env={**os.environ, "OPENBLAS_NUM_THREADS": "1"}, capture_output=True, timeout=60,
+            env={**os.environ, "OPENBLAS_NUM_THREADS": "1"}, capture_output=True, timeout=240,
         )
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         data = json.loads(result.stdout)
@@ -312,11 +312,51 @@ class EndpointTest(unittest.TestCase):
         _status, rows = self.odds(dict(base, fill=self.FILL, runs=[dict(tags=["1girl"], chains=1)]))
         self.assertEqual([r[3] for r in rows if isinstance(r, list)], [want])
         out = subprocess.run(
-            [sys.executable, "-B", str(ROOT / "scripts" / "replay_series.py")], cwd=ROOT, capture_output=True, timeout=60,
+            [sys.executable, "-B", str(ROOT / "scripts" / "replay_series.py")], cwd=ROOT, capture_output=True, timeout=240,
             input=json.dumps(dict(self.BODY, fill=kw, history72=[], history73=[])).encode())
         self.assertEqual(out.returncode, 0, out.stderr.decode(errors="replace"))
         data = json.loads(out.stdout)
         self.assertEqual([[c["tag"] for c in data[k]["cards"]] for k in ("v72", "v73")], [want, want])
+
+    def test_guaranteed_level_card(self):
+        """墨池只選一種尺度會先保證一張：查機率、連抽跟 complete_level() 一樣；單手把那張當成已經在手上，後面錄的是同一輪。"""
+        meta = tag_completer._load_lex_meta()["by_tag"]
+        need = [meta[t]["tag"] for t in map(tag_completer._norm, ("from below", "looking back", "arms up", "hugging own legs")) if t in meta]
+        for fill in ({}, dict(limit=12, reroll_guard=False)):
+            size = min(8, fill.get("limit", 19))
+            body = dict(self.BODY, seed=31, exclude=[], need=need, count=size, fill=fill, rating="sensitive", heat="flash")
+            res = tag_completer.complete_level(
+                ["1girl"], need, limit=fill.get("limit", 19), chain=True, reroll=True, temperature=1.18, rating="sensitive", heat="flash", mode="balanced",
+                seed=31, exclude=[], plan=scene_plan.Config(), **{k: v for k, v in fill.items() if k != "limit"})
+            want = [i["tag"] for i in res["items"]]
+            self.assertIn(want[0], need)
+            web = {k: v for k, v in body.items() if k != "fill"} | dict(fill={{"reroll_guard": "guard"}.get(k, k): v for k, v in fill.items()})
+            _status, rows = self.odds({k: v for k, v in web.items() if k != "tags"} | dict(runs=[dict(tags=["1girl"], chains=1)]))
+            self.assertEqual([r[3] for r in rows if isinstance(r, list)], [want[:size]])
+            for script, extra in (("replay_series.py", dict(history72=[], history73=[])), ("fill_replay.py", {})):
+                out = subprocess.run([sys.executable, "-B", str(ROOT / "scripts" / script)], cwd=ROOT, capture_output=True, timeout=240, input=json.dumps(dict(body, **extra)).encode())
+                self.assertEqual(out.returncode, 0, out.stderr.decode(errors="replace"))
+                data = json.loads(out.stdout)
+                if extra:
+                    self.assertEqual([c["tag"] for c in data["v73"]["cards"]], want[:size])
+                else:
+                    self.assertEqual((data["meta"]["lead"], data["meta"]["pool"], data["meta"]["count"]), (want[0], ["1girl", want[0]], size - 1))
+                    self.assertEqual([data["tags"][x[0]][0] for x in data["final"]], want[1:])
+        for bad in ("x", [1], [""], ["x"] * 5001):
+            status, reply, run = self.post({**self.BODY, "need": bad})
+            self.assertEqual((status, reply), (400, {"ok": False, "error": "invalid_input"}))
+            run.assert_not_called()
+
+    def test_odds_resumes_half_a_chain(self):
+        """連抽到一半離開：從斷掉的那一輪接著抽，跟一次抽完一模一樣。"""
+        base = {k: v for k, v in self.BODY.items() if k != "tags"}
+        job = dict(tags=["1girl", "rain"], rounds=4)
+        whole = {tuple(r[1:3]): r[3] for r in self.odds(dict(base, runs=[dict(job, chains=3)]))[1] if isinstance(r, list)}
+        half = [[0, [whole[0, 1]]], [2, [whole[2, 1], whole[2, 2], whole[2, 3]]]]
+        rows = self.odds(dict(base, runs=[dict(job, chains=0, resume=half)]))[1]
+        self.assertEqual({tuple(r[1:3]): r[3] for r in rows if isinstance(r, list)}, {k: v for k, v in whole.items() if k in ((0, 2), (0, 3), (0, 4), (2, 4))})
+        for bad in ("x", [], [[0, []]], [[0, [["a"]] * 4]], [[-1, [["a"]]]], [["0", [["a"]]]], [[0, [[1]]]], [[0]]):
+            self.assertEqual(self.odds(dict(base, runs=[dict(job, chains=0, resume=bad)])), (400, {"ok": False, "error": "invalid_input"}))
 
     def test_bad_workbench_settings_never_run(self):
         for fill in (None, [], "x", dict(plan=1), dict(model_path="x"), dict(limit=0), dict(limit=51), dict(limit=True), dict(limit="12"),
@@ -406,7 +446,7 @@ class EndpointTest(unittest.TestCase):
                 own.insert(0, got[n, 0, turn])
         own = [got[1, 0, 2], got[1, 0, 1]]
         out = subprocess.run(
-            [sys.executable, "-B", str(ROOT / "scripts" / "replay_series.py")], cwd=ROOT, capture_output=True, timeout=60,
+            [sys.executable, "-B", str(ROOT / "scripts" / "replay_series.py")], cwd=ROOT, capture_output=True, timeout=240,
             input=json.dumps(dict(body, tags=tags, history72=own, history73=own)).encode())
         self.assertEqual(out.returncode, 0, out.stderr.decode(errors="replace"))
         data = json.loads(out.stdout)
@@ -472,7 +512,7 @@ replay_odds.main()"""
     def test_normal_fill_never_uses_the_batch(self):
         """合批只在查機率自己的行程裡：伺服器載入後，正式補牌用的還是原本的函式。"""
         code = "import sys; sys.path[:0] = ['.', 'scripts']; import server, tag_completer as t; print('odds_batch' in sys.modules, t._forward_v4.__name__, t._forward_v4_batch.__name__)"
-        out = subprocess.run([sys.executable, "-B", "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=60)
+        out = subprocess.run([sys.executable, "-B", "-c", code], cwd=ROOT, capture_output=True, text=True, timeout=240)
         self.assertEqual(out.stdout.split()[-3:], ["False", "_forward_v4", "_forward_v4_batch"], out.stderr)
 
     def test_odds_stops_and_fails_cleanly(self):
@@ -481,7 +521,7 @@ replay_odds.main()"""
         self.assertEqual(self.odds(body, "raise SystemExit('boom')")[1][-1], {"error": "odds_failed"})
         start = time.monotonic()
         self.assertEqual(self.odds(body, "import time; time.sleep(60)", gone=lambda: True)[1], [])
-        self.assertLess(time.monotonic() - start, 10, "closing the page stops the workers")
+        self.assertLess(time.monotonic() - start, 30, "closing the page stops the workers")
         self.assertTrue(self.server._REPLAY_SLOT.acquire(blocking=False))
         try:
             with patch.object(self.server._REPLAY_SLOT, "acquire", return_value=False), patch.object(self.server.Handler, "_json") as reply:

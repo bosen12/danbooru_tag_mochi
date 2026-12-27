@@ -10,13 +10,11 @@ if [ -z "$PY" ]; then
   echo "Python 3.9 or newer not found. Install it from https://www.python.org/downloads/"
   exit 1
 fi
-PORT="${PORT:-8796}"
+# Port: PORT if set, else server.port in config.json, else 8796 (server.py decides and prints it).
 # Listen on every interface like start.bat, so phones on Tailscale can connect.
 # Only this computer and Tailscale (100.64.0.0/10) are allowed unless ALLOW_NET says otherwise.
 HOST="${HOST:-0.0.0.0}"
-export PORT HOST PYTHONUTF8=1
-URL="http://127.0.0.1:$PORT/"
-echo "Mochi  $URL"
+export HOST PYTHONUTF8=1
 # The server opens the browser once it accepts connections.
 OPEN_BROWSER=1
 export OPEN_BROWSER

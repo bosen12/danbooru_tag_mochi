@@ -6,7 +6,7 @@
  *   1. 點任一張候選小籤：該張立刻飛進合成池，面板隨即以「最新池中牌」1.5ms 重算下一批建議（連續點超順手）。
  *   2. 按底部「補入 N 張」：一次將前 N 張互不衝突的候選牌依序飛進合成池，附「復原」提示。
  */
-import { el, growPop, isNetError } from "./ui.js";
+import { el, growPop, isNetError, toast } from "./ui.js";
 import { DUR, CURVE, css, reducedMotion, dropAnimated } from "./motion.js";
 import { createSyncedList } from "./synced-list.js";
 import { t, english } from "./i18n.js";
@@ -31,6 +31,7 @@ const skipStore = createSyncedList({
   opsKey: "mochi.aiFillSkip.ops",
   url: "/api/ai-fill-skip",
   order: true,
+  onFail: () => toast("AI補牌的排除清單還沒存進伺服器：先記在這台瀏覽器，連上後會自動補存", { ms: 5000, later: true }),
 });
 let skipEditingActive = false;
 let activeSkipSetEditor = null;

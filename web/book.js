@@ -23,7 +23,7 @@ import { FIRST_RUN_SETTINGS } from "./first-run.js";
 import { ratingBlocked, RATING_LABEL } from "./rules/rating.js";
 import { mountRatingFree } from "./rating-free.js";
 import { buildLibrary, sizeCards, groupChips, genderChips, chipRun, seriesRun, createAssets, cardNode, quietArt, spineFace, cardFacts, setCardFlag, cardMatches, searchCards, searchNote, matchRank, CARD_SUIT_INFO, CARD_SUITS } from "./cards.js";
-import { el, openSheet, swapSheet, toast, syncChoices, bootFailed, friendlyError, isNetError } from "./ui.js";
+import { el, openSheet, swapSheet, toast, undoToast, syncChoices, bootFailed, friendlyError, isNetError } from "./ui.js";
 import { copyText } from "./copy-text.js";
 import { zoomFromThumb } from "./zoom.js";
 import { mountKeysHelp } from "./keys-help.js";
@@ -2667,7 +2667,7 @@ function openCustomCard(card, srcNode) {
               if (!gone) return;
               sheet.close();
               if (hand?.has(card.tag)) hand.remove(card.tag, { quiet: true });
-              toast(`「${c.name}」刪掉了`, { action: { label: "復原", key: "Z", run: () => saveCustom({ ...gone, restore: true }).catch((err) => toast(String(err.message || err))) } });
+              undoToast(`「${c.name}」刪掉了`, () => saveCustom({ ...gone, restore: true }), { key: "Z" });
             },
           },
           "刪除"

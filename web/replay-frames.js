@@ -126,7 +126,7 @@ export function build(R, { english = false, banned = () => false } = {}) {
 
   // ---------- 整理每一步 ----------
   const draws = R.steps.filter((s) => s.kind === "draw");
-  const pool = R.start.pool;
+  const pool = R.start.pool, leadID = R.meta.lead ? pool.find((id) => R.tags[id][0] === R.meta.lead) : undefined; // 先保證的那一張（只選一種尺度時）
   for (const s of draws) {
     s.at = new Map(s.rows.map((r, i) => [r[0], i]));
     s.no = new Map(s.deny.map((d) => [d[0], d.slice(1)]));
@@ -235,7 +235,7 @@ export function build(R, { english = false, banned = () => false } = {}) {
   add("start", "起手牌", {
     title: `${pool.length} 張起手牌，補成 ${pool.length + total} 張`,
     sec: 11,
-    take: `合成池裡這 ${pool.length} 張就是起手牌。每補一張就多一張，下一張由整手牌一起決定。`,
+    take: `${leadID != null ? `起手牌是合成池裡的牌，加上先保證的「${esc(zh(leadID))}」。` : `合成池裡這 ${pool.length} 張就是起手牌。`}每補一張就多一張，下一張由整手牌一起決定。`,
     lead: `起手牌是${english ? pool.map(id => esc(en(id))).join(", ") : pool.map(nm).join("")}。墨池要再補 ${total} 張，一次只補一張，每補一張就把整手牌重讀一次。`,
     body: () => `${note.allSuits ? "<p class=\"f-take\">你在墨池選了只補一種花色。這裡只能拆「全部」花色的補法，所以這一手改用全部花色補；要照那個花色看，請看「AI 多常補」或「避開重複」。</p>" : ""}<div class="f-cards">${pool.map((id, i) => card(id, i)).join("")}</div>
       <div class="f-seg f-jumps" role="group" aria-label="想先看哪一步"><span>想先看哪一步</span>${jumps()}</div>
@@ -688,7 +688,8 @@ export function build(R, { english = false, banned = () => false } = {}) {
     const out = [];
     let verdict;
 
-    if (pool.includes(id)) verdict = "這是你給的起手牌。";
+    if (id === leadID) verdict = "你在墨池只選了一種尺度，它是先保證補進來的那一張。";
+    else if (pool.includes(id)) verdict = "這是你給的起手牌。";
     else if (wonAt && sw && sw.n === wonAt.n) verdict = `它在補第 ${wonAt.n + 1} 張時被選中，後來自檢換成${nm(sw.t)}。`;
     else if (wonAt) verdict = `它在補第 ${wonAt.n + 1} 張時被選中。`;
     else if (sw && sw.t === id) verdict = `它是自檢時換進來的，取代第 ${sw.n + 1} 張。`;

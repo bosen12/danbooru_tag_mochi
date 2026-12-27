@@ -15,7 +15,7 @@
  *   shelf.detailRow(card) 牌的詳情裡那一列
  *   shelf.clear()   回到全部（換花色時；回傳 false＝有一筆沒存到、還在這組）；shelf.openFromHash(hash)
  */
-import { el, toast, friendlyError } from "./ui.js";
+import { el, toast, undoToast, friendlyError } from "./ui.js";
 import { cue, reducedMotion, DUR, CURVE, css, swapIn, enter, seat, refuse, heightChange, ghostOut } from "./motion.js";
 import { loadGroups, cachedGroups, onGroupsChange, saveGroup, deleteGroup, GROUP_SECTIONS, CHARACTER_SECTION, groupsFailed, applyChange, keepChange, changeKept, dropChange, onGroupsLost } from "./card-groups.js";
 import { keepTrying } from "./synced-list.js";
@@ -756,18 +756,10 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
           editing = false;
         }
         changed();
-        toast(`刪掉「${before.name}」`, {
-          action: {
-            label: "復原",
-            run: () =>
-              saveGroup({ ...before, restore: true }).then(
-                (back) => {
-                  activeId = back.id;
-                  changed();
-                },
-                (err) => toast(errorText(err))
-              ),
-          },
+        undoToast(`刪掉「${before.name}」`, async () => {
+          const back = await saveGroup({ ...before, restore: true });
+          activeId = back.id;
+          changed();
         });
       },
       (err) => toast(errorText(err))

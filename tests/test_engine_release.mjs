@@ -436,4 +436,13 @@ for (const rating of ['general', 'sensitive', 'explicit']) {
   assert.equal(solos(['1girl']), 15, 'One person alone still gets solo');
   assert.equal(solos(['1girl', 'couple', 'solo']), 15, 'A solo card you pinned stays');
 }
+// 2026-12-28: closed eyes have no eye color to see; a pinned color stays. Outdoor scenes get no wall lamps.
+{
+  const many = (pins, extra, n) => Array.from({ length: n }, (_, i) => drawOne(lex, { ...defaultSettings(data), girl: true, boy: false, rating: 'general', ...extra }, new Set(pins), new Set(), mulberry32(i + 1), i + 1).positive.split(', '));
+  const colored = (tags) => tags.some(t => lex.byTag.get(t)?.mutex === 'eye_color');
+  assert.equal(many(['1girl', 'closed eyes'], {}, 60).filter(colored).length, 0, 'closed eyes: no eye color');
+  assert.equal(many(['1girl', 'closed eyes', 'blue eyes'], {}, 10).filter(t => t.includes('blue eyes')).length, 10, 'a pinned eye color stays');
+  const indoor = ['wall lamp', 'screen light', 'fluorescent lamp', 'lampshade'];
+  for (const place of ['park', 'beach', 'forest']) assert.equal(many(['1girl', place], { rating: 'general' }, 60).filter(t => indoor.some(x => t.includes(x))).length, 0, `${place}: no indoor lamps`);
+}
 console.log(`Release engine invariants: ${draws} draws across three ratings passed`);

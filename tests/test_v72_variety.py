@@ -1,10 +1,12 @@
 """V7.2 連續補牌的多樣性、指定主題與相容性。"""
 from __future__ import annotations
 
+import os
 import sys
 import unittest
 from pathlib import Path
 
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")  # 小矩陣開多執行緒反而慢好幾倍
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 

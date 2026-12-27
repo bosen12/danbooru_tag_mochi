@@ -18,9 +18,12 @@ export function mountData(ctx, { onReady, onChange, retry }) {
   const box = h("div", { class: "fill" });
   const live = h("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   const running = () => dl?.state === "running";
+  let misses = 0; // 下載途中問不到伺服器幾次了
+  const lost = () => running() && misses >= 3; // 伺服器關了：下載也跟著停了，不要一直寫「下載中」
 
   function kindOf() {
     if (!dl) return "unavailable";
+    if (lost()) return "lost";
     if (dl.state === "running") {
       if (dl.stalled) return "offline";
       if (dl.stage === "download" && dl.progress >= 0.9) return "broken";
@@ -44,6 +47,7 @@ export function mountData(ctx, { onReady, onChange, retry }) {
     done: ["好了", () => "馬上換成真的牌。"],
     canceled: ["停下來了", () => `已下載的 ${got()} MB 留著，隨時可以接著下載。`],
     offline: ["連線斷了，正在重連…", () => `已下載的 ${got()} MB 還在，接上就會繼續。`],
+    lost: ["連不到墨池的伺服器", () => `下載停在這裡。重新打開墨池就能接著下載，已下載的 ${got()} MB 還在。`],
     broken: ["有一小段壞了，正在重抓", () => "只重抓壞掉的那一段，抓好就繼續。"],
     failed: ["連不上下載的地方", () => `檢查網路後再試一次。已下載的 ${got()} MB 還在，會從這裡接著下載。`],
     full: [() => `硬碟空間不夠，還缺 ${Math.max(1, mb(dl.short))} MB`, () => "清出空間再按一次，不用重新下載。"],
@@ -62,11 +66,13 @@ export function mountData(ctx, { onReady, onChange, retry }) {
     try {
       const r = await fetch(answer ? "/api/setup" : "/api/setup?id=ratios", answer ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "ratios", answer }) } : { cache: "no-store" });
       const got = await r.json();
+      misses = 0;
       if (got.download) take(got.download);
       if (answer && got.error) toast(got.error);
       return got;
     } catch {
       if (answer) toast("連不到墨池的伺服器。確認它開著，再試一次。");
+      if (++misses === 3 && running()) take(dl);
     }
     return null;
   }
@@ -82,7 +88,7 @@ export function mountData(ctx, { onReady, onChange, retry }) {
   function poll() {
     clearTimeout(timer);
     if (!running()) return;
-    timer = setTimeout(async () => ((await api()), poll()), document.hidden ? 4000 : 600);
+    timer = setTimeout(async () => ((await api()), poll()), document.hidden || lost() ? 4000 : 600);
   }
   document.addEventListener("visibilitychange", () => !document.hidden && dl?.offered && api().then(poll));
 
@@ -117,7 +123,7 @@ export function mountData(ctx, { onReady, onChange, retry }) {
     const n = ctx.tab("real");
     if (!n) return;
     const on = dl && (running() || kind === "done" || (["paused", "error"].includes(dl.state) && best > 0));
-    n.dataset.dl = on ? (running() || kind === "done" ? "run" : "stop") : "";
+    n.dataset.dl = on ? ((running() && !lost()) || kind === "done" ? "run" : "stop") : "";
     n.style.setProperty("--dl", best);
     const tip = on ? `圖庫資料 ${Math.floor(best * 100)}%` : "大家畫這種圖時，還會畫什麼";
     if (n.title !== t(tip)) n.title = tip;
@@ -134,6 +140,7 @@ export function mountData(ctx, { onReady, onChange, retry }) {
     if (["failed", "full", "badfile", "gone", "setupfail"].includes(kind)) return [start("再試一次"), drop, ai];
     if (kind === "net" || kind === "error") return [btn("btn-primary", "再試一次", retry), ai];
     if (kind === "done") return [];
+    if (kind === "lost") return [btn("btn-primary", "再試一次", () => api()), ai];
     if (running()) return [can.has("stop") && btn("btn-ghost", "停止", () => press("stop")), ai];
     return [ai];
   }
@@ -152,7 +159,7 @@ export function mountData(ctx, { onReady, onChange, retry }) {
           h("p", { class: "fill-text" }),
           kind === "offer" ? h("p", { class: "quiet" }, `下載 ${size()} MB，會佔硬碟 ${disk()}。之後可以在「怎麼算的」裡刪掉。`) : "",
           h("div", { class: "fill-acts" }, buttons()),
-          running() ? h("p", { class: "quiet" }, "可以離開這頁，或關掉網頁，會繼續下載。") : ""),
+          running() && kind !== "lost" ? h("p", { class: "quiet" }, "可以離開這頁，或關掉網頁，會繼續下載。") : ""),
         h("div", { class: "fill-cards", "aria-hidden": "true" }, GHOST.filter((x) => ctx.lib.byTag.has(x)).map((x, n) => ctx.card(x, { as: "div", p: DEMO[n] })), kind === "offer" ? h("span", {}, "示意") : ""));
       if (old) box.style.setProperty("--p", old);
       if (focus) box.querySelector(".fill-acts .btn")?.focus({ preventScroll: true });
@@ -175,6 +182,7 @@ export function mountData(ctx, { onReady, onChange, retry }) {
   let asking = false;
   function line() {
     if (!dl || dl.state === "own") return keep.replaceChildren();
+    if (lost()) return keep.replaceChildren("連不到墨池的伺服器，更新先停在這裡。現在的照常能看。");
     if (running()) {
       const n = Math.floor(best * 100);
       return keep.replaceChildren(h("span", { class: "mini-bar", role: "progressbar", "aria-valuenow": n, "aria-label": "更新圖庫資料", style: `--v:${best}` }), `更新中 ${n}%，照常能看。`, dl.can.includes("stop") ? btn("btn-small btn-ghost", "停止", () => press("stop")) : "");

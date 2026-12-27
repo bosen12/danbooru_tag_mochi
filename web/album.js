@@ -21,7 +21,7 @@ import { mountRatingFree } from "./rating-free.js";
 import { buildLibrary, createAssets, ERA_ZH } from "./cards.js";
 import { hasTerms, searchKey } from "./card-search.js";
 import { artFallback, bindArt } from "./card-images.js";
-import { el, openSheet, toast, syncChoices, bootFailed, friendlyError, isNetError } from "./ui.js";
+import { el, openSheet, toast, undoToast, syncChoices, bootFailed, friendlyError, isNetError } from "./ui.js";
 import { copyText } from "./copy-text.js";
 import { zoomFromThumb } from "./zoom.js";
 import { attachPanZoom } from "./pan-zoom.js";
@@ -1234,21 +1234,12 @@ function openWork(w) {
       tiles[Math.min(Math.max(at, 0), tiles.length - 1)]?.focus({ preventScroll: true });
     });
     if (goneAlready) return toast(`「${w.name}」已經在別的地方拿掉了`);
-    toast(`「${w.name}」拿出作品冊了`, {
-      action: {
-        label: "復原",
-        run: async () => {
-          try {
-            const back = await restoreToAlbum(gone);
-            loadSeq++;
-            works = [back, ...works.filter((x) => x.id !== back.id)].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-            render();
-            $("album-grid").querySelector(`.album-tile[data-id="${CSS.escape(back.id)}"]`)?.focus();
-          } catch (err) {
-            toast(`復原不了：${friendlyError(err)}`);
-          }
-        },
-      },
+    undoToast(`「${w.name}」拿出作品冊了`, async () => {
+      const back = await restoreToAlbum(gone);
+      loadSeq++;
+      works = [back, ...works.filter((x) => x.id !== back.id)].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+      render();
+      $("album-grid").querySelector(`.album-tile[data-id="${CSS.escape(back.id)}"]`)?.focus();
     });
   });
   const body = el(

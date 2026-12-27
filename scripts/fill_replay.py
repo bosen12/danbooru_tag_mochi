@@ -33,6 +33,26 @@ def take(request: dict, args: dict) -> int:
     return min(request.get("count") or args["limit"], args["limit"])
 
 
+def lead_of(tc, tags: list[str], need, kw: dict) -> tuple[str | None, list[str], dict]:
+    """墨池只選一種尺度時會先保證一張（complete_level），再照原本的方法補其他的。
+    回傳 (先保證的那張或 None, 後面那一輪的起手牌, 後面那一輪 complete() 的參數)。沒給 need 就原樣回傳。"""
+    if not need:
+        return None, list(tags), kw
+    calls, real = [], tc.complete
+
+    def spy(pool, **k):
+        calls.append((list(pool), k))
+        return real(pool, **k)
+
+    tc.complete = spy
+    try:
+        tc.complete_level(list(tags), need, **kw)
+    finally:
+        tc.complete = real
+    pool, last = next((c for c in reversed(calls) if not c[1].get("only")), (list(tags), kw))
+    return (pool[-1] if len(pool) > len(tags) else None), pool, last
+
+
 def recall(request: dict, size: int, norm, own=()) -> tuple[list[str], list[list[str]], list[list[str]]]:
     """補下一手時記得的東西：(避開的牌, 最近 30 批, 最近 100 批)，都是新到舊。
     own 是這次連抽自己抽過的，接在 request["memory"]（從墨池帶來的）前面。長度跟網頁連抽一樣（app.js 的 pushBatchAvoid）。"""
@@ -692,10 +712,15 @@ def main():
     import scene_plan as sp
     import tag_completer as tc
 
-    recent = {}
+    recent, size = {}, take(request, ARGS)
     if request.get("memory"):
-        avoid, scenes, hands = recall(request, take(request, ARGS), tc._norm)
+        avoid, scenes, hands = recall(request, size, tc._norm)
         recent = dict(avoid=avoid, scene_history=scenes or None, hand_history=hands or None)
+    # 先保證的那張當成已經在手上，錄的是後面那一輪。
+    lead, POOL[:], last = lead_of(tc, POOL, request.get("need"), dict(ARGS, plan=sp.Config(), exclude=exclude, **recent))
+    recent.update({k: last[k] for k in ("level_fill", "theme_tags") if k in last})
+    if lead:
+        ARGS["limit"], size = last["limit"], size - 1
 
     def run(mod, plan_mod):
         log: dict = {}
@@ -733,8 +758,8 @@ def main():
             "ms": before[2], "files": [{"name": f.relative_to(ROOT).as_posix(), "bytes": f.stat().st_size,
                                        "sha256": hashlib.sha256(f.read_bytes()).hexdigest()} for f in files],
             "check": {"same": True, "runs": 3, **{k: (v if isinstance(v, int) else float(f"{v:.2g}")) for k, v in rec.err.items()}},
-            "config": rec.config, "count": take(request, ARGS),
-            "memory": {k: len(v or []) for k, v in recent.items()},
+            "config": rec.config, "count": size, **({"lead": lead} if lead else {}),
+            "memory": {k: len(v or []) for k, v in recent.items() if k in ("avoid", "scene_history", "hand_history")},
         },
         "cols": {"terms": TERMS, "adj": ADJ},
         "tags": rec.tags, **rec.out, "plan": rec.plan, "math": rec.math, "passes": rec.passes,

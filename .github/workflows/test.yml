@@ -48,6 +48,25 @@ jobs:
       # The core jobs skip checks that need a browser; they run here instead.
       - name: Browser checks from the core list
         run: python tests/run.py --playwright
+  # Smart fill core with the real model: needs NumPy, and takes minutes, so it gets its own jobs next to "core".
+  smart-fill:
+    name: smart fill · ${{ matrix.test }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        test: [test_tag_completer.py, test_fill_replay.py, test_v72_variety.py]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: python -m pip install numpy
+      - run: python tests/run.py --smart-fill ${{ matrix.test }}
   full-engine:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

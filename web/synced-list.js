@@ -17,8 +17,11 @@
  *   list(), has(t), size, set(next)（整份換：算出加了誰、拿掉誰、順序換了沒）, add(t, at), remove(t),
  *   onChange(f)（名單變了，含別的分頁、別的裝置），pull()（再跟伺服器對一次）
  * }
+ *
+ * onFail(err)：剛改的這一下沒存進伺服器（伺服器停了、斷線）時叫一次，畫面那邊說一聲；改動留在這台、自己隔一陣子再送，
+ * 送成功之前不再叫（以前安靜地只留在這台，看起來像存好了，2026-12-28）。
  */
-export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered = false, prepend = true }) {
+export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered = false, prepend = true, onFail = null }) {
   const listeners = new Set();
   const clean = (v) => (Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === "string" && x))] : []);
 
@@ -45,6 +48,28 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
   let dirty = false; // 伺服器那份還沒回來之前，這頁就改過了
   let pushT = 0;
   let pulling = null;
+  let missing = false; // 伺服器沒有這個功能：不用再問、也不用說沒存到
+  let acted = false; // 這頁剛改過，還沒送成功
+  let told = false;
+  const retry = keepTrying(() => (server ? push() : pull()), () => !missing && (dirty || pending(readOps())));
+  /** 沒送到、沒問到。 */
+  function lost(err) {
+    if (missing) return;
+    retry.later();
+    if (!acted || told) return;
+    told = true;
+    onFail?.(err);
+  }
+  function landed() {
+    acted = told = false;
+    retry.done();
+  }
+  /** 伺服器的回答：出錯就丟出去。404 是舊伺服器沒有這條路，跟以前一樣只用這台的。 */
+  const answer = (r) => {
+    if (r.ok) return r.json();
+    if (r.status === 404) return (missing = true), null;
+    throw new Error(`HTTP ${r.status}`);
+  };
 
   function synced() {
     try {
@@ -105,9 +130,10 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
         : { add: sent.add, remove: sent.remove, ...(ordered && sent.order ? { order: tags } : {}) };
       inflight = true;
       fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
-        .then((r) => (r.ok ? r.json() : null))
+        .then(answer)
         .then((j) => {
           if (!j || !Array.isArray(j.tags)) return;
+          landed();
           // 只送了改動、伺服器那邊卻是剛建的（原本沒有檔案）：兩邊合起來整份再送一次。
           if (j.fresh && !whole) {
             adopt([...new Set([...j.tags, ...tags])]);
@@ -137,7 +163,7 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
           }
           if (pending(left)) push();
         })
-        .catch(() => {})
+        .catch(lost)
         .finally(() => {
           inflight = false;
           if (again) {
@@ -161,9 +187,9 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
     // 有寫入在路上：等它回來（它回完整名單）；這時問到的可能是送出前的舊名單。
     if (pulling || pushT || inflight) return pulling;
     pulling = fetch(url, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+      .then(answer)
       .then((j) => {
-        if (!j || !Array.isArray(j.tags)) return;
+        if (!j || !Array.isArray(j.tags)) return void (missing = true);
         server = true;
         if (dirty && j.saved) dirty = false;
         if (dirty) return push();
@@ -185,7 +211,7 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
         if (pending(readOps())) return push();
         adopt(j.tags);
       })
-      .catch(() => {})
+      .catch(lost)
       .finally(() => {
         pulling = null;
       });
@@ -209,7 +235,11 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
 
   function changed() {
     write(tags);
-    if (!server) dirty = true;
+    acted = true;
+    if (!server) {
+      dirty = true;
+      if (!missing && typeof document !== "undefined") pull();
+    }
     push();
     emit();
   }

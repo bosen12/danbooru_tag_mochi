@@ -653,6 +653,42 @@ export function dropToastAction(action) {
   if (action && toastNow === action) hideToast();
 }
 
+// 還救得回來的那幾步，新的在後。上一則「復原」還掛著時又刪一個：先前那個接在後面，復原完這個再輪到它
+// （2026-12-28：以前連刪兩個，第一個的「復原」被蓋掉就救不回來）。提示收掉就整疊算了。
+let undoStack = [];
+/**
+ * 帶「復原」的提示。run 丟錯就說原因、「復原」留著可以再按（以前失敗一次就沒有按鈕了）。
+ * key：這一頁有接快捷鍵才給（墨池、卡冊的 Z）。
+ */
+export function undoToast(text, run, { key } = {}) {
+  if (!toastNow?.undo) undoStack = [];
+  const item = { text, run, key };
+  undoStack.push(item);
+  showUndo(item, text);
+}
+function showUndo(item, text, ms) {
+  toast(text, {
+    ms,
+    action: {
+      label: "復原",
+      key: item.key,
+      undo: true,
+      run: async () => {
+        undoStack = undoStack.filter((x) => x !== item);
+        try {
+          await item.run();
+        } catch (err) {
+          undoStack.push(item);
+          return showUndo(item, `復原不了：${friendlyError(err)}`, 9000);
+        }
+        // 途中又刪了別的：那則正掛著，不蓋掉。
+        const left = undoStack.at(-1);
+        if (left && !toastNow) showUndo(left, left.text);
+      },
+    },
+  });
+}
+
 /** 提示上那顆按鈕的快捷鍵（墨池的 Z＝復原）：提示還在、快捷鍵對得上就按它，回傳有沒有按到。 */
 export function runToastAction(key) {
   const t = document.getElementById("toast");

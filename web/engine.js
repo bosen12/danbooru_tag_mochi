@@ -559,6 +559,8 @@ const DARK_LIGHT = new Set([
   "chandelier",
   "candelabra",
   "lamppost",
+  // 2026-12-28：燈泡串掛在院子、市集都合理，只是白天看不到它的光。
+  "string of light bulbs",
   // 2026-10-12：昏暗、黑暗、手電筒。白天配手電筒以前 23/1500。
   "dark",
   "darkness",
@@ -1091,6 +1093,11 @@ const INDOOR_PROP = new Set([
   // 注意：statue、arch、stone wall 我本來也以為是戶外的，量完才發現它們在
   // 室內完全合理（宮殿大廳的雕像、廳堂的拱門、城堡內側的石牆），所以沒有動它們。
   "lamp",
+  // 2026-12-28：壁燈、螢幕的光、日光燈管、燈罩。戶外、公園、海邊、森林以前三成多會配到這幾張。
+  "wall lamp",
+  "screen light",
+  "fluorescent lamp",
+  "lampshade",
   "folding screen",
   "piano",
   "clock",
@@ -6425,7 +6432,7 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     if (used.has("sleeping") && (EYE_EXTRA.has(item.tag) || MOUTH_EXTRA.has(item.tag))) return false;
     // 閉眼照 used._rev 快取（每個候選都問一次，以前每次重掃 used；2026-12-02 GPT Sol 引擎審查 A）。
     if (used.has("covering own eyes") || usedHas(used, "_closedEyes", (t) => CLOSED_EYES.has(t))) {
-      if (EYE_EXTRA.has(item.tag) || item.mutex === "gaze" || /^looking /.test(item.tag)) return false;
+      if (EYE_EXTRA.has(item.tag) || item.mutex === "gaze" || item.mutex === "eye_color" || /^looking /.test(item.tag)) return false;
       for (const d of item.implies || []) {
         if (lex.byTag.get(d)?.mutex === "gaze") return false;
       }
@@ -9432,6 +9439,20 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   if (used.has("nude") || used.has("completely nude")) {
     for (const t of ["covered nipples", "covered navel"]) {
       if (used.has(t) && !pinned.has(t)) used.delete(t);
+    }
+  }
+  // 閉著眼睛看不到瞳色。瞳色在長相那段先抽好，朝上、朝下、x3 這些閉眼的牌在姿勢才抽到，
+  // 只能在這裡反向清掉（2026-12-28：釘閉眼 100/100、沒釘 128/1000 張帶著瞳色）。
+  // 釘選、必抽、自己選進群組的、指定這一格要幾張的都留著。
+  if (someUsed((it) => CLOSED_EYES.has(it.tag))) {
+    const asked = mustPins();
+    const picked = settings.groupPools?.feature;
+    for (const t of [...used]) {
+      const it = lex.byTag.get(t);
+      if (it?.mutex !== "eye_color" || asked.has(t) || slotTargets.get(slotKeyOf(it)) > 0) continue;
+      if ((Array.isArray(picked) && picked.includes(t)) || groupTargets.some((g) => g.tags.has(t))) continue;
+      used.delete(t);
+      if (mutexTaken.get("eye_color") === t) mutexTaken.delete("eye_color");
     }
   }
   cookInKitchen(true);

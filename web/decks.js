@@ -5,7 +5,7 @@
  * 墨池（合成池、偏好卡牌）、疊印台（卡池）、卡冊（偏好卡牌）共用同一張「牌組」面板（openDecks）：
  * 上面一列把「目前的牌」取名存起來，底下是存過的牌組，一組一列：套用、刪除（可復原）。
  */
-import { el, openSheet, toast, friendlyError } from "./ui.js";
+import { el, openSheet, toast, undoToast, friendlyError } from "./ui.js";
 import { enter, leave, refuse, reducedMotion, DUR, CURVE, css } from "./motion.js";
 import { handOffCustom, isCustomTag } from "./custom-cards.js";
 import { english } from "./i18n.js";
@@ -296,23 +296,14 @@ function showDecks({ where, current, has, zh, apply, paste, weightsNow = () => (
       const next = list.querySelectorAll(".deck-del");
       (next[Math.min(at, next.length - 1)] || list.closest(".sheet"))?.focus({ preventScroll: true });
     });
-    toast(`刪掉了牌組「${d.name}」`, {
-      action: {
-        label: "復原",
-        run: async () => {
-          try {
-            const restored = await saveDeck({ ...gone, restore: true });
-            draftTargets.set(restored.name, restored);
-            decks = cache || decks;
-            if (list.isConnected) {
-              paint();
-              label();
-            }
-          } catch (err) {
-            toast(`復原不了：${friendlyError(err)}`);
-          }
-        },
-      },
+    undoToast(`刪掉了牌組「${d.name}」`, async () => {
+      const restored = await saveDeck({ ...gone, restore: true });
+      draftTargets.set(restored.name, restored);
+      decks = cache || decks;
+      if (list.isConnected) {
+        paint();
+        label();
+      }
     });
   };
 

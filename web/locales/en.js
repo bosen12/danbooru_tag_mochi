@@ -2612,6 +2612,68 @@ API 金鑰的格式有誤，請重新貼上。|The API key isn't in a valid form
 模型送來的工具參數讀不懂，請重試。|Couldn't read the tool arguments the model sent. Try again.
 模型提出了未定義或重複的工具呼叫，請重試。|The model made an unknown or duplicate tool call. Try again.
 找不到所選的 CLI。請重新偵測或改用 API。|Couldn't find the selected CLI. Detect again, or use an API instead.
+不認得這個模型家族|Unknown model family
+kind 要是 lora 或 ckpt|kind must be lora or ckpt
+讀不到原圖尺寸（要 PNG，而且檔頭要有 IHDR）|Could not read the size of the original image. It must be a PNG with a valid header
+讀不到原圖尺寸（IHDR 的寬高是 0）|Could not read the size of the original image: its header says 0
+hires 要是物件|hires must be an object
+hires.mode 只收 quick、deep 或 face|hires.mode must be quick, deep or face
+hires.image 只收 /api/image? 開頭|hires.image must start with /api/image?
+hires.image 路徑不合法|hires.image is not a valid path
+hires.image 的內容指紋不合法|hires.image has an invalid fingerprint
+hires.scale 不是數字|hires.scale is not a number
+先指定 Positive Prompt 要寫進哪個節點。|Choose which node the positive prompt goes into first.
+沒有 bot token|No bot token
+沒有頻道 ID|No channel ID
+尺寸不對|Invalid size
+ComfyUI 沒有裝 WD14 Tagger：在 ComfyUI Manager 搜「WD14 Tagger」（pysssss）安裝、重開 ComfyUI（或在解析設定改選內建 PixAI Tagger v1.0）|ComfyUI does not have the WD14 Tagger. Install “WD14 Tagger” (pysssss) from ComfyUI Manager and restart ComfyUI, or choose the built-in PixAI Tagger v1.0 in the analysis settings
+助理請求的資料長度不正確。|The assistant request has the wrong length.
+助理請求的資料還沒傳完。|The assistant request did not arrive in full.
+請送出有效的 JSON 物件。|Send a valid JSON object.
+沒有現成的卡面可以假裝|No existing card art to stand in
+目前被環境變數 COMFY_API 鎖定，畫面存的值下次沒設環境變數才會生效。|The COMFY_API environment variable is in charge right now. The value saved here takes effect once that variable is not set.
+跨站寫入已拒絕。|A write from another site was refused.
+找不到這個助理功能。|That assistant feature does not exist.
+看不懂要對頻道做什麼|Unknown channel action
+缺少 name|name is missing
+Content-Length 不對。|Wrong Content-Length.
+JSON 太大（上限 5MB）|The JSON is too large (5 MB at most)
+enabled 要是 true 或 false。|enabled must be true or false.
+圖片路徑不合法。|Invalid image path.
+limit、offset 要是數字|limit and offset must be numbers
+limit、before 要是數字|limit and before must be numbers
+這是一般 ComfyUI workflow，不是 API 格式。請在 ComfyUI 用「檔案 → 匯出工作流 (API)」再匯入。|This is a regular ComfyUI workflow, not the API format. In ComfyUI, use File → Export (API), then import that file.
+不認得的改動|Unknown change
+要是物件|This must be an object
+tags 要是陣列|tags must be a list
+tags 裡沒有一個是牌名|None of the tags is a card
+群組 id 不對|Invalid group id
+改動要是物件|Each change must be an object
+ops 要是陣列|ops must be a list
+一次送太多改動|Too many changes at once
+要復原的群組不對|The group to restore is invalid
+picks 要是物件|picks must be an object
+預覽代號不對|Invalid preview id
+配方 ID 不合法。|Invalid recipe id.
+不是有效的配方 JSON。|This is not a valid recipe JSON.
+配方版本太新，這個程式讀不了。|This recipe comes from a newer version that this copy of Mochi cannot read.
+配方版本無法辨識。|Unknown recipe version.
+checkpoint 路徑不合法。|Invalid checkpoint path.
+配方 JSON 太大。|The recipe JSON is too large.
+圖片太大或是空的。|The image is too large or empty.
+縮圖不是 webp。|The thumbnail is not a WebP image.
+一次匯入太多份。|Too many recipes in one import.
+匯入檔太大。|The import file is too large.
+匯入檔沒有配方。|The import file has no recipes.
+分級要是清單|Ratings must be a list
+scope 只能是 families、ckpts、workflows|scope must be families, ckpts or workflows
+缺少要改的家族、底模或工作流程|The model family, checkpoint or workflow to change is missing
+沒設定偏好路徑，也連不到 ComfyUI|No preferred folder is set, and ComfyUI can’t be reached
+這台電腦現在沒有可以用的連線埠|This computer has no free port right now
+不認得的註記|Unknown mark
+缺工作編號|The job id is missing
+entries 要是陣列|entries must be a list
+前一輪這個工具未回報結果。請重讀工作台確認目前狀態。|This tool did not report a result last time. Read the workspace again to see its current state.
 CLI 回傳的工具參數需要是 JSON 物件。|The tool arguments from the CLI must be a JSON object.
 CLI 回傳的內容太長，請縮短問題後再試。|The CLI's reply was too long. Shorten the question and try again.
 請先在助理設定選擇一個模型連線。|Choose a model connection in the assistant settings first.
@@ -2634,7 +2696,7 @@ Danbooru 說明|Danbooru wiki
 上一張|Previous card
 帶入相關牌|Add related cards
 帶入相關牌…|Add related cards…
- 在 Danbooru 上常一起出現的| often tagged with it on Danbooru
+在 Danbooru 上常一起出現的|often tagged with it on Danbooru
 相關度|Relatedness
 最多|Up to
 少一張|One fewer
@@ -3335,6 +3397,12 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 這一步的程式碼|Code run in this step
 這一格沒有對應的程式片段|No code for this step
 這是你給的起手牌。|This is one of your starter cards.
+你在墨池只選了一種尺度，它是先保證補進來的那一張。|You picked a single content level in Mochi. This is the card guaranteed for it.
+你在墨池只選了一種尺度，它是先保證補進來的那一張。{0}|You picked a single content level in Mochi. This is the card guaranteed for it. {0}
+你在墨池只選了一種尺度，所以會先保證一張：這次是「{0}」。後面的牌都照它一起配。|You picked a single content level in Mochi, so one card for it is guaranteed first: {0} this time. The rest are matched with it in hand.
+起手牌是合成池裡的牌，加上先保證的「{0}」。每補一張就多一張，下一張由整手牌一起決定。|The hand is your pool plus the guaranteed card, {0}. It grows by one each time, and the whole hand decides the next card.
+下載停在這裡。重新打開墨池就能接著下載，已下載的 {0} MB 還在。|The download stopped here. Reopen Mochi to continue; the {0} MB already downloaded is safe.
+連不到墨池的伺服器，更新先停在這裡。現在的照常能看。|Can’t reach the Mochi server, so the update stopped here. The current data still works.
 它最後沒有被選中。|It was not picked.
 空手|No cards
 只有起手牌|Starter only
@@ -4040,6 +4108,15 @@ export const messages = Object.freeze(Object.fromEntries(copy.trim().split("\n")
 // {0} is translated again (card names, ratings); {0!} is inserted verbatim
 // because it is user content: deck, work, model and workflow names, search text.
 const parameterized = String.raw`
+ComfyUI 在別台電腦，還沒裝 {0}：請在那台裝|ComfyUI runs on another computer and does not have {0} yet. Install it there.
+ComfyUI 還沒裝 {0}，墨池也找不到 ComfyUI 的資料夾：在 ComfyUI Manager 裡裝，或在 config.json 的 comfy.checkpointDir 填 ComfyUI 的 models/checkpoints 資料夾，再重開墨池|ComfyUI does not have {0} yet, and Mochi can’t find the ComfyUI folder. Install it in ComfyUI Manager, or put ComfyUI’s models/checkpoints folder in comfy.checkpointDir in config.json and restart Mochi.
+跟 Comfy 要放大模型清單失敗：{0}|Could not get the upscale model list from ComfyUI: {0}
+伺服器上的卡片群組存檔（{0}）樣子不對，也沒有能用的備份。那份改名成 {1} 留著；之後存的會從空的開始。|The saved card groups on the server ({0}) are damaged and there is no usable backup. That file was kept as {1}; new groups start from an empty file.
+伺服器讀不到卡片群組的存檔（{0}）：{1}|The server could not read the saved card groups ({0}): {1}
+{0}要是清單|{0} must be a list
+{0}最多 {1} 個|{0}: {1} at most
+沒設定偏好路徑，改問 ComfyUI 也失敗了：{0}|No preferred folder is set, and asking ComfyUI failed too: {0}
+一次最多 {0} 筆|{0} entries at most in one request
 內建生圖引擎還不支援「{0!}」（高清修復、修臉、姿勢參考、SDXL 以外的底模要用 ComfyUI）：開 ComfyUI 再試|The built-in engine does not support “{0!}” yet (Hires fix, face fix, pose reference and non-SDXL checkpoints need ComfyUI). Start ComfyUI and try again.
 找不到「{0!}」：放到 ComfyUI 的 {1!}|“{0!}” not found. Put it in ComfyUI's {1!} folder.
 開不了內建引擎：{0!}|Could not start the built-in engine: {0!}
@@ -4146,6 +4223,10 @@ Hires 深度 {0}×|Detailed upscale {0}×
 {0} 件在{1}看不到|{0} saved images hidden at {1} rating
 畫面沒有人物：{0}拿下來了|No characters · Removed {0}
 同一格只留一張：{0}換成「{1}」|One per slot · Replaced {0} with “{1}”
+換回來了：{0}，「{1}」拿下來了|Restored {0}; removed “{1}”
+偏好角色還沒存進伺服器：先記在這台瀏覽器，連上後會自動補存|Preferred characters not saved to the server yet. Kept in this browser; will save when reconnected
+偏好卡牌還沒存進伺服器：先記在這台瀏覽器，連上後會自動補存|Preferred cards not saved to the server yet. Kept in this browser; will save when reconnected
+AI補牌的排除清單還沒存進伺服器：先記在這台瀏覽器，連上後會自動補存|AI fill exclusions not saved to the server yet. Kept in this browser; will save when reconnected
 {0}跟「{1}」不是同一個時代，先拿下來了|Removed {0}: different era from “{1}”
 （還有 {0} 組）|({0} more conflicts)
 「{0}」跟「{1}」同時成立不了，引擎會摘掉其中一個{2}|“{0}” conflicts with “{1}”. The engine will remove one{2}.

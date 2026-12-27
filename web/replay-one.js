@@ -82,7 +82,7 @@ export function mountOne(ctx, root) {
       return { id: x.win, n: x.n, lead: x.kind === "key", cands, win: at, within: at >= 0 ? Math.min(0.95, Math.max(0.05, (d.u - before) / (cands[at].p || 1))) : 0 };
     });
     const start = F.frames.findIndex((f) => f.step === S[0]?.n), chap = S.map((x) => F.chapters.findIndex((c) => c.step === x.n));
-    return { key, rec, request, F, S, chap, start, id, known, final: rec.final.map((x) => x[0]), pool: rec.start.pool, seed: request.seed, hand: request.tags };
+    return { key, rec, request, F, S, chap, start, id, known, final: rec.final.map((x) => x[0]), pool: rec.start.pool, lead: rec.meta.lead, seed: request.seed, hand: request.tags };
   }
   function take(next) {
     const same = R?.key === next.key;
@@ -234,8 +234,8 @@ export function mountOne(ctx, root) {
       return void (sayBox.textContent = "");
     }
     const known = new Set(R.rec.math.cards.map((c) => c.t)), lost = R.pool.filter((x) => !known.has(x) && R.known(x)).map((x) => R.id(x));
-    quiet.hidden = !lost.length;
-    say(quiet, lost.length ? `補牌模型沒學過${ctx.handText(lost)}，這次沒有送進去算，也不會補出來。` : "");
+    quiet.hidden = !lost.length && !R.lead;
+    quiet.replaceChildren(...[R.lead && h("span", { class: "lead-say" }, `你在墨池只選了一種尺度，所以會先保證一張：這次是「${zh(R.lead)}」。後面的牌都照它一起配。`), lost.length && h("span", {}, `補牌模型沒學過${ctx.handText(lost)}，這次沒有送進去算，也不會補出來。`)].filter(Boolean));
     draw(dir);
   }
   const suitOf = (x) => (R.known(x) ? lib.byTag.get(R.id(x)).suit : "style");
@@ -330,10 +330,11 @@ export function mountOne(ctx, root) {
   }
   function donePage() {
     const picks = R.S.map((x) => x.id), gone = picks.filter((x) => !R.final.includes(x)), came = R.final.filter((x) => !picks.includes(x)), by = new Map(CARD_SUITS.map((k) => [k, []]));
-    for (const x of R.final) by.get(suitOf(x)).push(x);
+    const head = R.lead ? R.pool.filter((x) => R.id(x) === R.lead) : [], mine = R.pool.length - head.length, all = [...head, ...R.final];
+    for (const x of all) by.get(suitOf(x)).push(x);
     const names = (l) => l.map((x) => `「${name(x)}」`).join("");
     const check = gone.length && came.length ? `最後再檢查一遍，把${names(gone)}換成${names(came)}。` : gone.length ? `最後再檢查一遍，沒有留下${names(gone)}。` : "最後再檢查一遍，有沒有哪張跟別張重複。這次都留下。";
-    return [h("div", { class: "leaf-main leaf-done" }, h("p", { class: "leaf-no" }, "補好了"), h("h3", {}, `${R.pool.length} 張補成 ${R.pool.length + R.final.length} 張`), h("p", { class: "leaf-why" }, check),
+    return [h("div", { class: "leaf-main leaf-done" }, h("p", { class: "leaf-no" }, "補好了"), h("h3", {}, `${mine} 張補成 ${mine + all.length} 張`), h("p", { class: "leaf-why" }, check),
       h("div", { class: "done-suits" }, [...by].filter(([, l]) => l.length).map(([k, l]) => h("div", { style: `--suit: var(--suit-${k})` }, h("h4", {}, h("b", { class: "suit-glyph", "aria-hidden": "true" }, CARD_SUIT_INFO[k].glyph), h("span", {}, CARD_SUIT_INFO[k].zh), h("span", { "data-no-i18n": "" }, String(l.length))), h("div", { class: "done-cards" }, l.map((x) => face(x))))))), fineBtn("最後的檢查：拿掉一張再問，一格一格看")];
   }
   /** 一格的內容：上面是這張牌的幾步，下面是這一步。 */

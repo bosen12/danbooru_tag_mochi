@@ -194,7 +194,7 @@ def main(argv: list[str] | None = None) -> int:
     if st["root"] is None:
         if not check_only:
             print("Set comfy.checkpointDir in config.json so ComfyUI can be found. Not installing.")
-        return 0
+        return 5 if check_only else 0  # 5＝找不到 ComfyUI 的資料夾（setup_tasks 照實說，不要叫人重開 ComfyUI）
     if all(st["nodes"].values()) and st["model"] and st["sam"]:
         return 0
     if check_only:

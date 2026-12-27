@@ -1731,6 +1731,7 @@ function pin(tag) {
   if (HARD_BANNED.includes(tag)) return;
   if (isCustomTag(tag)) return pinCustom(tag);
   haptic(8);
+  const undoTo = stepBefore();
   const before = new Set(pool);
   const next = applyPin(lex, pool, bans, tag, pinOpts());
   pool = next.pinned;
@@ -1755,6 +1756,7 @@ function pin(tag) {
   // 跟著進來的牌（implies）不是憑空出現：放的那張落定之後，一張接一張從底下彈上來。
   const carried = [...pool].filter((t) => t !== tag && !before.has(t));
   carried.forEach((t, i) => popCarried(t, 200 + i * 90));
+  if (gone.length) offerSwapBack(tag, gone, undoTo);
   if (gone.length) announce(poolNote.text);
   // 手機的挑牌抽屜開著時，池子底下那行被抽屜蓋住：同一句也浮成提示（疊印台也是這樣）。
   if (gone.length && pickerOpen) toast(poolNote.text);
@@ -1842,6 +1844,7 @@ function pinCustom(tag) {
   const c = customOf(tag);
   if (!c) return;
   haptic(8);
+  const undoTo = stepBefore();
   const before = new Set(pool);
   let next = new Set(pool);
   let nextBans = new Set(bans);
@@ -1861,6 +1864,7 @@ function pinCustom(tag) {
   if (gone.length) setTimeout(() => sfx.lift(), 90);
   commitPins(tag);
   leaving.forEach((l, i) => liftOut(l, i * 60));
+  if (gone.length) offerSwapBack(tag, gone, undoTo);
   if (gone.length) announce(poolNote.text);
   if (gone.length && pickerOpen) toast(poolNote.text);
 }
@@ -2054,6 +2058,13 @@ function replaceNote(tag, gone) {
   return { text: bits.join("；"), back: gone[0], era };
 }
 
+/** 「換回」和 Z：回到放這張之前的樣子，被擠下來的每一張都回來（以前只換回第一張，2026-12-28）。 */
+function offerSwapBack(tag, gone, before) {
+  const text = `換回來了：${gone.map((t) => `「${zh(t)}」`).join("")}，「${zh(tag)}」拿下來了`;
+  poolNote.undo = { text, before, after: stepKey() };
+  rememberStep(text, before);
+}
+
 let poolNote = null;
 // 上一次畫池子時相剋的牌：只有「剛變成相剋」的那幾張要抖。
 let lastClash = new Set();
@@ -2098,7 +2109,7 @@ function renderPoolNote() {
     // 時代對不上：先給「兩張都留」（改成混合），「換回」會把剛放的那張又踢掉。
     era.length ? el("button", { class: "link-btn", type: "button", onclick: () => keepBothEras(era) }, "改成混合，兩張都留") : "",
     back && lib.byTag.has(back)
-      ? el("button", { class: "link-btn", type: "button", onclick: () => { poolNote = null; pin(back); } }, "換回")
+      ? el("button", { class: "link-btn", type: "button", onclick: () => swapBack(back) }, "換回")
       : ""
   );
 }
@@ -2203,6 +2214,17 @@ function undoLastStep() {
   sfx.lift();
   toast(s.text);
   return true;
+}
+
+/** 池子底下的「換回」。說明還在就代表池子沒再動過；真的對不上（別的分頁改過）就照舊只換回第一張。 */
+function swapBack(first) {
+  const undo = poolNote?.undo;
+  poolNote = null;
+  if (undo && stepKey() === undo.after) {
+    lastStep = { ...undo, at: Date.now() };
+    if (undoLastStep()) return;
+  }
+  pin(first);
 }
 
 function unpin(tag, { viaDrag = false } = {}) {
@@ -3863,7 +3885,7 @@ function hiresStatusText() {
 /** 抽牌那一列的狀態字：忙的時候講進度；閒著但「同一個人」開著卻沒作用時說一聲。 */
 function goStatusText(busy = busyNow()) {
   if (busy && !printBusy()) return hiresStatusText();
-  if (busy) return `${generator.pending ? `${comfyHeld ? "等 ComfyUI 開好" : "印製中"}，還有 ${generator.pending} 張` : "下一輪…"}${infinite ? (ui.loopMax ? `・無限抽 ${loopSent} / ${ui.loopMax}` : "・無限抽開著") : ""}${hiresCount() ? `・${hiresStatusText()}` : ""}`;
+  if (busy) return `${generator.pending ? `${comfyHeld ? "等 ComfyUI 開好" : "印製中"}，還有 ${generator.pending} 張` : infinite || looping ? "下一輪…" : "抽牌中…"}${infinite ? (ui.loopMax ? `・無限抽 ${loopSent} / ${ui.loopMax}` : "・無限抽開著") : ""}${hiresCount() ? `・${hiresStatusText()}` : ""}`;
   // 同一個人是「同一輪裡」第 2 張起才鎖長相：一次 1 張的時候開著也沒有作用。
   return settings.samePerson && settings.n < 2 ? "同一個人：一次 2 張以上才有作用" : "";
 }
@@ -3985,6 +4007,7 @@ function replayHandoff() {
     skip,
     skipWhy: skip.map((t) => why.get(t)).join(""),
     heatSkip: heat.exclude.filter(open),
+    need: heat.need || [], // 只選了一種尺度：保證補進一張這裡面的
     count,
     order: aiFirst ? "ai" : "engine",
     left: new Set([...bans, ...readAiSkip()]).size, // 使用者自己不要的，畫面上只寫這個數
@@ -4176,7 +4199,7 @@ function renderGoBar() {
   // 元素上，瀏覽器不算一次點擊 —— 要按好幾次才停得下來。
   // 「偏好卡牌」在合成池標題列（跟疊印台一樣放在池子旁邊）：只換選中狀態和張數，不跟著整排重畫。
   syncHandBtn();
-  const key = [busy, generator.pending, infinite, infinite ? loopSent : 0, n, settings.samePerson, ui.autoAiFill, hiresStatusKey()].join("|");
+  const key = [busy, generator.pending, infinite, looping, infinite ? loopSent : 0, n, settings.samePerson, ui.autoAiFill, hiresStatusKey()].join("|");
   if (bar.dataset.key === key && bar.childElementCount) return renderGoFloat();
   // 只是開始印、印完、還剩幾張換了（每抽一輪頭尾各一次）：整排的開關、步進器、按鈕都一樣，只換狀態字。
   // 以前整排拆掉重建，連帶分段滑塊整頁重量一次（抽一輪多兩次同步排版）；滑鼠停在按鈕上也會閃一下。
@@ -4344,12 +4367,12 @@ function renderGoFloat() {
   // 印的時候：手機上浮動列放不下那行狀態字，改浮在浮動列上方（styles.css 的 .go-float[data-busy]）。
   float.toggleAttribute("data-busy", busy);
   // 同上：狀態沒變就不換掉底下那排按鈕（不然「停」會閃、按不到）。
-  const key = [busy, generator.pending, comfyHeld, pool.size, settings.n, infinite, hiresStatusKey()].join("|");
+  const key = [busy, generator.pending, comfyHeld, pool.size, settings.n, infinite, looping, hiresStatusKey()].join("|");
   if (float.dataset.key === key && float.childElementCount) return;
   float.dataset.key = key;
   float.replaceChildren(
     ...[
-      el("span", { class: "go-float-state" }, busy ? (!printBusy() ? hiresStatusText() : generator.pending ? `${comfyHeld ? "等 ComfyUI" : "印製中"}・還有 ${generator.pending} 張` : "無限抽・下一輪…") : pool.size ? `池裡 ${pool.size} 張` : "池子是空的，全靠抽"),
+      el("span", { class: "go-float-state" }, busy ? (!printBusy() ? hiresStatusText() : generator.pending ? `${comfyHeld ? "等 ComfyUI" : "印製中"}・還有 ${generator.pending} 張` : infinite || looping ? "無限抽・下一輪…" : "抽牌中…") : pool.size ? `池裡 ${pool.size} 張` : "池子是空的，全靠抽"),
       busy ? el("button", { class: "btn btn-small go-stop", type: "button", onclick: stopAll }, "停") : null,
       el("button", { class: "btn btn-small btn-ghost", type: "button", onclick: () => drawBatch(false), title: "只抽牌（P）" }, "只抽牌"),
       el("button", { class: "btn btn-small btn-primary", type: "button", onclick: () => drawBatch(true), title: "抽並生圖（G）" }, "抽並生圖", el("span", { class: "count" }, goCount(settings.n))),

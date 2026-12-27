@@ -1,7 +1,14 @@
 @echo off
 setlocal EnableExtensions
 cd /d "%~dp0"
-if not defined PORT set "PORT=8796"
+rem Double-clicked inside the ZIP window: Windows copies only this file to a temp folder.
+if not exist "server.py" (
+  echo This is still inside the ZIP file. Close this window, extract the whole ZIP first
+  echo ^(right-click it, Extract All^), then run start.bat in the extracted folder.
+  pause
+  exit /b 1
+)
+rem Port: PORT if set before launch, else server.port in config.json, else 8796 (server.py decides and prints it).
 if not defined HOST set "HOST=0.0.0.0"
 set "PYTHONUTF8=1"
 set "PY="
@@ -24,11 +31,9 @@ if not defined PY (
   exit /b 1
 )
 echo Mochi  card workbench for Danbooru tags + ComfyUI
-echo local     http://127.0.0.1:%PORT%/
 set "TSIP="
 if exist "%ProgramFiles%\Tailscale\tailscale.exe" for /f %%I in ('"%ProgramFiles%\Tailscale\tailscale.exe" ip -4 2^>nul') do set "TSIP=%%I"
-if defined TSIP echo Tailscale http://%TSIP%:%PORT%/
-echo bind      0.0.0.0:%PORT%/
+if defined TSIP set "MOCHI_TAILSCALE_IP=%TSIP%"
 rem First-time setup (card art, LoRA Manager, upscale model, pose reference, card baking)
 rem runs inside the server and shows progress and questions in the page, so one launch
 rem finishes it even if ComfyUI is started later (setup_tasks.py).

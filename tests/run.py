@@ -82,6 +82,10 @@ checks = [
     ("test_ink_intro_browser.mjs", "test_ink_intro_browser.mjs"),
     ("test_build_desktop.py", "test_build_desktop.py"),
 ]
+# AI補牌的核心：真模型，三支合起來要好幾分鐘。GitHub 上各自一關（test.yml 的 smart-fill），平常不拖慢這裡。
+SMART_FILL = ["test_tag_completer.py", "test_fill_replay.py", "test_v72_variety.py"]
+if "--smart-fill" in sys.argv:
+    checks = [(f, f) for f in SMART_FILL if f in sys.argv or not any(a in SMART_FILL for a in sys.argv)]
 if "--full" in sys.argv:
     # test_engine.mjs split into parallel shards (about 7 minutes instead of 28).
     checks.append(("test_engine_shards.mjs", "test_engine_shards.mjs"))
@@ -92,6 +96,7 @@ if "--browser" in sys.argv:
     checks.append(("test_ux_browser.mjs", "test_web6_ux_browser.mjs"))
     checks.append(("test_pool_state_browser.mjs", "test_web6_pool_state_browser.mjs"))
     checks.append(("test_replay_browser.mjs", "test_replay_browser.mjs"))
+    checks.append(("test_small_fixes_browser.mjs", "test_web6_small_fixes_browser.mjs"))
     checks.append(("test_flight_browser.mjs", "test_web6_flight_browser.mjs"))
     checks.append(("test_motion_details_browser.mjs", "test_web6_motion_details_browser.mjs"))
     checks.append(("test_shared_interactions_browser.mjs", "test_web6_shared_interactions_browser.mjs"))
@@ -118,7 +123,7 @@ stage = Path(tempfile.mkdtemp(prefix="mochi-checks-"))
 env = {**os.environ, "PYTHONUTF8": "1", "APP_CONFIG": str(stage / "config.json"), "APP_SETTINGS": str(stage / "settings.json")}
 # 整支抽幾千張的引擎測試：詞庫 8179 字之後，GitHub 的 Windows 機器跑引擎 release 超過 600 秒。
 # test_v73_variety：真模型連抽，單獨跑就要 11 分鐘。
-SLOW = {"test_engine_shards.mjs", "test_engine_release.mjs", "test_v73_variety.py"}
+SLOW = {"test_engine_shards.mjs", "test_engine_release.mjs", "test_v73_variety.py", "test_tag_completer.py", "test_fill_replay.py", "test_v72_variety.py"}
 
 
 def needs_browser(file: Path) -> bool:
@@ -131,14 +136,14 @@ def needs_browser(file: Path) -> bool:
 
 
 def needs_numpy(file: Path) -> bool:
-    """Python 測試直接 import numpy 或 scene_plan（它開頭就 import numpy）。"""
+    """Python 測試直接 import numpy、scene_plan 或 tag_completer（都要 numpy）。"""
     if file.suffix != ".py":
         return False
     try:
         text = file.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return False
-    return bool(re.search(r"^\s*(?:import|from)\s+(?:numpy|scene_plan)\b", text, re.M))
+    return bool(re.search(r"^\s*(?:import|from)\s+(?:numpy|scene_plan|tag_completer)\b", text, re.M))
 
 
 def has_numpy() -> bool:

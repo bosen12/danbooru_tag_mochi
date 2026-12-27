@@ -41,7 +41,7 @@ st._engine_in_use = lambda: False
 def reset(codes: dict, comfy=True, local=True, lm=False, pose_loaded=False) -> list:
     """codes：('fetch_card_art.py','--check') → 退出碼。回傳跑過的指令。"""
     ran = []
-    world = {"lm": lm, "pose": pose_loaded, "face": False}
+    world = {"lm": lm, "pose": pose_loaded, "face": False, "tagger": False}
 
     def fake_run(key, args, show=True):
         ran.append(tuple(args))
@@ -56,6 +56,7 @@ def reset(codes: dict, comfy=True, local=True, lm=False, pose_loaded=False) -> l
     st.lora_manager_running = lambda: world["lm"]
     st.pose_node_loaded = lambda: world["pose"]
     st.face_node_loaded = lambda: world["face"]
+    st.tagger_node_loaded = lambda: world["tagger"]  # 沒換掉會真的去連 ComfyUI：沒開 ComfyUI 的機器（CI）會一直等
     st._events["cards_done"] = threading.Event()
     for k in st.ORDER:
         st._state[k] = {"state": "idle", "text": ""}
@@ -314,6 +315,18 @@ ok("修臉早就裝好：直接完成", state("face") == "done")
 ran = reset({("fetch_face_detailer.py", "--check"): 3})
 st._last_check[0] = "face detailer check: nodes ok, model ok, sam missing"
 _real_check = st._check
+for key, run, node in (("face", st._face, "Impact Pack"), ("tagger", st._tagger, "WD14 Tagger"), ("pose", st._pose, "ControlNet Aux")):
+    reset({})
+    st._check = lambda script, *a: 5
+    run()
+    text = st._state[key]["text"]
+    ok(f"找不到 ComfyUI 資料夾、節點沒裝（{key}）：說沒裝，不是叫人重開", state(key) == "skip" and f"還沒裝 {node}" in text and "重開 ComfyUI" not in text, text)
+    reset.world[key] = True
+    run()
+    ok(f"找不到資料夾、但節點載入了（{key}）：照樣算好", state(key) == "done", str(st._state[key]))
+st._check = _real_check
+ran = reset({("fetch_face_detailer.py", "--check"): 3})
+st._last_check[0] = "face detailer check: nodes ok, model ok, sam missing"
 st._check = lambda script, *a: 3
 st._face()
 st._check = _real_check
@@ -835,7 +848,7 @@ with patch.object(st, "_thread", lambda fn, *a: fn(*a)):
          "bake": st._bake_general, "bake_adult": st._bake_adult, "bake_chars": st._bake_chars}[key]()
         bad = item(key)
         st._run = done_run
-        reset.world.update(lm=True, pose=True, face=True)
+        reset.world.update(lm=True, pose=True, face=True, tagger=True)
         good = st.answer(key, "retry")[0]
         ok(f"再試一次：{key} 說得出影響，只重跑自己那支", bad["state"] == "error" and bad.get("impact") and good and {r[0] for r in ran} == {script}
            and state(key) != "error", f"{bad} {ran} {st._state[key]}")
