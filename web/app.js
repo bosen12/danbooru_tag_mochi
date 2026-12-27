@@ -3850,7 +3850,8 @@ function aiFillPrefs() {
 
 /**
  * 「補牌解析」帶過去的東西：池中的牌，加上現在會怎麼補（跟 drawBatchNow 的 AI 先送的同一套）。
- * 引擎先時底牌每張圖重新抽，帶不過去，一樣拿池中的牌當起手。抽過的牌不帶：解析一律從沒有紀錄開始。
+ * 引擎先時底牌每張圖重新抽，帶不過去，一樣拿池中的牌當起手。
+ * 最近抽過什麼也帶（memory）：解析的下一手跟這裡按下去的下一手避開同樣的牌；那邊可以切成從頭開始。
  */
 function replayHandoff() {
   const seed = 1 + (randomSeed() % 2147483646); // 解析頁的種子欄只到 2147483647
@@ -3884,6 +3885,8 @@ function replayHandoff() {
     count,
     order: aiFirst ? "ai" : "engine",
     left: new Set([...bans, ...readAiSkip()]).size, // 使用者自己不要的，畫面上只寫這個數
+    // 三份跟 fetchAiSuggestions 送的 avoid、sceneHistory、handHistory 一樣。「避開重複」的開關兩頁共用，那邊自己讀。
+    memory: { avoid: recentAiFill, scenes: recentAiScenes, hands: aiFirst ? readHandHistory() : [] },
     fill: {
       era: aiEraOf(lex, settings, tags, seed),
       section: pref.section,

@@ -258,6 +258,42 @@
   line-height: 1.5;
 }
 
+/* 照我最近抽的／從頭開始：紙條上的兩格，選到的那格壓深。 */
+.rh .rh-past {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  border-radius: 7px;
+  background: color-mix(in oklch, var(--rh-stock-ink) 10%, transparent);
+}
+
+.rh .rh-past[hidden] {
+  display: none;
+}
+
+.rh .rh-past button {
+  min-height: 30px;
+  margin: 0;
+  padding: 3px 11px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: 600 13px/1.4 var(--rh-display);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--rh-micro), color var(--rh-micro);
+}
+
+.rh .rh-past button:hover {
+  background: color-mix(in oklch, var(--rh-stock-ink) 10%, transparent);
+}
+
+.rh .rh-past button[aria-pressed="true"] {
+  background: var(--rh-stock-ink);
+  color: var(--rh-stock);
+}
+
 .rh .rh-from-x {
   flex: none;
   align-self: flex-start;
@@ -1513,6 +1549,17 @@
   .rh .rh-from ul {
     flex-basis: 100%;
     order: 1;
+  }
+
+  .rh .rh-past {
+    flex-basis: 100%;
+    order: 2;
+    margin: 4px 10px 2px 0;
+  }
+
+  .rh .rh-past button {
+    flex: 1;
+    min-height: 36px;
   }
 
   .rh .rh-from li:first-child {

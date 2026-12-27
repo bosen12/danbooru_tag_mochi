@@ -51,7 +51,9 @@ const TEXT = {
     prev: "上一輪",
     next: "下一輪",
     emptyTitle: "從第一輪開始",
-    emptyText: "第一輪之前沒有任何記憶，它是兩邊共同的起點。",
+    emptyText: "第一輪是兩邊共同的起點。",
+    past: (n) => `接著你在墨池最近抽的 ${n} 手往下抽。`,
+    which: (n) => (n > 0 ? `第 ${n} 輪那一手` : `你在墨池倒數第 ${1 - n} 手`),
     firstTitle: "第一輪前面沒有牌可以比",
     firstText: "前面還沒有任何一手可以比。兩邊本來就會避開最近三手的牌，通常第 4、5 輪起才看得出開關的差別，可以直接連抽到 12 輪。",
     sameTitle: "指定場景，開關結果一樣",
@@ -72,7 +74,7 @@ const TEXT = {
     penalty: "跟舊的一手太像",
     after: "扣分後",
     scale: "這是模型排序用的分數，可以是負的；越高越容易被選。開和關都有的扣分已經算在「扣分前」裡。長條只看相對高低。",
-    why: (tag, n, same, size, list) => `抽到這裡時，手上 ${size} 張牌裡有 ${same} 張跟第 ${n} 輪那一手相同（${list}）。「${tag}」也在那一手裡，再放就更像了，所以扣分。`,
+    why: (tag, n, same, size, list) => `抽到這裡時，手上 ${size} 張牌裡有 ${same} 張跟${TEXT.zh.which(n)}相同（${list}）。「${tag}」也在那一手裡，再放就更像了，所以扣分。`,
     need: "這個題材幾乎少不了它，所以只扣一部分。",
     kept: "扣分後它還是選進了這一手。扣分只降低機會，不會禁用一張牌。",
     dropped: "開著的這一手沒有選它。",
@@ -82,11 +84,11 @@ const TEXT = {
     like: "最像前面哪一輪",
     likeLead: (n, p) => `長條是這一手跟前面每一輪有幾張牌相同，你自己的牌和人數不算。開著時，相同的超過 ${p}%（整手約 ${n} 張，圖上的線）就開始扣分，越像扣越多。`,
     likeBrief: (a, b) => `最多相同：關 ${a} 張，開 ${b} 張`,
-    link: (tag, n) => `「${tag}」的扣分來自第 ${n} 輪那一手。`,
+    link: (tag, n) => `「${tag}」的扣分來自${TEXT.zh.which(n)}。`,
     slider: "看幾輪前",
     near: "1 輪前",
     far: (n) => `${n} 輪前`,
-    now: (n, d) => `第 ${n} 輪（${d} 輪前）`,
+    now: (n, d) => (n > 0 ? `第 ${n} 輪（${d} 輪前）` : TEXT.zh.which(n)),
     shared: (n) => (n ? `${n} 張相同：` : "沒有相同的牌"),
     noBatch: "還沒有抽到那麼多輪。",
     errNet: "連不到墨池的伺服器。請確認它開著，再試一次。",
@@ -123,7 +125,9 @@ const TEXT = {
     prev: "Previous round",
     next: "Next round",
     emptyTitle: "Start with round 1",
-    emptyText: "There is no memory before the first round, so both sides start from the same place.",
+    emptyText: "Both sides start round 1 from the same place.",
+    past: (n) => `Continuing from your last ${n} ${n === 1 ? "hand" : "hands"} in Mochi.`,
+    which: (n) => (n > 0 ? `round ${n}` : 1 - n === 1 ? "your latest hand in Mochi" : `your hand ${1 - n} back in Mochi`),
     firstTitle: "Nothing earlier to compare with yet",
     firstText: "There is no earlier hand to compare with. Both sides already avoid cards from the last three hands, so the switch usually starts to matter around round 4 or 5. Try drawing to round 12.",
     sameTitle: "Pinned scene · same either way",
@@ -143,7 +147,7 @@ const TEXT = {
     penalty: "Too close to an old hand",
     after: "After",
     scale: "This is the model’s ranking score and can be negative. Higher means more likely to be picked. Penalties that apply either way are already in “Before”. Bars show relative height only.",
-    why: (tag, n, same, size, list) => `At this point ${same} of the ${size} cards in hand matched round ${n} (${list}). “${tag}” was in that hand too and would bring them closer, so the score drops.`,
+    why: (tag, n, same, size, list) => `At this point ${same} of the ${size} cards in hand matched ${TEXT.en.which(n)} (${list}). “${tag}” was in that hand too and would bring them closer, so the score drops.`,
     need: "This subject almost always needs it, so it takes only part of the penalty.",
     kept: "It still made this hand. A penalty lowers the odds; it never bans a card.",
     dropped: "It was not picked with the switch on.",
@@ -153,11 +157,11 @@ const TEXT = {
     like: "Closest earlier round",
     likeLead: (n, p) => `Bars show how many cards this hand shares with each earlier round. Your own cards and headcounts don’t count. With the switch on, sharing more than ${p}% (about ${n} cards for a full hand, the line on the chart) starts the penalty; the closer, the bigger.`,
     likeBrief: (a, b) => `Most shared: off ${a}, on ${b}`,
-    link: (tag, n) => `The penalty on “${tag}” comes from round ${n}.`,
+    link: (tag, n) => `The penalty on “${tag}” comes from ${TEXT.en.which(n)}.`,
     slider: "Rounds ago",
     near: "1 round ago",
     far: (n) => `${n} rounds ago`,
-    now: (n, d) => `Round ${n} (${d} ${d === 1 ? "round" : "rounds"} ago)`,
+    now: (n, d) => (n > 0 ? `Round ${n} (${d} ${d === 1 ? "round" : "rounds"} ago)` : TEXT.en.which(n)),
     shared: (n) => (n ? `${n} shared: ` : "nothing shared"),
     noBatch: "The series does not go back that far yet.",
     errNet: "Can’t reach the Mochi server. Make sure it is running, then try again.",
@@ -194,8 +198,9 @@ function sleep(ms, signal) {
   });
 }
 
-export function mountSeries(root, request, { en = false, image = null, nameOf: seedName = null } = {}) {
+export function mountSeries(root, request, { en = false, image = null, nameOf: seedName = null, past = null } = {}) {
   const T = en ? TEXT.en : TEXT.zh;
+  const before = request.memory?.hands.length || 0; // 第一輪之前就有的：從墨池帶來的整手牌
   const uid = `rs${++mounted}`;
   const names = new Map(); // 英文 tag → 畫面上的名字
   const rounds = [];
@@ -290,7 +295,7 @@ export function mountSeries(root, request, { en = false, image = null, nameOf: s
     });
     return dialog;
   }
-  const help = sheet(T.how, h("p", {}, T.lead),
+  const help = sheet(T.how, h("p", {}, T.lead), past?.on ? h("p", {}, T.past(past.size)) : null,
     ...T.howList.map(([name, text]) => h("p", {}, h("b", {}, name), " · ", text)),
     h("p", {}, T.railKey), h("p", {}, T.key, en ? " Hover over or focus a shared card to find it in both hands. Use ← and → to step through rounds." : "移到共有牌上，兩邊的同一張牌會一起亮起。按 ← → 鍵可以切換輪次。"));
   const preview = h("div", { class: "rs-preview" });
@@ -317,7 +322,7 @@ export function mountSeries(root, request, { en = false, image = null, nameOf: s
     return h("li", { class: "rs-seedcard", "data-seed": tag, title: name }, h("span", { "aria-hidden": "true" }, [...name][0]), image?.(tag), h("span", { class: "rs-sr" }, name));
   });
   const seeds = h("ul", { class: "rs-seeds", "aria-label": en ? "Starting cards" : "起手牌", style: `--n:${request.tags.length}` }, ...seedPics);
-  const bar = h("div", { class: "rs-bar" }, drawBtn, ...goalBtns.map(([, node]) => node), stopBtn, clearBtn, status);
+  const bar = h("div", { class: "rs-bar" }, drawBtn, ...goalBtns.map(([, node]) => node), stopBtn, clearBtn, status, past?.on ? h("p", { class: "rs-past" }, T.past(past.size)) : null);
   const panel = h(
     "section",
     { class: "rs", lang: en ? "en" : "zh-Hant", "aria-labelledby": `${uid}-title` },
@@ -697,10 +702,10 @@ export function mountSeries(root, request, { en = false, image = null, nameOf: s
     const top = r.changes[0];
     swap(scoreBrief, top
       ? `${en ? "Largest drop · " : "扣分最多 · "}${nameOf(top.tag)}  ${show(top.before)} → ${show(top.after)}`
-      : r.profile.protected ? T.sameTitle : !at ? T.firstTitle : (en ? "No significant penalty" : "本輪沒有明顯扣分"), { dir });
+      : r.profile.protected ? T.sameTitle : !pastHands() ? T.firstTitle : (en ? "No significant penalty" : "本輪沒有明顯扣分"), { dir });
     const most = (side) => Math.max(0, ...r[side].like.map((x) => x.length));
-    mini.toggleAttribute("hidden", !at);
-    swap(likeBrief, at ? T.likeBrief(most("v72"), most("v73")) : T.firstTitle, { dir });
+    mini.toggleAttribute("hidden", !pastHands());
+    swap(likeBrief, pastHands() ? T.likeBrief(most("v72"), most("v73")) : T.firstTitle, { dir });
     // 扣分的候選照扣多少排，像從水面垂下來的長條。
     const cuts = r.changes.slice(0, 12).map((c) => num(c.before) - num(c.after));
     drops.toggleAttribute("hidden", !all);
@@ -708,7 +713,7 @@ export function mountSeries(root, request, { en = false, image = null, nameOf: s
     const shown = r.changes.slice(0, LIST_MAX);
     scoreBody.hidden = !all;
     scoreNone.hidden = !!all;
-    scoreNone.textContent = r.profile.protected ? T.noneProtected : !at ? T.firstText : T.none;
+    scoreNone.textContent = r.profile.protected ? T.noneProtected : !pastHands() ? T.firstText : T.none;
     scoreCap.textContent = all > LIST_MAX ? T.capped(LIST_MAX, all) : "";
     scoreList.replaceChildren(
       ...shown.map((c, i) =>
@@ -718,8 +723,8 @@ export function mountSeries(root, request, { en = false, image = null, nameOf: s
     scoreList.scrollTop = 0;
 
     const { share } = r.profile;
-    likeLead.textContent = r.profile.protected ? T.noneProtected : at ? T.likeLead(Math.floor(num(share) * num(r.v73.size)), Math.round(num(share) * 100)) : T.firstText;
-    likeBody.hidden = !at;
+    likeLead.textContent = r.profile.protected ? T.noneProtected : pastHands() ? T.likeLead(Math.floor(num(share) * num(r.v73.size)), Math.round(num(share) * 100)) : T.firstText;
+    likeBody.hidden = !pastHands();
     if (all) pick(0);
     // 先停在開著那一手最像的那一輪；點了某張扣分的牌才跳到它那一輪。
     likeLink.textContent = "";
@@ -762,7 +767,11 @@ export function mountSeries(root, request, { en = false, image = null, nameOf: s
   /* ---------- 跟前面每一輪有幾張相同 ---------- */
 
   function slots() {
-    return Math.max(SLOTS, Math.min(at, SPAN));
+    return Math.max(SLOTS, pastHands());
+  }
+  /** 這一輪前面有幾手可以比（含從墨池帶來的）。 */
+  function pastHands() {
+    return Math.min(at + before, SPAN);
   }
 
   function setAgo(d) {
@@ -796,7 +805,7 @@ export function mountSeries(root, request, { en = false, image = null, nameOf: s
     slider.max = String(n);
     slider.value = String(ago);
     farText.textContent = T.far(n);
-    const old = ago <= at;
+    const old = ago <= pastHands();
     likeNow.textContent = old ? T.now(at - ago + 1, ago) : T.noBatch;
     const rows = old ? SIDES.map((side) => [side, r[side].like[ago - 1] || []]) : [];
     slider.setAttribute("aria-valuetext", [likeNow.textContent, ...rows.map(([side, x]) => `${T.side[side]} ${x.length}`)].join(en ? ", " : "，"));

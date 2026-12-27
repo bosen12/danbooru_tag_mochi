@@ -3060,6 +3060,27 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 這段還沒有牌|Empty section
 這段已補的張數|Cards already in section
 上一批用過|Used in last batch
+最近用過|Used recently
+最近出過|Drawn recently
+最近幾手有它，或有同一種畫面|A recent hand had it, or the same kind of picture
+整手太像|Hand too similar
+手上的牌跟之前某一手太像，那一手的其他牌就扣|When the hand resembles an earlier one, that hand’s other cards lose points
+拉回主題|Pull to theme
+連抽時多推一把，免得越避越離題|An extra push during repeated draws, so avoiding repeats does not drift off theme
+要不要場景|Scene or not
+這一張要有地方，或有事做|This one gets a place or an activity
+這一張不放場景，只換姿勢或鏡頭|No scene this time, just a new pose or camera angle
+你只給了人物、長相或衣服，又連抽過，所以程式換一種做法：先決定要不要場景，免得每張都是人站在空白背景前面。|Your starter only has people, looks or clothing, and you have drawn before. So Mochi first decides whether to add a scene, to avoid a figure on a blank background every time.
+最近幾手裡有 {0} 有場景，平常的目標是 {1}。最近太少就多給，太多就少給。|{0} of recent hands had a scene; the usual target is {1}. Too few lately raises the chance, too many lowers it.
+這次的主軸|This hand’s leads
+接下來各抽一次，最近出過的畫面會先扣分。|Each is drawn once. Scenes you had recently lose points first.
+抽主軸 {0}|Lead draw {0}
+第 {0} 張主軸抽到{1}|Lead {0} drawn: {1}
+分數高的牌佔的範圍大，但不保證中籤。最近出過的畫面已經先扣分，越近扣越多。|Higher scores cover more of the range but never guarantee a win. Recent scenes have already lost points, more so the more recent they are.
+它剛才已經抽中，這裡不再抽一次。之後每一張都會把它一起讀進去。|It was already drawn, so there is no second draw. Every later card is read together with it.
+低 2 分，列進來備選|2 points lower, added as a backup
+{0}：{1}可以替代它，但最近出過，換了不划算，所以留下。|{0}: {1} could replace it but came up recently, so the swap is not worth it and the card stays.
+你在墨池設的是補 {0} 張，所以放進圖的是前 {0} 張；後面 {1} 張是備用的，前面有牌放不進去才會用到。|You set Mochi to fill {0}, so the first {0} go into the picture. The last {1} are spares, used only when an earlier card does not fit.
 還沒用過的場景類別|Unused scene type
 後段貼題調整|Late theme adjustment
 切題|Theme fit
@@ -3203,6 +3224,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 這一類沒有合格的牌。|No eligible cards of this kind.
 各方向分數最高的牌|Top cards in each direction
 分數 = 機率取對數 + 冷門補償 + 0.45 × 貼題 + 類別加分，再扣掉看不清主角的鏡頭與焦點類扣分。|Score = log probability + rarity boost + 0.45 × theme lift + category bonus, minus penalties for focus and for camera angles that hide the subject.
+分數 = 機率取對數 + 冷門補償 + 0.45 × 貼題 + 類別加分，再扣掉看不清主角的鏡頭與焦點類扣分。最近出過的畫面也會扣。|Score = log probability + rarity boost + 0.45 × theme lift + category bonus, minus penalties for focus, for camera angles that hide the subject, and for scenes you had recently.
 途中排除的牌|Cards ruled out
 沒有。|None.
 分數高的牌佔的範圍大，但不保證中籤。電腦產生一個 0 到 1 的亂數，落在誰的範圍就是誰。|Higher scores get wider ranges, but no guarantee. A random number from 0 to 1 picks the card whose range it lands in.
@@ -3344,6 +3366,7 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 這段還沒有牌 {0}|Empty section {0}
 這段已補的張數 {0}|Cards already in section {0}
 上一批用過 {0}|Used in last batch {0}
+最近用過 {0}|Used recently {0}
 還沒用過的場景類別 {0}|Unused scene type {0}
 後段貼題調整 {0}|Late theme adjustment {0}
 其他 {0}|Other {0}
@@ -3388,6 +3411,7 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 張數、時代和不抽的牌，照你在墨池的設定。|Card count, era and left-out cards follow your Mochi settings.
 你在墨池選了只補一種花色。這裡只能拆「全部」花色的補法，所以這一手改用全部花色補；要照那個花色看，請用查機率或連抽對照。|You chose to fill only one category in Mochi. This view can only take apart fills from all categories, so this hand uses All. To follow that category, use Draw odds or Compare draws.
 模式「{0}」、分級「{1}」、尺度「{2}」、溫度倍率 {3}、種子 {4}。使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。|Mode “{0}”, rating “{1}”, content level “{2}”, temperature multiplier {3}, seed {4}. Uses the general model with chained filling across all sections. No batch history from the workbench is included.
+模式「{0}」、分級「{1}」、尺度「{2}」、溫度倍率 {3}、種子 {4}。使用一般模型、全花色連鎖補牌，會避開你在墨池最近抽過的牌。|Mode “{0}”, rating “{1}”, content level “{2}”, temperature multiplier {3}, seed {4}. Uses the general model with chained filling across all sections, avoiding cards you drew recently in Mochi.
 共 {0} 格。按「慢速播放」會自己往下走；← → 換格，Shift 加 ← → 換到前後一張牌，空白鍵播放或暫停。任何一張牌都能點開看。|{0} steps in total. “Play slowly” advances on its own. Use ← → to change step, Shift + ← → to change card, and Space to play or pause. Click any card for details.
 每張牌先變成 {0} 個數字|Each card becomes {0} numbers
 《{0}》的前 12 格|First 12 dimensions of “{0}”

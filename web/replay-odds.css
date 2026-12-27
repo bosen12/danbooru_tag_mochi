@@ -29,6 +29,12 @@
 .ro .ro-bar { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; min-width: 0; }
 .ro .ro-status { margin-right: 6px; color: var(--color-ink-2); font-size: 14px; font-variant-numeric: tabular-nums; }
 
+/* 照我最近抽的／從頭開始：兩格並排，選到的那格有底。 */
+.ro .ro-past { display: flex; flex: none; padding: 3px; border-radius: 8px; background: oklch(12% .015 245 / .55); }
+.ro .ro-past button { min-height: 34px; margin: 0; padding: 4px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--color-ink-2); font: 600 14px/1.4 var(--font-display); white-space: nowrap; cursor: pointer; transition: background-color var(--dur-short), color var(--dur-short); }
+.ro .ro-past button:hover { color: var(--color-ink); }
+.ro .ro-past button[aria-pressed="true"] { background: oklch(40% .07 228 / .75); color: var(--color-ink); }
+
 /* 進度是一條水位：水面往右漲，最前面那一點帶光。 */
 .ro .ro-tide { container-type: inline-size; position: absolute; inset: auto 0 -2px; height: 3px; overflow: clip; overflow-clip-margin: 14px; opacity: 0; pointer-events: none; transition: opacity var(--dur-long) var(--ease-out); }
 .ro[aria-busy="true"] .ro-tide { opacity: 1; }
@@ -163,47 +169,56 @@
 .ro .ro-why li[data-kind="main"] :is(.ro-name, .ro-gap) { color: var(--ro-off); font-weight: 700; }
 .ro .ro-why li[data-kind="main"] .ro-gap { font-size: 15px; }
 
-/* ---------- 連抽之後 ---------- */
+/* ---------- 接下來 20 次 ---------- */
 
-.ro .ro-afterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
-.ro .ro-rounds { width: 5em; }
-.ro .ro-afterbody { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 18px clamp(18px, 2.4vw, 36px); margin-top: 22px; }
-.ro .ro-afterbody > .ro-chart { order: -1; }
-.ro .ro-facts { width: 100%; border-collapse: collapse; align-self: start; font-size: 14px; }
-.ro .ro-facts :is(th, td) { padding: 9px 0; border-bottom: 1px solid var(--color-rule-2); text-align: right; vertical-align: middle; }
-.ro .ro-facts :is(th, td):first-child { padding-right: 10px; text-align: left; font-weight: 400; line-height: 1.4; }
-.ro .ro-facts thead :is(th, td) { font-weight: 700; line-height: 1.35; }
-.ro .ro-facts thead th { white-space: nowrap; }
-.ro .ro-facts tbody td { font: 600 16px/1.3 var(--font-mono); white-space: nowrap; }
-.ro .ro-facts tr[data-main] th { font-weight: 700; }
-.ro .ro-facts tr[data-main] td { font: 700 34px/1.2 var(--font-heading); font-variant-numeric: tabular-nums; }
 .ro [data-side="off"] { color: var(--ro-off); }
 .ro [data-side="on"] { color: var(--ro-on); }
-.ro .ro-facts + .ro-small { margin-top: 10px; }
-.ro .ro-chart { min-width: 0; }
+.ro .ro-afterbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 10px; }
+.ro .ro-rounds { width: 5em; }
+.ro .ro-afterbody { margin-top: 24px; }
+/* 三個答案：抽不抽得到最大，另外兩個小一號。 */
+.ro .ro-facts { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 clamp(16px, 2.2vw, 36px); }
+/* 三個數字的底線對齊，說明各自往下長。 */
+.ro .ro-fact { display: grid; grid-row: span 3; grid-template-rows: subgrid; min-width: 0; }
+.ro .ro-fact b { align-self: end; }
+.ro .ro-fact b { font: 700 clamp(26px, 2.4vw, 36px)/1.2 var(--font-heading); font-variant-numeric: tabular-nums; }
+.ro .ro-fact.ro-once b { font-size: clamp(56px, 5.4vw, 84px); line-height: 1.05; letter-spacing: -.02em; }
+.ro .ro-fact > span { color: var(--color-ink); font-size: 14px; line-height: 1.5; }
+.ro .ro-fact.ro-once > span { font: 700 17px/1.5 var(--font-heading); }
+.ro .ro-fact small { color: var(--color-ink-2); font-size: 13px; line-height: 1.5; }
+.ro .ro-fact small:empty { display: none; }
+.ro .ro-chart { min-width: 0; margin-top: 26px; }
+.ro .ro-chart + .ro-small { margin-top: 14px; }
 .ro .ro-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
 .ro .ro-readout strong { font: 700 16px/1.4 var(--font-heading); }
 .ro .ro-readout b { display: inline-block; font: 700 24px/1.2 var(--font-heading); }
-.ro .ro-plotbox { container-type: inline-size; position: relative; }
-.ro .ro-top { position: absolute; z-index: 1; top: -4px; left: 0; padding-right: 6px; background: var(--color-paper); color: var(--color-ink-2); font: 500 12px/1.3 var(--font-mono); pointer-events: none; }
+.ro .ro-plotbox { container-type: inline-size; position: relative; margin-top: 24px; }
+.ro .ro-top { position: absolute; bottom: calc(100% - 4px); left: 0; color: var(--color-ink-2); font: 500 12px/1.3 var(--font-mono); pointer-events: none; }
 .ro .ro-plot { display: block; width: 100%; height: 200px; overflow: visible; cursor: pointer; }
-.ro .ro-plot :is(line, path, polyline) { fill: none; stroke: currentColor; }
+.ro .ro-plot :is(line, polyline) { fill: none; stroke: currentColor; }
 .ro .ro-plot .ro-grid { color: var(--color-rule-2); }
-.ro .ro-plot .ro-under { fill: currentColor; stroke: none; opacity: .12; }
-.ro .ro-plot .ro-dot { stroke-width: 6; stroke-linecap: round; opacity: .45; }
-.ro .ro-plot .ro-thin { stroke-width: 1; opacity: .5; }
+.ro .ro-plot .ro-under { fill: currentColor; stroke: none; opacity: .1; }
 .ro .ro-plot .ro-line { stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.ro .ro-bars rect { fill: oklch(80% .03 230 / .26); transform-box: fill-box; transform-origin: 50% 100%; transition: fill var(--dur-short); }
+.ro .ro-bars rect[data-at] { fill: oklch(88% .03 230 / .62); }
 /* 標記：外層橫移、裡層直移，照圖的寬高算，不必量。 */
 .ro .ro-mark { position: absolute; inset: 0 auto 0 0; width: 0; pointer-events: none; transform: translateX(calc(var(--x, 0) * 100cqw)); transition: transform var(--dur-short) var(--ease-out); }
 .ro .ro-mark::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 0; border-left: 1px dashed oklch(80% .03 230 / .5); }
 .ro .ro-mark i { position: absolute; inset: 0; transform: translateY(calc(var(--y, 0) * 100%)); transition: transform var(--dur-short) var(--ease-out); }
 .ro .ro-mark i::before { content: ""; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border: 3px solid var(--color-paper); border-radius: 50%; background: currentColor; box-shadow: 0 0 0 2px currentColor; }
-.ro .ro-slider { display: block; width: calc(100% + 16px); height: 30px; margin: 0 -8px; accent-color: var(--color-ink-2); cursor: pointer; }
-.ro .ro-axis { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--color-ink-2); font-size: 12px; }
+/* 滑桿兩端對到第一格、最後一格的正中間（16px 是鈕的寬）。 */
+.ro .ro-slider { display: block; width: calc(100% - 100% / var(--n, 20) + 16px); height: 30px; margin: 0 0 0 calc(50% / var(--n, 20) - 8px); accent-color: var(--color-ink-2); cursor: pointer; }
+.ro .ro-axis { display: grid; grid-template-columns: repeat(var(--n, 20), minmax(0, 1fr)); color: var(--color-ink-2); font: 500 12px/1.4 var(--font-mono); text-align: center; }
+.ro .ro-key { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; }
+.ro .ro-key span { display: inline-flex; align-items: center; gap: 8px; }
+.ro .ro-key span::before { content: ""; width: 18px; height: 3px; border-radius: 2px; background: var(--ro-on); }
+.ro .ro-facts[data-side="off"] ~ .ro-chart .ro-key [data-key="line"]::before { background: var(--ro-off); }
+.ro .ro-key [data-key="bar"]::before { width: 9px; height: 14px; border-radius: 1px; background: oklch(80% .03 230 / .4); }
 
 /* ---------- 開和關差在哪 ---------- */
 
 .ro .ro-diff .ro-verdict { margin-top: 2px; }
+.ro .ro-diffgo { justify-self: start; margin-top: 10px; }
 .ro .ro-diffbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px clamp(20px, 3vw, 44px); margin-top: 18px; }
 .ro .ro-side { min-width: 0; padding-top: 12px; border-top: 2px solid var(--color-accent); }
 .ro .ro-side[data-kind="on"] { border-color: var(--color-pool); }
@@ -240,7 +255,6 @@
   .ro .ro-left > .ro-box:not(.ro-want) { grid-template-columns: minmax(0, 1fr); }
   .ro .ro-side-head > *, .ro .ro-side-head > h3, .ro .ro-left > .ro-box > :not(.ro-side-head):not(.ro-water):not(.ro-wanthead):not(.ro-stage) { grid-column: 1; grid-row: auto; }
   .ro .ro-side-head > h3 { margin-bottom: 6px; }
-  .ro .ro-afterbody { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 900px) {
   .ro .ro-cols { grid-template-columns: minmax(0, 1fr); }
@@ -252,6 +266,10 @@
 }
 @media (max-width: 640px) {
   .ro .ro-diffbody { grid-template-columns: minmax(0, 1fr); }
+  .ro .ro-facts { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ro .ro-once { grid-column: 1 / -1; margin-bottom: 14px; }
+  .ro .ro-past { order: 3; flex: 1 0 100%; }
+  .ro .ro-past button { flex: 1; min-height: 40px; }
   .ro .ro-head { gap: 10px; }
   .ro .ro-help { margin-left: auto; }
   .ro .ro-bar { order: 2; flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; margin-left: 0; }

@@ -29,13 +29,16 @@
     lead: "程式另外讓模型在沒有任何牌時算一次。放進起手牌後明顯變多的，才算跟這個主題有關。",
     note: "細灰條是空手時的機率，青條是有起手牌時的機率。貼題 = ln((有起手牌 + 0.015) ÷ (空手 + 0.015))，0 代表沒有差別。",
   };
+  // 照墨池最近抽過的牌避重時才有：從第一張就會避開它們。
+  const memory = R.meta.memory || {};
+  const recent = !!(memory.avoid || memory.scene_history || memory.hand_history);
   const TERM = {
     prob: ["模型機率", "機率取對數；越接近 0 越有把握"],
     rare: ["冷門補償", "少見的牌補一點，常見的牌補得少"],
     support: ["配上主軸更合理", "主軸牌進來後，比只看起手牌時合理多少"],
     theme: ["貼題", castBase ? "有起手牌時，比對照多出現多少" : "有起手牌時，比沒有牌時多出現多少"],
     stray: ["搶走焦點", "會變成畫面主角、又跟主題無關的牌"],
-    scene: ["特殊鏡頭", "有人物時，側面、俯視、遠景要夠貼題才不扣"], // 這一項也含場景重複；回放不帶歷史，只剩鏡頭
+    scene: ["特殊鏡頭", "有人物時，側面、俯視、遠景要夠貼題才不扣"],
     far: ["離題", "有起手牌後反而變少見"],
     plain: ["常見牌少扣一點", "到處都有的牌本來就不太貼題"],
     clue: ["起手牌的反證", "起手牌提供的反向線索"],
@@ -43,12 +46,15 @@
     tension: ["補牌途中的反證", R.meta.args.rating === "general" && R.meta.args.mode === "balanced" ? "這個模式途中沒有再查一次" : "補第 5、11、19 張前重查，跟剛補的牌合不來就扣"],
     fit: ["整手搭配", "加上已補的牌，機率比起手時升或降"],
     rest: ["主動作補償", "減輕主動作在切題與搭配上的扣分"],
+    look: ["最近出過", "最近幾手有它，或有同一種畫面"],
+    hands: ["整手太像", "手上的牌跟之前某一手太像，那一手的其他牌就扣"],
+    topic: ["拉回主題", "連抽時多推一把，免得越避越離題"],
   };
   const ADJ = {
-    words: "字詞重複", sub: "同一小類", cos: "意思相近", empty: "這段還沒有牌", mix: "這段已補的張數", avoid: "上一批用過",
+    words: "字詞重複", sub: "同一小類", cos: "意思相近", empty: "這段還沒有牌", mix: "這段已補的張數", avoid: recent ? "最近用過" : "上一批用過",
     fresh: "還沒用過的場景類別", chain: "後段貼題調整", other: "其他",
   };
-  const PART = { theme: "切題", joint: "互相支持", prob: "機率", count: "張數", novel: "新鮮度" };
+  const PART = { theme: "切題", joint: "互相支持", prob: "機率", count: "張數", novel: "新鮮度", past: "最近出過" };
   const OUT = {
     gap: "分數離第一名太遠", low: "機率太低", restate: "只是換個說法重講起手牌", count: "是人數，不是主題",
     vague: "太籠統，帶不出畫面", quota: "有關聯，但名額已滿", nocue: "起手牌沒有讓它明顯變多",
@@ -243,7 +249,7 @@
     body: () => `${note.allSuits ? "<p class=\"suits\">你在墨池選了只補一種花色。這裡只能拆「全部」花色的補法，所以這一手改用全部花色補；要照那個花色看，請用查機率或連抽對照。</p>" : ""}<div class="blk big">${pool.map((id, i) => card(id, i)).join("")}</div>
       <div class="seg" role="group" aria-label="想先看哪一步"><span>想先看哪一步</span>${jumps()}</div>
       ${R.start.brought.length ? blk("起手牌自動帶出的牌", "real", `<div class="chips">${R.start.brought.map(chip).join("")}</div>`, "不佔補牌的張數，但檢查規則時會一起算。") : ""}
-      ${blk("這次的設定", "real", `<p>模式「${modeName[args.mode]}」、分級「${ratingName[args.rating]}${args.picked_rating ? `（${ratingName[args.picked_rating]}）` : ""}」、尺度「${heatName[args.heat]}」、溫度倍率 ${args.temperature}、種子 ${args.seed}。使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。</p>${note.from ? "<p>張數、時代和不抽的牌，照你在墨池的設定。</p>" : ""}`)}
+      ${blk("這次的設定", "real", `<p>模式「${modeName[args.mode]}」、分級「${ratingName[args.rating]}${args.picked_rating ? `（${ratingName[args.picked_rating]}）` : ""}」、尺度「${heatName[args.heat]}」、溫度倍率 ${args.temperature}、種子 ${args.seed}。${recent ? "使用一般模型、全花色連鎖補牌，會避開你在墨池最近抽過的牌。" : "使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。"}</p>${note.from ? "<p>張數、時代和不抽的牌，照你在墨池的設定。</p>" : ""}`)}
       ${pool.some(id => !modelIDs.includes(id)) ? blk("沒有送進矩陣的起手牌", "real", pool.filter(id => !modelIDs.includes(id)).map(chip).join(" "), "這些牌沒有對應的模型向量，或超出模型能讀的長度，仍會交給規則處理。") : ""}
       <section class="blk"><header><h3>看數字時，先看它前面的圓點</h3></header><div class="legend">
         <p>${src("real")}<br>補牌程式執行當下留下的數字。</p>
@@ -370,7 +376,7 @@
           const rows = (by[d] || []).sort((a, b) => b[4] - a[4]);
           return `<div class="idea"><h4>${DIM[d] || d}</h4>${rows.length ? `<ul class="rows r-bar">${rows.slice(0, 6).map((r, i) => `<li><span>${chip(r[0])}</span>${mid(r[4], max, i)}<span class="v">${num(r[4])}</span></li>`).join("")}</ul>${rows.length > 6 ? `<p class="note">另外還有 ${rows.length - 6} 張。</p>` : ""}` : `<p class="note">這一類沒有合格的牌。</p>`}</div>`;
         });
-        return blk("各方向分數最高的牌", "real", `<div class="ideas">${cols.join("")}</div>`, "分數 = 機率取對數 + 冷門補償 + 0.45 × 貼題 + 類別加分，再扣掉看不清主角的鏡頭與焦點類扣分。")
+        return blk("各方向分數最高的牌", "real", `<div class="ideas">${cols.join("")}</div>`, "分數 = 機率取對數 + 冷門補償 + 0.45 × 貼題 + 類別加分，再扣掉看不清主角的鏡頭與焦點類扣分。" + (recent ? "最近出過的畫面也會扣。" : ""))
           + blk("途中排除的牌", "real", `<ul class="why">${Object.entries(kinds).map(([k, a]) => `<li><span>${k}，共 ${a.length} 張${a.length > 12 ? "，列出 12 張" : ""}</span><div class="chips">${a.slice(0, 12).map((d) => chip(d[0])).join("")}</div></li>`).join("") || "<li>沒有。</li>"}</ul>`,
             `另有 ${P.skipped.filter((x) => !x[1]).length} 次因為不屬於這幾種方向而跳過，${P.skipped.filter((x) => x[1]).length} 次因為該方向已滿 10 張而跳過。`);
       },
@@ -402,11 +408,26 @@
         const max = Math.max(...P.concepts.flatMap((c) => Object.values(c.parts).map(Math.abs)));
         const same = new Set(P.concepts.map((c) => c.parts.novel)).size === 1;
         return blk("總分怎麼來", "real calc", `<div class="ideas">${P.concepts.map((c, i) => `<div class="idea pop ${c.win ? "on" : ""}" style="--i:${i * 2}"><h4>${chip(c.lead)}${c.win ? `<span class="stamp">選中</span>` : ""}</h4><p class="num">${num(c.score)}</p>
-          <ul class="rows r-bar">${Object.entries(PART).map(([k, n], j) => `<li><span>${n}</span>${mid(c.parts[k], max, i * 2 + j)}<span class="v">${sgn(c.parts[k])}</span></li>`).join("")}</ul>
+          <ul class="rows r-bar">${Object.entries(PART).filter(([k]) => k !== "past" || recent).map(([k, n], j) => `<li><span>${n}</span>${mid(c.parts[k], max, i * 2 + j)}<span class="v">${sgn(c.parts[k])}</span></li>`).join("")}</ul>
           <p class="note">切題原值 ${num(c.theme)}，比最高的低 ${num(best - c.theme)}。${c.out ? `淘汰：${esc(c.out)}。` : c.win ? "留下。" : "分數較低。"}</p></div>`).join("")}</div>`,
-          `${P.keys === 1 ? "這次每個構想只有一張主軸牌，沒有別張可以互相支持，所以「互相支持」都是 0。" : ""}${same ? "這次沒有上一批的歷史，新鮮度都拿到同一個預設值，沒有影響勝負。" : ""}`);
+          `${P.keys === 1 ? "這次每個構想只有一張主軸牌，沒有別張可以互相支持，所以「互相支持」都是 0。" : ""}${same && !recent ? "這次沒有上一批的歷史，新鮮度都拿到同一個預設值，沒有影響勝負。" : ""}`);
       },
     });
+  } else if (P.compose && P.compose.draws.length) {
+    const C = P.compose;
+    add("plan-scene", "要不要場景", {
+      title: C.scene ? "這一張要有地方，或有事做" : "這一張不放場景，只換姿勢或鏡頭",
+      code: ["compose"],
+      lead: "你只給了人物、長相或衣服，又連抽過，所以程式換一種做法：先決定要不要場景，免得每張都是人站在空白背景前面。",
+      take: `最近幾手裡有 ${pct(C.shown)} 有場景，平常的目標是 ${pct(C.share)}。最近太少就多給，太多就少給。`,
+      body: () => blk("這次的主軸", "real", `<div class="chips">${C.draws.map((d) => chip(d.cands[d.pick][0])).join("")}</div>`, "接下來各抽一次，最近出過的畫面會先扣分。"),
+    });
+    C.draws.forEach((d, i) => add(`plan-c${i + 1}`, `抽主軸 ${i + 1}`, {
+      title: `第 ${i + 1} 張主軸抽到${nm(d.cands[d.pick][0])}`,
+      lead: "分數高的牌佔的範圍大，但不保證中籤。最近出過的畫面已經先扣分，越近扣越多。",
+      code: ["compose"], sec: 11, take: needleTake(d),
+      body: () => blk("這一次抽籤", "real calc", drawView(d), "分數、中籤率和亂數是當時的紀錄；範圍和下方算式由它們推算。"),
+    }));
   } else {
     add("plan-none", "沒有主軸", {
       title: "這次沒有選出主軸牌", code: ["concept"],
@@ -429,7 +450,7 @@
     if (s.kind === "key") {
       add(`c${no}`, "放進手牌", {
         ...land, title: `第 ${no} 張：主軸牌${nm(s.win)}直接放進手牌`, code: ["forced", "place"], sec: 10,
-        lead: "它已經在構想比較中勝出，這裡不再抽一次。之後每一張都會把它一起讀進去。",
+        lead: (winC ? "它已經在構想比較中勝出，這裡不再抽一次。" : "它剛才已經抽中，這裡不再抽一次。") + "之後每一張都會把它一起讀進去。",
         take: placeTake(s), body: () => placeView(s),
       });
       return;
@@ -568,7 +589,7 @@
           if (d.opening) {
             const g = {};
             for (const [id, k] of Object.entries(d.out)) { const why = outWhy(s, k); (g[why] = g[why] || []).push(Number(id)); }
-            extra = blk("進抽籤前又加了貼題分", "real", `<ul class="rows r-bar">${d.cands.map((c, i) => { const b = s.rows[s.at.get(c[0])]; return `<li><span>${chip(c[0])}</span>${left(c[3] + c[4], Math.max(...d.cands.map((x) => x[3] + x[4])), i)}<span class="v">${num(b[10])} → ${num(c[1])}<small>貼題 ${sgn(c[3])}　有關 ${sgn(c[4])}</small></span></li>`; }).join("")}</ul>`)
+            extra = blk("進抽籤前又加了貼題分", "real", `<ul class="rows r-bar">${d.cands.map((c, i) => { const b = s.rows[s.at.get(c[0])]; return `<li><span>${chip(c[0])}</span>${left(c[3] + c[4], Math.max(...d.cands.map((x) => x[3] + x[4])), i)}<span class="v">${num(b[10])} → ${num(c[1])}<small>${c[5] ? "低 2 分，列進來備選" : `貼題 ${sgn(c[3])}　有關 ${sgn(c[4])}`}</small></span></li>`; }).join("")}</ul>`)
               + blk("可以放，但沒進抽籤", "calc", `<ul class="why">${Object.entries(g).sort((a, b) => b[1].length - a[1].length).map(([why, ids]) => `<li><span>${why}，共 ${ids.length} 張</span><div class="chips">${ids.map(chip).join("")}</div></li>`).join("") || "<li>沒有。</li>"}</ul>`, "淘汰原因用同一組條件重算，並和實際進抽籤的名單核對過。");
           }
           return blk("亂數落在哪裡", "real calc", drawView(d), "分數、中籤率和亂數是當時的紀錄；範圍和下方算式由它們推算。中籤率跟前面的模型機率是兩回事。") + extra;
@@ -593,7 +614,7 @@
   function placeView(s) {
     const mine = [...placedBefore(s.n), s.win];
     const facts = [];
-    if (s.kind === "key") facts.push(`在 ${P.concepts.length} 個構想裡總分最高（${num(winC.score)}）。`, `只看起手牌時，模型給它的機率是 ${pct(s.p)}。`);
+    if (s.kind === "key") facts.push(...(winC ? [`在 ${P.concepts.length} 個構想裡總分最高（${num(winC.score)}）。`] : []), `只看起手牌時，模型給它的機率是 ${pct(s.p)}。`);
     else {
       const d = s.sample;
       const good = R.cols.terms.map((k, i) => [k, s.w[8][i]]).filter(([k, v]) => v > 0.05 && k !== "rest").sort((a, b) => b[1] - a[1]).slice(0, 2);
@@ -635,6 +656,7 @@
       const fate = (c) => {
         if (sw && sw.n === c.n) return `${nm(c.t)}：替代牌至少要有 ${pct(c.need)}。${nm(sw.t)}有 ${pct(sw.p)}，改善最多，所以換上。`;
         if (c.best != null) return `${nm(c.t)}：${nm(c.best)}可以替代它，但一次最多換一張，這次先換改善更多的。`;
+        if (c.near != null) return `${nm(c.t)}：${nm(c.near)}可以替代它，但最近出過，換了不划算，所以留下。`;
         return `${nm(c.t)}：替代牌至少要有 ${pct(c.need)}，可以放的牌都沒達到，所以留下。`;
       };
       return blk(sw ? "結果換了一張" : "這次全部留下", "real", `<ul class="rows r-bar r-loo">${checks.map((c, i) => `<li style="--i:${i * 3}"><span>${chip(c.t)}<small>第 ${c.n + 1} 張${c.dup ? "，跟別張有重複字詞" : ""}</small></span><span class="track"><i class="grow" style="--i:${i * 3};left:0;width:${(c.loo / max) * 100}%"></i><b class="at cut" style="left:${(c.limit / max) * 100}%"></b></span><span class="v">${pct(c.loo)}<small>門檻 ${pct(c.limit)}，${c.keep ? "留下" : sw && sw.n === c.n ? "換掉" : "沒過，但留下"}</small></span></li>`).join("") || "<li>沒有需要檢查的牌。</li>"}</ul>`,
@@ -650,7 +672,8 @@
     title: `${total} 張補完，看看最後的順序`, hand: [...pool, ...fin], code: ["reorder"], sec: 14,
     lead: `${nm(fin[0])}是第 ${R.final[0][3]} 個放進去的。${R.final[0][3] === 1 ? "最後它仍然排第一。" : "它是跟著主軸抽的第一張，也就是主題牌，所以交出結果時排第一。"}`,
     take: R.final[0][3] === 1 ? "看每張牌的「第幾個放」：順序跟放進去時一樣，沒有重排。" : "看每張牌的「第幾個放」：只有主題牌移到最前面，其他照放進去的先後。",
-    body: () => blk("交出來的順序", "real", `<div class="final">${R.final.map((x, i) => card(x[0], i * 0.5, `第 ${x[3]} 個放　${pct(x[1])}${x[2] ? "　自檢換過" : ""}`, "deal")).join("")}</div>`, "百分比是放進去當下的模型機率。點一張牌，看它在每一輪的遭遇。"),
+    body: () => blk("交出來的順序", "real", `<div class="final">${R.final.map((x, i) => card(x[0], i * 0.5, `第 ${x[3]} 個放　${pct(x[1])}${x[2] ? "　自檢換過" : ""}`, "deal")).join("")}</div>`, "百分比是放進去當下的模型機率。點一張牌，看它在每一輪的遭遇。")
+      + (R.meta.count < total ? `<p class="note">你在墨池設的是補 ${R.meta.count} 張，所以放進圖的是前 ${R.meta.count} 張；後面 ${total - R.meta.count} 張是備用的，前面有牌放不進去才會用到。</p>` : ""),
   });
   add("source", "紀錄範圍", {
     title: "哪些是真的，哪些沒有留下", hand: [...pool, ...fin], sec: 14,
@@ -1121,7 +1144,7 @@
       out.push(blk(`第 ${mem.n + 1} 輪`, "none", "<p>這一輪沒有它的逐項數字。可能是機率沒過門檻，也可能排在檢查停止的位置之後；紀錄沒有分辨是哪一種。</p>"));
     } else {
       if (prep) out.push(blk("起手時的機率", "real", `<div class="eq"><span>${pct(prep[2])}<small>${BASE.small}</small></span><span class="op">→</span><span class="res">${pct(prep[1])}<small>有起手牌</small></span></div>${prep[5].length ? `<ul class="rows r-bar" style="margin-top:12px">${prep[5].map((p, i) => `<li><span>只有${nm(R.prep.probes[i])}</span>${left(p, Math.max(...prep[5]))}<span class="v">${pct(p)}</span></li>`).join("")}</ul>` : ""}`, `貼題 ${sgn(prep[3])}。`));
-      if (idea) out.push(blk("當作主軸的分數", "real", fall([["機率取對數", "", idea[5]], ["冷門補償", "", idea[6]], ["焦點與反證", "", idea[7]], ["貼題", "", idea[8]], ["鏡頭扣分", "", idea[9]], ["類別加分", DIM[idea[1]] || "", idea[10]]].filter((x) => Math.abs(x[2]) >= 0.0005), idea[4], "總分")));
+      if (idea) out.push(blk("當作主軸的分數", "real", fall([["機率取對數", "", idea[5]], ["冷門補償", "", idea[6]], ["焦點與反證", "", idea[7]], ["貼題", "", idea[8]], ["鏡頭扣分", "", idea[9]], ["類別加分", DIM[idea[1]] || "", idea[10]], ["最近出過", "", idea[11]]].filter((x) => Math.abs(x[2]) >= 0.0005), idea[4], "總分")));
       if (!prep && !idea) out.push(blk("這一格", "none", "<p>這一格沒有它的逐項數字。下面可以跳到有紀錄的那一輪。</p>"));
     }
 

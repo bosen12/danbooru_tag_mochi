@@ -19,6 +19,20 @@ import scene_plan  # noqa: E402
 import tag_completer  # noqa: E402
 
 
+def memory_of(hands):
+    """墨池抽牌列帶過來的那份：最近三批的牌、最近 30 批的畫面、最近 100 手。"""
+    return dict(avoid=list(dict.fromkeys(t for h in hands[:3] for t in h)), scenes=hands[:30], hands=hands[:100])
+
+
+def real_fill(tags, seed, hands, on=True, limit=19, avoid=None):
+    past = memory_of(hands)
+    avoid = list(dict.fromkeys(t for b in avoid for t in b)) if avoid else past["avoid"]
+    return tag_completer.complete(
+        list(tags), limit=limit, chain=True, reroll=True, temperature=1.18, rating="general", heat="tease", mode="balanced", seed=seed,
+        plan=scene_plan.Config(), scene_history=past["scenes"] or None, hand_history=(past["hands"] or None) if on else None,
+        avoid=avoid[:max(40, limit * 3)])["items"]
+
+
 class ReplayTest(unittest.TestCase):
     def record(self, tags, rating="general", mode="balanced", heat="tease", seed=1234, **extra):
         result = subprocess.run(
@@ -55,6 +69,19 @@ class ReplayTest(unittest.TestCase):
                 with self.subTest(rating=rating, mode=mode):
                     self.record(tags, rating, mode, heat, seed)
 
+
+    def test_recent_hands(self):
+        """帶著墨池最近抽過的牌：錄製腳本自己核對過每一步，最後的牌也跟正式補牌逐張相同。只給人物時另有一套開場。"""
+        for tags in (["1girl", "rain"], ["1girl"]):
+            hands = []
+            for n in range(5):
+                hands.insert(0, [i["tag"] for i in real_fill(tags, 50 + n, hands)][:15])
+            with self.subTest(tags=tags):
+                data = self.record(tags, seed=99, memory=memory_of(hands), count=15)
+                want = [i["tag"] for i in real_fill(tags, 99, hands)]
+                self.assertEqual([data["tags"][c[0]][0] for c in data["final"]], want)
+                self.assertEqual((data["meta"]["count"], data["meta"]["memory"]["hand_history"]), (15, 5))
+                self.assertNotEqual(want, [i["tag"] for i in real_fill(tags, 99, [])], "the memory changes this hand")
 
     def test_no_limit_with_a_picked_rating(self):
         for picked, row in (("general", 5), ("sensitive", 6), ("explicit", 3)):
@@ -360,6 +387,45 @@ class EndpointTest(unittest.TestCase):
                         hand_history=past if job.get("avoid", True) else None, avoid=list(dict.fromkeys(t for b in past for t in b))[:57])
                     past = [[i["tag"] for i in res["items"]], *past]
                     self.assertEqual(got[n, chain, turn], past[0], (n, chain, turn))
+
+    def test_recent_hands_and_card_count(self):
+        """連抽對照、查機率從墨池最近抽過的牌開始，只印只記真的會放的前幾張；每一手都跟正式補牌一樣。"""
+        tags, count = ["1girl", "rain"], 8
+        before = [["umbrella", "wet", "school uniform"], ["beach", "reading"]]
+        body = {k: v for k, v in self.BODY.items() if k != "tags"} | dict(exclude=[], memory=memory_of(before), count=count)
+
+        def follow(seed, own, on):
+            return [i["tag"] for i in real_fill(tags, seed, [*own, *before], on, avoid=[*own, memory_of(before)["avoid"]])][:count]
+
+        _status, rows = self.odds(dict(body, runs=[dict(tags=tags, rounds=3, chains=1, avoid=on) for on in (False, True)]))
+        got = {tuple(r[:3]): r[3] for r in rows if isinstance(r, list)}
+        for n, on in enumerate((False, True)):
+            own = []
+            for turn in (1, 2, 3):
+                self.assertEqual(got[n, 0, turn], follow(7 + turn - 1, own, on), (on, turn))
+                own.insert(0, got[n, 0, turn])
+        own = [got[1, 0, 2], got[1, 0, 1]]
+        out = subprocess.run(
+            [sys.executable, "-B", str(ROOT / "scripts" / "replay_series.py")], cwd=ROOT, capture_output=True, timeout=60,
+            input=json.dumps(dict(body, tags=tags, history72=own, history73=own)).encode())
+        self.assertEqual(out.returncode, 0, out.stderr.decode(errors="replace"))
+        data = json.loads(out.stdout)
+        for side, on in (("v72", False), ("v73", True)):
+            self.assertEqual([c["tag"] for c in data[side]["cards"]], follow(7, own, on), side)
+            self.assertEqual(len(data[side]["like"]), 4)
+
+    def test_memory_and_count_are_checked(self):
+        memory = dict(avoid=["sky"], scenes=[["sky"]], hands=[["sky", "sea"]])
+        status, _reply, run = self.post({**self.BODY, "memory": memory, "count": 15})
+        self.assertEqual((status, json.loads(run.call_args.kwargs["input"])), (200, {**self.BODY, "memory": memory, "count": 15}))
+        bad = [dict(count=x) for x in (0, 51, True, "8", None, 1.5)]
+        bad += [dict(memory=x) for x in (None, [], "x", dict(plan=[]), dict(avoid="sky"), dict(avoid=[1]), dict(avoid=[""]), dict(avoid=["x" * 513]), dict(avoid=["x"] * 151),
+                                         dict(scenes=["sky"]), dict(scenes=[["sky"]] * 31), dict(hands=[["sky"]] * 101), dict(hands=[["sky"] * 51]))]
+        for extra in bad:
+            with self.subTest(extra=str(extra)[:80]):
+                status, reply, run = self.post({**self.BODY, **extra})
+                self.assertEqual((status, reply), (400, {"ok": False, "error": "invalid_input"}))
+                run.assert_not_called()
 
     def test_batched_scores_match_one_by_one(self):
         """合在一起打分跟一筆一筆打一樣：長短不同、空手、不同分級混在一批；沒有校正值的舊模型也能用。"""

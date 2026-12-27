@@ -16,6 +16,7 @@ import { groupChips } from "./sub-groups.js";
 import { ratingBlocked } from "./rules/rating.js";
 import { calm, rise, leave, swap, count as roll, flip, ripple, fly, drop, EASE, DUR } from "./replay-motion.js";
 import { groups as GROUP_EN } from "./locales/groups.js";
+import { avoidRepeats, onAvoidChange } from "./hand-memory.js";
 
 const SAMPLE = ["1girl", "rain", "night"];
 const DEFAULTS = { rating: "general", heat: "tease", mode: "balanced" };
@@ -86,7 +87,7 @@ const TEXT = {
     compare: "連抽對照",
     compareSub: "避開重複 關／開",
     odds: "查機率",
-    oddsHow: "同一手牌補幾百次，看想要的牌多常抽到。",
+    oddsHow: "補幾百次，看想要的牌多常抽到、接下來 20 次抽不抽得到。",
     oddsSub: "多常抽到它",
     run: "單手解析",
     runSub: "一步步看",
@@ -106,6 +107,11 @@ const TEXT = {
     fromTop: "最高品質",
     fromDark: "暗房風格",
     fromAlone: "不補附帶的牌",
+    past: "避開重複從哪裡算起",
+    pastOn: (n) => `照我最近抽的 ${n} 手`,
+    pastOnTip: "跟在墨池按下去的下一手一樣，會避開你最近抽過的牌。三種看法都照這個。",
+    pastOff: "從頭開始",
+    pastOffTip: "當作什麼都還沒抽過。",
     over: (n) => `${n} 張超過這個分級，這次不送出`,
     fail: "沒有跑成功，再按一次試試。",
   },
@@ -148,6 +154,11 @@ const TEXT = {
     fromTop: "Top quality",
     fromDark: "Darkroom style",
     fromAlone: "No companion cards",
+    past: "Where Avoid repeats starts from",
+    pastOn: (n) => `From my last ${n} ${n === 1 ? "hand" : "hands"}`,
+    pastOnTip: "Same as your next draw in Mochi: it avoids the cards you drew recently. All three views follow this.",
+    pastOff: "Start fresh",
+    pastOffTip: "As if you had not drawn anything yet.",
     moreSubs: "More subcategories",
     lessSubs: "Fewer subcategories",
     ungroup: (n) => `Clear “${n}” and show all`,
@@ -174,7 +185,7 @@ const TEXT = {
     compare: "Compare draws",
     compareSub: "Avoid repeats off / on",
     odds: "Draw odds",
-    oddsHow: "Fill the same hand hundreds of times to see how often a card turns up.",
+    oddsHow: "Fill the hand hundreds of times: how often a card turns up, and whether you get it in your next 20 draws.",
     oddsSub: "How often it appears",
     run: "Single hand",
     runSub: "Step by step",
@@ -287,6 +298,24 @@ export function mountHand(root, onRun, from = null) {
 
   // 從墨池帶過來的設定：這一頁調得到的（分級、尺度、模式、種子）直接填好，其他的寫在這一條。
   const fromBox = h("div", { class: "rh-from", role: "group", "aria-label": T.from, hidden: true });
+  let pastOn = true; // 帶過來的「最近抽過什麼」用不用
+  /** 帶過來的有幾手：整手牌記憶跟著「避開重複」的開關，開關關著時只剩這次打開墨池之後抽的。 */
+  const pastSize = () => (from ? Math.max(avoidRepeats() ? from.memory.hands.length : 0, from.memory.scenes.length) : 0);
+  const pastBtns = [true, false].map((on) => h("button", { type: "button", title: on ? T.pastOnTip : T.pastOffTip, onclick: () => setPast(on) }));
+  const pastBox = h("div", { class: "rh-past", role: "group", "aria-label": T.past }, ...pastBtns);
+  function setPast(on) {
+    pastOn = on;
+    paintPast();
+  }
+  function paintPast() {
+    const n = pastSize();
+    pastBox.hidden = !n;
+    pastBtns.forEach((btn, i) => {
+      btn.textContent = i ? T.pastOff : T.pastOn(n);
+      btn.setAttribute("aria-pressed", String(pastOn === !i));
+    });
+  }
+  onAvoidChange(paintPast);
   function paintFrom() {
     fromBox.hidden = !from;
     if (!from) return;
@@ -304,8 +333,10 @@ export function mountHand(root, onRun, from = null) {
         from.left > 0 && tag(T.fromSkip(from.left), T.fromSkipTip),
         from.order === "engine" && tag(T.fromEngine),
       ].filter(Boolean)),
+      pastBox,
       h("button", { class: "rh-from-x", type: "button", title: T.fromOff, "aria-label": T.fromOff, onclick: dropFrom }, "×")
     );
+    paintPast();
   }
   function dropFrom() {
     from = null;
@@ -935,8 +966,15 @@ export function mountHand(root, onRun, from = null) {
       }
       // 單手解析只會拆全部花色的補法（fill_replay.py）。
       const fill = from && { ...from.fill, ...(kind === "hand" ? { section: "all" } : {}) };
-      const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude, ...(state.rating === "free" ? { pickedRating: state.picked } : {}), ...(fill ? { fill } : {}) };
-      await onRun(kind === "hand" ? request : { ...request, [kind]: true }, { from: !!from, allSuits: kind === "hand" && !!from && from.fill.section !== "all" });
+      const request = { tags, seed: state.seed, rating: state.rating, heat: state.heat, mode: state.mode, exclude, ...(state.rating === "free" ? { pickedRating: state.picked } : {}), ...(fill ? { fill, count: Math.min(from.count, fill.limit) } : {}) };
+      const note = { from: !!from, allSuits: kind === "hand" && !!from && from.fill.section !== "all", engine: from?.order === "engine" };
+      if (pastSize()) {
+        // 連抽對照、查機率自己分「避開重複」關和開；單手解析照使用者現在的開關。
+        note.memory = kind === "hand" && !avoidRepeats() ? { ...from.memory, hands: [] } : from.memory;
+        note.past = { size: pastSize(), on: pastOn };
+        if (pastOn) request.memory = note.memory;
+      }
+      await onRun(kind === "hand" ? request : { ...request, [kind]: true }, note);
     } catch (err) {
       state.error = (typeof err === "string" ? err : err?.message) || T.fail;
     }
@@ -979,6 +1017,7 @@ export function mountHand(root, onRun, from = null) {
   rise([tabRow, search.parentElement, scroller], { y: 16, step: 60, delay: 160 });
   for (const btn of [runBtn, oddsBtn, compareBtn]) btn.addEventListener("pointerdown", (e) => btn.getAttribute("aria-disabled") !== "true" && ripple(btn, { x: e.clientX, y: e.clientY, size: 320, color: "currentColor" }));
   return {
+    setPast,
     open() {
       // 只有「重新選牌」換種子，收合牌庫或回看舊結果不改這一手。
       setSeed(randomSeed(state.seed));

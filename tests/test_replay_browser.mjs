@@ -117,7 +117,10 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({ headless: true });
 
 let failed = 0;
+// ONLY=odds 只跑名字對得上的（正則）；SKIP 反過來。拆成幾份同時跑用的。
+const [ONLY, SKIP] = [process.env.ONLY, process.env.SKIP].map((x) => x && new RegExp(x));
 async function check(name, fn) {
+  if ((ONLY && !ONLY.test(name)) || SKIP?.test(name)) return;
   try {
     await fn();
     console.log("ok", name);
@@ -622,7 +625,7 @@ try {
     const page = await open({ width: 1440, height: 900 });
     await odds(page);
     await settled(page);
-    assert.deepEqual(oddsAsked.map((q) => q.runs), [[{ tags: PICKS, chains: 200, from: 0 }], PICKS.map((t) => ({ tags: PICKS.filter((x) => x !== t), chains: 100 }))]);
+    assert.deepEqual(oddsAsked.map((q) => q.runs), [[{ tags: PICKS, chains: 200, from: 0, avoid: true }], [{ tags: PICKS, rounds: 20, chains: 40, from: 0, avoid: true }], PICKS.map((t) => ({ tags: PICKS.filter((x) => x !== t), chains: 100, avoid: true }))]);
     assert.ok(oddsAsked[0].exclude.length > 100 && oddsAsked[0].rating === "general");
     assert.equal(await page.locator(".ro-pickname").count(), 1, "one card is shown before anything is picked");
     await want(page, "red eyes");
@@ -630,7 +633,7 @@ try {
     assert.equal(await page.locator(".ro-big").textContent(), "60%");
     assert.match(await page.locator(".ro-of").textContent(), /200 手裡有 120 手/);
     assert.equal(await page.locator('.ro-tiles i[data-s="hit"]').count(), 120);
-    assert.match(await page.locator(".ro-box:not(.ro-diff) .ro-verdict").textContent(), /主要是「.*雨.*」/);
+    assert.match(await page.locator(".ro-box:not(.ro-after, .ro-diff) .ro-verdict").textContent(), /主要是「.*雨.*」/);
     assert.deepEqual((await texts(page, ".ro-why li b")).slice(0, 2), ["60%", "10%"]);
     assert.match((await texts(page, ".ro-gap"))[1], /少 50%/);
     await want(page, "dress");
@@ -648,46 +651,72 @@ try {
     // 拿掉哪張都一樣：不說是誰帶來的；本來就抽不到的，說抽不到。
     await want(page, "smile");
     if ((await page.locator(".ro-big").textContent()) !== "0%") await want(page, "smile");
-    assert.match(await page.locator(".ro-verdict").first().textContent(), /抽不到它/);
+    assert.match(await page.locator(".ro-box:not(.ro-after, .ro-diff) .ro-verdict").textContent(), /抽不到它/);
     await want(page, "long hair");
-    assert.match(await page.locator(".ro-verdict").first().textContent(), /拿掉哪一張都差不多/);
+    assert.match(await page.locator(".ro-box:not(.ro-after, .ro-diff) .ro-verdict").textContent(), /拿掉哪一張都差不多/);
     // 再抽 200 手：接著沒用過的種子，數字合在一起，手牌比較不重抽。
     await page.locator(".ro-bar .ro-main").click();
     await settled(page);
-    assert.deepEqual(oddsAsked.slice(2).map((q) => q.runs), [[{ tags: PICKS, chains: 200, from: 200 }]]);
+    assert.deepEqual(oddsAsked.slice(3).map((q) => q.runs), [[{ tags: PICKS, chains: 200, from: 200, avoid: true }]]);
     assert.match(await page.locator(".ro-status").textContent(), /400/);
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/odds.png`, fullPage: true });
     await page.context().close();
   });
 
-  await check("odds: after a series, off and on", async () => {
+  await check("odds: the next draws, then off against on", async () => {
     const page = await open({ width: 1440, height: 900 });
     await odds(page);
     await settled(page);
     await want(page, "red eyes");
-    await page.locator(".ro-rounds").fill("9");
+    assert.match(await page.locator(".ro-after h3").textContent(), /接下來 20 次/);
+    const facts = () => texts(page, ".ro-fact b");
+    const readout = () => page.locator(".ro-readout").evaluate((n) => [...n.children].slice(1).map((x) => x.textContent));
+    // 改成 10 次：重抽一批，只抽使用者現在設定的那一邊。
+    await page.locator(".ro-rounds").fill("10");
     await page.locator(".ro-afterbar .ro-main").click();
     await settled(page);
-    assert.deepEqual(oddsAsked.at(-1).runs, [false, true].map((avoid) => ({ tags: PICKS, rounds: 10, chains: 40, from: 0, avoid })));
-    // 單張牌只有一個數字，照「避開重複」的設定（預設開）；別的分頁切了就換邊，不重抽。
-    const rows = () => page.locator(".ro-facts tbody tr").evaluateAll((all) => all.slice(0, 3).map((r) => [...r.querySelectorAll("td")].map((x) => x.textContent)));
+    assert.deepEqual(oddsAsked.at(-1).runs, [{ tags: PICKS, rounds: 10, chains: 40, from: 0, avoid: true }]);
+    assert.match(await page.locator(".ro-after h3").textContent(), /接下來 10 次/);
+    // 假資料：第 1 次 60%，之後每次 20%。10 次平均 0.6 + 9 × 0.2。
+    assert.deepEqual(await facts(), ["100%", "2.4 次", "1 次"]);
+    assert.match(await page.locator(".ro-once small").textContent(), /40 串裡有 40 串/);
+    assert.deepEqual(await readout(), ["100%", "單看這一次 20%"]);
+    // 滑桿：累積的和單次的分開寫。前兩次裡至少一次是 70%（第 2 次多了每十串裡的一串）。
+    await page.locator(".ro-slider").press("Home");
+    assert.deepEqual(await readout(), ["60%", "單看這一次 60%"]);
+    await page.locator(".ro-slider").press("ArrowRight");
+    assert.deepEqual(await readout(), ["70%", "單看這一次 20%"]);
+    assert.equal(await page.locator(".ro-bars rect").count(), 10);
+    // 一半的串每次都有、另一半從來沒有；完全抽不到的寫「超過 10 次」。
+    await want(page, "dress");
+    assert.deepEqual((await facts()).slice(0, 2), ["50%", "5 次"]);
+    await want(page, "smile");
+    assert.deepEqual(await facts(), ["0%", "0 次", "超過 10 次"]);
+    // 兩張同一手都要有。
+    await page.locator(".ro-pickname").last().click();
+    assert.equal((await facts())[0], "0%");
+    await page.locator(".ro-pickname").first().click();
+    assert.equal((await facts())[0], "100%");
+    // 別的分頁關掉「避開重複」：那一邊還沒抽，不拿開的數字充數，也不自己重抽。
     const set = (v) => page.evaluate((v) => {
       localStorage.setItem("mochi.avoidRepeats", v);
       dispatchEvent(new StorageEvent("storage", { key: "mochi.avoidRepeats", newValue: v }));
     }, v);
-    assert.deepEqual(await rows(), [["60%"], ["20%"], ["100%"]]);
-    assert.match(await page.locator(".ro-facts thead").textContent(), /避開重複：開/);
-    assert.deepEqual(await texts(page, ".ro-readout b"), ["20%"], "the chart ends on the same figure as the table");
     const asked = oddsAsked.length;
     await set("0");
-    assert.deepEqual(await rows(), [["60%"], ["40%"], ["100%"]]);
-    assert.match(await page.locator(".ro-facts thead").textContent(), /避開重複：關/);
-    assert.deepEqual(await texts(page, ".ro-readout b"), ["40%"]);
-    assert.equal(await page.locator(".ro-plot [data-side=on]").count(), 0, "only one side is drawn");
-    await page.locator(".ro-slider").press("Home");
-    assert.deepEqual(await texts(page, ".ro-readout b"), ["60%"]);
+    assert.equal(await page.locator(".ro-afterbody").isVisible(), false);
     await set("1");
+    assert.equal(await page.locator(".ro-afterbody").isVisible(), true);
     assert.equal(oddsAsked.length, asked, "switching never draws again");
+    // 開和關比：只補還沒抽的那一邊，同樣的串。
+    await page.locator(".ro-diffgo").click();
+    await settled(page);
+    assert.deepEqual(oddsAsked.at(-1).runs, [{ tags: PICKS, rounds: 10, chains: 40, from: 0, avoid: false }]);
+    await set("0");
+    assert.equal((await facts())[1], "4.2 次");
+    assert.equal(await page.locator(".ro-plot").getAttribute("data-side"), "off");
+    await set("1");
+    assert.equal(await page.locator(".ro-diffgo").isVisible(), false);
     // 開和關差在哪：關著 40 串裡 10 串有一手整套重複（360 手裡 10 手），開著沒有。
     assert.match(await page.locator(".ro-diff .ro-verdict").textContent(), /開著比較不會抽到同一套/);
     assert.deepEqual(await texts(page, ".ro-rate"), ["2.8%", "0%"]);
@@ -699,9 +728,10 @@ try {
     assert.ok(lit[0].includes("set 3-0") && lit[0].length >= 10);
     assert.match(await off.locator("p").first().textContent(), new RegExp(`${lit[0].length} 張相同`));
     if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/odds-series.png`, fullPage: true });
-    await page.locator(".ro-afterbar .ro-main").click(); // 同樣輪數再抽一批：加在一起
+    await page.locator(".ro-afterbar .ro-main").click(); // 同樣次數再抽一批：加在一起
     await settled(page);
-    assert.deepEqual(oddsAsked.at(-1).runs.map((r) => r.from), [40, 40]);
+    assert.deepEqual(oddsAsked.at(-1).runs.map((r) => [r.from, r.avoid]), [[40, true]]);
+    assert.match(await page.locator(".ro-once small").textContent(), /80 串裡有 80 串/);
     // 回去選牌再回來，結果還在，不重抽。
     const sent = oddsAsked.length;
     await page.locator("#rp-back").click();
@@ -710,15 +740,15 @@ try {
     await page.context().close();
   });
 
-  for (const [mode, rounds, says, rates] of [["same", 9, /不套用「避開重複」/, []], ["same", 2, /多抽幾輪再看/, []], ["flip", 9, /開著反而/, ["0%", "2.8%"]], ["", 5, /差不多/, ["0%", "0%"]]])
+  for (const [mode, rounds, says, rates] of [["same", 10, /不套用「避開重複」/, []], ["same", 2, /多抽幾輪再看/, []], ["flip", 10, /開著反而/, ["0%", "2.8%"]], ["", 6, /差不多/, ["0%", "0%"]]])
     await check(`odds: on against off, ${mode || "normal"} draws, ${rounds} rounds`, async () => {
       const page = await open();
       await odds(page);
       await settled(page);
-      assert.match(await page.locator(".ro-diff .ro-verdict").textContent(), /按上面的「開始連抽」/);
+      assert.match(await page.locator(".ro-diff .ro-verdict").textContent(), /關著和開著都抽過/);
       oddsMode = mode;
       await page.locator(".ro-rounds").fill(String(rounds));
-      await page.locator(".ro-afterbar .ro-main").click();
+      await page.locator(".ro-diffgo").click();
       await settled(page);
       oddsMode = "";
       assert.match(await page.locator(".ro-diff .ro-verdict").textContent(), says);
@@ -764,7 +794,7 @@ try {
       await odds(page);
       await settled(page);
       await want(page, "red eyes");
-      await page.locator(".ro-afterbar .ro-main").click();
+      await page.locator(".ro-diffgo").click();
       await settled(page);
       if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/odds-${w}-${lang}.png`, fullPage: true });
       const s = await page.evaluate((width) => {
@@ -818,13 +848,76 @@ try {
       assert.deepEqual([handAsked[1].exclude.includes("hat"), handAsked[1].exclude.includes("bikini")], [true, false]);
       // 按 ×：回到這一頁自己的設定，重新整理也不會再帶進來。
       await page.locator("#rp-back").click();
-      await strip.locator("button").click();
+      assert.equal(await page.locator(".rh-past").isVisible(), false, "nothing drawn yet, nothing to switch");
+      await strip.locator(".rh-from-x").click();
       await strip.waitFor({ state: "hidden" });
       assert.equal(await page.evaluate(() => location.search), "");
       await run(page);
       assert.deepEqual([handAsked[2].fill, handAsked[2].exclude.includes("hat")], [undefined, false]);
       await page.context().close();
     });
+
+  // 帶著最近抽過的牌：三種看法都從它開始算，隨時能切回「從頭開始」。
+  const MEMORY = { avoid: ["dress", "smile"], scenes: [["dress", "smile"]], hands: [["dress", "smile"], ["long hair"]] };
+  const NONE = { avoid: [], scenes: [], hands: [] };
+  for (const [w, h, mobile, lang] of [[1280, 800, false, "zh-Hant"], [390, 844, true, "en"]])
+    await check(`recent hands ${w}px (${lang}): every view starts from them, and can start fresh`, async () => {
+      const page = await open({ width: w, height: h, mobile, lang });
+      [handAsked, asked, oddsAsked] = [[], [], []];
+      await page.evaluate((from) => localStorage.setItem("mochi.replay.from.v1", JSON.stringify(from)), { ...FROM, order: "ai", memory: MEMORY });
+      await visit(page, "/replay.html?from=pool").catch(() => {});
+      await page.waitForSelector("#rp-view:not([hidden])");
+      assert.deepEqual([handAsked[0].memory, handAsked[0].count], [MEMORY, 8]);
+      await page.locator("#rp-back").click();
+      const strip = page.locator(".rh-past button");
+      const on = (sel) => page.locator(`${sel} button`).evaluateAll((all) => all.map((b) => [b.textContent, b.getAttribute("aria-pressed")]));
+      const says = lang === "en" ? ["From my last 2 hands", "Start fresh"] : ["照我最近抽的 2 手", "從頭開始"];
+      assert.deepEqual(await on(".rh-past"), [[says[0], "true"], [says[1], "false"]]);
+      // 查機率：200 手、接下來 20 次、逐張拿掉，每一種都帶著。
+      await page.locator("#rp-odds-run").click();
+      await settled(page);
+      assert.equal(oddsAsked.length, 3);
+      for (const q of oddsAsked) assert.deepEqual([q.memory, q.count], [MEMORY, 8]);
+      assert.deepEqual(await on(".ro-past"), [[says[0], "true"], [says[1], "false"]]);
+      await want(page, "red eyes");
+      assert.doesNotMatch(await page.locator(".ro-herotext .ro-small").textContent(), /平均每|once every/, "a next-draw chance is not an average over many draws");
+      await page.locator(".ro-pickname").first().waitFor();
+      await page.locator(".ro-pick button").last().click();
+      await want(page, "smile");
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), 0);
+      // 在這一頁切成從頭開始：同一手、同種子重抽，挑好的牌還在；選牌頁那條也跟著。
+      await page.locator(".ro-past button").nth(1).click();
+      await page.waitForFunction(() => document.querySelector(".ro-past button:nth-child(2)")?.getAttribute("aria-pressed") === "true");
+      await settled(page);
+      assert.equal(oddsAsked.length, 6);
+      for (const q of oddsAsked.slice(3)) assert.deepEqual([q.memory ?? NONE, q.count, q.seed], [NONE, 8, oddsAsked[0].seed]);
+      assert.equal(await page.locator(".ro-pickname").count(), 1);
+      assert.match(await page.locator(".ro-pickname").textContent(), lang === "en" ? /smile/i : /笑/);
+      // 切換「避開重複」：從頭開始時不重抽；照最近抽的時，下一手本來就不同，要重抽。
+      await page.locator("#rp-back").click();
+      assert.deepEqual((await on(".rh-past")).map((x) => x[1]), ["false", "true"]);
+      await strip.first().click();
+      await page.locator("#rp-compare").click();
+      await page.waitForSelector(".rs-tick, .rs-pend");
+      for (let i = 0; i < 60 && !asked.length; i++) await page.waitForTimeout(50);
+      assert.deepEqual([asked[0].memory, asked[0].count], [MEMORY, 8]);
+      if (lang !== "en") assert.match(await page.locator(".rs-past").textContent(), /最近抽的 2 手/);
+      await page.context().close();
+    });
+
+  await check("recent hands: engine first draws without Avoid repeats, and says so", async () => {
+    const page = await open();
+    oddsAsked = [];
+    await page.evaluate((from) => localStorage.setItem("mochi.replay.from.v1", JSON.stringify(from)), { ...FROM, memory: { ...MEMORY, hands: [] } });
+    await visit(page, "/replay.html?from=pool").catch(() => {});
+    await page.waitForSelector("#rp-view:not([hidden])");
+    await page.locator("#rp-back").click();
+    await page.locator("#rp-odds-run").click();
+    await settled(page);
+    assert.ok(oddsAsked.length === 3 && oddsAsked.every((q) => q.runs.every((r) => r.avoid === false)));
+    assert.match(await page.locator(".ro-afterbody > .ro-small").textContent(), /引擎先/);
+    await page.context().close();
+  });
 
   await check("from the workbench: a broken or missing hand opens the page as usual", async () => {
     const page = await open();

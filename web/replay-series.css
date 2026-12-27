@@ -71,6 +71,10 @@
 
 .rs .rs-status { flex: 1 1 14em; color: var(--color-ink-2); font-size: 14px; }
 
+/* 接著墨池最近抽的往下抽。窄的時候標頭放不下，說明裡也有這句。 */
+.rs .rs-past { flex: none; margin: 0; color: var(--color-ink-2); font-size: 13px; }
+@media (max-width: 1240px) { .rs .rs-past { display: none; } }
+
 .rs[data-busy] .rs-status::before {
   content: "";
   display: inline-block;

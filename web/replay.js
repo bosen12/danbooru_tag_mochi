@@ -151,17 +151,27 @@ function show(name) {
   if (!picking) panes[name].focus({ preventScroll: true });
 }
 
-function runSeries(request) {
+function runSeries(request, note) {
   series?.dispose();
   scrolls.compare = 0;
-  series = mountSeries(compare, request, { en, image: hand.image, nameOf: hand.nameOf });
+  series = mountSeries(compare, request, { en, image: hand.image, nameOf: hand.nameOf, past: note.past });
   show("compare");
 }
 
-function runOdds(request) {
-  chances?.stop();
+/** past：從墨池帶來的「最近抽過什麼」{ size, on }。查機率那頁自己也能切，切了就用同一手牌重抽。 */
+function runOdds(request, note) {
+  chances?.dispose();
+  const past = note.past && {
+    ...note.past,
+    set(on) {
+      hand.setPast(on);
+      const { memory, ...bare } = request;
+      runOdds(on ? { ...bare, memory: note.memory } : bare, { ...note, past: { ...note.past, on } });
+    },
+  };
+  chances = mountOdds(odds, request, { en, image: hand.image, find: hand.find, nameOf: hand.nameOf, past, engine: note.engine });
+  if (now === "odds") return;
   scrolls.odds = 0;
-  chances = mountOdds(odds, request, { en, image: hand.image, find: hand.find, nameOf: hand.nameOf });
   show("odds");
 }
 
@@ -170,7 +180,10 @@ function handoff() {
   if (new URLSearchParams(location.search).get("from") !== "pool") return null;
   try {
     const from = JSON.parse(localStorage.getItem("mochi.replay.from.v1"));
-    const lists = [from.tags, from.words, from.skip, from.heatSkip];
+    // 還沒更新的墨池分頁存的沒有這一項：當作沒抽過。
+    const { avoid = [], scenes = [], hands = [] } = from.memory || {};
+    from.memory = { avoid, scenes, hands };
+    const lists = [from.tags, from.words, from.skip, from.heatSkip, avoid, scenes, hands];
     return lists.every(Array.isArray) && from.fill && ["general", "sensitive", "explicit", "free"].includes(from.rating) ? from : null;
   } catch {
     return null;
@@ -178,8 +191,8 @@ function handoff() {
 }
 
 const hand = mountHand(document.querySelector("#rp-hand"), async (request, note) => {
-  if (request.series) return runSeries(request);
-  if (request.odds) return runOdds(request);
+  if (request.series) return runSeries(request, note);
+  if (request.odds) return runOdds(request, note);
   const post = () => fetch("/api/complete/replay", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
   }).catch(() => null);

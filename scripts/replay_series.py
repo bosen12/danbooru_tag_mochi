@@ -1,6 +1,7 @@
 """連抽對照：同一個種子各補兩手，一手關著「避開重複」（V7.2），一手開著（V7.3），並記下開著時整手避重實際扣了哪些候選。
 
-stdin 收 {tags, seed, rating, heat, mode, exclude, history72, history73}（歷史都是新到舊），stdout 只印 replay 物件。
+stdin 收 {tags, seed, rating, heat, mode, exclude, history72, history73, memory, count}（歷史都是新到舊），stdout 只印 replay 物件。
+history 是這次連抽自己抽過的；memory 是從墨池帶來、更早以前的，兩邊都接在後面。count 是真的會放幾張，多補的備用牌不列也不記。
 補牌參數、記錄點的定位方式都沿用 fill_replay.py；只在記憶體裡加記錄，不改正式程式。
 """
 from __future__ import annotations
@@ -13,9 +14,8 @@ HERE = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(HERE))
 
-from fill_replay import ARGS, ROOT, Patch, die, r  # noqa: E402  載入時會把 ROOT 放進 sys.path
+from fill_replay import ARGS, ROOT, Patch, die, r, recall, take  # noqa: E402  載入時會把 ROOT 放進 sys.path
 
-AVOID = 57  # 最近幾張不重複的牌要避開，跟網頁連抽一樣是三手
 MIN_COST = 0.5  # 扣這麼多才算明顯
 MIN_PICKED = 0.05  # 抽中的牌扣得少也列
 SCAN = 16  # 每一步最多檢查幾張扣分候選能不能放
@@ -102,7 +102,7 @@ class Recorder:
                 "with": [{"tag": c["tag"], "zh": c["zh"] or c["tag"]} for c in cards]}
 
     def changes(self, total):
-        """step 是成品裡的第幾張：有構想時，主題牌最後會移到最前面，構想的牌各往後一格。"""
+        """step 是成品裡的第幾張：有構想時，主題牌最後會移到最前面，構想的牌各往後一格。備用的那幾張不列。"""
         moved = self.forced if self.forced and total > self.forced else 0
 
         def place(at):
@@ -110,7 +110,7 @@ class Recorder:
                 return 1 if at == moved else at + 2
             return at + 1
 
-        out = sorted(self.found.values(), key=lambda f: (not f["win"], -f["gap"]))[:MOST]
+        out = sorted((f for f in self.found.values() if place(f["at"]) <= total), key=lambda f: (not f["win"], -f["gap"]))[:MOST]
         out.sort(key=lambda f: (place(f["at"]), not f["win"], -f["gap"]))
         return [{"step": place(f["at"]), **f["row"]} for f in out]
 
@@ -128,6 +128,7 @@ def main():
     tc = src.load("tag_completer", None)
     tags, rating, mode = request["tags"], request["rating"], request["mode"]
     ARGS.update(request.get("fill") or {})
+    size = take(request, ARGS)
 
     by_tag, config = tc._load_lex_meta()["by_tag"], sp.Config()
     turn = config.turns[sp.rating_key(rating)]
@@ -138,16 +139,16 @@ def main():
         return [[t for t in b if isinstance(t, str) and tc._norm(t)] for b in batches if isinstance(b, list)]
 
     def run(history, avoid_repeats):
-        rec = tc._R = Recorder(np, tc._norm, by_tag, history)
-        avoid = list(dict.fromkeys(tc._norm(t) for b in history for t in b))[:AVOID]
+        avoid, scenes, hands = recall(request, size, tc._norm, history)
+        rec = tc._R = Recorder(np, tc._norm, by_tag, hands)
         res = tc.complete(
-            list(tags), plan=sp.Config(), exclude=request.get("exclude") or [], avoid=avoid, scene_history=history[: sp.SPAN] or None,
-            hand_history=history if avoid_repeats else None,
+            list(tags), plan=sp.Config(), exclude=request.get("exclude") or [], avoid=avoid, scene_history=scenes or None,
+            hand_history=hands if avoid_repeats else None,
             **{**ARGS, "rating": rating, "mode": mode, "seed": request["seed"], "heat": request["heat"], "picked_rating": request.get("picked_rating")},
         )
         if not res["available"]:
             die(f"模型讀不到：{tc.MODEL_PATH}")
-        return [{"tag": it["tag"], "zh": it["zh"] or it["tag"]} for it in res["items"]], rec
+        return [{"tag": it["tag"], "zh": it["zh"] or it["tag"]} for it in res["items"][:size]], rec
 
     old, new = past("history72"), past("history73")
     on_cards, rec = run(new, True)
@@ -160,7 +161,7 @@ def main():
     def side(cards, history):
         """size 是算進比較的張數，like 是跟前面每一輪相同的牌（新到舊）。"""
         mine = {tc._norm(c["tag"]): c["tag"] for c in cards if counts(tc._norm(c["tag"]))}
-        rows = [{tc._norm(t) for t in b} for b in history]
+        rows = [{tc._norm(t) for t in b} for b in recall(request, size, tc._norm, history)[2]]
         return {"cards": cards, "size": len(mine), "like": [[tag for t, tag in mine.items() if t in b] for b in rows]}
 
     data = {

@@ -6880,8 +6880,24 @@ def replay_fill(raw) -> dict | None:
     return {REPLAY_FILL.get(k, k): v for k, v in raw.items()}
 
 
+def replay_memory(raw) -> dict | None:
+    """從墨池帶過來的「最近抽過什麼」，三份都是新到舊，跟 /api/complete 的 avoid、sceneHistory、handHistory 一樣。格式不對回 None。"""
+    if not isinstance(raw, dict) or set(raw) - {"avoid", "scenes", "hands"}:
+        return None
+
+    def cards(b, most):
+        return isinstance(b, list) and len(b) <= most and all(isinstance(t, str) and 0 < len(t) <= 512 for t in b)
+
+    out = {k: raw.get(k, []) for k in ("avoid", "scenes", "hands")}
+    ok = cards(out["avoid"], 3 * HAND_HISTORY_TAGS) and all(
+        isinstance(out[k], list) and len(out[k]) <= most and all(cards(b, HAND_HISTORY_TAGS) for b in out[k])
+        for k, most in (("scenes", 30), ("hands", HAND_HISTORY_BATCHES)))
+    return out if ok else None
+
+
 def replay_args(payload: dict) -> dict | None:
-    """補牌解析（單手、連抽對照、查機率）共用的條件：種子、不抽的牌、分級、尺度、模式、面板設定。格式不對回 None。"""
+    """補牌解析（單手、連抽對照、查機率）共用的條件：種子、不抽的牌、分級、尺度、模式、面板設定、
+    最近抽過的牌（memory）、真的會放幾張（count；其餘是備用的，不算也不記）。格式不對回 None。"""
     seed, exclude = payload.get("seed", 1234), payload.get("exclude", [])
     opts = {"mode": ("balanced", "safe", "context"), "rating": ("general", "sensitive", "explicit", "free"),
             "heat": ("tease", "flash", "sex", "mixed")}
@@ -6897,6 +6913,14 @@ def replay_args(payload: dict) -> dict | None:
     if "fill" in payload:
         args["fill"] = replay_fill(payload["fill"])
         if args["fill"] is None:
+            return None
+    if "memory" in payload:
+        args["memory"] = replay_memory(payload["memory"])
+        if args["memory"] is None:
+            return None
+    if "count" in payload:
+        args["count"] = payload["count"]
+        if type(args["count"]) is not int or not 1 <= args["count"] <= HAND_HISTORY_TAGS:
             return None
     return dict(args, seed=seed, exclude=exclude)
 

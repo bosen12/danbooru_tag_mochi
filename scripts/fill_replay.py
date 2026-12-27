@@ -23,9 +23,23 @@ sys.path.insert(0, str(ROOT))
 POOL = []
 ARGS = dict(limit=19, chain=True, reroll=True, temperature=1.18)
 
-TERMS = ["prob", "rare", "support", "theme", "stray", "scene", "far", "plain", "clue", "focus", "tension", "fit", "rest"]
+TERMS = ["prob", "rare", "support", "theme", "stray", "scene", "far", "plain", "clue", "focus", "tension", "fit", "rest", "look", "hands", "topic"]
 ADJ = ["words", "sub", "cos", "empty", "mix", "avoid", "fresh", "chain", "other"]
 TOL = 2e-3  # 分項加總跟程式分數最多差多少（float32 捨入）
+
+
+def take(request: dict, args: dict) -> int:
+    """真的會放進手牌的張數。墨池多要幾張當備用，備用的不算、也不記進歷史。"""
+    return min(request.get("count") or args["limit"], args["limit"])
+
+
+def recall(request: dict, size: int, norm, own=()) -> tuple[list[str], list[list[str]], list[list[str]]]:
+    """補下一手時記得的東西：(避開的牌, 最近 30 批, 最近 100 批)，都是新到舊。
+    own 是這次連抽自己抽過的，接在 request["memory"]（從墨池帶來的）前面。長度跟網頁連抽一樣（app.js 的 pushBatchAvoid）。"""
+    memory = request.get("memory") or {}
+    own = [list(b) for b in own]
+    avoid = list(dict.fromkeys(norm(t) for b in [*own, memory.get("avoid") or []] for t in b))
+    return avoid[: max(40, size * 3)], (own + (memory.get("scenes") or []))[:30], (own + (memory.get("hands") or []))[:100]
 
 
 def die(msg: str):
@@ -63,6 +77,12 @@ class Patch:
         i = self.find(text, after)
         pad, body = self._split(i)
         self.lines[i] = f"{pad}{code}; {body}"
+
+    def above(self, text, code, after=None):
+        """在 if 前面多插一行（if 不能跟別的敘述寫在同一行）。"""
+        i = self.find(text, after)
+        pad, body = self._split(i)
+        self.lines[i] = f"{pad}{code}\n{pad}{body}"
 
     def tail(self, text, code, after=None):
         i = self.find(text, after)
@@ -145,7 +165,8 @@ def patch_completer(p: Patch):
     p.head("return logits", "_R.batch(len(seq_idxs_list), n_tok)", "def _forward_v4_batch(")
 
     p.head("rating_l = str(rating", "_R.init(locals())")
-    p.head("keys = scene_plan.plan(", "_R.prep(locals())")
+    p.head("share = 0.65 if turn is not None", "_R.prep(locals())")
+    p.tail("extra = dict(worn=worn", "_R.worn = worn")
     p.tail("added_now = next_pool - cur_pool", "_R.placed(step_no, nt, p_idx, added_now)")
 
     loop = "for real_step in range(cap):"
@@ -170,7 +191,8 @@ def patch_completer(p: Patch):
     p.tail("is_gen_dup = _is_redundant_generic(pos)", "_R.ref(pos, p_loo, is_gen_dup)")
     p.tail("min_rep_p = max(", "_R.ref_min(min_rep_p)")
     p.tail("cand_tuple = (adj_r", "_R.ref_cand(cand_tuple)")
-    p.tail("gain = (new_p", "_R.ref_gain(gain, new_nt)")
+    p.tail("gain = (new_p", "_R.ref_near(new_nt)")
+    p.above("if best_swap is None or gain", "_R.ref_gain(gain, new_nt)")
     p.tail("_gain, pos, new_idx, new_info, new_nt, new_p = best_swap", "_R.ref_swap(pos, new_nt, new_p)")
 
 
@@ -182,6 +204,12 @@ def patch_plan(p: Patch):
     p.tail("order = sorted(first", "_R.order(order)")
     p.tail('con.skip = {"view"}', "_R.concept(c, d, t)")
     p.head("return ([(i, float(p_pool[i]))", "_R.plan_end(locals())")
+    p.head("self.bias[i] -= back * recent", "_was = float(self.bias[i])")
+    p.tail("self.bias[i] -= back * recent", "_R.echo[i] = float(self.bias[i]) - _was")
+    # 只給人物、長相、衣服又連抽過：不比構想，改成先決定要不要有場景、再抽兩張（compose）。
+    p.tail("scene = rng.random() <", "_R.compose(scene, shown, share)")
+    p.swap("return out[int(rng.choice(len(out), p=w / w.sum()))]", "int(rng.choice(len(out), p=w / w.sum()))",
+           "_R.compose_draw(rng, out, w / w.sum(), tags_list)", "def compose(")
 
 
 # ── 記錄 ───────────────────────────────────────────────────────
@@ -198,6 +226,8 @@ class Recorder:
         self.math = None
         self.out: dict = {"steps": [], "refine": None}
         self.plan: dict = {"first": [], "skipped": [], "deny": [], "draws": [], "concepts": []}
+        self.worn = None
+        self.echo: dict[int, float] = {}  # 近三批出過的牌扣的分（算在 Ranking.bias 裡）
         self.err = {"terms": 0.0, "dot": 0.0, "attention": 0.0, "concept": 0.0, "draws": 0}
 
     # 共用
@@ -341,10 +371,13 @@ class Recorder:
         for d, v in L["out"].items():
             for score, i, t, _pool in v:
                 p, theme = float(L["p"][i]), 0.45 * float(np.clip(lift[i], -1.5, 2.5))
-                logp, bias = float(np.log(p)), float(self.rerank.bias[i])
-                # view：鏡頭的看不清楚扣分（這次沒有歷史，重複扣分是 0）
-                rows.append([self.tid(t), d, r(p, 5), r(self.pe[i], 5), r(score, 3), r(logp, 3), r(s[i] - theme - logp - bias, 3),
-                             r(bias, 3), r(theme, 3), r(score - s[i] - 0.5 * W[d], 3), r(0.5 * W[d], 3)])
+                echo = self.echo.get(int(i), 0.0)
+                logp, bias = float(np.log(p)), float(self.rerank.bias[i]) - echo
+                # view：鏡頭的看不清楚扣分。past：最近出過同一種畫面、跟之前某一手太像，扣的分。
+                worn = 0.0 if self.worn is None else float(self.worn[i])
+                stale = L["staleness"](i, t, d) * (1.0 if L["cfg"].memory else 0.5)
+                rows.append([self.tid(t), d, r(p, 5), r(self.pe[i], 5), r(score, 3), r(logp, 3), r(s[i] - theme - logp - bias - echo + worn, 3),
+                             r(bias, 3), r(theme, 3), r(score - s[i] - 0.5 * W[d] + stale, 3), r(0.5 * W[d], 3), r(echo - worn - stale, 3)])
         self.plan["first"].append({"rows": rows, "floor": r(L["floor_p"], 5), "pass": int((s > -1e8).sum()), "dims": sorted(L["want"])})
 
     def order(self, order):
@@ -355,6 +388,17 @@ class Recorder:
         j = int(rng.choice(len(cands), p=p))
         self._drawn(guess, j)
         self.plan["draws"].append({"cands": [[self.tid(c[2]), r(c[0], 3), r(x, 5)] for c, x in zip(cands, p)], "u": r(u, 6), "pick": j, "temp": r(temp, 3)})
+        return j
+
+    def compose(self, scene, shown, share):
+        self.plan["compose"] = {"scene": bool(scene), "shown": r(shown, 3), "share": r(share, 3), "draws": []}
+
+    def compose_draw(self, rng, out, p, names):
+        u, guess = self.peek(rng, p)
+        j = int(rng.choice(len(out), p=p))
+        self._drawn(guess, j)
+        self.plan["compose"]["draws"].append(
+            {"cands": [[self.tid(self.names[c[1]]), r(c[0], 3), r(x, 5)] for c, x in zip(out, p)], "u": r(u, 6), "pick": j, "temp": 0.8})
         return j
 
     def _drawn(self, guess, j):
@@ -375,6 +419,7 @@ class Recorder:
                 "theme": 0.5 * c.theme, "joint": 0.6 * min(c.joint, 0.6),
                 "prob": 0.12 * sum(math.log(a + 0.004) for a in loo) / len(loo), "count": 0.12 * len(c.idxs),
                 "novel": cfg.novelty * min(c.fresh, 1.5) if cfg.memory else 0.0,
+                "past": 0.0 if L["worn"] is None else -L["worn_weight"] * max(float(L["worn"][i]) for i in c.idxs),
             }
             self.check("concept", abs(sum(parts.values()) - c.score), TOL)
             rec.update(keys=[self.tid(t) for t in c.tags], theme=r(c.theme, 3), joint=r(c.joint, 3), fresh=r(c.fresh, 3), score=r(c.score, 3),
@@ -437,11 +482,35 @@ class Recorder:
         if lack is not None:
             T["plain"] = plan.plain * lack[idx] + plan.theme * np.maximum(0.0, -theme) * (lack[idx] > 0.0)
         T["clue"] = self.clue[idx]
-        T["focus"] = rk.bias[idx] - self.clue[idx]
+        echo = np.array([self.echo.get(int(i), 0.0) for i in idx])
+        T["focus"] = rk.bias[idx] - self.clue[idx] - echo
         T["tension"] = -rk.conflict * rk.ease[idx] * (rk.tension if np.isscalar(rk.tension) else rk.tension[idx])
         if L["real_step"] > 1:
             fit = rk.fit * np.clip(np.log((p + 0.012) / (rk.prior[idx] + 0.012)), -1.8, 1.0)
             T["fit"] = fit if rk.quiet is None else np.where(rk.quiet[idx], np.minimum(fit, 0.0), fit)
+        # 連抽過才有的三項：最近的畫面、之前的某一手、使用者自己的主題（連抽時多推一把，免得越避越遠）。
+        past = np.zeros(len(sc))
+        if L["mood"] is not None:
+            past = past - plan.stale * np.where(L["essential"], 0.0, L["mood"])
+        if L["over"] is not None:
+            past = past - L["over"]
+        if L["look"] is not None:
+            need = L["essential"] if L["look_need"] is None else L["look_need"]
+            past = past - np.where(need & ~L["look_acts"], 0.5, 1.0) * L["look"].penalty(L["cur_pool"])
+        T["look"] = past[idx] + echo
+        if L["hands"] is not None:
+            T["hands"] = -L["_held"](L["cur_pool"])[idx]
+        own = np.zeros(len(sc))
+        if L["own_bonus"] is not None:
+            own = own + L["own_bonus"]
+        if L["topic"] is not None:
+            topic, got = L["topic"], [row[0] for row in L["picked_records"]]
+            behind = plan.topic_goal * (L["real_step"] + 1) - sum(float(topic[i]) > 0.7 for i in got)
+            own = own + plan.topic_push * (1.0 + plan.topic_ramp * L["real_step"]) * max(0.0, min(2.0, behind)) * topic
+            for facet in L["facets"]:
+                if not any(facet[i] >= 1.0 for i in got):
+                    own = own + 0.75 * facet
+        T["topic"] = own[idx]
         rest = sc[idx] - sum(T.values())
         self.check("terms", float(np.abs(rest).max(initial=0.0)), TOL)
         self.cur = {"idx": [int(i) for i in idx], "terms": np.stack([T[k] for k in TERMS], axis=1)}
@@ -475,6 +544,11 @@ class Recorder:
         if kind and kind not in pol.used_kinds and si >= 1:
             m["fresh"] = 0.90 if si < 10 else 0.60
         m["chain"] = m.pop("policy") - m["fresh"]
+        if kind:  # 最近出過的場景牌、常一起出現的搭配：也是「最近用過」
+            seen = min(1.25, 0.14 * pol.frequency[nt] + 0.35 * pol.pairs[nt])
+            m["avoid"], m["chain"] = m["avoid"] - seen, m["chain"] + seen
+        if L["soft_policy"] is not None and nt not in pol.instruments:
+            m["avoid"], m["other"] = m["avoid"] + m["other"], 0.0
         near = None
         if m["cos"]:
             sim = L["sim_map"]
@@ -489,16 +563,21 @@ class Recorder:
         if opening:
             pol = self.L["rank_policy"]
             for row, c in zip(self.sample["cands"], cands):
+                gain = c[0] - self.kept[c[1]]["adj"]
+                if self.L["look"] is not None and abs(gain + 2.0) < 1e-3:
+                    row += [0.0, 0.0, -2.0]  # 連抽時怕只剩出過的，後面幾名低 2 分列進來當備選
+                    continue
                 rel = 0.40 * pol.related(c[3], c[2])
-                row += [r(c[0] - self.kept[c[1]]["adj"] - rel, 3), r(rel, 3)]
-            self.sample["out"] = self._opening_out(ranked, {c[3] for c in cands})
+                row += [r(gain - rel, 3), r(rel, 3)]
+            late = {c[3] for row, c in zip(self.sample["cands"], cands) if len(row) > 5}
+            self.sample["out"] = self._opening_out([row for row in ranked if row[3] not in late], {c[3] for c in cands}, ranked[0][0])
 
-    def _opening_out(self, ranked, opened):
+    def _opening_out(self, ranked, opened, top):
         """主題牌的候選為什麼進不了抽籤桶。用 reroll_policy.opening 同一組條件重算，並跟真正的結果核對。"""
         rp, pol, out = self.rp, self.L["rank_policy"], {}
         for sc, i, info, t, p, _pool in ranked:
             lift = (float(self.p0[i]) + 0.015) / (float(self.pe[i]) + 0.015)
-            if sc < ranked[0][0] - rp.MAX_SCORE_GAP:
+            if sc < top - rp.MAX_SCORE_GAP:
                 why = "gap"
             elif p < rp.MIN_PROB:
                 why = "low"
@@ -558,6 +637,9 @@ class Recorder:
     def ref_cand(self, c):
         self.ref_now["cands"].append([self.tid(c[3]), r(c[0], 3), r(c[4], 5)])
 
+    def ref_near(self, nt):
+        self.ref_now["near"] = self.tid(nt)  # 最合的替代牌；連抽時可能因為最近出過、不划算而不換
+
     def ref_gain(self, gain, nt):
         self.ref_now.update(best=self.tid(nt), gain=r(gain, 3))
 
@@ -587,11 +669,13 @@ def snippets(tc: Patch, sp: Patch, rp: Patch) -> dict:
         "theme": rp.snip("def _theme(", "return cues + "),
         "rows": sp.snip("def rows(p, st", "return out"),
         "draw": sp.snip("def draw(rng", "sc = np.array("),
+        "compose": sp.snip("shown = sum(", "second = pick("),
         "concept": sp.snip("ps = [loo[ci, k]", "win = max(ok"),
     }
 
 
 def main():
+    """stdin 收 {tags, rating, mode, seed, heat, exclude, picked_rating, fill, memory, count}；memory 是從墨池帶來的最近抽過什麼。"""
     request = json.load(sys.stdin.buffer)
     POOL.extend(request["tags"])
     ARGS.update({k:request[k] for k in ("rating","mode","seed","heat")})
@@ -608,9 +692,14 @@ def main():
     import scene_plan as sp
     import tag_completer as tc
 
+    recent = {}
+    if request.get("memory"):
+        avoid, scenes, hands = recall(request, take(request, ARGS), tc._norm)
+        recent = dict(avoid=avoid, scene_history=scenes or None, hand_history=hands or None)
+
     def run(mod, plan_mod):
         log: dict = {}
-        res = mod.complete(list(POOL), plan=plan_mod.Config(), plan_log=log, exclude=exclude, **ARGS)
+        res = mod.complete(list(POOL), plan=plan_mod.Config(), plan_log=log, exclude=exclude, **recent, **ARGS)
         return {k: v for k, v in res.items() if k != "ms"}, log, res.get("ms", 0)
 
     before = run(tc, sp)
@@ -644,7 +733,8 @@ def main():
             "ms": before[2], "files": [{"name": f.relative_to(ROOT).as_posix(), "bytes": f.stat().st_size,
                                        "sha256": hashlib.sha256(f.read_bytes()).hexdigest()} for f in files],
             "check": {"same": True, "runs": 3, **{k: (v if isinstance(v, int) else float(f"{v:.2g}")) for k, v in rec.err.items()}},
-            "config": rec.config,
+            "config": rec.config, "count": take(request, ARGS),
+            "memory": {k: len(v or []) for k, v in recent.items()},
         },
         "cols": {"terms": TERMS, "adj": ADJ},
         "tags": rec.tags, **rec.out, "plan": rec.plan, "math": rec.math, "passes": rec.passes,
