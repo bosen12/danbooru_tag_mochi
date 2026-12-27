@@ -87,7 +87,7 @@ import { mountQuickParse } from "./quick-parse.js";
 import { paintWeight, wireWeightInput, weightRow, weightPositive, stepWeight } from "./weights.js";
 import { favButton } from "./album-save.js";
 import { createDrag, inkRing } from "./drag.js";
-import { cue, initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, settle, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight } from "./motion.js";
+import { cue, initMotion, settleMotion, settleGrid, filterCard, resizeCardGrid, replayDeal, flip, flipBy, leave, enter, confirmButton, gatherHome, flight, seat, refuse, reducedMotion, settle, swapIn, rowChange, ghostOut, heightChange, CURVE, DUR, css, cropFlipStart, cropFlipEnd, dropAnimated, detailFlight, inkSwallow, INK_SWALLOW } from "./motion.js";
 import { cloneCard } from "./card-images.js";
 import { createHand } from "./hand.js";
 import { paintRing, endRing } from "./shot-ring.js";
@@ -5499,6 +5499,7 @@ function renderWall() {
   applyWallCols(false);
   const wall = $("wall");
   wall.replaceChildren(...shots.map((s) => shotNode(s, false)));
+  wireSkip(wall);
   wallLayout().now();
   syncWallEmpty(shots.length > 0);
 }
@@ -5533,6 +5534,7 @@ function shotNode(shot, deal, { printing = false } = {}) {
     { class: "shot", dataset: { id: shot.id, status: shot.status } },
     frame,
     // 「換掉這張重抽」換出來的：圖底下一行說換了哪張（rerollCard）。
+    skipButton(shot),
     shot.swap ? el("p", { class: "shot-swap", title: swapText(shot.swap) }, el("span", { class: "shot-swap-mark", "aria-hidden": "true" }, "⇄"), swapText(shot.swap)) : null,
     el(
       "div",
@@ -5581,6 +5583,80 @@ function shotNode(shot, deal, { printing = false } = {}) {
   );
   paintShot(node, shot);
   return node;
+}
+
+/**
+ * 正在畫的那張正中間的「跳過」：看預覽不喜歡，按了只停這一張，後面排著的照印（停全部是「停」）。
+ * 人正在看那張圖決定要不要，所以能不擋就不擋（樣子在 styles.css 的 .shot-skip）：
+ * 滑鼠在動才浮出小叉、指到才展開成「跳過 X」；停住就退成一個淡叉，原地按還是有效。手機沒有懸停，固定在右上角。
+ */
+function skipButton(shot) {
+  const btn = el("button", { class: "shot-skip", type: "button", "aria-label": "跳過這張", "aria-keyshortcuts": "X", onclick: (e) => skipByHand(shot, e) });
+  btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="edge" d="M6 6l12 12M18 6L6 18"/><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  btn.append(el("span", { "aria-hidden": "true" }, "跳過", el("kbd", {}, "X")));
+  return btn;
+}
+
+const SKIP_STILL = 1200; // 滑鼠停多久算「在看圖」：叉退淡
+let skipAt = { t: -1e9, x: 0, y: 0 }; // 上一次跳過：什麼時候、按在哪
+const drawnAt = new WeakMap(); // 成品 → 開始畫、第一張預覽出來的時間
+
+/**
+ * 跳過之後，無限抽的下一張約 0.4 秒就滑到滑鼠底下：連點的第二下會跳過一張還沒看到的圖，
+ * 或點開滑進來的舊成品。剛跳過的半秒內都不算，下一張要看得到預覽一下子了才按得動
+ * （ComfyUI 沒開預覽的：畫了一秒半）。
+ */
+function canSkip(shot) {
+  const now = performance.now();
+  const at = drawnAt.get(shot);
+  return !!at && now - skipAt.t > 500 && (at.seen ? now - at.seen > 400 : now - at.begun > 1500);
+}
+
+function skipByHand(shot, e) {
+  if (!canSkip(shot)) return;
+  // 鍵盤（Enter、X）按的沒有位置：墨從正中間暈開。
+  skipShot(shot, e?.detail ? { x: e.clientX, y: e.clientY } : {});
+}
+
+/** 按 X：跳過正在畫的那張。捲到別處、看不到預覽的時候先捲回去給你看，再按一次才跳。 */
+function skipByKey() {
+  const shot = shots.find((s) => s.status === "running" && !holdsHand(s) && generator.holds(s) === "current");
+  const node = shot && shotNodeOf(shot);
+  if (!node || node.inert) return false;
+  const r = node.getBoundingClientRect();
+  const top = document.querySelector(".mast")?.getBoundingClientRect().bottom || 0;
+  const mid = r.top + r.height / 2;
+  if (mid < top || mid > innerHeight) node.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+  else skipByHand(shot);
+  return true;
+}
+
+/** 滑鼠有沒有在動（牆上的 data-live）。只認真的移動：成品自己滑到滑鼠底下時，瀏覽器也會補一個沒動的事件。 */
+function wireSkip(wall) {
+  if (wall._skipWired) return;
+  wall._skipWired = true;
+  let last = null;
+  let timer = 0;
+  const still = () => {
+    clearTimeout(timer);
+    wall.removeAttribute("data-live");
+  };
+  wall.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 2) return;
+    last = { x: e.clientX, y: e.clientY };
+    if (!wall.hasAttribute("data-live")) wall.setAttribute("data-live", "");
+    clearTimeout(timer);
+    timer = setTimeout(still, SKIP_STILL);
+  }, { passive: true });
+  wall.addEventListener("pointerleave", still);
+  wall.addEventListener("shot-skipped", still);
+  // 連點的第二下（同一個地方、半秒內）：不管滑進來的是什麼，都不算。
+  wall.addEventListener("click", (e) => {
+    if (!e.detail || performance.now() - skipAt.t > 500 || Math.hypot(e.clientX - skipAt.x, e.clientY - skipAt.y) > 12) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
 }
 
 function shotCards(shot, deal) {
@@ -5709,6 +5785,15 @@ const wallSrc = (image) => {
 function paintShot(node, shot) {
   const previousStatus = node.dataset.status;
   node.dataset.status = shot.status;
+  // 開始畫了（有進度或預覽）：正中間的「跳過」可以按（styles.css 的 .shot-skip）。
+  const drawing = shot.status === "running" && !holdsHand(shot);
+  node.toggleAttribute("data-drawing", drawing);
+  if (!drawing) drawnAt.delete(shot);
+  else {
+    const at = drawnAt.get(shot) || { begun: performance.now(), seen: 0 };
+    if (shot.preview) at.seen ||= performance.now();
+    drawnAt.set(shot, at);
+  }
   if (previousStatus && previousStatus !== shot.status && (shot.status === "done" || shot.status === "failed")) seat(node);
   const frame = node.querySelector(".shot-frame");
   const src = wallSrc(shot.image) || shot.preview;
@@ -6183,7 +6268,8 @@ function printInPlace(shot) {
 
 function updateShot(shot) {
   const node = document.querySelector(`.shot[data-id="${shot.id}"]`);
-  if (node) paintShot(node, shot);
+  // 按了「跳過」正在縮掉的那張不重畫：取消一到預覽就清空，會先變成空框才消失。
+  if (node && !node.inert) paintShot(node, shot);
   if (liveShotView?.id() === shot.id) liveShotView.update(shot);
 }
 // 開著的成品詳情（showShot）：那張印好、印壞、換了圖（Hires、修臉）時跟著換，不必關掉重開。
@@ -6381,12 +6467,12 @@ function swapText(swap) {
 
 /** 撤下一張。quiet：整批撤下的其中一張，不各自跳提示（擋下來的就跳過），回傳放回去的函式，由呼叫的那邊說一次。 */
 function removeShot(shot, { quiet = false } = {}) {
-  // 正在送、正在畫的那張要先按停（ComfyUI 那邊要砍掉）。還在排、沒送出去的直接從佇列拿掉就好。
+  // 正在送、正在畫的那張：跟按「跳過」一樣，停掉它再收走。還在排、沒送出去的直接從佇列拿掉就好。
   // 寫著排隊中、印表機裡卻沒有它的（切到卡冊再回來之類的漏網的）：沒人會再印它，也直接撤下。
   const held = generator.holds(shot);
   const pending = shot.status === "running" || shot.status === "queued";
   if (held === "current") {
-    if (!quiet) toast("這張正在印，先按「停」");
+    if (!quiet) skipShot(shot);
     return null;
   }
   if (pending && !held && !printerHere) {
@@ -6415,6 +6501,37 @@ function removeShot(shot, { quiet = false } = {}) {
   const undo = () => restoreShot(shot, at, pending);
   if (!quiet) toast("撤下了一張", { action: { label: "復原", key: "Z", run: undo } });
   return undo;
+}
+
+/** 跳過正在畫的這一張：ComfyUI 那邊停掉它，後面排著的、無限抽都照走。復原＝同一手牌、同一顆種子重新排進來。 */
+function skipShot(shot, { x, y } = {}) {
+  // 按下去的那一刻剛好印好了：不要把印好的收掉。
+  if (shot.status !== "running" && shot.status !== "queued") return;
+  if (generator.holds(shot) !== "current") {
+    // 別的墨池分頁在印的，這邊停不了；還在排的照撤下的走。
+    if (!generator.holds(shot) && !printerHere) toast("另一個墨池分頁在印這張，到那邊跳過");
+    else removeShot(shot);
+    return;
+  }
+  const at = shots.findIndex((s) => s.id === shot.id);
+  const node = shotNodeOf(shot);
+  if (node) node.inert = true;
+  skipAt = { t: performance.now(), x: x ?? -1e9, y: y ?? -1e9 };
+  $("wall").dispatchEvent(new Event("shot-skipped"));
+  generator.cancelOne(shot);
+  // 不寫「取消了」：那是給 sweepCancelled 收的，這張自己收。
+  shot.note = "跳過了";
+  shots = shots.filter((s) => s.id !== shot.id);
+  // 墨從按的地方把圖吞掉，快蓋滿時那一格淡掉、後面的補上來。這一小段時間裡又插了新的進來也沒關係：只拿掉自己。
+  const gone = () => leave(node, () => wallFlip(() => node?.remove()), { duration: DUR.micro });
+  if (node && !reducedMotion() && !document.hidden) {
+    inkSwallow(node, x, y);
+    setTimeout(gone, INK_SWALLOW - 40);
+  } else gone();
+  syncWallEmpty(shots.length > 0);
+  S.saveShots(shots);
+  renderGoFloat();
+  toast("跳過了一張", { action: { label: "復原", key: "Z", run: () => restoreShot(shot, at, true) } });
 }
 
 /*
@@ -7267,7 +7384,7 @@ function onKey(e) {
   }
   if (typing) return;
   // 按住不放：鍵盤自動重複一秒三十次，每一下都會排一輪（drawBatch 連按就是各抽一輪），按住 G 會排進幾十輪。只認第一下。
-  if (e.repeat && (e.key === "g" || e.key === "G" || e.key === "p" || e.key === "P")) {
+  if (e.repeat && (e.key === "g" || e.key === "G" || e.key === "p" || e.key === "P" || e.key === "x" || e.key === "X")) {
     e.preventDefault();
     return;
   }
@@ -7277,6 +7394,8 @@ function onKey(e) {
   } else if (e.key === "p" || e.key === "P") {
     e.preventDefault();
     drawBatch(false);
+  } else if ((e.key === "x" || e.key === "X") && skipByKey()) {
+    e.preventDefault();
   } else if (e.key === "Escape" && trashPanel?.isOpen) {
     trashPanel.close();
     $("trash").focus({ preventScroll: true });

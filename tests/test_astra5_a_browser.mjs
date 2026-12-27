@@ -5,6 +5,7 @@
 //  12. 手機詳情的「⋯」選單開著按 Esc：只收選單、焦點回「⋯」，詳情還在
 //  13. 手機英文版的種子框不裁字
 //  15. 疊印台印製中：狀態字不是每一步都重播淡入
+//   K. 正在畫的那張可以「跳過」：只停這一張，後面的照印（2026-12-27）
 //   J. 畫面不閃：成品顯影前後、預覽換張、換房間的托盤（2026-12-26）
 // （3. 交接便條只給寫的那個分頁：在 test_prerender_handoff.mjs）
 //
@@ -685,6 +686,219 @@ try {
     });
     ok("J4. 沒有延遲的動畫：還沒開始那一格擺在起點，有延遲的照原本", r.plain.h === "10px" && r.number.h === "10px" && r.number.duration === 300 && r.forwards.h === "10px" && r.delayed.h === "90px", JSON.stringify(r));
     await c.close();
+  });
+
+  // K. 跳過正在畫的那張（2026-12-27 專案主：看預覽不喜歡可直接跳過）：只停這一張，後面的照印。
+  await step("K. 跳過", async () => {
+    // 拍圖時用真的卡面看：純色塊看不出按鈕擋不擋臉。
+    const pic = (n) => process.env.SHOTS ? `cards/${["smile", "scarf", "kimono", "reading", "umbrella"][n % 5]}.webp` : "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="83" height="121"><rect width="83" height="121" fill="hsl(${n * 40} 60% 60%)"/></svg>`);
+    let sent = [];
+    // 送來的每一張都一直出預覽、不會自己印完；finish 裡的那幾張才印完。
+    const finish = new Set();
+    state.controllers["/api/gen"] = async (req, res, body) => {
+      const job = JSON.parse(body).job;
+      const at = sent.push({ job, seed: JSON.parse(body).seed }) - 1;
+      res.writeHead(200, { "Content-Type": "text/event-stream", "X-Gen-Job": job });
+      for (let i = 1; !res.destroyed && !finish.has(at); i = Math.min(i + 1, 19)) {
+        res.write("event: progress\ndata: " + JSON.stringify({ value: i, max: 20, prompt_id: "P" + at }) + "\n\nevent: preview\ndata: " + JSON.stringify({ image: pic(at + 1) }) + "\n\n");
+        await sleep(120);
+      }
+      if (!res.destroyed) res.end("event: done\ndata: " + JSON.stringify({ image: pic(at + 5), width: 832, height: 1216, seed: 9 }) + "\n\n");
+      return true;
+    };
+    state.controllers["/api/gen/cancel"] = async (req, res) => (res.writeHead(200, { "Content-Type": "application/json" }), res.end('{"ok":true}'), true);
+    // 捲到畫面中間偏上：底下浮著偏好卡牌的托盤，會蓋住圖的正中間。
+    const lift = (tile) => tile.evaluate(async (n) => { const f = n.querySelector(".shot-frame").getBoundingClientRect(); scrollBy({ top: f.top + f.height / 2 - 330, behavior: "instant" }); await new Promise((r) => setTimeout(r, 200)); });
+    const cancels = () => state.calls.filter((x) => x.p === "/api/gen/cancel").map((x) => x.body.job);
+    const wall = (p) => p.evaluate(() => [...document.querySelectorAll("#wall .shot")].map((n) => ({ id: n.dataset.id, st: n.dataset.status, drawing: n.hasAttribute("data-drawing") })));
+    const shows = (p) => p.evaluate(() => {
+      const n = document.querySelector("#wall .shot[data-drawing]"), b = n.querySelector(".shot-skip"), f = n.querySelector(".shot-frame").getBoundingClientRect(), r = b.getBoundingClientRect(), s = getComputedStyle(b);
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      return { on: s.visibility === "visible" && Number(s.opacity) > 0.95, hit: b.contains(document.elementFromPoint(cx, cy)), dx: Math.round(cx - f.left - f.width / 2), dy: Math.round(cy - f.top - f.height / 2), size: Math.round(r.width) };
+    });
+
+    for (const lang of ["zh-Hant", "en"]) {
+      sent = [];
+      finish.clear();
+      const before = cancels().length;
+      const { c, p } = await poolPage({ lang });
+      const print = p.locator("#go-bar .btn-primary").first();
+      await print.click();
+      await p.locator("#wall .shot[data-drawing]").waitFor();
+      await print.click(); // 第二張：第一張進了 ComfyUI，它馬上提早送過去排著
+      await p.waitForFunction(() => document.querySelectorAll("#wall .shot").length === 2);
+      for (let i = 0; i < 40 && sent.length < 2; i++) await sleep(50);
+      const first = await p.evaluate(() => [...document.querySelectorAll("#wall .shot")].at(-1).dataset.id);
+      const tile = p.locator(`#wall .shot[data-id="${first}"]`);
+      await lift(tile);
+      await p.mouse.move(2, 2);
+      await sleep(500);
+      const idle = await tile.locator(".shot-skip").evaluate((n) => getComputedStyle(n).visibility);
+      await tile.hover();
+      await sleep(400);
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/skip-${lang}.png` });
+      const look = await tile.evaluate((n) => {
+        const b = n.querySelector(".shot-skip"), f = n.querySelector(".shot-frame").getBoundingClientRect(), r = b.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        return { o: Number(getComputedStyle(b).opacity), hit: b.contains(document.elementFromPoint(cx, cy)), dx: Math.round(cx - f.left - f.width / 2), dy: Math.round(cy - f.top - f.height / 2), text: b.querySelector("span").textContent, w: Math.round(r.width) };
+      });
+      ok(`K. ${lang}：滑鼠沒在上面時不出現；移上去浮在畫框正中間、按得到`, idle === "hidden" && look.o > 0.95 && look.hit && Math.abs(look.dx) <= 1 && Math.abs(look.dy) <= 1 && look.text === (lang === "en" ? "SkipX" : "跳過X"), JSON.stringify({ idle, look }));
+      // 三個樣子：指到展開成膠囊；停住 1.2 秒退成一個淡叉（底散掉、不擋臉），原地還按得到；一動就回來。
+      const face = () => tile.locator(".shot-skip").evaluate((b) => {
+        const r = b.getBoundingClientRect(), bg = getComputedStyle(b, "::before");
+        return { w: Math.round(r.width), disc: Number(bg.opacity), color: bg.backgroundColor, hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)), live: document.querySelector("#wall").hasAttribute("data-live") };
+      });
+      const at = await tile.locator(".shot-frame").boundingBox();
+      const mid = [at.x + at.width / 2, at.y + at.height / 2];
+      await p.mouse.move(mid[0] + 70, mid[1] + 60);
+      await sleep(450);
+      const small = await face();
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/skip-${lang}-small.png` });
+      await p.mouse.move(...mid);
+      await sleep(500);
+      const open = await face();
+      await sleep(1500);
+      const quiet = await face();
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/skip-${lang}-quiet.png` });
+      await p.mouse.move(mid[0] + 4, mid[1] + 3);
+      await sleep(450);
+      const again = await face();
+      ok(`K. ${lang}：滑鼠在動是小圓、指到展開、停住退成淡叉、一動又展開`, small.w === 44 && small.disc > 0.95 && open.w > 80 && open.disc > 0.95 && open.color !== small.color && quiet.w === 44 && quiet.disc < 0.05 && quiet.hit && !quiet.live && again.w === open.w, JSON.stringify({ small, open, quiet, again }));
+      // 一排擠很多張、圖很窄：還是在正中間，不壓到上面那排按鈕。
+      const tight = await tile.evaluate(async (n) => {
+        const pick = document.querySelector("select.wall-cols"), was = pick.value;
+        pick.value = [...pick.options].at(-1).value;
+        pick.dispatchEvent(new Event("change", { bubbles: true }));
+        await new Promise((r) => setTimeout(r, 900));
+        const r = n.querySelector(".shot-skip").getBoundingClientRect(), f = n.querySelector(".shot-frame").getBoundingClientRect();
+        const over = [...n.querySelectorAll(".shot-actions .btn")].filter((b) => b.checkVisibility({ visibilityProperty: true })).map((b) => b.getBoundingClientRect()).filter((b) => b.width && b.bottom > r.top && b.top < r.bottom && b.right > r.left && b.left < r.right).length;
+        window.__was = was;
+        return { w: Math.round(f.width), over, dx: Math.round(r.left + r.width / 2 - f.left - f.width / 2), dy: Math.round(r.top + r.height / 2 - f.top - f.height / 2) };
+      });
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/skip-${lang}-tight.png` });
+      ok(`K. ${lang}：圖很窄時也在正中間、不壓到按鈕`, tight.w < 250 && !tight.over && Math.abs(tight.dx) <= 1 && Math.abs(tight.dy) <= 1, JSON.stringify(tight));
+      await p.evaluate(() => { const pick = document.querySelector("select.wall-cols"); pick.value = window.__was; pick.dispatchEvent(new Event("change", { bubbles: true })); });
+      await sleep(900);
+      // 縮掉的時候預覽要留著：不能先變成空框。
+      await p.evaluate((id) => {
+        window.__empty = 0;
+        const n = document.querySelector(`#wall .shot[data-id="${id}"]`);
+        const tick = () => n.isConnected && ((window.__empty += n.querySelector(".shot-frame img") ? 0 : 1), requestAnimationFrame(tick));
+        tick();
+      }, first);
+      await lift(tile);
+      const hot = await tile.locator(".shot-frame").boundingBox();
+      const spot = [hot.x + hot.width / 2 + 3, hot.y + hot.height / 2 + 2];
+      await p.mouse.move(spot[0] - 40, spot[1]);
+      await p.mouse.move(...spot);
+      await sleep(300);
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/skip-${lang}-hot.png` });
+      await p.mouse.click(...spot);
+      if (process.env.SHOTS) for (let i = 1; i <= 3; i++) await p.screenshot({ path: `${process.env.SHOTS}/skip-${lang}-ink${i}.png` });
+      const inked = process.env.SHOTS || (await p.locator("#wall .ink-swallow").count().catch(() => 0)) === 1;
+      ok(`K. ${lang}：按下去墨把圖吞掉`, inked);
+      await tile.waitFor({ state: "detached" });
+      await sleep(1700); // 過了收「取消了」的那 1.2 秒
+      const left = await wall(p);
+      const got = { left, cancelled: cancels().slice(before), jobs: sent.map((s) => s.job), empty: await p.evaluate(() => window.__empty), toast: await p.locator("#toast").innerText().catch(() => "") };
+      ok(`K. ${lang}：只停這一張（伺服器收到它的編號）、從牆上收走、另一張照印，縮掉時不變空框`, left.length === 1 && left[0].drawing && got.cancelled.length === 1 && got.cancelled[0] === sent[0].job && !got.empty && got.toast.includes(lang === "en" ? "Image skipped" : "跳過了一張"), JSON.stringify(got));
+      // 復原：同一顆種子重新排進來，放回原位。
+      await p.locator("#toast button").first().click();
+      await p.waitForFunction(() => document.querySelectorAll("#wall .shot").length === 2);
+      finish.add(1);
+      for (let i = 0; i < 60 && sent.length < 3; i++) await sleep(50);
+      const order = await p.evaluate(() => [...document.querySelectorAll("#wall .shot")].map((n) => n.dataset.id));
+      ok(`K. ${lang}：復原＝同一顆種子重新排進來、回到原位`, order.at(-1) === first && sent.length === 3 && sent[2].seed === sent[0].seed && sent[2].job !== sent[0].job, JSON.stringify({ order, first, sent }));
+      // 印好的那張沒有「跳過」。
+      await p.locator('#wall .shot[data-status="done"]').first().waitFor();
+      await p.locator('#wall .shot[data-status="done"]').first().hover();
+      await sleep(400);
+      ok(`K. ${lang}：印好就沒有「跳過」`, (await p.locator('#wall .shot[data-status="done"] .shot-skip').first().evaluate((n) => getComputedStyle(n).visibility)) === "hidden");
+      await c.close();
+    }
+
+    // 無限抽開著：跳過一張，照樣接著抽下一張，開關不會關掉。
+    {
+      sent = [];
+      finish.clear();
+      const { c, p } = await poolPage();
+      const loop = p.locator("#go-bar").getByRole("switch", { name: /無限抽/ }).or(p.locator("#go-bar").getByRole("checkbox", { name: /無限抽/ })).first();
+      await loop.evaluate((n) => n.click());
+      await p.locator("#go-bar .btn-primary").first().click();
+      const seen = [];
+      for (let i = 0; i < 3; i++) {
+        const tile = p.locator("#wall .shot[data-drawing]").last();
+        await tile.waitFor();
+        const id = await tile.getAttribute("data-id");
+        seen.push(id);
+        await sleep(650); // 下一張的預覽要看得到一下子才按得動
+        await tile.locator(".shot-skip").evaluate((n) => n.click());
+        await p.locator(`#wall .shot[data-id="${id}"]`).waitFor({ state: "detached" });
+      }
+      await p.locator("#wall .shot[data-drawing]").first().waitFor();
+      const on = await loop.evaluate((n) => n.checked ?? n.getAttribute("aria-checked") === "true");
+      ok("K. 無限抽：連跳三張都接著抽下一張，開關還開著", on && new Set(seen).size === 3 && sent.length >= 4, JSON.stringify({ on, seen, sent: sent.length }));
+      // 手快連點：只跳過一張。下一張滑到滑鼠底下時不展開（滑鼠沒動）、也不會點開詳情。
+      const now = () => p.locator("#wall .shot[data-drawing]").last();
+      await now().waitFor();
+      await sleep(900);
+      await lift(now());
+      const box = await now().locator(".shot-frame").boundingBox();
+      const xy = [box.x + box.width / 2, box.y + box.height / 2];
+      await p.mouse.move(xy[0] - 30, xy[1]);
+      await p.mouse.move(...xy);
+      await sleep(400);
+      let had = cancels().length;
+      for (const gap of [90, 120, 130, 0]) (await p.mouse.click(...xy), await sleep(gap));
+      await sleep(1500);
+      const rapid = { cancelled: cancels().length - had, sheet: await p.locator(".overlay").count(), live: await p.evaluate(() => document.querySelector("#wall").hasAttribute("data-live")) };
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/skip-next.png` });
+      ok("K. 連點四下只跳過一張，不會誤傷下一張、不會點開詳情，按鈕不展開擋臉", rapid.cancelled === 1 && !rapid.sheet && !rapid.live, JSON.stringify(rapid));
+      // X：跳過正在畫的那張；按住不放只算一下；在搜尋框裡打 x 不算。
+      had = cancels().length;
+      await p.mouse.move(2, 2);
+      await p.keyboard.down("x");
+      for (let i = 0; i < 8; i++) (await p.keyboard.down("x"), await sleep(150));
+      await p.keyboard.up("x");
+      await sleep(900);
+      const byKey = cancels().length - had;
+      await p.locator("#lib-q").evaluate((n) => n.focus({ preventScroll: true }));
+      await p.keyboard.press("x");
+      await sleep(300);
+      const typed = cancels().length - had;
+      await p.locator("#lib-q").evaluate((n) => ((n.value = ""), n.blur()));
+      // 捲到別處、看不到那張：第一下只捲回去，第二下才跳。
+      await now().waitFor();
+      await p.evaluate(() => scrollTo(0, 0));
+      await sleep(700);
+      const off = await now().evaluate((n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2 > innerHeight; });
+      await p.keyboard.press("x");
+      await sleep(1200);
+      const peek = cancels().length - had;
+      await p.keyboard.press("x");
+      await sleep(400);
+      const second = cancels().length - had;
+      ok("K. 按 X 跳過；按住只算一下、打字時不算、看不到那張時先捲過去再說", byKey === 1 && typed === 1 && (!off || (peek === 1 && second === 2)), JSON.stringify({ byKey, typed, off, peek, second }));
+      await c.close();
+    }
+
+    // 手機：沒有懸停，畫的時候固定在右上角，不蓋在圖中間。
+    sent = [];
+    finish.clear();
+    const { c, p } = await poolPage({ width: 390, height: 844 });
+    await p.evaluate(() => document.querySelector("#go-bar .btn-primary").click());
+    await p.locator("#wall .shot[data-drawing]").waitFor();
+    await p.locator("#wall .shot[data-drawing]").scrollIntoViewIfNeeded();
+    await sleep(700);
+    const m = await shows(p);
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/skip-phone.png` });
+    ok("K. 手機：一直看得到、在右上角、夠大按得到", m.on && m.hit && m.dx > 40 && m.dy < -40 && m.size >= 44, JSON.stringify(m));
+    await p.locator("#wall .shot[data-drawing] .shot-skip").tap();
+    await p.waitForFunction(() => !document.querySelector("#wall .shot"), null, { timeout: 5000 });
+    ok("K. 手機：按了就收走", true);
+    await c.close();
+    delete state.controllers["/api/gen"];
+    delete state.controllers["/api/gen/cancel"];
   });
 
   ok("沒有頁面錯誤", !errors.length, errors.join("\n"));

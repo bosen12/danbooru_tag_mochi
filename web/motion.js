@@ -627,6 +627,63 @@ export function inkPress(el, x, y) {
   el._inkTimer = setTimeout(() => el.classList.remove("is-inking"), DUR.xl + 40);
 }
 
+/**
+ * 墨把一塊東西吞掉（成品牆的「跳過」）：從 (x, y)（視窗座標；沒給就是正中間）暈開，蓋滿整塊。
+ * 只負責畫墨；那塊什麼時候收走由呼叫的人排（不等這裡：分頁在背景時 rAF 不會走）。墨畫在 el 最上層，跟著 el 一起被拿掉。
+ */
+export function inkSwallow(el, x, y, duration = INK_SWALLOW) {
+  const r = el.getBoundingClientRect();
+  if (reducedMotion() || !r.width || !r.height) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const canvas = document.createElement("canvas");
+  canvas.className = "ink-swallow";
+  canvas.setAttribute("aria-hidden", "true");
+  canvas.width = Math.round(r.width * dpr);
+  canvas.height = Math.round(r.height * dpr);
+  const g = canvas.getContext("2d");
+  if (!g) return;
+  el.append(canvas);
+  g.scale(dpr, dpr);
+  const cx = x === undefined ? r.width / 2 : x - r.left;
+  const cy = y === undefined ? r.height / 2 : y - r.top;
+  // 邊緣最多往內凹兩成：半徑多給一點，四個角都蓋得到。
+  const reach = Math.hypot(Math.max(cx, r.width - cx), Math.max(cy, r.height - cy)) * 1.25;
+  const phase = Array.from({ length: 6 }, () => Math.random() * Math.PI * 2);
+  const edge = (a, drift) =>
+    1 + 0.055 * Math.sin(2 * a + phase[0]) + 0.05 * Math.sin(3 * a + phase[1]) + 0.035 * Math.sin(7 * a + phase[2] + drift) + 0.022 * Math.sin(13 * a + phase[3] - drift) + 0.014 * Math.sin(29 * a + phase[4]) + 0.009 * Math.sin(53 * a + phase[5]);
+  const drops = Array.from({ length: 22 }, () => ({ a: Math.random() * Math.PI * 2, d: 1.06 + Math.random() * 0.3, r: 0.8 + Math.random() ** 3 * 7 }));
+  const born = performance.now();
+  const paint = () => {
+    if (!canvas.isConnected) return;
+    const u = Math.min(1, Math.max(0, (performance.now() - born) / duration));
+    const radius = 14 + reach * (1 - (1 - u) ** 2.1);
+    g.clearRect(0, 0, r.width, r.height);
+    g.fillStyle = g.shadowColor = "#07090d";
+    // 由外到內：淡淡的水痕、濃一點的暈、實心的墨。
+    for (const [scale, alpha, blur] of [[1.1, 0.16, 16], [1.045, 0.38, 8], [1, 1, 2.5]]) {
+      g.globalAlpha = alpha;
+      g.shadowBlur = blur * dpr;
+      g.beginPath();
+      for (let a = 0; a < Math.PI * 2; a += 0.03) {
+        const d = radius * scale * edge(a, u * 1.6 + scale * 5);
+        g.lineTo(cx + Math.cos(a) * d, cy + Math.sin(a) * d);
+      }
+      g.closePath();
+      g.fill();
+    }
+    g.shadowBlur = 0;
+    g.globalAlpha = 0.92;
+    for (const p of drops) {
+      g.beginPath();
+      g.arc(cx + Math.cos(p.a) * radius * p.d, cy + Math.sin(p.a) * radius * p.d, p.r * (1 - u * 0.4), 0, Math.PI * 2);
+      g.fill();
+    }
+    if (u < 1) requestAnimationFrame(paint);
+  };
+  paint();
+}
+export const INK_SWALLOW = 280;
+
 /** 狀態換過去了（開／關、選中）：蓋一下章。 */
 export function seat(el) {
   if (!el || reducedMotion()) return;

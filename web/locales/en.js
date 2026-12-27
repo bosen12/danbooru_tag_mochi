@@ -814,7 +814,10 @@ ComfyUI 的輸出資料夾裡找不到這張，可能被刪掉了。|This file i
 連不到伺服器：可以先存檔（用拼貼卡面），或等一下再按「重烤」|Can't reach the server: save now (with the collage face), or press Bake again in a moment
 連不到伺服器，等一下再問…|Can't reach the server, retrying shortly…
 收掉了一張取消的|Cleared a cancelled image
-這張正在印，先按「停」|This image is generating. Press Stop first.
+跳過這張|Skip this image
+跳過正在畫的那張，後面的照印|Skip the image being drawn; the rest keep going
+跳過了一張|Image skipped
+另一個墨池分頁在印這張，到那邊跳過|Another Mochi tab is generating this image. Skip it there.
 另一個墨池分頁在印這張，到那邊撤下|Another Mochi tab is printing this one. Remove it from that tab.
 這張正在 Hires，先在圖上按「停」|This image is being upscaled. Press Stop on the image first.
 這張正在 Hires：按「停」或 Esc 可以停|Upscaling · Press Stop or Esc to cancel.

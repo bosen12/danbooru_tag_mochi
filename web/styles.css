@@ -4068,6 +4068,175 @@ html[data-go-float] .wall-busy {
   }
 }
 
+/* 正在畫的那張正中間的「跳過」（app.js 的 skipButton）。跟畫框同一格、置中，疊在按鈕列和狀態那行上面。
+ * 底下的預覽才是主角，三個樣子：
+ *   滑鼠停住（或下一張自己滑到滑鼠底下）：只剩一個描黑邊的淡叉，臉看得清楚
+ *   滑鼠在動（牆上的 data-live）：深色小圓底
+ *   指到、鍵盤走到：展開成米白膠囊「跳過 X」。不用紅的：紅是「抽並生圖」。 */
+.shot > .shot-skip {
+  grid-area: 1 / 1;
+  place-self: center;
+  z-index: 4;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #f1ead9;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-short) var(--ease-out),
+    visibility var(--dur-short),
+    scale var(--dur-micro) var(--ease-out),
+    color var(--dur-micro);
+}
+/* 底：退淡時慢慢散掉，出來時快。 */
+.shot-skip::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(12, 14, 18, 0.56);
+  box-shadow: inset 0 0 0 1px rgba(241, 234, 217, 0.34);
+  opacity: 0;
+  transition:
+    opacity var(--dur-long) var(--ease-out),
+    background-color var(--dur-micro),
+    box-shadow var(--dur-micro);
+}
+.shot-skip svg {
+  position: relative;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+/* 退淡時叉外面描一圈深色：白底、淺膚色的圖上也找得到。 */
+.shot-skip .edge {
+  stroke: #0c0e12;
+  stroke-width: 4.6;
+  opacity: 0.55;
+  transition: opacity var(--dur-short);
+}
+.shot-skip > span {
+  position: relative;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    max-width var(--dur-medium) var(--ease-out),
+    margin var(--dur-medium) var(--ease-out),
+    opacity var(--dur-micro);
+}
+.shot-skip kbd {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(20, 23, 29, 0.13);
+  font: 700 12px/1.4 var(--font-mono, ui-monospace, monospace);
+}
+.shot > .shot-skip:active {
+  scale: 0.94;
+}
+/* 窄的那幾張：上面那排按鈕會疊成三行、壓到它：畫的時候先收起來（詳情裡都有）。膠囊不寫快捷鍵。 */
+@container shot (max-width: 250px) {
+  .shot[data-drawing] > .shot-actions,
+  .shot[data-drawing] > .shot-actions > * {
+    visibility: hidden;
+  }
+  .shot-skip kbd {
+    display: none;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .shot[data-drawing]:is(:hover, :has(:focus-visible)) > .shot-skip {
+    opacity: 0.8;
+    visibility: visible;
+  }
+  #wall[data-live] > .shot[data-drawing]:hover > .shot-skip,
+  .shot[data-drawing] > .shot-skip:focus-visible {
+    opacity: 1;
+  }
+  #wall[data-live] > .shot[data-drawing]:hover > .shot-skip::before,
+  .shot[data-drawing] > .shot-skip:focus-visible::before {
+    opacity: 1;
+    transition-duration: var(--dur-micro);
+  }
+  #wall[data-live] > .shot[data-drawing]:hover > .shot-skip .edge,
+  .shot-skip:focus-visible .edge {
+    opacity: 0;
+  }
+  #wall[data-live] > .shot[data-drawing] > .shot-skip:hover,
+  .shot[data-drawing] > .shot-skip:focus-visible {
+    color: #14171d;
+  }
+  #wall[data-live] > .shot[data-drawing] > .shot-skip:hover::before,
+  .shot[data-drawing] > .shot-skip:focus-visible::before {
+    background: #f1ead9;
+    box-shadow:
+      0 0 0 1px rgba(12, 14, 18, 0.35),
+      0 6px 18px rgba(0, 0, 0, 0.35);
+  }
+  #wall[data-live] > .shot[data-drawing] > .shot-skip:hover > span,
+  .shot[data-drawing] > .shot-skip:focus-visible > span {
+    max-width: 110px;
+    margin-left: 7px;
+    opacity: 1;
+  }
+}
+/* 沒有懸停（手機、平板）：畫的時候一直在右上角，不擋預覽，也不擋點圖開詳情。 */
+@media not ((hover: hover) and (pointer: fine)) {
+  .shot > .shot-skip {
+    place-self: start end;
+    margin: var(--space-2xs);
+  }
+  .shot-skip > span {
+    display: none;
+  }
+  .shot-skip::before {
+    opacity: 1;
+  }
+  .shot-skip .edge {
+    opacity: 0;
+  }
+  .shot[data-drawing] > .shot-skip {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot > .shot-skip,
+  .shot-skip::before,
+  .shot-skip .edge,
+  .shot-skip > span {
+    transition: none;
+  }
+}
+/* 跳過時把圖吞掉的墨（motion.js 的 inkSwallow）：蓋在最上面，連按鈕列、進度那行一起。 */
+.shot > .ink-swallow {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
 /* 換了哪張的籤在左上：按鈕浮上來時讓開。 */
 .shot > .shot-swap {
   transition: opacity var(--dur-short) var(--ease-out);
