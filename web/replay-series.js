@@ -1,818 +1,233 @@
-/**
- * 連抽對照：同一手起手牌、同一顆種子，「避開重複」關（V7.2）和開（V7.3）各抽一手，一輪接一輪，看它怎麼避開前面出過的整手牌。
- * 獨立頁用（replay.html），父頁要自己載 replay-series.css。
- *
- *   mountSeries(root, { tags, seed, rating, heat, mode, exclude }, { en, image }) → { stop() }
- *
- * image(tag) 就是 replay-hand.js 的 hand.image：每次回一個新的 <img>，沒有卡面回 null。
- * 掛上去就自己抽第一輪。stop() 停下並撤掉還在路上的那輪，抽好的留在畫面上，之後還能再按。
- *
- * 兩手牌：DOM 照抽到的順序；畫面上只有一手有的放大排前面，共有的調暗排後面（fitHands 排位置）。
- * 兩手完全一樣時合成一整手，下一輪不同再從同一張牌分開。牌的節點換輪時沿用，才滑得過去。
- */
-import { calm, count, drop, swap, EASE, DUR } from "./replay-motion.js";
+/* 四、避開重複：同一手牌、同一個種子，開關關著和開著各連抽幾次，比差在哪（/api/complete/replay 的 series）。
+   關著是 V7.2，開著是 V7.3。每一邊只記得自己抽過的牌；下一次種子加 1。 */
+import { toast } from "./ui.js";
+import { h, act, btn, stopBtn, viewHead, memo, replay } from "./replay-kit.js";
 
-const SPAN = 100; // 送出的歷史批數，也是「避開重複」往回看的長度
-const SLOTS = 12; // 相同張數那張圖至少畫幾格
-const GOALS = [12, 30];
-const LIST_MAX = 40;
-// 停掉之後伺服器那邊可能還在算上一手（一次只算一手），先等它，不當成錯誤。
-const BUSY_WAIT = 1500;
-const BUSY_TRIES = 40;
-const SIDES = ["v72", "v73"]; // 關、開
+const SOLO = "solo";
+const START = 6; // 一進來先抽幾次：三次以上才看得出差別
+const MOST = 30;
+const CLEAR = 3; // 最像的兩次要差到 3 張，才說哪邊比較不會重來；差一兩張只是抽籤的起伏
+const SIDES = ["off", "on"];
+const same = (a, b) => a.filter((x) => x !== SOLO && b.includes(x));
 
-const TEXT = {
-  zh: {
-    title: "連抽對照",
-    side: { v72: "關（V7.2）", v73: "開（V7.3）" },
-    lead: "同樣的起手牌，「避開重複」關著、開著各抽一手。連抽幾輪，看開著時怎麼避開前面出過的整手牌。",
-    how: "怎麼比的",
-    howList: [
-      ["條件一樣", "兩邊用同一組起手牌；每一輪用同一顆種子，下一輪加 1。"],
-      ["歷史分開", "每一邊只看自己抽過的牌，所以越抽越可能走向不同的路。"],
-      ["只差一個開關", "兩邊都會避開最近 30 輪的同類畫面。開著時還會拿整手牌跟最近 100 輪一手一手比，太像就扣分，也更看重整手牌搭不搭。"],
-      ["怎麼選", "想要每一手都不一樣就開著；想緊貼原本的題材、不在意重複，就關掉。"],
-    ],
-    toScores: "評分",
-    toLike: "像哪一輪",
-    draw: (n) => `抽第 ${n} 輪`,
-    goal: (n) => `連抽到 ${n} 輪`,
-    resume: (n) => `繼續抽到 ${n} 輪`,
-    stop: "停止",
-    clear: "清空",
-    retry: "再試一次",
-    working: (n, goal) => `第 ${n} 輪推演中…${goal ? `（目標 ${goal} 輪）` : ""}`,
-    waiting: "上一手還在收尾，等它結束就接著抽…",
-    pausing: "這一輪抽完就停。",
-    done: (n) => (n ? `已抽 ${n} 輪。` : "還沒有抽牌。"),
-    rail: "每一輪的結果",
-    railKey: "點一輪可以回看。柱高是重複牌的比例：同一張牌在這次連抽的任何一輪出過就算。下面的扣分看的是跟「同一手」有幾張相同，算法不同。",
-    railItem: (n, a, b) => `第 ${n} 輪：關著重複 ${a} 張，開著重複 ${b} 張`,
-    prev: "上一輪",
-    next: "下一輪",
-    emptyTitle: "從第一輪開始",
-    emptyText: "第一輪是兩邊共同的起點。",
-    past: (n) => `接著你在墨池最近抽的 ${n} 手往下抽。`,
-    which: (n) => (n > 0 ? `第 ${n} 輪那一手` : `你在墨池倒數第 ${1 - n} 手`),
-    firstTitle: "第一輪前面沒有牌可以比",
-    firstText: "前面還沒有任何一手可以比。兩邊本來就會避開最近三手的牌，通常第 4、5 輪起才看得出開關的差別，可以直接連抽到 12 輪。",
-    sameTitle: "指定場景，開關結果一樣",
-    round: (n) => `第 ${n} 輪`,
-    seed: (n) => `種子 ${n}`,
-    // [side, 字] 那幾段用該手的邊色畫底線，窄螢幕藏起圖例時也看得出彩色邊是「獨有」。
-    same: (n, a, b) => (a || b ? [`${n} 張兩手都有；`, ["v72", `關著獨有 ${a} 張`], "，", ["v73", `開著獨有 ${b} 張`], "。"] : [`兩手的 ${n} 張牌完全一樣。`]),
-    key: "有彩色邊的牌只出現在那一手。",
-    repeat: (n) => `重複 ${n} 張`,
-    distinct: (n) => `累計 ${n} 種牌`,
-    only: (v) => `只有 ${v} 有`,
-    ago: (n) => `${n} 輪前出過`,
-    scores: "分數怎麼變",
-    scoresLead: "開著時，手上的牌跟之前哪一手太像，那一手的其他牌就會扣分。這裡只列扣得明顯的候選；點一張看是像哪一輪。",
-    capped: (n, all) => `共 ${all} 筆，列出扣最多的 ${n} 筆。`,
-    step: (n) => `第 ${n} 步`,
-    before: "扣分前",
-    penalty: "跟舊的一手太像",
-    after: "扣分後",
-    scale: "這是模型排序用的分數，可以是負的；越高越容易被選。開和關都有的扣分已經算在「扣分前」裡。長條只看相對高低。",
-    why: (tag, n, same, size, list) => `抽到這裡時，手上 ${size} 張牌裡有 ${same} 張跟${TEXT.zh.which(n)}相同（${list}）。「${tag}」也在那一手裡，再放就更像了，所以扣分。`,
-    need: "這個題材幾乎少不了它，所以只扣一部分。",
-    kept: "扣分後它還是選進了這一手。扣分只降低機會，不會禁用一張牌。",
-    dropped: "開著的這一手沒有選它。",
-    droppedOff: "開著的這一手沒有選它；關著的用同一顆種子選了它。",
-    noneProtected: "這組牌指定了場景，優先保持切題，不套用「避開重複」，開和關用同一套規則。",
-    none: "這一輪手上的牌跟前面每一手都不夠像，沒有明顯的扣分；通常第 4、5 輪起才會出現。兩手如果不同，是因為兩邊的歷史不一樣，或開著時更看重整手牌搭不搭。",
-    like: "最像前面哪一輪",
-    likeLead: (n, p) => `長條是這一手跟前面每一輪有幾張牌相同，你自己的牌和人數不算。開著時，相同的超過 ${p}%（整手約 ${n} 張，圖上的線）就開始扣分，越像扣越多。`,
-    likeBrief: (a, b) => `最多相同：關 ${a} 張，開 ${b} 張`,
-    link: (tag, n) => `「${tag}」的扣分來自${TEXT.zh.which(n)}。`,
-    slider: "看幾輪前",
-    near: "1 輪前",
-    far: (n) => `${n} 輪前`,
-    now: (n, d) => (n > 0 ? `第 ${n} 輪（${d} 輪前）` : TEXT.zh.which(n)),
-    shared: (n) => (n ? `${n} 張相同：` : "沒有相同的牌"),
-    noBatch: "還沒有抽到那麼多輪。",
-    errNet: "連不到墨池的伺服器。請確認它開著，再試一次。",
-    errInput: "模型無法用這組牌開始，請回去再選一張它認得的牌，例如雨或夜晚。",
-    errBusy: "另一手牌還在錄製，請稍後再試。",
-    errRun: "這一輪沒有抽成功。請再試一次；還是不行就重開墨池伺服器。",
-  },
-  en: {
-    title: "Draw series",
-    side: { v72: "Off (V7.2)", v73: "On (V7.3)" },
-    lead: "Same starting cards, one hand with Avoid repeats off and one with it on. Draw several rounds to see how it steers away from hands you have already had.",
-    how: "How the comparison works",
-    howList: [
-      ["Same conditions", "Both sides start from the same cards. Each round uses one seed for both, then adds 1."],
-      ["Separate histories", "Each side sees only the cards it drew itself, so their paths can drift apart."],
-      ["One switch apart", "Both sides avoid similar scenes from the last 30 rounds. With the switch on, the whole hand is also compared with each of the last 100 rounds: too close and the score drops. It also weighs how well the hand fits together more."],
-      ["Which to use", "Keep it on for a different hand every time. Turn it off to stay close to your subject when repeats don’t matter."],
-    ],
-    toScores: "Scores",
-    toLike: "Closest round",
-    draw: (n) => `Draw round ${n}`,
-    goal: (n) => `Draw to round ${n}`,
-    resume: (n) => `Continue to round ${n}`,
-    stop: "Stop",
-    clear: "Clear",
-    retry: "Try again",
-    working: (n, goal) => `Working on round ${n}…${goal ? ` (target: ${goal})` : ""}`,
-    waiting: "The previous hand is still finishing. Drawing continues right after…",
-    pausing: "Stopping after this round.",
-    done: (n) => (n ? `${n} ${n === 1 ? "round" : "rounds"} drawn.` : "Nothing drawn yet."),
-    rail: "Results by round",
-    railKey: "Pick a round to review it. Bar height is the share of repeated cards: the same card seen in any earlier round of this series. The penalties below count cards shared with one single hand, so the two are counted differently.",
-    railItem: (n, a, b) => `Round ${n}: off repeats ${a}, on repeats ${b}`,
-    prev: "Previous round",
-    next: "Next round",
-    emptyTitle: "Start with round 1",
-    emptyText: "Both sides start round 1 from the same place.",
-    past: (n) => `Continuing from your last ${n} ${n === 1 ? "hand" : "hands"} in Mochi.`,
-    which: (n) => (n > 0 ? `round ${n}` : 1 - n === 1 ? "your latest hand in Mochi" : `your hand ${1 - n} back in Mochi`),
-    firstTitle: "Nothing earlier to compare with yet",
-    firstText: "There is no earlier hand to compare with. Both sides already avoid cards from the last three hands, so the switch usually starts to matter around round 4 or 5. Try drawing to round 12.",
-    sameTitle: "Pinned scene · same either way",
-    round: (n) => `Round ${n}`,
-    seed: (n) => `Seed ${n}`,
-    same: (n, a, b) => (a || b ? [`${n} shared; `, ["v72", `${a} only with it off`], ", ", ["v73", `${b} only with it on`], "."] : [`All ${n} cards are the same in both hands.`]),
-    key: "A colored edge marks a card found only in that hand.",
-    repeat: (n) => `${n} repeated`,
-    distinct: (n) => `${n} different cards so far`,
-    only: (v) => `only in ${v}`,
-    ago: (n) => `${n} ${n === 1 ? "round" : "rounds"} ago`,
-    scores: "How scores change",
-    scoresLead: "With the switch on, when your hand gets too close to an earlier one, the rest of that hand loses points. Only candidates with a clear penalty are listed. Pick one to see which round it came from.",
-    capped: (n, all) => `${all} changes in total; showing the ${n} largest.`,
-    step: (n) => `Step ${n}`,
-    before: "Before",
-    penalty: "Too close to an old hand",
-    after: "After",
-    scale: "This is the model’s ranking score and can be negative. Higher means more likely to be picked. Penalties that apply either way are already in “Before”. Bars show relative height only.",
-    why: (tag, n, same, size, list) => `At this point ${same} of the ${size} cards in hand matched ${TEXT.en.which(n)} (${list}). “${tag}” was in that hand too and would bring them closer, so the score drops.`,
-    need: "This subject almost always needs it, so it takes only part of the penalty.",
-    kept: "It still made this hand. A penalty lowers the odds; it never bans a card.",
-    dropped: "It was not picked with the switch on.",
-    droppedOff: "It was not picked with the switch on; with it off, the same seed did pick it.",
-    noneProtected: "Your cards name a specific scene, so staying on topic comes first. Avoid repeats is not applied, and both sides follow the same rules.",
-    none: "This hand never got close enough to an earlier one for a clear penalty; that usually starts around round 4 or 5. If the hands differ, the two histories differ, or the “on” side weighed how well the hand fits together more.",
-    like: "Closest earlier round",
-    likeLead: (n, p) => `Bars show how many cards this hand shares with each earlier round. Your own cards and headcounts don’t count. With the switch on, sharing more than ${p}% (about ${n} cards for a full hand, the line on the chart) starts the penalty; the closer, the bigger.`,
-    likeBrief: (a, b) => `Most shared: off ${a}, on ${b}`,
-    link: (tag, n) => `The penalty on “${tag}” comes from ${TEXT.en.which(n)}.`,
-    slider: "Rounds ago",
-    near: "1 round ago",
-    far: (n) => `${n} rounds ago`,
-    now: (n, d) => (n > 0 ? `Round ${n} (${d} ${d === 1 ? "round" : "rounds"} ago)` : TEXT.en.which(n)),
-    shared: (n) => (n ? `${n} shared: ` : "nothing shared"),
-    noBatch: "The series does not go back that far yet.",
-    errNet: "Can’t reach the Mochi server. Make sure it is running, then try again.",
-    errInput: "The model can’t start from these cards. Go back and add one it recognizes, such as rain or night.",
-    errBusy: "Another hand is still recording. Try again shortly.",
-    errRun: "This round failed. Try again, or restart the Mochi server if it keeps failing.",
-  },
-};
+export function mountSeries(ctx, root) {
+  const { s, lib, zh, card } = ctx;
+  const kept = memo(4);
+  let R = null; // { key, request, hand, rounds: [{ seed, off, on, changes, size, … }] }
+  let N = null; // 手牌換過，正在抽的新的一份
+  let ctl = null, goal = 0, waiting = false, halted = false, fail = "", wait = 0, at = 0, follow = true, likeAt = null;
+  let fineOpen = false;
+  const stale = h("div", {}), quiet = h("p", { class: "quiet real-quiet", hidden: true }), body = h("div", { class: "series" });
+  root.append(viewHead("避開重複", "開和關差在哪。", h("small", {}, "同一手牌連抽幾次來比")), stale, quiet, body);
 
-let mounted = 0;
-
-function fill(node, attrs, kids) {
-  for (const [k, v] of Object.entries(attrs || {})) {
-    if (v == null || v === false) continue;
-    if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-    else node.setAttribute(k, v === true ? "" : v);
-  }
-  node.append(...kids.filter((x) => x != null));
-  return node;
-}
-const h = (tag, attrs, ...kids) => fill(document.createElement(tag), attrs, kids);
-const svg = (tag, attrs, ...kids) => fill(document.createElementNS("http://www.w3.org/2000/svg", tag), attrs, kids);
-
-const num = (v) => (Number.isFinite(v) ? v : 0);
-const show = (v, digits = 2) => {
-  const text = Math.abs(num(v)).toFixed(digits);
-  return (num(v) < 0 && Number(text) ? "−" : "") + text;
-};
-
-function sleep(ms, signal) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => (clearTimeout(timer), reject(signal.reason)), { once: true });
+  /* ---------- 抽 ---------- */
+  const read = (got, seed) => ({
+    seed,
+    off: got.v72.cards.map((c) => c.tag), on: got.v73.cards.map((c) => c.tag), active: got.v73.active, held: got.profile?.protected,
+    changes: got.v73.changes || [], share: got.profile?.share, size: got.v73.size, like: { off: got.v72.like, on: got.v73.like },
   });
-}
-
-export function mountSeries(root, request, { en = false, image = null, nameOf: seedName = null, past = null } = {}) {
-  const T = en ? TEXT.en : TEXT.zh;
-  const before = request.memory?.hands.length || 0; // 第一輪之前就有的：從墨池帶來的整手牌
-  const uid = `rs${++mounted}`;
-  const names = new Map(); // 英文 tag → 畫面上的名字
-  const rounds = [];
-  let at = -1; // 正在看第幾輪（從 0 起）
-  let picked = 0; // 分數清單選到第幾筆
-  let ago = 1; // 相同張數那張圖上看幾輪前
-  let ctl = null; // 抽牌中才有
-  let goal = 0; // 連抽的目標；停下或出錯後留著，可以接著抽
-  let pausing = false;
-  let waiting = false;
-  let error = "";
-  let plotted = null; // 「最像哪一輪」那張圖畫的是哪一輪
-
-  const nameOf = (tag) => names.get(tag) || tag;
-
-  /* ---------- 骨架 ---------- */
-
-  const button = (cls, text, onclick) => h("button", { class: `rs-btn ${cls}`, type: "button", onclick }, text);
-  const drawBtn = button("rs-main", "", () => draw());
-  const goalBtns = GOALS.map((n) => [n, button("", "", () => rounds.length < n && draw(n))]);
-  const stopBtn = button("rs-stop", T.stop, () => {
-    if (!ctl || !goal) return;
-    pausing = true;
-    paintBar();
-  });
-  const clearBtn = button("", T.clear, clear);
-  const status = h("p", { class: "rs-status", role: "status" });
-  const errText = h("span", {});
-  const errBox = h("div", { class: "rs-error", role: "alert", hidden: true }, errText, button("", T.retry, () => (drawBtn.focus(), draw(goal))));
-
-  const prevBtn = button("rs-step", "‹", () => go(at - 1));
-  const nextBtn = button("rs-step", "›", () => go(at + 1));
-  for (const [node, text] of [[prevBtn, T.prev], [nextBtn, T.next]]) fill(node, { "aria-label": text, title: text }, []);
-  // 目前輪次的亮底、等下一輪的空格都墊在軌上，不算一輪。
-  const cursor = h("i", { class: "rs-cursor", "aria-hidden": "true", hidden: true });
-  const pend = h("i", { class: "rs-pend", "aria-hidden": "true" }, h("i", {}), h("i", {}));
-  const rail = h("div", { class: "rs-rail", role: "group", "aria-label": T.rail }, cursor, pend);
-  const ticks = [];
-  const railBox = h("div", { class: "rs-railbox" }, h("div", { class: "rs-railrow" }, prevBtn, rail, nextBtn));
-
-  const guideTitle = h("h3", {});
-  const guideText = h("p", {});
-  const guide = h("div", { class: "rs-guide" }, h("div", { class: "rs-pond", "aria-hidden": "true" }, h("i", {}), h("i", {}), h("b", { "data-side": "v72" }), h("b", { "data-side": "v73" })), h("div", {}, guideTitle, guideText));
-
-  const roundName = h("h3", { tabindex: "-1" });
-  const seedText = h("span", { class: "rs-seed" });
-  const sameText = h("p", { class: "rs-same" });
-  const hands = Object.fromEntries(
-    SIDES.map((side) => {
-      const repeat = h("span", { class: "rs-rep" });
-      const distinct = h("span", { class: "rs-kinds" });
-      const list = h("ul", { class: "rs-cards" });
-      const box = h("section", { class: "rs-hand", "data-side": side, "aria-labelledby": `${uid}-${side}` }, h("header", {}, h("h4", { id: `${uid}-${side}` }, T.side[side]), repeat, distinct), list);
-      return [side, { box, repeat, distinct, list, cards: new Map() }];
-    })
-  );
-  // 換輪時離開的牌先搬到這裡沉下去，不佔牌格。
-  const gone = Object.fromEntries(SIDES.map((side) => [side, h("ul", { class: "rs-gone", "data-side": side, "aria-hidden": "true" })]));
-  const handsBox = h("div", { class: "rs-hands" }, hands.v72.box, hands.v73.box, gone.v72, gone.v73);
-  const scoresName = h("h3", { id: `${uid}-scores`, tabindex: "-1" }, T.scores);
-  const likeName = h("h3", { id: `${uid}-like`, tabindex: "-1" }, T.like);
-
-  const scoreNone = h("p", { class: "rs-none" });
-  const scoreList = h("div", { class: "rs-list", role: "group", "aria-label": T.scores });
-  const scoreCap = h("p", { class: "rs-small" });
-  const slip = h("div", { class: "rs-slip" });
-  const scoreBody = h("div", { class: "rs-scorebody" }, h("div", {}, scoreList, scoreCap), slip);
-
-  const likeLead = h("p", {});
-  const likeLink = h("p", { class: "rs-link" });
-  const plot = svg("svg", { class: "rs-plot", preserveAspectRatio: "none", "aria-hidden": "true", onclick: (e) => {
-    const box = plot.getBoundingClientRect();
-    setAgo(Math.min(slots(), Math.max(1, Math.ceil(((e.clientX - box.left) / box.width) * slots()))));
-  } });
-  const slider = h("input", { class: "rs-slider", type: "range", min: "1", step: "1", "aria-label": T.slider, oninput: () => setAgo(Number(slider.value)) });
-  const farText = h("span", {});
-  const likeNow = h("p", { class: "rs-now" });
-  const shared = h("div", { class: "rs-batch" });
-  const likeBody = h("div", { class: "rs-like" }, h("div", {}, plot, slider, h("div", { class: "rs-axis", "aria-hidden": "true" }, h("span", {}, T.near), farText)), h("div", {}, likeNow, shared));
-
-  // 總覽保留整手與本輪摘要，明細只在需要時開啟，不改變頁面的高度和回看位置。
-  const closeLabel = en ? "Close" : "關閉";
-  function sheet(title, ...content) {
-    const dialog = h("dialog", { class: "rs-sheet", "aria-label": title },
-      h("div", { class: "rs-sheetbar" }, h("strong", {}, title), button("", closeLabel, () => dialog.close())),
-      ...content);
-    dialog.addEventListener("click", (e) => {
-      // 只認點在視窗外面（背景）：鍵盤按裡面的鈕，座標是 0,0，以前也被當成點在外面。
-      if (e.target !== dialog) return;
-      const r = dialog.getBoundingClientRect();
-      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
-    });
-    return dialog;
-  }
-  const help = sheet(T.how, h("p", {}, T.lead), past?.on ? h("p", {}, T.past(past.size)) : null,
-    ...T.howList.map(([name, text]) => h("p", {}, h("b", {}, name), " · ", text)),
-    h("p", {}, T.railKey), h("p", {}, T.key, en ? " Hover over or focus a shared card to find it in both hands. Use ← and → to step through rounds." : "移到共有牌上，兩邊的同一張牌會一起亮起。按 ← → 鍵可以切換輪次。"));
-  const preview = h("div", { class: "rs-preview" });
-  const cardSheet = sheet(en ? "Card details" : "牌面詳情", preview);
-  const scoreSheet = sheet(T.toScores, scoresName, h("p", {}, T.scoresLead), scoreNone, scoreBody);
-  const likeSheet = sheet(T.toLike, likeName, likeLead, likeLink, likeBody);
-  const scoreBrief = h("span", { class: "rs-brief" });
-  const likeBrief = h("span", { class: "rs-brief" });
-  const mini = svg("svg", { class: "rs-mini", preserveAspectRatio: "none", "aria-hidden": "true" });
-  const drops = svg("svg", { class: "rs-mini rs-drops", preserveAspectRatio: "none", viewBox: "0 0 120 100", "aria-hidden": "true" });
-  function summary(title, brief, dialog, extra = null) {
-    return h("button", { class: "rs-summary", type: "button", "aria-haspopup": "dialog", onclick: () => dialog.showModal() },
-      h("span", { class: "rs-summarytext" }, h("strong", {}, title), brief), extra, h("span", { class: "rs-arrow", "aria-hidden": "true" }, "›"));
-  }
-  const view = h("div", { class: "rs-view" },
-    h("div", { class: "rs-roundhead" }, roundName, seedText, sameText, h("p", { class: "rs-small" }, en ? "Color = unique to this hand" : "彩色邊代表這手獨有")),
-    handsBox,
-    h("div", { class: "rs-insights" },
-      summary(en ? "On · Penalties" : "開 · 扣分", scoreBrief, scoreSheet, drops),
-      summary(T.like, likeBrief, likeSheet, mini)),
-    scoreSheet, likeSheet, cardSheet);
-  const seedPics = request.tags.map((tag) => {
-    const name = seedName?.(tag) || tag;
-    return h("li", { class: "rs-seedcard", "data-seed": tag, title: name }, h("span", { "aria-hidden": "true" }, [...name][0]), image?.(tag), h("span", { class: "rs-sr" }, name));
-  });
-  const seeds = h("ul", { class: "rs-seeds", "aria-label": en ? "Starting cards" : "起手牌", style: `--n:${request.tags.length}` }, ...seedPics);
-  const bar = h("div", { class: "rs-bar" }, drawBtn, ...goalBtns.map(([, node]) => node), stopBtn, clearBtn, status, past?.on ? h("p", { class: "rs-past" }, T.past(past.size)) : null);
-  const panel = h(
-    "section",
-    { class: "rs", lang: en ? "en" : "zh-Hant", "aria-labelledby": `${uid}-title` },
-    h("header", { class: "rs-head" }, h("h2", { id: `${uid}-title` }, T.title), seeds, bar, button("rs-help", T.how, () => help.showModal())),
-    errBox, railBox, guide, view, help
-  );
-  root.replaceChildren(panel);
-  // 重新選牌、切換裝置寬度再回來時，目前這一輪仍要在可見範圍內。
-  const resize = new ResizeObserver(centerRound);
-  resize.observe(rail);
-  // 寬度變了，每排放幾張也會變。
-  const refit = new ResizeObserver(() => at >= 0 && fitHands());
-  refit.observe(handsBox);
-  // ← → 翻輪次，不必瞄準小小的 ‹ ›；明細視窗、滑桿裡的方向鍵照原本的用途。
-  const onKey = (e) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest?.("dialog, input, textarea, select")) return;
-    const to = { ArrowLeft: at - 1, ArrowRight: at + 1 }[e.key];
-    if (to == null || to < 0 || to >= rounds.length) return;
-    e.preventDefault();
-    const moveFocus = rail.contains(document.activeElement) || handsBox.contains(document.activeElement);
-    go(to);
-    if (moveFocus) ticks[at].focus({ preventScroll: true });
-  };
-  root.addEventListener("keydown", onKey);
-
-  /* ---------- 抽牌 ---------- */
-
-  const historyOf = (side) => rounds.slice(-SPAN).reverse().map((r) => r[side].cards.map((c) => c.tag));
-
-  async function fetchRound(signal) {
-    const seed = (request.seed + rounds.length) >>> 0;
-    const body = JSON.stringify({ ...request, seed, series: true, history72: historyOf("v72"), history73: historyOf("v73") });
-    for (let i = 0; ; i++) {
-      let response;
-      try {
-        response = await fetch("/api/complete/replay", { method: "POST", headers: { "Content-Type": "application/json" }, body, signal });
-      } catch (err) {
-        if (signal.aborted) throw err;
-        throw Error(T.errNet);
-      }
-      if (response.status === 429) {
-        if (i >= BUSY_TRIES) throw Error(T.errBusy);
-        waiting = true;
-        paintBar();
-        await sleep(BUSY_WAIT, signal);
-        continue;
-      }
-      const data = await response.json().catch(() => ({}));
-      if (data.error === "no_model_input") throw Error(T.errInput);
-      const got = data.replay;
-      if (!response.ok || !SIDES.every((side) => Array.isArray(got?.[side]?.cards) && Array.isArray(got[side].like))) throw Error(T.errRun);
-      return { seed, ...got };
-    }
-  }
-
-  /** 沒給目標就抽一輪；給了就一直抽到那一輪。 */
-  async function draw(target = 0) {
+  const good = (got) => ["v72", "v73"].every((k) => Array.isArray(got?.[k]?.cards) && Array.isArray(got[k].like));
+  const past = (r, side, n = r.rounds.length) => r.rounds.slice(0, n).map((x) => x[side]).reverse();
+  async function runTo(n) {
     if (ctl) return;
-    const mine = (ctl = new AbortController());
-    const end = target > rounds.length ? target : rounds.length + 1;
-    goal = target > rounds.length ? target : 0;
-    pausing = waiting = false;
-    error = "";
-    paintBar();
+    const r = N || R, mine = (ctl = new AbortController());
+    goal = Math.min(MOST, n);
+    halted = false;
+    fail = "";
+    ctx.drawGo();
+    paint();
+    let bad = "";
     try {
-      while (rounds.length < end && !pausing) {
-        const got = await fetchRound(mine.signal);
+      while (r.rounds.length < goal) {
+        const seed = (r.request.seed + r.rounds.length) >>> 0;
+        const got = await replay({ ...r.request, seed, series: true, history72: past(r, "off"), history73: past(r, "on") }, { signal: mine.signal, onWait: (on) => ((waiting = on), paintNote()) });
         if (ctl !== mine) return;
-        waiting = false;
-        add(got);
-        paintBar();
+        if (!good(got)) throw { kind: "run" };
+        r.rounds.push(read(got, seed));
+        if (N) (R = kept.set(N.key, N)), (N = null), (at = 0), (follow = true), (likeAt = null);
+        if (follow) (at = r.rounds.length - 1), (likeAt = null);
+        paint(1);
+        ctx.drawGo();
       }
     } catch (err) {
-      if (ctl !== mine) return;
-      error = err?.message || T.errRun;
+      if (mine.signal.aborted) return;
+      bad = err.kind || "run";
     }
-    if (rounds.length >= goal) goal = 0;
-    idle();
-  }
-
-  function idle() {
+    if (ctl !== mine) return;
     ctl = null;
-    pausing = waiting = false;
-    paintBar();
+    waiting = false;
+    fail = bad;
+    paint();
+    ctx.drawGo();
   }
-
+  function halt() {
+    clearTimeout(wait);
+    ctl?.abort();
+    ctl = null;
+    waiting = false;
+  }
   function stop() {
     if (!ctl) return;
-    const old = ctl;
-    ctl = null;
-    old.abort();
-    idle();
+    halt();
+    halted = true;
+    const n = (N || R).rounds.length;
+    toast(n ? `停了，抽好的 ${n} 次留著。` : "停了。");
+    paint();
+    ctx.drawGo();
   }
-
-  function clear() {
-    stop();
-    rounds.length = 0;
-    at = -1;
+  function show(quick) {
+    clearTimeout(wait);
+    const key = ctx.key("series");
+    if (!ctx.hand().length) return halt(), (R = N = null), (fail = ""), paint();
+    if ((N || R)?.key !== key) {
+      halt();
+      halted = false;
+      fail = "";
+      const hit = kept.get(key);
+      if (hit) (R = hit), (N = null), (at = R.rounds.length - 1), (follow = true), (likeAt = null);
+      else N = { key, request: ctx.request(), hand: ctx.hand(), rounds: [] };
+    }
+    paint();
+    const r = N || R;
+    if (!ctl && !halted && !fail && r.rounds.length < Math.max(START, goal)) wait = setTimeout(() => runTo(Math.max(START, r === R ? goal : 0)), quick ? 450 : 60);
+  }
+  /** 從頭抽：換一個種子，只留新的。 */
+  function restart() {
+    halt();
     goal = 0;
-    error = "";
-    for (const node of ticks.splice(0)) drop(node);
-    for (const side of SIDES) {
-      hands[side].cards.clear();
-      hands[side].list.replaceChildren();
-    }
-    paintBar();
-    paintView();
+    if (!s.own) s.seed = 1 + Math.floor(Math.random() * 2147483646);
+    ctx.drawSeed();
+    ctx.sync(false);
+    N = { key: ctx.key("series"), request: ctx.request(), hand: ctx.hand(), rounds: [] };
+    runTo(START);
   }
 
-  function add(r) {
-    const learn = (c) => c?.tag && !names.has(c.tag) && names.set(c.tag, en ? c.tag : c.zh || c.tag);
-    r.age = {};
-    r.distinct = {};
-    for (const side of SIDES) {
-      r[side].cards.forEach(learn);
-      r.age[side] = new Map();
-      const seen = new Set(r[side].cards.map((c) => c.tag));
-      for (let i = rounds.length - 1; i >= 0; i--) {
-        for (const { tag } of rounds[i][side].cards) {
-          if (seen.has(tag) && !r.age[side].has(tag) && r[side].cards.some((c) => c.tag === tag)) r.age[side].set(tag, rounds.length - i);
-          seen.add(tag);
-        }
+  /* ---------- 數 ---------- */
+  /** 第 a 次跟更早的第 b 次一樣的牌：伺服器扣分時比的就是這些，自己的牌和人數不算。 */
+  const shared = (side, a, b) => R.rounds[a].like[side][a - b - 1] || same(R.rounds[a][side], R.rounds[b][side]);
+  function tally(side, n) {
+    const list = R.rounds.slice(0, n).map((x) => x[side]);
+    let most = 0, pair = [0, Math.min(1, n - 1)], half = 0;
+    for (let a = 1; a < n; a++) {
+      let top = 0;
+      for (let b = 0; b < a; b++) {
+        const k = shared(side, a, b).length;
+        top = Math.max(top, k);
+        if (k > most) (most = k), (pair = [b, a]);
       }
-      r.distinct[side] = seen.size;
+      if (top > list[a].filter((x) => x !== SOLO).length / 2) half++;
     }
-    const changes = Array.isArray(r.v73.changes) ? r.v73.changes : [];
-    for (const c of changes) [c, ...(c.with || [])].forEach(learn);
-    r.changes = [...changes].sort((a, b) => num(b.before) - num(b.after) - (num(a.before) - num(a.after)));
-    r.profile = r.profile || {};
-
-    // 回看、鍵盤檢查牌面或正在閱讀明細時，不搶走當前輪次。
-    const follow = at < 0 || (at === rounds.length - 1 && !view.querySelector("dialog[open]") && !handsBox.contains(document.activeElement));
-    rounds.push(r);
-    addRail(r, rounds.length);
-    if (follow) go(rounds.length - 1);
-    else paintRail();
+    return { most, pair, half, kinds: new Set(list.flat()).size };
   }
 
-  /* ---------- 控制列、每一輪 ---------- */
-
-  function paintBar() {
-    const n = rounds.length;
-    const busy = !!ctl;
-    // 用 aria-disabled：真的 disabled 會把鍵盤焦點弄丟；重複按在 draw() 裡擋。
-    const off = (node, on) => node.setAttribute("aria-disabled", String(on));
-    if (drawBtn.textContent !== T.draw(n + 1)) drawBtn.textContent = T.draw(n + 1);
-    off(drawBtn, busy);
-    for (const [target, node] of goalBtns) {
-      node.textContent = !busy && goal === target ? T.resume(target) : T.goal(target);
-      off(node, busy || n >= target);
-    }
-    off(stopBtn, !busy || !goal || pausing);
-    off(clearBtn, !busy && !n);
-    panel.setAttribute("aria-busy", String(busy));
-    panel.toggleAttribute("data-busy", busy);
-    const text = !busy ? T.done(n) : pausing ? T.pausing : waiting ? T.waiting : T.working(n + 1, goal);
-    if (status.textContent !== text) status.textContent = text;
-    errBox.hidden = !error;
-    if (errText.textContent !== error) errText.textContent = error;
+  /* ---------- 畫 ---------- */
+  const name = (x) => (lib.byTag.has(x) ? zh(x) : ctx.banned(x) ? "不列名稱" : x), names = (l) => l.map(name).join("、");
+  function pickRound(k) {
+    const d = k > at ? 1 : -1;
+    at = k;
+    follow = k === R.rounds.length - 1;
+    likeAt = null;
+    paint(d);
   }
-
-  function addRail(r, n) {
-    const bars = SIDES.map((side) => h("i", { "data-side": side, style: `--v:${r.age[side].size / Math.max(1, r[side].cards.length)}` }));
-    const label = T.railItem(n, r.age.v72.size, r.age.v73.size);
-    const node = h("button", { class: "rs-tick", type: "button", title: label, "aria-label": label, onclick: () => go(n - 1) }, h("span", { class: "rs-bars" }, ...bars), h("span", {}, String(n)));
-    ticks.push(node);
-    pend.before(node);
-  }
-
-  function paintRail() {
-    railBox.hidden = !rounds.length;
-    ticks.forEach((node, i) => (i === at ? node.setAttribute("aria-current", "true") : node.removeAttribute("aria-current")));
-    const node = ticks[at];
-    if (node) {
-      // 第一次出現直接到位，之後才用滑的。
-      if (cursor.hidden) cursor.style.transition = "none";
-      cursor.hidden = false;
-      cursor.style.width = `${node.offsetWidth}px`;
-      cursor.style.transform = `translateX(${node.offsetLeft}px)`;
-      if (cursor.style.transition) cursor.offsetWidth, (cursor.style.transition = "");
-    } else cursor.hidden = true;
-    prevBtn.setAttribute("aria-disabled", String(at <= 0));
-    nextBtn.setAttribute("aria-disabled", String(at >= rounds.length - 1));
-  }
-
-  function go(i) {
-    if (i < 0 || i >= rounds.length || i === at) return;
-    const dir = i < at ? -1 : 1;
-    at = i;
-    paintView(dir);
-    centerRound(true);
-  }
-
-  function centerRound(smooth) {
-    if (at < 0) return;
-    // 只捲這一條，不用 scrollIntoView：它會連整頁一起捲。
-    const node = ticks[at];
-    if (smooth !== true) paintRail(); // 寬度變了，亮底也要跟上
-    rail.scrollTo({ left: node.offsetLeft - (rail.clientWidth - node.offsetWidth) / 2, behavior: smooth === true && !calm() ? "smooth" : "instant" });
-  }
-
-  /* ---------- 兩手牌 ---------- */
-
-  /** 一張牌的節點。換輪沿用同一個，只改「只有這手有」和「幾輪前出過」。 */
-  function cardOf(card, side) {
-    const name = nameOf(card.tag);
-    const pic = h("span", { class: "rs-pic", "aria-hidden": "true" }, h("span", {}, en ? name.slice(0, 2).toUpperCase() : [...name][0]), image?.(card.tag));
-    const title = en ? name : `${name}（${card.tag}）`;
-    let only = false;
-    let age = 0;
-    const onlyText = h("span", { class: "rs-sr" }, T.only(T.side[side]));
-    const agoText = h("span", { class: "rs-ago" });
-    const text = h("span", { class: "rs-text" }, h("span", { class: "rs-name" }, name));
-    const mark = (on) => {
-      for (const el of handsBox.querySelectorAll(".rs-cards .rs-face")) {
-        if (el.dataset.tag === card.tag) el.classList.toggle("rs-match", on && !only);
-      }
+  /** 這一次的單手：用當時記得的那些牌重補一次，會補出一樣的一手。 */
+  function seeOne(side) {
+    const r = R.request, old = r.memory || { avoid: [], scenes: [], hands: [] }, mine = past(R, side, at), memory = {
+      avoid: [...new Set([...mine.flat(), ...old.avoid])].slice(0, 150), scenes: [...mine, ...old.scenes].slice(0, 30), hands: side === "on" ? [...mine, ...old.hands].slice(0, 100) : [],
     };
-    const open = () => {
-      preview.replaceChildren(image?.(card.tag) || "", h("h3", {}, title),
-        h("p", {}, T.side[side], " · ", T.round(at + 1), " · ", only ? T.only(T.side[side]) : (en ? "Both hands" : "兩手共有")),
-        h("p", {}, age ? T.ago(age) : (en ? "First appearance in this series" : "這一邊在本次連抽首次抽到")));
-      cardSheet.dataset.side = only ? side : "";
-      const from = pic.offsetWidth ? pic.getBoundingClientRect() : node.getBoundingClientRect();
-      cardSheet.showModal();
-      if (calm()) return;
-      // 從點的那張牌長出來。
-      const to = cardSheet.getBoundingClientRect();
-      cardSheet.animate([{ translate: `${from.left + from.width / 2 - to.left - to.width / 2}px ${from.top + from.height / 2 - to.top - to.height / 2}px`, scale: String(Math.max(0.15, from.height / to.height)) }, { translate: "0 0", scale: "1" }], { duration: DUR.long, easing: EASE.out });
+    const request = { ...r, seed: R.rounds[at].seed, ...(r.fill ? { fill: { ...r.fill, section: "all" } } : {}) };
+    if (mine.length || r.memory) request.memory = memory;
+    ctx.views.hand.open({ at, side, key: `${R.key}|${R.request.seed}`, request });
+  }
+  function paintNote() {
+    if (!ctx.visible("series")) return;
+    const old = R && N;
+    stale.replaceChildren(...[fail && ctx.failNote(fail, () => runTo(Math.max(goal, (N || R).rounds.length + 1))),
+      old && !fail && h("p", { class: "note" }, h("b", {}, "合成池或規則換過了。"), waiting ? "上一份還在收尾，等它結束就接著抽…" : halted ? "停下來了，按「再抽一次」接著抽。" : "正在重新抽。", "下面還是", ctx.handText(R.hand), "的結果。"),
+      !old && waiting && h("p", { class: "note" }, "上一份還在收尾，等它結束就接著抽…")].filter(Boolean));
+  }
+  function paint(dir) {
+    if (!ctx.visible("series")) return;
+    paintNote();
+    if (!ctx.hand().length) return void body.replaceChildren(ctx.emptyLine(s.hand.length ? "這幾張都超過這個分級。換分級，或再放一張。" : "先放一張牌進合成池，這裡會把「避開重複」關著和開著各連抽幾次來比。"));
+    if (!R?.rounds.length) return void body.replaceChildren(fail ? "" : ctx.emptyLine(halted ? "停下來了。按「再抽一次」開始。" : "正在抽第 1 次，大約 2 秒…"));
+    const n = R.rounds.length;
+    at = Math.min(at, n - 1);
+    const r = R.rounds[at], A = tally("off", n), B = tally("on", n), alike = R.rounds.every((x) => same(x.off, x.on).length === x.off.filter((y) => y !== SOLO).length && x.off.length === x.on.length);
+    const both = r.off.filter((x) => r.on.includes(x)), only = { off: r.off.filter((x) => !both.includes(x)), on: r.on.filter((x) => !both.includes(x)) };
+    const before = Object.fromEntries(SIDES.map((k) => [k, new Set(R.rounds.slice(0, at).flatMap((x) => x[k]))]));
+    const old = (x, k) => x !== SOLO && before[k].has(x);
+    const face = (x, k) => {
+      if (!lib.byTag.has(x)) return h("span", { class: "want-chip" }, name(x));
+      const c = card(x, { as: "button" });
+      c.addEventListener("click", () => ctx.openDetail(x));
+      if (k === "both" ? old(x, "off") && old(x, "on") : old(x, k)) c.append(h("span", { class: "seen" }, "出過"));
+      return c;
     };
-    const node = h("li", { class: "rs-card" },
-      h("button", { class: "rs-face", type: "button", title, "data-tag": card.tag, "aria-haspopup": "dialog", onclick: open,
-        onpointerenter: () => mark(true), onpointerleave: () => mark(false), onfocus: () => mark(true), onblur: () => mark(false) },
-        pic, text));
-    return {
-      node,
-      set(isOnly, howOld) {
-        only = isOnly;
-        age = howOld || 0;
-        node.toggleAttribute("data-only", only);
-        if (only) text.children[0].after(onlyText);
-        else onlyText.remove();
-        if (age) {
-          agoText.textContent = T.ago(age);
-          text.append(agoText);
-        } else agoText.remove();
-      },
+    const verdict = n < 3 ? [h("span", {}, `才抽 ${n} 次，還看不出差別。`), h("small", {}, "兩邊都會避開剛出過的牌，多抽幾次才分得出來。")]
+      : alike ? [r.held ? "這手牌指定了場景，開和關一樣。" : "開和關抽到的都一樣。", h("small", {}, r.held ? "會優先守住場景，所以不套用避開重複。" : "手上的牌跟前面都還不夠像，沒有扣分。")]
+      : [A.most - B.most >= CLEAR ? "開著，比較不會整套重來。" : B.most - A.most >= CLEAR ? "這幾次開著反而比較像。" : "這幾次還差不多，再多抽幾次。", h("small", {}, `連抽 ${n} 次，挑出最像的兩次來比`)];
+    const sum = (k, text, T) => h("div", { class: "ser-sum", "data-side": k }, h("h3", {}, text), n < 3 ? "" : h("p", {}, "最像的兩次有 ", h("b", { "data-no-i18n": "" }, T.most), " 張一樣"), h("p", { class: "quiet" }, `一共看到 ${T.kinds} 種牌`));
+    const col = (k, text, l) => (l.length ? h("section", { class: "ser-col", "data-side": k }, h("h4", {}, text, h("small", {}, `${l.length} 張`)), h("div", { class: "ser-cards" }, l.map((x) => face(x, k)))) : "");
+    const seen = SIDES.map((k) => R.rounds.slice(0, n).map((x, i) => { const p = new Set(R.rounds.slice(0, i).flatMap((y) => y[k])); return x[k].filter((y) => y !== SOLO && p.has(y)).length; }));
+    const size = Math.max(...R.rounds.map((x) => Math.max(x.off.length, x.on.length)), 1);
+    const move = (e, k) => {
+      const to = { ArrowRight: k + 1, ArrowLeft: k - 1, Home: 0, End: n - 1 }[e.key];
+      if (to == null || to < 0 || to >= n) return;
+      e.preventDefault();
+      pickRound(to);
+      body.querySelectorAll(".rail button")[to].focus();
     };
+    const kept = body.contains(document.activeElement) && document.activeElement.dataset.k, left = body.querySelector(".rail")?.scrollLeft;
+    const rail = h("div", { class: "rail", role: "group", "aria-label": "每一次" }, R.rounds.map((_, k) => h("button", { type: "button", "data-k": `r${k}`, "aria-pressed": String(k === at), "aria-label": `第 ${k + 1} 次：關著有 ${seen[0][k]} 張前面出過，開著 ${seen[1][k]} 張`, title: `前面出過的牌　關 ${seen[0][k]} 張　開 ${seen[1][k]} 張`, onclick: () => pickRound(k), onkeydown: (e) => move(e, k) }, h("span", { class: "rail-bars" }, h("i", { "data-side": "off", style: `--v:${seen[0][k] / size}` }), h("i", { "data-side": "on", style: `--v:${seen[1][k] / size}` })), h("span", { "data-no-i18n": "" }, k + 1))));
+    const cols = [only.off, both, only.on].filter((l) => l.length).map((l) => `minmax(0, ${Math.max(l.length, 4.4)}fr)`).join(" ");
+    body.replaceChildren(
+      h("div", { class: "ser-top" }, sum("off", "關著", A), h("p", { class: "ser-say" }, verdict), sum("on", "開著", B)),
+      h("div", { class: "rail-row" }, rail, h("div", { class: "rail-info" },
+        h("p", { class: "rail-now" }, h("b", {}, `第 ${at + 1} 次`), "前面出過的牌", h("i", { "data-side": "off" }), h("span", {}, `關著 ${seen[0][at]} 張`), h("i", { "data-side": "on" }), h("span", {}, `開著 ${seen[1][at]} 張`)),
+        h("p", { class: "ser-one" }, `第 ${at + 1} 次是怎麼補的：`, SIDES.map((k) => h("button", { class: "link-btn", type: "button", "data-k": `see-${k}`, onclick: () => seeOne(k) }, k === "off" ? "看關著的" : "看開著的"))))),
+      h("div", { class: "venn", "data-same": !only.off.length, style: `--cols: ${cols}` }, col("off", "只有關著抽到", only.off), col("both", only.off.length ? "兩邊都有" : "兩邊抽到一樣的牌", both), col("on", "只有開著抽到", only.on)),
+      drawFine(r, A, B));
+    const now = rail.children[at];
+    rail.scrollLeft = left ?? 0;
+    if (now.offsetLeft < rail.scrollLeft || now.offsetLeft + now.offsetWidth > rail.scrollLeft + rail.clientWidth) rail.scrollLeft = now.offsetLeft - rail.clientWidth / 2;
+    if (kept) body.querySelector(`[data-k="${kept}"]`)?.focus({ preventScroll: true });
+    if (dir) act("deal", body.querySelectorAll(".venn .card"), dir);
+  }
+  function drawFine(r, A, B) {
+    const past = R.rounds.slice(0, at).map((_, k) => SIDES.map((side) => shared(side, at, k))), n = R.rounds.length;
+    const most = past.reduce((m, x, k) => (Math.max(x[0].length, x[1].length) > Math.max(...(past[m] || [[], []]).map((y) => y.length)) ? k : m), 0), lk = Math.min(likeAt ?? most, Math.max(0, past.length - 1));
+    // 扣分：同一張只列扣最多的那次。
+    const cuts = [...new Map([...r.changes].filter((x) => !ctx.banned(x.tag)).sort((a, b) => a.penalty - b.penalty).map((x) => [x.tag, x])).values()].sort((a, b) => b.penalty - a.penalty);
+    const fine = h("details", { class: "fine", open: fineOpen }, h("summary", { "data-k": "fine" }, "看細節"));
+    fine.addEventListener("toggle", () => (fineOpen = fine.open));
+    const pair = (text, T, k) => h("small", {}, `${text}：第 ${T.pair[0] + 1} 和第 ${T.pair[1] + 1} 次，${names(n < 2 ? [] : shared(k, T.pair[1], T.pair[0])) || "沒有一樣的"}`);
+    const cutLine = Math.max(1, Math.floor((r.share || 0.25) * (r.size || r.on.length)));
+    fine.append(h("div", { class: "fine-grid" },
+      h("section", {}, h("h4", {}, `第 ${at + 1} 次，最像前面哪一次`),
+        past.length ? [h("div", { class: "like", style: `--cut:${cutLine}` }, past.map(([a, b], k) => h("button", { type: "button", class: "like-col", "data-k": `like${k}`, "aria-pressed": String(k === lk), "aria-label": `跟第 ${k + 1} 次比：關著 ${a.length} 張一樣，開著 ${b.length} 張一樣`, onclick: () => ((likeAt = k), paint()) }, h("i", { "data-side": "off", "data-no-i18n": "", style: `--v:${a.length}` }, a.length || ""), h("i", { "data-side": "on", "data-no-i18n": "", style: `--v:${b.length}` }, b.length || ""), h("span", { "data-no-i18n": "" }, k + 1)))),
+          h("p", { class: "fine-read" }, h("b", {}, `跟第 ${lk + 1} 次一樣的`), h("small", {}, `關著：${names(past[lk][0]) || "沒有"}`), h("small", {}, `開著：${names(past[lk][1]) || "沒有"}`)),
+          h("p", { class: "quiet" }, "點一根柱子看是哪幾張。開著時，超過虛線就開始避開，越像避得越多。")] : h("p", { class: "quiet" }, "前面還沒有可以比的。"),
+        n > 1 ? h("p", { class: "fine-read like-pair" }, h("b", {}, "最像的兩次"), pair("關著", A, "off"), pair("開著", B, "on"), h("small", {}, `跟前面某一次超過一半一樣的：關著 ${A.half} 次，開著 ${B.half} 次`)) : ""),
+      h("section", {}, h("h4", {}, "開著時，這次扣了誰的分"),
+        cuts.length ? [h("ul", { class: "cuts" }, cuts.map((x) => { const got = r.on.includes(x.tag), was = at + 1 - x.ago; return h("li", { "data-tag": x.tag }, h("p", {}, h("b", {}, name(x.tag)), h("span", { class: "mono", "data-no-i18n": "" }, `${x.before.toFixed(1)} → ${x.after.toFixed(1)}`), h("em", { "data-kept": got }, got ? "還是選了" : "沒選")), h("small", {}, `抽第 ${x.step + 1} 張時，手上 ${x.size} 張裡有 ${x.with.length} 張跟${was > 0 ? `第 ${was} 次` : "你之前在墨池抽的一手"}一樣（${names(x.with.map((y) => y.tag))}），再放它就更像了。${x.need ? "這個題材少不了它，只扣一部分。" : ""}`)); })), h("p", { class: "quiet" }, "數字是排序用的分數，越高越容易被選。扣分只降低機會，不會禁用一張牌。")]
+          : h("p", { class: "quiet" }, "這一次手上的牌跟前面都不夠像，沒有扣分；通常第 4、5 次起才會有。"))),
+      h("details", { class: "how" }, h("summary", {}, "怎麼比的"), h("ul", {}, h("li", {}, "關著是 V7.2，開著是 V7.3：同一個補牌模型，只差「避開重複」這個開關。"), h("li", {}, "兩邊用同一手牌、同一個種子；下一次種子加 1。每一邊只記得自己抽過的牌。"), h("li", {}, "兩邊本來就會避開最近 30 次的同類畫面；開著還會拿整手牌跟前面 100 次比，太像就扣分。你放進合成池的牌和「單人」不算重複。"), h("li", {}, "手牌已經指定場景時，會優先守住場景，開和關的結果會一樣。"), h("li", {}, "想每次都不一樣就開著；想緊貼原本的題材、不在意重複，就關掉。"), ctx.engineFirst() ? h("li", {}, "你在墨池選引擎先抽：底牌每次重抽，沒有避開重複，這裡只能當參考。") : "")));
+    return fine;
   }
 
-  /** 排位置：獨有的在前、大張；共有的在後、小張。兩手一樣就合成一整手。每排幾張寫在 CSS（--uc、--cc、--sc）。 */
-  function fitHands() {
-    const css = getComputedStyle(handsBox);
-    const read = (name) => Number(css.getPropertyValue(name)) || 1;
-    const place = (node, i, per, span, down) => {
-      const area = `${down + Math.floor(i / per) + 1} / ${(i % per) * span + 1} / auto / span ${span}`;
-      if (node.style.gridArea !== area) node.style.gridArea = area;
-    };
-    if (handsBox.hasAttribute("data-same")) {
-      const per = read("--sc");
-      const { list } = hands.v72;
-      list.style.gridTemplate = `repeat(${Math.ceil(list.children.length / per)}, minmax(0, 1fr)) / repeat(${per}, minmax(0, 1fr))`;
-      [...list.children].forEach((node, i) => place(node, i, per, 1, 0));
-      return;
-    }
-    const parts = SIDES.map((side) => {
-      const all = [...hands[side].list.children];
-      return [all.filter((n) => n.hasAttribute("data-only")), all.filter((n) => !n.hasAttribute("data-only"))];
-    });
-    // 共有的兩邊排同一個順序，左右對得起來。
-    const order = new Map(parts[0][1].map((n, i) => [n.firstChild.dataset.tag, i]));
-    parts[1][1].sort((a, b) => order.get(a.firstChild.dataset.tag) - order.get(b.firstChild.dataset.tag));
-    // 多放一張能讓最後一排少留白，就多放一張。
-    const per = (k, base) => {
-      const most = Math.max(...parts.map((p) => p[k].length));
-      const blank = (n) => (n - (most % n)) % n;
-      return css.getPropertyValue("--more").trim() === "1" && blank(base + 1) < blank(base) ? base + 1 : base;
-    };
-    const [uc, cc] = [per(0, read("--uc")), per(1, read("--cc"))];
-    const [big, small] = [0, 1].map((k) => Math.max(...parts.map((p) => Math.ceil(p[k].length / (k ? cc : uc)))));
-    SIDES.forEach((side, k) => {
-      const rows = [big && `repeat(${big}, minmax(0, ${read("--grow")}fr))`, small && `repeat(${small}, minmax(0, 1fr))`].filter(Boolean).join(" ");
-      hands[side].list.style.gridTemplate = `${rows || "none"} / repeat(${uc * cc}, minmax(0, 1fr))`;
-      parts[k][0].forEach((node, i) => place(node, i, uc, cc, 0));
-      parts[k][1].forEach((node, i) => place(node, i, cc, uc, big));
-    });
-  }
-
-  /** 換一輪：還在的牌滑到新位置，新的翻進來，不見的沉下去。上一輪還沒演完就從牌現在的樣子接著走。 */
-  function deal(r, tags, dir) {
-    const still = calm() || !handsBox.offsetWidth;
-    const was = { v72: new Map(), v73: new Map() };
-    if (!still) {
-      for (const side of SIDES) {
-        for (const [tag, { node }] of hands[side].cards) {
-          const box = node.getBoundingClientRect();
-          if (!box.height) continue;
-          was[side].set(tag, { x: box.left + box.width / 2, y: box.top + box.height / 2, w: node.offsetWidth, h: box.height, o: Number(getComputedStyle(node).opacity) });
-        }
-        for (const { node } of hands[side].cards.values()) for (const a of node.getAnimations()) a.cancel();
-      }
-    }
-    const base = still ? null : handsBox.getBoundingClientRect();
-    const own = (side, tag) => !tags[side === "v72" ? "v73" : "v72"].has(tag);
-    // 沉下去的那幾張照上一輪的樣子沉，不要先變色。
-    for (const side of SIDES) gone[side].toggleAttribute("data-same", handsBox.hasAttribute("data-same"));
-    handsBox.toggleAttribute("data-same", !r[SIDES[0]].cards.some((c) => own("v72", c.tag)) && !r.v73.cards.some((c) => own("v73", c.tag)));
-    for (const side of SIDES) {
-      const { cards, list } = hands[side];
-      for (const [tag, { node }] of cards) {
-        if (tags[side].has(tag)) continue;
-        cards.delete(tag);
-        const from = was[side].get(tag);
-        node.remove();
-        if (!from) continue;
-        node.inert = true;
-        node.style.cssText = `left:${from.x - base.left - from.w / 2}px;top:${from.y - base.top - from.h / 2}px;width:${from.w}px;height:${from.h}px`;
-        gone[side].append(node);
-        const end = () => drop(node);
-        node.animate([{ opacity: from.o, translate: "0 0", scale: "1" }, { opacity: 0, translate: `${-dir * 14}px 22px`, scale: "0.94" }], { duration: 240, easing: EASE.exit, fill: "forwards" }).finished.then(end, end);
-      }
-      const nodes = r[side].cards.map((c) => {
-        let card = cards.get(c.tag);
-        if (!card) cards.set(c.tag, (card = cardOf(c, side)));
-        card.set(own(side, c.tag), r.age[side].get(c.tag));
-        return card.node;
-      });
-      if (nodes.length !== list.children.length || nodes.some((n, i) => n !== list.children[i])) list.replaceChildren(...nodes);
-    }
-    fitHands();
-    if (still) return;
-    for (const side of SIDES) {
-      const fresh = [];
-      for (const [tag, { node }] of hands[side].cards) {
-        const box = node.getBoundingClientRect();
-        if (!box.height) continue;
-        // 上一輪合成一手：開著那手從同一張牌分出來。
-        const from = was[side].get(tag) || (was[side].size ? null : was[side === "v72" ? "v73" : "v72"].get(tag));
-        if (!from) {
-          fresh.push([node, box]);
-          continue;
-        }
-        const [dx, dy, s] = [from.x - box.left - box.width / 2, from.y - box.top - box.height / 2, from.h / box.height];
-        if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(s - 1) < 0.01 && from.o > 0.99) continue;
-        node.animate([{ translate: `${dx}px ${dy}px`, scale: String(s), opacity: from.o }, { translate: "0 0", scale: "1", opacity: 1 }], { duration: 520, easing: EASE.travel });
-      }
-      // 照畫面上的位置一張接一張翻進來，不照抽到的順序。
-      fresh.sort(([, a], [, b]) => (Math.abs(a.top - b.top) > 4 ? a.top - b.top : (a.left - b.left) * dir));
-      fresh.forEach(([node], i) =>
-        node.animate([{ opacity: 0, transform: `perspective(720px) translate(${dir * 30}px, 12px) rotateY(${dir * -62}deg)` }, { opacity: 1, offset: 0.45 }, { opacity: 1, transform: "perspective(720px) translate(0, 0) rotateY(0deg)" }], { duration: DUR.xl, delay: 90 + Math.min(i * 26, 300), easing: EASE.out, fill: "backwards" })
-      );
-    }
-  }
-
-  function paintView(dir = 1) {
-    paintRail();
-    const r = rounds[at];
-    view.hidden = !r;
-    guide.hidden = !!r;
-    guideTitle.textContent = T.emptyTitle;
-    guideText.textContent = T.emptyText;
-    if (!r) return;
-
-    const tags = Object.fromEntries(SIDES.map((side) => [side, new Set(r[side].cards.map((c) => c.tag))]));
-    const own = { v72: [...tags.v72].filter((t) => !tags.v73.has(t)).length, v73: [...tags.v73].filter((t) => !tags.v72.has(t)).length };
-    swap(roundName, T.round(at + 1), { dir });
-    swap(seedText, T.seed(r.seed), { dir });
-    sameText.replaceChildren(...T.same(tags.v72.size - own.v72, own.v72, own.v73).map((part) =>
-      Array.isArray(part) ? h("span", { class: "rs-own", "data-side": part[0] }, part[1]) : part));
-    for (const side of SIDES) {
-      count(hands[side].repeat, r.age[side].size, (v) => T.repeat(Math.round(v)));
-      count(hands[side].distinct, r.distinct[side], (v) => T.distinct(Math.round(v)));
-    }
-    deal(r, tags, dir);
-
-    const all = r.changes.length;
-    const top = r.changes[0];
-    swap(scoreBrief, top
-      ? `${en ? "Largest drop · " : "扣分最多 · "}${nameOf(top.tag)}  ${show(top.before)} → ${show(top.after)}`
-      : r.profile.protected ? T.sameTitle : !pastHands() ? T.firstTitle : (en ? "No significant penalty" : "本輪沒有明顯扣分"), { dir });
-    const most = (side) => Math.max(0, ...r[side].like.map((x) => x.length));
-    mini.toggleAttribute("hidden", !pastHands());
-    swap(likeBrief, pastHands() ? T.likeBrief(most("v72"), most("v73")) : T.firstTitle, { dir });
-    // 扣分的候選照扣多少排，像從水面垂下來的長條。
-    const cuts = r.changes.slice(0, 12).map((c) => num(c.before) - num(c.after));
-    drops.toggleAttribute("hidden", !all);
-    drops.replaceChildren(...cuts.map((v, i) => svg("rect", { x: i * 10 + 1.5, y: 0, width: 7, height: Math.max(6, (v / cuts[0]) * 96), style: `--i:${i}` })));
-    const shown = r.changes.slice(0, LIST_MAX);
-    scoreBody.hidden = !all;
-    scoreNone.hidden = !!all;
-    scoreNone.textContent = r.profile.protected ? T.noneProtected : !pastHands() ? T.firstText : T.none;
-    scoreCap.textContent = all > LIST_MAX ? T.capped(LIST_MAX, all) : "";
-    scoreList.replaceChildren(
-      ...shown.map((c, i) =>
-        h("button", { class: "rs-row", type: "button", onclick: () => pick(i) }, h("span", { class: "rs-rowname" }, nameOf(c.tag)), h("small", {}, T.step(c.step)), h("span", { class: "rs-move" }, show(c.before), " → ", h("b", {}, show(c.after))))
-      )
-    );
-    scoreList.scrollTop = 0;
-
-    const { share } = r.profile;
-    likeLead.textContent = r.profile.protected ? T.noneProtected : pastHands() ? T.likeLead(Math.floor(num(share) * num(r.v73.size)), Math.round(num(share) * 100)) : T.firstText;
-    likeBody.hidden = !pastHands();
-    if (all) pick(0);
-    // 先停在開著那一手最像的那一輪；點了某張扣分的牌才跳到它那一輪。
-    likeLink.textContent = "";
-    ago = 1 + r.v73.like.reduce((best, x, i, like) => (x.length > like[best].length ? i : best), 0);
-    paintLike();
-  }
-
-  /* ---------- 分數 ---------- */
-
-  function pick(i) {
-    picked = i;
-    [...scoreList.children].forEach((node, k) => node.setAttribute("aria-pressed", String(k === picked)));
-    const r = rounds[at];
-    const c = r.changes[picked];
-    const name = nameOf(c.tag);
-    const before = num(c.before);
-    const after = num(c.after);
-    const top = Math.max(before, after);
-    const low = Math.min(before, after);
-    // 分數沒有真正的零點：底部多留四分之一，最低的那條才看得到。
-    const base = low - Math.max(0.1, (top - low) * 0.25);
-    const pct = (v) => ((v - base) / (top - base)) * 100;
-    const line = (kind, label, value, from, to) =>
-      h("div", { class: "rs-line", "data-kind": kind }, h("dt", {}, label), h("dd", {}, h("span", { class: "rs-track", "aria-hidden": "true" }, h("i", { style: `left:${pct(Math.min(from, to))}%;width:${Math.abs(pct(to) - pct(from))}%` })), h("b", {}, value)));
-
-    const from = at - num(c.ago) + 1; // 像的是第幾輪
-    const same = c.with || [];
-    likeLink.textContent = T.link(name, from);
-    const has = (side) => r[side].cards.some((x) => x.tag === c.tag);
-    slip.replaceChildren(
-      h("h4", {}, name, h("small", {}, T.step(c.step))),
-      h("dl", {}, line("before", T.before, show(before), base, before), line("cut", T.penalty, show(-num(c.penalty)), before, after), line("after", T.after, show(after), base, after)),
-      h("p", {}, T.why(name, from, same.length, num(c.size), same.map((x) => nameOf(x.tag)).join(en ? ", " : "、")), c.need ? ` ${T.need}` : null),
-      h("p", {}, has("v73") ? T.kept : has("v72") ? T.droppedOff : T.dropped),
-      h("p", { class: "rs-small" }, T.scale)
-    );
-    setAgo(num(c.ago));
-  }
-
-  /* ---------- 跟前面每一輪有幾張相同 ---------- */
-
-  function slots() {
-    return Math.max(SLOTS, pastHands());
-  }
-  /** 這一輪前面有幾手可以比（含從墨池帶來的）。 */
-  function pastHands() {
-    return Math.min(at + before, SPAN);
-  }
-
-  function setAgo(d) {
-    ago = d;
-    paintLike();
-  }
-
-  const here = svg("rect", { class: "rs-at", x: 0, y: 0, width: 10, height: 100 });
-
-  function paintLike() {
-    const r = rounds[at];
-    if (!r) return;
-    const n = slots();
-    // 長條只在換輪時重畫；拉滑桿只移動標記，不然每動一格整張圖又長一次。
-    if (plotted !== r || plot.dataset.n !== String(n)) {
-      plotted = r;
-      plot.dataset.n = n;
-      const line = num(r.profile.share) * num(r.v73.size);
-      const top = Math.max(6, line * 1.4, ...SIDES.flatMap((side) => r[side].like.map((x) => x.length)));
-      const y = (v) => 98 - (v / top) * 92;
-      const bars = () => [
-        ...SIDES.flatMap((side, k) => r[side].like.slice(0, n).map((x, i) => svg("rect", { "data-side": side, x: i * 10 + 1 + k * 4, y: y(x.length), width: 4, height: 100 - y(x.length), style: `--i:${Math.min(i, 24)}` }))),
-        ...(r.profile.protected ? [] : [svg("line", { x1: 0, x2: n * 10, y1: y(line), y2: y(line), "vector-effect": "non-scaling-stroke" })]),
-      ];
-      for (const node of [plot, mini]) node.setAttribute("viewBox", `0 0 ${n * 10} 100`);
-      plot.replaceChildren(here, ...bars());
-      mini.replaceChildren(...bars());
-    }
-    here.style.transform = `translateX(${(ago - 1) * 10}px)`;
-    likeBody.style.setProperty("--n", n);
-    slider.max = String(n);
-    slider.value = String(ago);
-    farText.textContent = T.far(n);
-    const old = ago <= pastHands();
-    likeNow.textContent = old ? T.now(at - ago + 1, ago) : T.noBatch;
-    const rows = old ? SIDES.map((side) => [side, r[side].like[ago - 1] || []]) : [];
-    slider.setAttribute("aria-valuetext", [likeNow.textContent, ...rows.map(([side, x]) => `${T.side[side]} ${x.length}`)].join(en ? ", " : "，"));
-    shared.replaceChildren(...rows.map(([side, x]) => h("p", {}, h("b", { class: "rs-own", "data-side": side }, T.side[side]), " ", T.shared(x.length), x.map(nameOf).join(en ? ", " : "、"))));
-  }
-
-  paintView();
-  draw();
-  return { stop, dispose() { stop(); resize.disconnect(); refit.disconnect(); root.removeEventListener("keydown", onKey); } };
+  const have = () => (N || R)?.rounds.length || 0;
+  const more = (n) => btn("btn-ghost keep", `抽到 ${n} 次`, () => runTo(n));
+  return {
+    show, hide: halt,
+    actions() {
+      if (ctl) return [stopBtn(`第 ${have()}／${goal} 次`, have() / goal, stop)];
+      if (!ctx.hand().length) return [btn("btn-primary", "再抽一次", () => {}, { disabled: true })];
+      const n = have();
+      return [btn("btn-ghost", "從頭抽", restart, { title: "清掉重來，換一個種子" }), n < 12 && more(12), n < MOST && btn(`btn-ghost${n < 12 ? " wide-only" : " keep"}`, `抽到 ${MOST} 次`, () => runTo(MOST)), btn("btn-primary", "再抽一次", () => runTo(have() + 1), { disabled: n >= MOST, title: n >= MOST ? `最多看 ${MOST} 次，按「從頭抽」重來` : "" })];
+    },
+    /** 手機放不下的那兩顆，收在「規則」裡。 */
+    rules(box) {
+      box?.replaceChildren(btn("btn-small btn-ghost", "從頭抽", restart), btn("btn-small btn-ghost", `抽到 ${MOST} 次`, () => runTo(MOST)));
+    },
+  };
 }

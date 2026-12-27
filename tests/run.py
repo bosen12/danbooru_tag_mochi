@@ -25,6 +25,7 @@ checks = [
     ("test_gen_completion.py", "test_gen_completion.py"),
     ("test_supplement.mjs", "test_supplement.mjs"),
     ("test_fetch_lora_manager.py", "test_fetch_lora_manager.py"), ("test_setup_tasks.py", "test_setup_tasks.py"),
+    ("test_tag_stats.py", "test_tag_stats.py"),
     ("test_image_parse.py", "test_image_parse.py"),
     ("test_fetch_card_art.py", "test_fetch_card_art.py"), ("test_fetch_upscale.py", "test_fetch_upscale.py"),
     ("test_fetch_pose.py", "test_fetch_pose.py"), ("test_fetch_face.py", "test_fetch_face.py"),

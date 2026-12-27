@@ -24,6 +24,8 @@
   bake        卡面下載完，全年齡缺的、提示詞改過的直接烘
   bake_adult  敏感／色情卡面不公開下載：先問（每次啟動缺的時候都問，不記答案）
 
+另外有一項不在上面、第一次準備也不會提起：補牌解析「真實比例」要的資料（ratios_*）。使用者在那一頁按了才下載。
+
 每一步都是現成的腳本（scripts/fetch_*.py、bake_card_art.py），用同一個 Python 開子程序跑，
 輸出最後一行就是畫面上的進度。各自的環境變數（NO_CARD_FETCH…）照樣有效。
 """
@@ -48,6 +50,7 @@ from engine_host import gpu_probe, pick_backend as _pick_backend
 from scripts.app_config import cfg
 from scripts.fetch_engine_model import MANUAL_REQUIRED, MODEL_NAME, MODEL_SIZE
 from scripts.fetch_engine_runtime import DISK_FULL, DOWNLOAD_GB, DOWNLOAD_GB_BY
+from scripts import fetch_tag_stats as ratio_pack
 import workflows
 
 ROOT = Path(__file__).resolve().parent
@@ -164,7 +167,7 @@ def _run(key: str, args: list[str], show: bool = True) -> int:
     """開子程序跑 scripts/ 底下的腳本。show：認得的進度行換成中文，當成畫面上的進度。"""
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "CARD_FETCH_STARTED": "1"}
     # 下載、安裝腳本是另外開的程序：直接給它伺服器找到的 ComfyUI（例如 Desktop 的 8000），不要各自猜。
-    if key != "engine" and not env.get("COMFY_API") and _comfy_base:
+    if key not in ("engine", "ratios") and not env.get("COMFY_API") and _comfy_base:
         env["COMFY_API"] = _base()
     cmd = [sys.executable, "-u", str(SCRIPTS / args[0]), *args[1:]]
     _log("run " + " ".join(args))
@@ -1096,6 +1099,99 @@ def _bake_adult() -> None:
     _set("bake_adult", "done", "烘好了：重新整理網頁就有圖", reload=True)
 
 
+# ---------- 補牌解析「真實比例」的資料 ----------
+# 不放進 _state：它不是第一次使用的準備，左下角的面板不該列它、也不能因為它說「準備中」。
+# 進度在 data/ratio-pack/state.json（scripts/fetch_tag_stats.py 寫），兩個伺服器同時開著也看到同一份。
+
+ratios_release = None  # callable，server.py 傳進來：放開正在用的索引，Windows 才刪得掉
+_ratios_on = False  # 這個伺服器開的下載還在跑（行程剛開、鎖還沒拿到的那一下也算）
+_ratios_turn = threading.Lock()
+
+
+def ratios_own() -> bool:
+    """這台有自己的原始資料：索引自己建，不用下載。"""
+    return ratio_pack.tag_stats.dataset_files(ratio_pack.tag_stats.CACHE) is not None
+
+
+def ratios_status() -> dict:
+    return ratio_pack.status(ratios_own(), _ratios_on)
+
+
+def _ratios_fetch() -> None:
+    global _ratios_on
+    try:
+        code = _run("ratios", ["fetch_tag_stats.py", "--from-server"], show=False)
+        _log(f"ratios: exit {code}")
+        left = ratio_pack.read_state()
+        if (code not in (0, ratio_pack.tag_stats.EXIT_LOCKED) and left.get("state") != "error"
+                and not (ratio_pack.HOME / "stop").exists() and not ratio_pack.running()):
+            # 行程自己沒留下原因（開不起來、被系統殺掉）
+            ratio_pack.write_state(**{**{k: v for k, v in left.items() if k != "pack"}, "state": "error", "error": "failed"})
+    finally:
+        _ratios_on = False
+
+
+def ratios_answer(value: str) -> tuple[bool, str]:
+    """網頁上的按鈕：start 開始或接著抓、stop 停、delete 刪掉下載來的。"""
+    global _ratios_on
+    if value not in ("start", "stop", "delete"):
+        return False, "看不懂要做什麼"
+    try:
+        with _ratios_turn:  # 兩個分頁同時按也一個一個來
+            busy = _ratios_on or ratio_pack.running()
+            if value == "start":
+                now = ratios_status()
+                if busy or (now["state"] == "installed" and not now["update"]):
+                    return True, ""
+                if ratios_own():
+                    return False, "這台有自己的原始資料，不用下載"
+                if not ratio_pack.offered():
+                    return False, "這個版本還沒提供下載"
+                if not numpy_ready():
+                    return False, "要先有 NumPy：等它裝好再下載"
+                short = ratio_pack.check_space()
+                if short:
+                    return False, f"磁碟空間不夠，還缺 {max(1, round(short / 1e6))} MB"
+                (ratio_pack.HOME / "stop").unlink(missing_ok=True)
+                _ratios_on = True
+                _thread(_ratios_fetch)
+                return True, ""
+            if value == "stop":
+                if not busy:
+                    return False, "現在沒有在下載"
+                ratio_pack.HOME.mkdir(parents=True, exist_ok=True)
+                (ratio_pack.HOME / "stop").write_bytes(b"")  # 別的伺服器開的行程也看得到
+                pause = threading.Event()
+                for _ in range(50):
+                    proc = _procs.get("ratios")
+                    if proc is not None and proc.poll() is None:
+                        proc.terminate()
+                    if not _ratios_on and not ratio_pack.running():
+                        return True, ""
+                    pause.wait(0.1)
+                return False, "停不下來，等一下再按一次"
+            if busy:
+                return False, "正在下載，先按停止"
+            for _ in range(20):
+                if ratios_release:
+                    ratios_release()
+                if ratio_pack.remove():
+                    return True, ""
+                threading.Event().wait(0.1)
+            return False, "另一個墨池正開著這份資料：關掉它再刪"
+    except TimeoutError:
+        return False, "正在下載，先按停止"
+    except OSError as err:
+        _log(f"ratios: {value}: {err}")
+        return False, _failed("沒做成")
+
+
+def _ratios_resume() -> None:
+    if not ratios_own() and ratio_pack.interrupted():
+        _log("ratios: continuing the interrupted download")
+        ratios_answer("start")
+
+
 def _thread(fn, *a) -> None:
     threading.Thread(target=fn, args=a, daemon=True, name="setup-" + fn.__name__).start()
 
@@ -1184,6 +1280,7 @@ def start(comfy_base, on_lora_ready=None, engine=None) -> bool:
     _engine_host = engine
     _log("---- setup start ----")
     _thread(_main)
+    _thread(_ratios_resume)
     if engine is not None:
         _thread(_watch_engine)
     return True

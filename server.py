@@ -3915,6 +3915,59 @@ def tag_posts_payload() -> dict:
     return {"ok": True, "posts": out}
 
 
+# 真實比例（/api/complete/ratios）：同時有手牌這些標籤的圖裡，每張牌出現幾次。算法和索引在 scripts/tag_stats.py。
+# 多半的使用者沒有資料：照樣回 ok，available 是 false，download 說能不能下載做好的（setup_tasks.ratios_status）。
+RATIO_TAGS = 40
+
+
+tag_stats = setup_tasks.ratio_pack.tag_stats
+_TAG_STATS = tag_stats.Stats()
+setup_tasks.ratios_release = _TAG_STATS.release
+
+
+_HARD_NOW = {"mtime": None, "words": _HARD_BANNED}
+
+
+def _hard_ban_now() -> frozenset:
+    """現在的 hardban.js（改了就重讀）。讀不到、讀壞了：用上一次讀好的，不會變成沒有擋。"""
+    try:
+        mtime = hardban.HARD_BAN_FILE.stat().st_mtime_ns
+        if _HARD_NOW["mtime"] != mtime:
+            _HARD_NOW.update(words=hardban.load_hard_ban(hardban.HARD_BAN_FILE), mtime=mtime)
+    except (OSError, SystemExit):
+        pass
+    return _HARD_NOW["words"]
+
+
+def ratios_payload(payload: dict) -> tuple[int, dict]:
+    """(狀態碼, 回應)。索引裡也有不能用的字的數字，全靠這裡擋：hardban、characterBan 每次都用現在的名單。分級照 AI補牌：全年齡只給平常的牌、敏感多給 flash、其他都給。
+    手牌自己不看分級（AI補牌也不丟使用者放的牌）。"""
+    tags, rating = payload.get("tags"), payload.get("rating")
+    if (not replay_hand_ok(tags) or len(tags) > RATIO_TAGS or not isinstance(rating, str)
+            or rating not in ("general", "sensitive", "explicit", "free")):
+        return 400, {"ok": False, "error": "invalid_input"}
+    lexicon = _lexicon_file()
+    if lexicon is None:
+        return 200, {"ok": True, "available": False, "reason": "no_dataset", "download": setup_tasks.ratios_status()}
+    by_tag = tag_completer._load_lex_meta(lexicon)["by_tag"]
+    most = {"general": 0, "sensitive": 1}.get(rating, 2)
+    hard = _hard_ban_now()
+    banned = {norm_tag(t) for t in hard | character_ban()}
+    hand = [t for t in tags if not banned_in_prompt(t, hard)]  # 加了權重、跟別的字寫在一起的也認得
+    try:
+        res = _TAG_STATS.query(hand, rating, lexicon, banned, lambda name: name in by_tag and by_tag[name]["heat_lv"] <= most,
+                               lambda raw: [plain_piece(p) for p in prompt_pieces(raw)])
+    except tag_stats.Busy:
+        return 429, {"ok": False, "error": "busy"}
+    if res.get("reason") == "numpy" and not setup_tasks.numpy_coming():
+        res["reason"] = "numpy_failed"  # 跟 /api/complete 一樣：不會自己好了
+    if res.get("reason") == "no_dataset":
+        res["download"] = setup_tasks.ratios_status()
+    if res["available"]:
+        res["blocked"] += len(tags) - len(hand)
+    return 200, res
+
+
 # 半形逗號以外，也常拿來隔開兩個 tag 的寫法。句點不算（c.c.），也不拿禁用字去比整串：
 # chain-link fence、baby bottle 這些正常的牌會被誤擋（2026-12-24 量過，26 張）。mcp/mochi-mcp.mjs 的 partsOf 同一套。
 _PROMPT_BREAKS = re.compile(r"[，；;\r\n|]|(?<!\w)BREAK(?!\w)")
@@ -3929,20 +3982,25 @@ def prompt_pieces(positive: str):
             yield from parts
 
 
-def banned_in_prompt(positive: str) -> list[str]:
+def plain_piece(raw: str) -> str:
+    """提示詞的一段還原成 tag：底線、跳脫括號、權重括號拿掉，小寫。"""
+    t = raw.strip().replace("\\(", "(").replace("\\)", ")")
+    t = re.sub(r"^[(\[{]+", "", t)
+    t = re.sub(r":\s*-?[\d.]+\s*[)\]}]*$", "", t)
+    # 權重括號留下的右括號：比左括號多才拿掉（anya (spy x family) 自己的括號要留）。
+    while t and t[-1] in ")]}" and t.count(")") + t.count("]") + t.count("}") > t.count("(") + t.count("[") + t.count("{"):
+        t = t[:-1].rstrip()
+    t = t.replace("_", " ").strip().lower()
+    return " ".join(t.split())
+
+
+def banned_in_prompt(positive: str, hard: frozenset = _HARD_BANNED) -> list[str]:
     """提示詞裡不能用的字（照出現順序）。底線、跳脫括號、權重括號都先還原。"""
     banned = character_ban()
     out = []
     for raw in prompt_pieces(positive):
-        t = raw.strip().replace("\\(", "(").replace("\\)", ")")
-        t = re.sub(r"^[(\[{]+", "", t)
-        t = re.sub(r":\s*-?[\d.]+\s*[)\]}]*$", "", t)
-        # 權重括號留下的右括號：比左括號多才拿掉（anya (spy x family) 自己的括號要留）。
-        while t and t[-1] in ")]}" and t.count(")") + t.count("]") + t.count("}") > t.count("(") + t.count("[") + t.count("{"):
-            t = t[:-1].rstrip()
-        t = t.replace("_", " ").strip().lower()
-        t = " ".join(t.split())
-        if t and (t in _HARD_BANNED or t in banned) and t not in out:
+        t = plain_piece(raw)
+        if t and (t in hard or t in banned) and t not in out:
             out.append(t)
     return out
 
@@ -8322,6 +8380,10 @@ class Handler(BaseHTTPRequestHandler):
             self._serve_loras()
             return
         if path == "/api/setup":
+            # ?id=ratios：補牌解析「真實比例」的資料下載到哪了。不混在準備面板的清單裡。
+            if urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("id") == ["ratios"]:
+                self._json(200, {"ok": True, "download": setup_tasks.ratios_status()}, cache_control="no-store")
+                return
             self._json(200, {"ok": True, **setup_tasks.snapshot()}, cache_control="no-store")
             return
         if path == "/api/import/status":
@@ -8543,6 +8605,9 @@ class Handler(BaseHTTPRequestHandler):
             except card_groups.GroupError as exc:
                 self._json(400, {"ok": False, "error": str(exc), "code": "invalid"})
             return
+        if path == "/api/complete/ratios":
+            self._json(*ratios_payload(payload))
+            return
         if path == "/api/complete/odds":
             self._odds(payload)
             return
@@ -8747,6 +8812,10 @@ class Handler(BaseHTTPRequestHandler):
             self._json(200, {"ok": True, "path": pick_folder(str(payload.get("initial") or ""), title)})
             return
         if path == "/api/setup":
+            if payload.get("id") == "ratios":
+                done, message = setup_tasks.ratios_answer(str(payload.get("answer") or ""))
+                self._json(200 if done else 409, {"ok": done, "error": message, "download": setup_tasks.ratios_status()})
+                return
             # 第一次使用的準備：回答詢問（姿勢參考、成人卡面）或請 ComfyUI-Manager 重開 ComfyUI。
             done, message = setup_tasks.answer(str(payload.get("id") or ""), str(payload.get("answer") or ""))
             self._json(200 if done else 409, {"ok": done, "error": message, **setup_tasks.snapshot()})

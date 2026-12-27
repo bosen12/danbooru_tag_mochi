@@ -104,10 +104,9 @@ const assistant = readFileSync(resolve(root, 'assistant.py'), 'utf8');
 const errors = [...assistant.matchAll(/AssistantError\("\w+", "([^"]+)"[,)]/g), ...assistant.slice(assistant.indexOf('ERRORS = {'), assistant.indexOf('TOOL_NAME')).matchAll(/": "([^"]+)"/g)].map((m) => m[1]);
 assert.ok(errors.length > 30, `assistant messages found: ${errors.length}`);
 for (const text of errors) assert.ok(!/[\u3400-\u9fff]/.test(t(text)), `Assistant error must be translated: ${text}`);
-// 補牌解析自己帶英文字：花色、尺度的叫法跟這本字典同一套。
-const replayHand = readFileSync(new URL('./replay-hand.js', pathToFileURL(resolve(root, 'web/i18n.js'))), 'utf8');
-for (const [key, zh] of [['tease', '誘惑'], ['flash', '走光'], ['sex', '性愛'], ['cast', '人數'], ['chara', '角色'], ['look', '長相'], ['wear', '服裝'], ['pose', '姿勢'], ['scene', '場景'], ['style', '風格']]) {
-  assert.ok(replayHand.includes(`${key}: "${t(zh)}"`), `replay-hand.js must call ${zh} “${t(zh)}”`);
+// 補牌解析的花色、尺度跟主頁共用這本字典：每一個都要有英文。
+for (const zh of ['誘惑', '走光', '性愛', '人數', '角色', '長相', '服裝', '姿勢', '場景', '風格']) {
+  assert.ok(!/[\u3400-\u9fff]/.test(t(zh)), `Suit or level must be translated: ${zh}`);
 }
 // 牌系（tagmap-view.js）：牌名照詞庫翻、方位標題、擠掉幾張（2026-12-02）
 assert.equal(t('擠掉 帽子'), 'Squeezes out hat');

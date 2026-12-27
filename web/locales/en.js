@@ -2981,7 +2981,7 @@ AI補入的牌：點一下保留為自選|Smart-filled card: click to keep as yo
 `;
 
 // Keep replay-specific vocabulary and sentence templates out of the workbench.
-const replayLines = globalThis.location?.pathname?.endsWith("/replay-view.html") ? String.raw`
+const replayLines = globalThis.location?.pathname?.endsWith("/replay.html") ? String.raw`
 墨池 V7.2 補牌解析|Mochi V7.2 Fill analysis
 補牌解析 · 墨池|Fill analysis · Mochi
 重新選牌|Edit hand
@@ -3009,7 +3009,6 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 下一張牌（Shift + →）|Next card (Shift + →)
 速度|Speed
 慢|Slow
-普通|Normal
 快|Fast
 請先選擇起手牌|Choose a starter hand first
 前往補牌解析|Go to Fill analysis
@@ -3076,7 +3075,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 接下來各抽一次，最近出過的畫面會先扣分。|Each is drawn once. Scenes you had recently lose points first.
 抽主軸 {0}|Lead draw {0}
 第 {0} 張主軸抽到{1}|Lead {0} drawn: {1}
-分數高的牌佔的範圍大，但不保證中籤。最近出過的畫面已經先扣分，越近扣越多。|Higher scores cover more of the range but never guarantee a win. Recent scenes have already lost points, more so the more recent they are.
+分數高的牌佔的範圍大，但不保證抽中。最近出過的畫面已經先扣分，越近扣越多。|Higher scores cover more of the range but never guarantee a win. Recent scenes have already lost points, more so the more recent they are.
 它剛才已經抽中，這裡不再抽一次。之後每一張都會把它一起讀進去。|It was already drawn, so there is no second draw. Every later card is read together with it.
 低 2 分，列進來備選|2 points lower, added as a backup
 {0}：{1}可以替代它，但最近出過，換了不划算，所以留下。|{0}: {1} could replace it but came up recently, so the swap is not worth it and the card stays.
@@ -3101,8 +3100,8 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 起手牌自動帶出的牌|Cards the starter brings in
 不佔補牌的張數，但檢查規則時會一起算。|They do not count toward the cards added, but the rules take them into account.
 看最下面一列「加起來」：模型接下來讀的是這串數字，不是牌名。|Look at the bottom row, “Sum”: the model reads these numbers next, not the card’s name.
-比較每張表最深的格子落在哪裡：位置不同，代表那個頭在看不同的關係。|Compare where the darkest cells fall in each map. Different positions mean the heads are reading different relationships.
-青條和細灰條差不多長：這手牌沒有讓哪張牌明顯變多。|The teal and gray bars are about the same length: this hand did not clearly raise any card.
+比較每張表最深的格子落在哪裡：位置不同，代表那個角度在看不同的關係。|Compare where the darkest cells fall in each map. Different positions mean the angles are reading different relationships.
+粗的和細的兩條差不多長：這手牌沒有讓哪張牌明顯變多。|The thick and thin bars are about the same length: this hand did not clearly raise any card.
 每一欄最上面那張分數最高，但還沒定案：下一步從各欄抽籤，抽中的才成為構想。|The top card in each column scores highest, but nothing is settled. Next, a draw from these columns picks the ideas.
 沒有主軸|No lead
 這次沒有選出主軸牌|No lead card this time
@@ -3128,7 +3127,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 替代牌至少要 10%，還要達到原牌的 3 倍（字詞重複）或 6 倍（其他），免得為了小差距換牌。|A replacement needs at least 10%, and 3 times the original card’s probability (repeated words) or 6 times (all others), so cards are not swapped over small differences.
 看每張牌的「第幾個放」：順序跟放進去時一樣，沒有重排。|Check the “Added #” on each card: the order is the same as when they were added.
 看每張牌的「第幾個放」：只有主題牌移到最前面，其他照放進去的先後。|Check the “Added #” on each card: only the theme card moved to the front. The rest stay in the order they were added.
-綠點區塊可以對照數字，「沒有記錄」的區塊只說缺了什麼，不替它猜。|Sections marked “Recorded” have numbers you can check. Sections marked “Not recorded” only say what is missing, without guessing.
+標「真實紀錄」的可以對照數字，「沒有記錄」的區塊只說缺了什麼，不替它猜。|Sections marked “Recorded” have numbers you can check. Sections marked “Not recorded” only say what is missing, without guessing.
 空池|Empty pool
 起手牌|Starter hand
 一次比較好幾組|Several hands compared at once
@@ -3165,7 +3164,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 校準後的分數|Calibrated logit
 換成 0–100%|As 0–100% (sigmoid)
 分數|Score
-中籤率|Draw chance
+抽中的機會|Draw chance
 佔的範圍|Range
 抽中|Drawn
 自然底數|Euler’s number
@@ -3175,7 +3174,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 這次的設定|Settings for this run
 沒有送進矩陣的起手牌|Starter cards not sent to the model
 這些牌沒有對應的模型向量，或超出模型能讀的長度，仍會交給規則處理。|These cards have no model vector or exceed the model’s input length. The rules still apply to them.
-看數字時，先看它前面的圓點|Check the dot before each set of numbers
+看數字時，先看標題旁的小字|Check the dot before each set of numbers
 補牌程式執行當下留下的數字。|Saved while the fill was running.
 用留下的數字，在這一頁照同一條公式再算一次。|Recomputed on this page from saved numbers, using the same formula.
 錄製時沒留下，這裡只告訴你缺什麼。|Not saved during recording. Only what is missing is noted.
@@ -3190,7 +3189,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 提問與對照|Attention
 六個提問者，拿自己的問題去對每張牌|Six queries, each matched against every card
 提問者的問題是一串數字，每張牌的標籤也是一串數字。逐格相乘再加總，得到「有多相關」，最後換成加起來 100% 的比重。|Each query is a vector, and each card has a key vector. Their dot product measures relevance, and softmax turns the scores into weights that total 100%.
-第幾層|Layer
+第幾遍|Pass
 誰在問|Query
 問題|Query (Q)
 標籤|Key (K)
@@ -3200,9 +3199,9 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 兩邊的末位可能差一點，因為存進網頁的數字四捨五入過。|The last digit may differ because the saved numbers are rounded.
 提問者出發前先帶上條件|Conditions added to each query
 熱門程度|Popularity
-這是模型學到的閘門數值，決定每種條件加進各個提問者的份量。公式見右上角「看程式碼」。|These learned gate values set how much of each condition is added to each query. For the formula, press “Show code” at the top right.
-四層八頭|Layers and heads
-一列是一個提問者或一張牌，一欄是它看的對象，越深看得越多。紅線左上是六個提問者，右下是起手牌。看得多只代表讀進比較多資訊，不能直接當成「因為它才選這張」。|Each row is a query or card; each column is what it attends to. Darker means more attention. The red lines separate the six queries (top left) from the starter cards (bottom right). High attention means more information was read, not that it caused the pick.
+這是模型學到的閘門數值，決定每種條件加進各個提問者的份量。公式見下面「這一步的程式碼」。|These learned gate values set how much of each condition is added to each query. For the formula, press “Show code” at the top right.
+八個角度|Eight angles
+剛才看的是其中一個角度，這裡八個都列出來。一列是一個提問者或一張牌，一欄是它看的對象，越深看得越多。紅線左上是六個提問者，右下是起手牌。看得多只代表讀進比較多資訊，不能直接當成「因為它才選這張」。|Each row is a query or card; each column is what it attends to. Darker means more attention. The red lines separate the six queries (top left) from the starter cards (bottom right). High attention means more information was read, not that it caused the pick.
 算出分數|Scoring
 跟空手比|Versus no cards
 空手時也常出現的牌，不算貼題|Common without any cards? Then it is not on theme
@@ -3211,11 +3210,11 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 只看人物也常出現的牌，不算貼題|Common from the people alone? Then it is not on theme
 程式另外算一份對照：四分之一看空手，四分之三只看起手的人物與長相牌。比對照明顯變多的，才算跟這個主題有關。|The program also computes a baseline: one quarter from no cards, three quarters from only the starter’s cast and appearance cards. Only cards clearly likelier than this baseline count as related to the theme.
 對照裡就很常見|Common in the baseline too
-細灰條是對照的機率，青條是有起手牌時的機率。貼題 = ln((有起手牌 + 0.015) ÷ (對照 + 0.015))，0 代表沒有差別。|Thin gray bar: baseline probability. Teal bar: with the starter. Theme lift = ln((with starter + 0.015) ÷ (baseline + 0.015)); 0 means no difference.
+粗的是有起手牌時的機率，細的是對照的機率。貼題 = ln((有起手牌 + 0.015) ÷ (對照 + 0.015))，0 代表沒有差別。|Thin bar: baseline probability. Thick bar: with the starter. Theme lift = ln((with starter + 0.015) ÷ (baseline + 0.015)); 0 means no difference.
 對照|Baseline
 放進起手牌後變多最多|Biggest gains from the starter
 空手時就很常見|Common even with no cards
-細灰條是空手時的機率，青條是有起手牌時的機率。貼題 = ln((有起手牌 + 0.015) ÷ (空手 + 0.015))，0 代表沒有差別。|Thin gray bar: probability with no cards. Teal bar: with the starter. Theme lift = ln((with starter + 0.015) ÷ (no cards + 0.015)); 0 means no difference.
+粗的是有起手牌時的機率，細的是空手時的機率。貼題 = ln((有起手牌 + 0.015) ÷ (空手 + 0.015))，0 代表沒有差別。|Thin bar: probability with no cards. Thick bar: with the starter. Theme lift = ln((with starter + 0.015) ÷ (no cards + 0.015)); 0 means no difference.
 構想|Plan
 構想：先決定畫面主軸|Plan: choose the picture’s lead
 找帶頭的牌|Find leads
@@ -3227,9 +3226,9 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 分數 = 機率取對數 + 冷門補償 + 0.45 × 貼題 + 類別加分，再扣掉看不清主角的鏡頭與焦點類扣分。最近出過的畫面也會扣。|Score = log probability + rarity boost + 0.45 × theme lift + category bonus, minus penalties for focus, for camera angles that hide the subject, and for scenes you had recently.
 途中排除的牌|Cards ruled out
 沒有。|None.
-分數高的牌佔的範圍大，但不保證中籤。電腦產生一個 0 到 1 的亂數，落在誰的範圍就是誰。|Higher scores get wider ranges, but no guarantee. A random number from 0 to 1 picks the card whose range it lands in.
+分數高的牌佔的範圍大，但不保證抽中。電腦產生一個 0 到 1 的亂數，落在誰的範圍就是誰。|Higher scores get wider ranges, but no guarantee. A random number from 0 to 1 picks the card whose range it lands in.
 這一次抽籤|This draw
-分數、中籤率和亂數是當時的紀錄；範圍和下方算式由它們推算。|Scores, draw chances and the random number are recorded. The ranges and the formula below are derived from them.
+分數、抽中的機會和亂數是當時的紀錄；範圍和下方算式由它們推算。|Scores, draw chances and the random number are recorded. The ranges and the formula below are derived from them.
 選出主軸|Pick the lead
 總分最高的構想勝出。但切題程度如果比最高的低超過 1.0，會先被淘汰。|The highest total wins, but any idea whose theme fit is more than 1.0 below the best is dropped first.
 總分怎麼來|How the totals add up
@@ -3242,9 +3241,9 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 放進手牌|Add to hand
 它已經在構想比較中勝出，這裡不再抽一次。之後每一張都會把它一起讀進去。|It already won the idea comparison, so there is no second draw. Every later card is chosen with it in hand.
 讀手牌|Read hand
-手牌變了，比重就會變。墨水越高，代表這位提問者從那張牌讀進越多資訊。|When the hand changes, so do the weights. More ink means this query read more from that card.
+手牌變了，比重就會變。水越高，代表這位提問者從那張牌讀進越多資訊。|When the hand changes, so do the weights. More ink means this query read more from that card.
 它也會參考其他提問者|It also reads the other queries
-前三層與各頭的細節，後續步驟沒有記錄；起手牌那一次有完整的四層可以看。|Later steps do not record the first three layers or individual heads. The starter pass has all four layers.
+前三遍和各個角度的細節，後續步驟沒有記錄；起手牌那一次四遍都有。|Later steps do not record the first three passes or individual angles. The starter has all four passes.
 算機率|Probability
 照目前手牌算分|Score from the current hand
 跟主題基準混合|Blend with the theme baseline
@@ -3266,7 +3265,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 張真的檢查過|cards actually checked
 張可以放|cards allowed
 檢查順序|Check order
-斜紋加刪除線是被擋下的，紅框是這一輪最後抽中的牌。|Striped and struck through: blocked. Red outline: the card drawn this round.
+劃掉的是被擋下的，紅框是這一輪最後抽中的牌。|Striped and struck through: blocked. Red outline: the card drawn this round.
 為什麼擋|Why they were blocked
 這一輪沒有牌被擋。|No cards were blocked this round.
 可用的牌已經收滿，程式停在這裡，沒有檢查後面的牌，所以不知道它們會不會被擋。|The list of usable cards was full, so checking stopped here. Whether later cards would be blocked is unknown.
@@ -3282,12 +3281,12 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 可以放，但沒進抽籤|Allowed, but left out of the draw
 淘汰原因用同一組條件重算，並和實際進抽籤的名單核對過。|Reasons are recomputed with the same conditions and checked against the actual draw list.
 亂數落在哪裡|Where the random number landed
-分數、中籤率和亂數是當時的紀錄；範圍和下方算式由它們推算。中籤率跟前面的模型機率是兩回事。|Scores, draw chances and the random number are recorded. The ranges and the formula below are derived from them. Draw chance is not the same as model probability.
+分數、抽中的機會和亂數是當時的紀錄；範圍和下方算式由它們推算。抽中的機會跟前面的模型機率是兩回事。|Scores, draw chances and the random number are recorded. The ranges and the formula below are derived from them. Draw chance is not the same as model probability.
 整手牌更新。下一張會連它一起讀，從頭再算一次。|The hand is updated. The next card is computed from scratch with this one included.
 張數到了，補牌停在這裡。接下來回頭檢查。|The target count is reached, so filling stops. Next comes the self-check.
 它沒有自動帶出別的牌。|It brought in no other cards.
 目前補了哪些段落|Sections filled so far
-青條是已補的張數；細灰條是同分級作品的真實比例換算的張數。只是拿來調分，不會硬湊。|Teal bar: cards added. Thin gray bar: the count expected from real works at the same rating. It only adjusts scores and is never forced.
+粗的是已補的張數；細的是照同分級作品的真實比例換算的張數。只是拿來調分，不會硬湊。|Thick bar: cards added. Thin bar: the count expected from real works at the same rating. It only adjusts scores and is never forced.
 檢查|Check
 自檢：拿掉一張再問|Self-check: remove a card and ask again
 拿掉再問|Remove and ask
@@ -3306,12 +3305,12 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 核對過的事|Verified
 模型跑了幾次|Model runs
 沒有放進來的東西|Not included
-補牌途中前三層的注意力，只留最後一層的平均。|Attention from the first three layers during the fill; only the last-layer average is kept.
+補牌途中前三遍的比重，只留最後一遍的平均。|Attention from the first three passes during the fill; only the last pass’s average is kept.
 機率沒過門檻，以及排在停止位置之後的牌，只知道張數。|Cards below the probability threshold or after the stopping point; only their counts are known.
 模型訓練時看過哪些圖，這份紀錄無法回答。|Which images the model was trained on; this recording cannot tell.
 錄製環境|Recording environment
-檔案之後若有改動，回到選牌區按「開始」即可重新錄製。|If these files change, return to the card picker and press “Start” to record again.
-這一格執行的程式|Code run in this step
+檔案之後若有改動，按「再補一次」就會重新錄製。|If these files change, return to the card picker and press “Start” to record again.
+這一步的程式碼|Code run in this step
 這一格沒有對應的程式片段|No code for this step
 這是你給的起手牌。|This is one of your starter cards.
 它最後沒有被選中。|It was not picked.
@@ -3335,7 +3334,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 可放|Allowed
 擋下|Blocked
 沒有紀錄|Not recorded
-《{0}》|“{0}”
+「{0}」|“{0}”
 {0!}　人物|{0!} · Cast
 {0!}　長相|{0!} · Appearance
 {0!}　服裝|{0!} · Clothing
@@ -3358,8 +3357,8 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 手上已有更具體的「{0}」 {1}|More specific “{0}” already in hand {1}
 是「{0}」的細項，又在同一段|A narrower form of “{0}” in the same section
 是「{0}」的細項，又在同一段 {1}|A narrower form of “{0}” in the same section {1}
-跟《{0}》意思相近（{1}）|Similar to “{0}” ({1})
-跟《{0}》意思相近（{1}） {2}|Similar to “{0}” ({1}) {2}
+跟「{0}」意思相近（{1}）|Similar to “{0}” ({1})
+跟「{0}」意思相近（{1}） {2}|Similar to “{0}” ({1}) {2}
 字詞重複 {0}|Repeated words {0}
 同一小類 {0}|Same sub-category {0}
 意思相近 {0}|Similar meaning {0}
@@ -3372,62 +3371,62 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 其他 {0}|Other {0}
 下一步：{0}|Next: {0}
 接著看：{0}|Up next: {0}
-上面那一排就是手牌，現在 {0} 張。每補一張就多一張，下一張由整手牌一起決定。|The row at the top is the hand, now {0} cards. It grows by one each time, and the whole hand decides the next card.
-下方長條最長的是「{0}」：在第 {1} 層這個頭裡，「{2}」有 {3} 的注意力放在它身上。|The longest bar below is “{0}”: in this head of layer {1}, the “{2}” query puts {3} of its attention there.
-下方長條最長的是提問者「{0}」：在第 {1} 層這個頭裡，「{2}」有 {3} 的注意力放在它身上。|The longest bar below is the “{0}” query: in this head of layer {1}, the “{2}” query puts {3} of its attention there.
+合成池裡這 {0} 張就是起手牌。每補一張就多一張，下一張由整手牌一起決定。|The row at the top is the hand, now {0} cards. It grows by one each time, and the whole hand decides the next card.
+下方長條最長的是「{0}」：看第 {1} 遍時，這個角度的「{2}」有 {3} 的注意力放在它身上。|The longest bar below is “{0}”: for this angle in pass {1}, the “{2}” query puts {3} of its attention there.
+下方長條最長的是提問者「{0}」：看第 {1} 遍時，這個角度的「{2}」有 {3} 的注意力放在它身上。|The longest bar below is the “{0}” query: for this angle in pass {1}, the “{2}” query puts {3} of its attention there.
 {0} 格乘積相加|Sum of {0} products
-看算式最後的 {0}：這是《{1}》適不適合這手牌的機率，還不是抽籤的中籤率。|Look at the {0} at the end of the formula: the probability that “{1}” fits this hand. It is not the draw chance yet.
-比較青條和細灰條：《{0}》從 {1} 升到 {2}，是起手牌帶出來的，後面會加分。|Compare the teal and gray bars: “{0}” rises from {1} to {2}. The starter brought it out, so it gains points later.
-看黑針：亂數 {0} 停在《{1}》的範圍，所以抽中它。它的中籤率 {2}，本來就最高。|Look at the black needle: the random number {0} landed in the range of “{1}”, so it is drawn. Its {2} chance was already the highest.
-看黑針：亂數 {0} 停在《{1}》的範圍，所以抽中它。第一名《{2}》有 {3}，這次沒中。|Look at the black needle: the random number {0} landed in the range of “{1}”, so it is drawn. First-ranked “{2}” had a {3} chance but missed.
-比每一欄的大數字：《{0}》總分 {1}，高過第二名《{2}》的 {3}，所以由它當主軸。|Compare the large number in each column: “{0}” totals {1}, ahead of second-place “{2}” at {3}, so it becomes the lead.
-沒有別的構想留到最後，由《{0}》當主軸，接著直接放進手牌。|No other idea was left, so “{0}” becomes the lead and goes straight into the hand.
-墨水最高的是《{0}》：「{1}」提問者放了 {2} 的注意力。換一位提問者，看的重點可能不同。|“{0}” has the most ink: the “{1}” query gives it {2} of its attention. Another query may focus elsewhere.
-只有起手牌時，《{0}》是 {1}，這一輪是 {2}：{3}|With the starter alone, “{0}” was {1}; this round it is {2}: {3}
+看算式最後的 {0}：這是「{1}」適不適合這手牌的機率，還不是抽籤的抽中的機會。|Look at the {0} at the end of the formula: the probability that “{1}” fits this hand. It is not the draw chance yet.
+比較粗的和細的兩條：「{0}」從 {1} 升到 {2}，是起手牌帶出來的，後面會加分。|Compare the thick and thin bars: “{0}” rises from {1} to {2}. The starter brought it out, so it gains points later.
+看紅針：亂數 {0} 停在「{1}」的範圍，所以抽中它。它的抽中的機會 {2}，本來就最高。|Look at the red needle: the random number {0} landed in the range of “{1}”, so it is drawn. Its {2} chance was already the highest.
+看紅針：亂數 {0} 停在「{1}」的範圍，所以抽中它。第一名「{2}」有 {3}，這次沒中。|Look at the red needle: the random number {0} landed in the range of “{1}”, so it is drawn. First-ranked “{2}” had a {3} chance but missed.
+比每一欄的大數字：「{0}」總分 {1}，高過第二名「{2}」的 {3}，所以由它當主軸。|Compare the large number in each column: “{0}” totals {1}, ahead of second-place “{2}” at {3}, so it becomes the lead.
+沒有別的構想留到最後，由「{0}」當主軸，接著直接放進手牌。|No other idea was left, so “{0}” becomes the lead and goes straight into the hand.
+水最高的是「{0}」：「{1}」提問者放了 {2} 的注意力。換一位提問者，看的重點可能不同。|“{0}” has the most ink: the “{1}” query gives it {2} of its attention. Another query may focus elsewhere.
+只有起手牌時，「{0}」是 {1}，這一輪是 {2}：{3}|With the starter alone, “{0}” was {1}; this round it is {2}: {3}
 看最後一列的總分：加減後排第 {0} 名。接著檢查能不能放。|Look at the total in the last row: it ranks #{0} after adjustments. Next, check whether it is allowed.
 加最多的是「{0}」{1}，沒有被這些項目扣分。加減後排第 {2} 名，接著檢查能不能放。|Biggest boost: “{0}” {1}, with no penalties here. It ranks #{2} after adjustments. Next, check whether it is allowed.
 加最多的是「{0}」{1}，扣最多的是「{2}」{3}。加減後排第 {4} 名，接著檢查能不能放。|Biggest boost: “{0}” {1}. Biggest penalty: “{2}” {3}. It ranks #{4} after adjustments. Next, check whether it is allowed.
-例如第 {0} 名《{1}》被擋：{2}。分數高也不能例外，剩下 {3} 張繼續比。|For example, #{0} “{1}” is blocked. Reason: {2}. High scores get no exception. Cards still in the running: {3}.
+例如第 {0} 名「{1}」被擋：{2}。分數高也不能例外，剩下 {3} 張繼續比。|For example, #{0} “{1}” is blocked. Reason: {2}. High scores get no exception. Cards still in the running: {3}.
 這一輪有 {0} 張可以放，接著比誰跟已補的牌重複最少。|Cards allowed this round: {0}. Next, see which ones repeat the added cards least.
-《{0}》沒有被加減分，{1}|“{0}” was not adjusted. {1}
-《{0}》調最多的是「{1}」{2}，{3}|Biggest change for “{0}”: “{1}” {2}. {3}
+「{0}」沒有被加減分，{1}|“{0}” was not adjusted. {1}
+「{0}」調最多的是「{1}」{2}，{3}|Biggest change for “{0}”: “{1}” {2}. {3}
 名次仍是第 {0} 名。|It stays at #{0}.
 從第 {0} 名變成第 {1} 名。|It moves from #{0} to #{1}.
 看「目前補了哪些段落」：照比例最缺「{0}」。下一輪，補得少的段落扣分也少。|See “Sections filled so far”: by proportion, “{0}” is the shortest. Next round, sections with fewer cards lose fewer points.
 有 {0} 張沒碰到紅線，但找不到夠好的替代牌，所以照樣留下。|Cards short of the red line: {0}. No replacement was good enough, so nothing was swapped.
-《{0}》只有 {1}，沒到門檻 {2}，所以換成《{3}》。|“{0}” has only {1}, below its {2} threshold, so it was swapped for “{3}”.
-《{0}》：替代牌至少要有 {1}。《{2}》有 {3}，改善最多，所以換上。|“{0}”: a replacement needs at least {1}. “{2}” has {3} and improves the most, so it goes in.
-《{0}》：《{1}》可以替代它，但一次最多換一張，這次先換改善更多的。|“{0}”: “{1}” could replace it, but only one card can be swapped, and another swap improves more.
-《{0}》：替代牌至少要有 {1}，可以放的牌都沒達到，所以留下。|“{0}”: a replacement needs at least {1}. No allowed card reached that, so it stays.
+「{0}」只有 {1}，沒到門檻 {2}，所以換成「{3}」。|“{0}” has only {1}, below its {2} threshold, so it was swapped for “{3}”.
+「{0}」：替代牌至少要有 {1}。「{2}」有 {3}，改善最多，所以換上。|“{0}”: a replacement needs at least {1}. “{2}” has {3} and improves the most, so it goes in.
+「{0}」：「{1}」可以替代它，但一次最多換一張，這次先換改善更多的。|“{0}”: “{1}” could replace it, but only one card can be swapped, and another swap improves more.
+「{0}」：替代牌至少要有 {1}，可以放的牌都沒達到，所以留下。|“{0}”: a replacement needs at least {1}. No allowed card reached that, so it stays.
 第 {0} 格|Dim {0}
 {0} 格的乘積|Products of {0} dims
-列出影響最大的 8 格。左邊是《{0}》自己的數字，右邊是「{1}」段落讀完手牌後的輸出。同號相乘會加分，異號會扣分。單獨一格沒有「這格代表下雨」之類的固定意思。|The 8 most influential dimensions. Left: the vector for “{0}”. Right: the “{1}” section’s output after reading the hand. Matching signs add to the score; opposite signs subtract. No single dimension has a fixed meaning such as “rain”.
+列出影響最大的 8 格。左邊是「{0}」自己的數字，右邊是「{1}」段落讀完手牌後的輸出。同號相乘會加分，異號會扣分。單獨一格沒有「這格代表下雨」之類的固定意思。|The 8 most influential dimensions. Left: the vector for “{0}”. Right: the “{1}” section’s output after reading the hand. Matching signs add to the score; opposite signs subtract. No single dimension has a fixed meaning such as “rain”.
 {0}，{1}%|{0}, {1}%
-《{0}》的權重|Weight of “{0}”
-第 {0} 個頭的注意力表|Attention map for head {0}
-第 {0} 個頭|Head {0}
+「{0}」的權重|Weight of “{0}”
+角度 {0} 的比重表|Weight map for angle {0}
+角度 {0}|Angle {0}
 {0} 張起手牌，補成 {1} 張|{0} starter cards, filled to {1}
 起手牌是{0}。墨池要再補 {1} 張，一次只補一張，每補一張就把整手牌重讀一次。|The starter is {0}. Mochi adds {1} cards, one at a time, and rereads the whole hand after each.
 張數、時代和不抽的牌，照你在墨池的設定。|Card count, era and left-out cards follow your Mochi settings.
-你在墨池選了只補一種花色。這裡只能拆「全部」花色的補法，所以這一手改用全部花色補；要照那個花色看，請用查機率或連抽對照。|You chose to fill only one category in Mochi. This view can only take apart fills from all categories, so this hand uses All. To follow that category, use Draw odds or Compare draws.
-模式「{0}」、分級「{1}」、尺度「{2}」、溫度倍率 {3}、種子 {4}。使用一般模型、全花色連鎖補牌，沒有帶入工作台的換批紀錄。|Mode “{0}”, rating “{1}”, content level “{2}”, temperature multiplier {3}, seed {4}. Uses the general model with chained filling across all sections. No batch history from the workbench is included.
+你在墨池選了只補一種花色。這裡只能拆「全部」花色的補法，所以這一手改用全部花色補；要照那個花色看，請看「AI 多常補」或「避開重複」。|You chose to fill only one category in Mochi. This view can only take apart fills from all categories, so this hand uses All. To follow that category, use Draw odds or Compare draws.
+模式「{0}」、分級「{1}」、尺度「{2}」、溫度倍率 {3}、種子 {4}。使用一般模型、全花色連鎖補牌，沒有帶入最近抽過的牌。|Mode “{0}”, rating “{1}”, content level “{2}”, temperature multiplier {3}, seed {4}. Uses the general model with chained filling across all sections. No batch history from the workbench is included.
 模式「{0}」、分級「{1}」、尺度「{2}」、溫度倍率 {3}、種子 {4}。使用一般模型、全花色連鎖補牌，會避開你在墨池最近抽過的牌。|Mode “{0}”, rating “{1}”, content level “{2}”, temperature multiplier {3}, seed {4}. Uses the general model with chained filling across all sections, avoiding cards you drew recently in Mochi.
-共 {0} 格。按「慢速播放」會自己往下走；← → 換格，Shift 加 ← → 換到前後一張牌，空白鍵播放或暫停。任何一張牌都能點開看。|{0} steps in total. “Play slowly” advances on its own. Use ← → to change step, Shift + ← → to change card, and Space to play or pause. Click any card for details.
+共 {0} 格。按「播放」會自己往下走；← → 換格，Shift 加 ← → 換到前後一張牌，空白鍵播放或暫停。任何一張牌都能點開看。|{0} steps in total. “Play slowly” advances on its own. Use ← → to change step, Shift + ← → to change card, and Space to play or pause. Click any card for details.
 每張牌先變成 {0} 個數字|Each card becomes {0} numbers
-《{0}》的前 12 格|First 12 dimensions of “{0}”
+「{0}」的前 12 格|First 12 dimensions of “{0}”
 段落：{0}|Section: {0}
-青色是正數，赭色是負數，越深離 0 越遠。其餘 {0} 格也參加計算，但沒有放進這一頁。|Teal is positive, ochre is negative, and darker is further from 0. The other {0} dimensions are used too, but are not shown here.
+藍色是正數，紅色是負數，越深離 0 越遠。其餘 {0} 格也參加計算，但沒有放進這一頁。|Blue is positive, red is negative, and darker is further from 0. The other {0} dimensions are used too, but are not shown here.
 「{0}」對「{1}」：{2} 格相乘|“{0}” × “{1}”: product over {2} dimensions
 √{0}，避免數字過大|√{0}, keeps values from growing too large
 {0} 個分數換成比重|{0} scores turned into weights (softmax)
 提問者：{0}|Query: {0}
-點名字換一個對照。這裡看的是第 {0} 層的第 {1} 個頭。提問者也會互相看。|Click a name to compare another. This is layer {0}, head {1}. Queries also attend to each other.
-{0} 層，每層 {1} 個頭，各看各的|{0} layers of {1} heads, each with its own view
-剛才是其中一個頭。每一層的八個頭同時算，各有一張 {0} × {1} 的比重表，算完合在一起交給下一層。|That was one head. All eight heads in a layer run in parallel, each with its own {0} × {1} weight map. Their outputs are combined and passed to the next layer.
-第 {0} 層的八張比重表|Layer {0}: eight attention maps
-讀完手牌，替《{0}》算一個分數|After reading the hand, score “{0}”
+點名字換一個對照。這裡看的是第 {0} 遍的角度 {1}。提問者也會互相看。|Click a name to compare another. This is pass {0}, angle {1}. Queries also attend to each other.
+用 {0} 個角度，看 {1} 遍|{0} angles, read {1} times
+每個角度注意不同的關係，例如有的看衣服和場景合不合。看完一遍，帶著結果再看下一遍。|Each angle looks for a different relationship, such as whether the clothes suit the scene. After one pass, the next one starts from the result.
+第 {0} 遍的八張比重表|Pass {0}: eight weight maps
+讀完手牌，替「{0}」算一個分數|After reading the hand, score “{0}”
 每張牌都拿自己的 {0} 個數字，去乘所屬段落的輸出。{1} 張牌同時這樣算，這裡放大其中一張。|Each card’s {0} numbers are multiplied by its section’s output. All {1} cards are scored at once; here is one up close.
-《{0}》的分數怎麼加出來|How the score for “{0}” adds up
+「{0}」的分數怎麼加出來|How the score for “{0}” adds up
 貼題 {0}|Theme lift {0}
 貼題 {0}。|Theme lift {0}.
 貼題 {0}　有關 {1}|Theme lift {0} · Relevance {1}
@@ -3435,21 +3434,21 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 另外還有 {0} 張。|{0} more not shown.
 另有 {0} 次因為不屬於這幾種方向而跳過，{1} 次因為該方向已滿 10 張而跳過。|Also skipped: {0} outside these directions, and {1} because the direction already had 10 cards.
 抽第 {0} 個|Draw {0}
-第 {0} 個構想從「{1}」出發，抽到《{2}》|Idea {0} starts from “{1}” and draws “{2}”
-{0} 個構想比一比，留下《{1}》|{0} ideas compared; “{1}” wins
+第 {0} 個構想從「{1}」出發，抽到「{2}」|Idea {0} starts from “{1}” and draws “{2}”
+{0} 個構想比一比，留下「{1}」|{0} ideas compared; “{1}” wins
 切題原值 {0}，比最高的低 {1}。留下。|Raw theme fit {0}, {1} below the best. Kept.
 切題原值 {0}，比最高的低 {1}。分數較低。|Raw theme fit {0}, {1} below the best. Lower score.
 切題原值 {0}，比最高的低 {1}。淘汰：{2}。|Raw theme fit {0}, {1} below the best. Dropped: {2}.
-第 {0} 張：主軸牌《{1}》直接放進手牌|Card {0}: lead card “{1}” goes straight into the hand
+第 {0} 張：主軸牌「{1}」直接放進手牌|Card {0}: lead card “{1}” goes straight into the hand
 第 {0} 張：把手上 {1} 張重讀一次|Card {0}: reread the {1} cards in hand
 「{0}」提問者正在看哪些牌|What the “{0}” query is reading
-最後一層八個頭的平均，六個提問者和 {0} 張牌合計 100%；墨水高度以本格最大值為滿。比重不等於決定原因。|Average of the last layer’s eight heads. The six queries and {0} cards total 100%. Ink height is relative to the largest value here. Weight is not the reason for a pick.
-現在放《{0}》，合適嗎？模型說 {1}|Does “{0}” fit now? The model says {1}
-這一輪跟拍《{0}》，它就是最後抽中的那張。先照整手牌算分，再拉回一部分到主題的基準分，免得牌越補越多、越走越偏。|This round follows “{0}”, the card that gets drawn. It is scored on the whole hand, then pulled partway back to the theme baseline so the fill does not drift as cards are added.
-這一輪跟拍《{0}》，它就是最後抽中的那張。這是第一次補牌，還沒有基準分，直接用整手牌算出來的分數。|This round follows “{0}”, the card that gets drawn. It is the first card, so there is no baseline yet and the whole-hand score is used directly.
+最後一遍八個角度的平均，六個提問者和 {0} 張牌合計 100%；水的高度以本格最大值為滿。比重不等於決定原因。|Average of the last pass’s eight angles. The six queries and {0} cards total 100%. Water height is relative to the largest value here. Weight is not the reason for a pick.
+現在放「{0}」，合適嗎？模型說 {1}|Does “{0}” fit now? The model says {1}
+這一輪跟拍「{0}」，它就是最後抽中的那張。先照整手牌算分，再拉回一部分到主題的基準分，免得牌越補越多、越走越偏。|This round follows “{0}”, the card that gets drawn. It is scored on the whole hand, then pulled partway back to the theme baseline so the fill does not drift as cards are added.
+這一輪跟拍「{0}」，它就是最後抽中的那張。這是第一次補牌，還沒有基準分，直接用整手牌算出來的分數。|This round follows “{0}”, the card that gets drawn. It is the first card, so there is no baseline yet and the whole-hand score is used directly.
 主題基準是補第 {0} 張時定下的，之後不再變。|The theme baseline was set at card {0} and does not change after that.
-機率只是起點，《{0}》加減後是 {1} 分|Probability is only the start: “{0}” ends up at {1}
-《{0}》一項一項加減|Adjustments for “{0}”, term by term
+機率只是起點，「{0}」加減後是 {1} 分|Probability is only the start: “{0}” ends up at {1}
+「{0}」一項一項加減|Adjustments for “{0}”, term by term
 各項用正式公式拆開，錄製時已和程式的總分核對，最大誤差 {0}。|Terms come from the actual scoring formula and were checked against the program’s total while recording. Largest error: {0}.
 從第一名往下查，擋掉 {0} 張|Checked from the top down: {0} cards blocked
 分數再高，也要通過規則。每張都模擬放進手牌，會重複、會擠掉別張、不該出現的就跳過。{0}|Even top scores must pass the rules. Each card is tested in the hand and skipped if it repeats, pushes out another card or does not belong. {0}
@@ -3458,16 +3457,16 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 後面 {0} 張|{0} cards not reached
 原本第 {0} 名|Was #{0}
 只排可以放的 {0} 張，這裡列出調整前後的前幾名。「這段已補的張數」照同分級作品的真實比例換算，補得越多扣得越多。|Only the {0} allowed cards are ranked; the top ones before and after are shown. “Cards already in section” is based on real proportions at the same rating: the more added, the bigger the penalty.
-{0} 張進抽籤，抽中第 {1} 名《{2}》|{0} cards in the draw; #{1} “{2}” is drawn
+{0} 張進抽籤，抽中第 {1} 名「{2}」|{0} cards in the draw; #{1} “{2}” is drawn
 排名高的機會大，但不是每次都選第一名。這一輪溫度 {0}；溫度越低，越集中在第一名。|Higher ranks have better odds, but first place does not always win. Temperature this round: {0}. Lower values favor first place more.
-《{0}》進入手牌，成為第 {1} 張|“{0}” joins the hand as card {1}
+「{0}」進入手牌，成為第 {1} 張|“{0}” joins the hand as card {1}
 在 {0} 個構想裡總分最高（{1}）。|Highest total of {0} ideas ({1}).
 只看起手牌時，模型給它的機率是 {0}。|With the starter alone, the model gave it {0}.
 模型機率 {0}，加減分後在可放的牌中排第 {1}。|Model probability {0}; ranked #{1} among allowed cards after adjustments.
 加最多分的是「{0}」{1}。|Biggest boost: “{0}” {1}.
 加最多分的是「{0}」{1}、「{2}」{3}。|Biggest boosts: “{0}” {1}, “{2}” {3}.
 避免重複後排第 {0}。|Ranked #{0} after reducing repeats.
-抽籤亂數 {0} 落在它的範圍 {1}–{2}，中籤率 {3}。|The random number {0} landed in its range, {1}–{2}. Draw chance: {3}.
+抽籤亂數 {0} 落在它的範圍 {1}–{2}，抽中的機會 {3}。|The random number {0} landed in its range, {1}–{2}. Draw chance: {3}.
 它會自動帶出{0}。之後的規則檢查會算進去，但不佔這 {1} 張。|It brings in {0}. Later rule checks include this, but it does not count toward the {1} cards.
 照比例約 {0}|about {0} by proportion
 程式挑了 {0} 張：有重複字詞的優先，再來是放進去時機率最低的。假裝它不在，看其他牌還支不支持它。|Cards selected for checking: {0}. Repeated words come first, then the lowest probability when added. Each is taken out to see whether the rest still support it.
@@ -3475,11 +3474,11 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 門檻 {0}，留下|Threshold {0}, kept
 門檻 {0}，換掉|Threshold {0}, swapped out
 門檻 {0}，沒過，但留下|Threshold {0}, not met but kept
-第 {0} 張換成《{1}》。|Card {0} was swapped for “{1}”.
+第 {0} 張換成「{1}」。|Card {0} was swapped for “{1}”.
 另外 {0} 張|Other cards: {0}
 {0} 張補完，看看最後的順序|{0} cards added: see the final order
-《{0}》是第 {1} 個放進去的。最後它仍然排第一。|“{0}” was number {1} to be added, and it still comes first.
-《{0}》是第 {1} 個放進去的。它是跟著主軸抽的第一張，也就是主題牌，所以交出結果時排第一。|“{0}” was number {1} to be added. It is the first card drawn after the lead, the theme card, so it comes first in the output.
+「{0}」是第 {1} 個放進去的。最後它仍然排第一。|“{0}” was number {1} to be added, and it still comes first.
+「{0}」是第 {1} 個放進去的。它是跟著主軸抽的第一張，也就是主題牌，所以交出結果時排第一。|“{0}” was number {1} to be added. It is the first card drawn after the lead, the theme card, so it comes first in the output.
 第 {0} 個放　{1}|Added #{0} · {1}
 第 {0} 個放　{1}　自檢換過|Added #{0} · {1} · swapped in self-check
 同一組設定跑了 {0} 次：原版、加上記錄的版本、再跑一次原版。三次結果完全相同，才寫出這份資料。|The same settings ran {0} times: original, with recording, then original again. This data was saved only because all three results matched exactly.
@@ -3491,25 +3490,496 @@ tag_completer.py:{0}　這一行擋下|tag_completer.py:{0} · blocked here
 {0}，Python {1}，NumPy {2}。當時的檔案：|{0}, Python {1}, NumPy {2}. Files at the time:
 這是你給的起手牌。{0}|This is one of your starter cards. {0}
 它在補第 {0} 張時被選中。{1}|It was picked as card {0}. {1}
-它在補第 {0} 張時被選中，後來自檢換成《{1}》。{2}|It was picked as card {0}, then swapped for “{1}” in the self-check. {2}
+它在補第 {0} 張時被選中，後來自檢換成「{1}」。{2}|It was picked as card {0}, then swapped for “{1}” in the self-check. {2}
 它是自檢時換進來的，取代第 {0} 張。{1}|It was swapped in during the self-check, replacing card {0}. {1}
 它是起手牌自動帶出的，不佔補牌張數。{0}|The starter brought it in automatically. It does not count toward the cards added. {0}
-它是《{0}》自動帶出的，不佔補牌張數。{1}|“{0}” brought it in automatically. It does not count toward the cards added. {1}
+它是「{0}」自動帶出的，不佔補牌張數。{1}|“{0}” brought it in automatically. It does not count toward the cards added. {1}
 它最後沒有被選中。{0}|It was not picked. {0}
 在第 {0} 輪排第 {1} 名，但被擋下：{2}。|Round {0}: ranked #{1}, but blocked. Reason: {2}.
 第 {0} 輪抽籤抽中了它。|Round {0}: drawn.
-在第 {0} 輪進了抽籤，中籤率 {1}，亂數沒有落在它的範圍。|Round {0}: entered the draw with a {1} chance, but the random number landed elsewhere.
+在第 {0} 輪進了抽籤，抽中的機會 {1}，亂數沒有落在它的範圍。|Round {0}: entered the draw with a {1} chance, but the random number landed elsewhere.
 在第 {0} 輪可以放，但沒進抽籤：{1}。|Round {0}: allowed, but left out of the draw. Reason: {1}.
 在第 {0} 輪可以放，調整後排第 {1}，沒排進抽籤的前 {2} 名。|Round {0}: allowed and ranked #{1} after adjustments, outside the top {2} that entered the draw.
 第 {0} 輪的機率|Probability in round {0}
 照目前手牌的分數 {0}，跟主題基準混合後 {1}。|Current-hand score {0}; {1} after blending with the theme baseline.
 沒有調整，維持 {0}。|No adjustments; stays at {0}.
 第 {0} 輪|Round {0}
-只有《{0}》|Only “{0}”
+只有「{0}」|Only “{0}”
 第 {0} 輪，{1}|Round {0}: {1}
 第 {0} 輪，{1}，機率 {2}|Round {0}: {1}, probability {2}
 第 {0} 輪，手上，機率 {1}|Round {0}: In hand, probability {1}
 直條是那一輪的機率，滿格為 {0}。橫線代表沒有逐項紀錄。點一格跳到那一輪。|Bars show that round’s probability; a full bar is {0}. A dash means no itemized record. Click one to jump to that round.
+找牌：中文或英文|Find a card
+找想要的牌|Find a card you want
+AI 最常補的牌|Most added by AI
+圖裡|In art
+AI 多常補|How often AI adds it
+按 AI補牌，最常補到誰。|What Smart Fill adds most often.
+停了，已補的 {0} 次留著。|Stopped. The {0} fills so far are kept.
+上一份還在收尾，等它結束就接著抽…|The last job is finishing. This starts right after…
+正在補，{0}／{1} 次，數字會越來越準|Filling: {0} of {1}. The numbers get steadier as it goes
+正在看一直按下去會怎樣，{0}／{1} 次|Checking repeated fills: {0} of {1}
+正在比是哪張牌帶來的，{0}／{1} 次|Finding which card causes it: {0} of {1}
+% 是按一次會補到它的機會；試了 {0} 次|% = chance that one fill adds it, from {0} test fills
+% 是按一次會補到它的機會|% = chance that one fill adds it
+合成池或規則換過了。|The pool or rules changed. 
+正在重新補，好了會自己換；下面還是|Filling again; this will update by itself. Below is still the result for 
+{0}的結果。|{0}.
+上一次的結果。|the last hand.
+停下來了。|Stopped. 
+已補好的都在下面。|Everything finished so far is below.
+接著算|Continue
+補牌模型沒學過{0}，這次沒有送進去算，也不會補出來。|The fill model never learned {0}, so it was left out here and will never be added.
+這幾張都超過這個分級。換分級，或再放一張。|All of these are above this rating. Change the rating or add another card.
+先放一張牌進合成池，這裡會列出 AI 最常補的牌。|Put a card in the pool to see what AI adds most often.
+正在補，第一批數字馬上就到…|Filling. First numbers in a moment…
+補不到|Never added
+裡面有補牌模型沒學過的牌，補不出來。|One of these is unknown to the fill model, so they can never all be added.
+補牌模型沒學過這張牌，不會補出來。想要就自己放進合成池。|The fill model never learned this card. To use it, add it to the pool yourself.
+這次很難|Unlikely
+試了 {0} 次都沒補到；一直按下去，通常第 {1} 次會出現。|Not once in {0} test fills. If you keep pressing, it usually appears by press {1}.
+試了 {0} 次都沒補到；連按 {1} 次也多半補不到。想要就自己放進合成池。|Not once in {0} test fills, and usually not within {1} presses either. To use it, add it to the pool yourself.
+試了 {0} 次都沒補到。|Not once in {0} test fills.
+幾乎每次|Almost always
+按 AI補牌，幾乎每次都有它。|Almost every Smart Fill adds it.
+按 AI補牌，幾乎每次都有這幾張。|Almost every Smart Fill adds all of these.
+按一次 AI補牌，有 {0} 會同時補到這幾張。|One Smart Fill has a {0} chance of adding all of these together.
+按一次 AI補牌，有 {0} 會補到它。|One Smart Fill has a {0} chance of adding it.
+連按 {0} 次，多半還是補不到。|Usually still missing after {0} presses.
+通常第 1 次就會補到。|It usually appears on the first press.
+通常第 {0} 次會補到。|It usually appears by press {0}.
+第一次沒補到的話，後面幾次更難：同類的牌剛出過。|If the first press misses, the next few are less likely: similar cards just came up.
+最近剛出過，所以下一次很難；連按 {0} 次，多半還是補不到。|It came up recently, so the next press is unlikely, and usually so are {0} presses.
+最近剛出過，所以下一次很難；通常第 1 次就會補到。|It came up recently, but it usually appears on the first press.
+最近剛出過，所以下一次很難；通常第 {0} 次會補到。|It came up recently, so the next press is unlikely. It usually appears by press {0}.
+第一次不容易；連按 {0} 次，多半還是補不到。|The first press is unlikely, and usually so are {0} presses.
+第一次不容易；通常第 1 次就會補到。|It usually appears on the first press.
+第一次不容易；通常第 {0} 次會補到。|The first press is unlikely. It usually appears by press {0}.
+AI 補到 {0}，圖裡 {1}。|AI adds it {0} of the time; {1} of art has it.
+AI 特別愛補這張，不是大家都這樣畫。|A favorite of the AI, more than of artists.
+AI 比大家更常用它。|AI uses it more than artists do.
+跟大家畫的差不多。|About as often as artists draw it.
+大家比 AI 更常畫它。|Artists draw it more than AI adds it.
+不查「{0}」|Stop checking “{0}”
+同一次全部都有|All in one fill
+想補到|Looking for
+同一次都有|All together
+再從清單點幾張，一起查|Pick more from the list to check together
+從清單點牌…|Pick from the list…
+＋ 再加一張|+ Add another
+圖裡 {0}|{0} in art
+一起查最多 {0} 張。|Check up to {0} cards together.
+再列一些|Show more
+還沒補到牌。|Nothing added yet.
+在池裡|In pool
+想讓它別一直出現？|Seeing it too often?
+看「避開重複」開和關差在哪|See what “Avoid repeats” changes
+手牌太多，只比前 {0} 張。|Large hand: only the first {0} cards are compared.
+是哪張牌帶來的|Which card causes it
+手牌只有一張，沒有可以比的。|Only one card in hand, so there is nothing to compare.
+還沒比完，按「接著算」就會繼續。|Not finished. Press Continue to go on.
+等一下會一張一張拿掉手牌再補，看少掉多少。|Next, each card is taken out in turn to see how much the chance drops.
+兩張一起才會帶出它：|These two bring it out together: 
+這幾張一起才會帶出它：|These bring it out together: 
+{0}，少一張就掉很多。|{0}. Take one away and the chance drops sharply.
+主要是{0}。|Mostly {0}. 
+拿掉它，會補到的機會從 {0} 掉到 {1}。|Without it, the chance falls from {0} to {1}.
+拿掉「{0}」反而比較容易補到，從 {1} 變成 {2}。|Taking out “{0}” makes it more likely: from {1} to {2}.
+這手牌很難補到它，拿掉哪一張都一樣。|This hand rarely gets it, whichever card you take out.
+才補到 {0} 次，看不出是哪張牌帶來的。|Added only {0} times, too few to tell which card causes it.
+拿掉哪一張都差不多，不是靠某一張帶來的。|Taking out any card changes little. No single card causes it.
+現在|Now
+拿掉「{0}」|Without “{0}”
+連抽幾次，2 到 {0}|Presses in a row, 2 to {0}
+連抽 {0} 次|Run {0} presses
+接下來|Next 
+看按到第幾次|Choose a press number
+看細節|Details
+到這次為止補到過|Added by this press
+只看那一次|That press only
+怎麼算的|How it works
+按到第 {0} 次為止，|By press {0}: 
+幾乎一定補到過|almost certainly added
+有 {0} 補到過|{0} chance it was added
+只看第 {0} 次：{1}|Press {0} alone: {1}
+再抽一批，更準|Run more, more accurate
+正在連抽，{0}／{1} 次|Running: {0} of {1}
+已連抽 {0} 遍，最多看 {1} 次|{0} runs done; up to {1} presses
+還沒連抽|Not run yet
+連按 {0} 次，有 {1} 至少補到一次（大概 {2}～{3}）。|{1} chance of getting it at least once in {0} presses (roughly {2} to {3}). 
+{0} 次裡大概出現 {1} 次。|It appears about {1} times in {0} presses. 
+剛出過的牌，下一次幾乎不會再出現。|Right after it appears, the next press almost never repeats it.
+剛出過，下一次又出現的機會 {0}。|Right after it appears, the next press repeats it {0} of the time.
+你在墨池選引擎先抽：底牌每次重抽，這裡只用池中的牌起手，當參考。|Mochi is set to Engine first, which redraws the base each time. This starts from the pool only, so treat it as a guide.
+「避開重複」現在是開的，這裡照開的算。|“Avoid repeats” is on, so this is counted with it on.
+「避開重複」現在是關的，這裡照關的算。|“Avoid repeats” is off, so this is counted with it off.
+試補的 {0} 次|{0} test fills
+補到 {0} 次。|Added {0} times. 
+次數有限，真正大概在 {0}～{1}|Limited sample: the true chance is roughly {0} to {1}
+一次都沒有，機會應該低於 {0}|Not once: the chance is probably below {0}
+一格是一次，亮的那幾格有補到。|One square per fill. Lit squares added it.
+一格是一次，亮的那幾格有補到。這裡畫最近 200 次。|One square per fill. Lit squares added it. Showing the latest 200.
+這裡畫最近 200 次。|Showing the latest 200.
+用跟墨池一樣的 AI補牌，把這手牌補 {0} 次，數它出現幾次。一次補 {1} 張。|This hand is filled {0} times with the same Smart Fill as Mochi, and appearances are counted. Each fill adds {1} cards.
+「是哪張牌帶來的」：一次拿掉一張再補 {0} 次，看少掉多少。|“Which card causes it”: take out one card at a time, fill {0} more times and see how much the chance drops.
+「接下來 {0} 次」：從現在連按 {1} 次，每一次都記得前面補過什麼；這樣重來 {2} 遍，遍數越多越準。|“Next {0}”: press {1} times in a row, each remembering what came before. Repeated {2} times; more runs are more accurate.
+「圖裡」是另一回事：同時有合成池這些牌的圖，有多少張也有它。|“In art” is separate: of the images with every pool card, how many also have it.
+避開重複，開和關差在哪|Avoid repeats: on vs off
+開著和關著都連抽過才比得出來。|Both sides need repeated fills before they can be compared.
+兩邊都連抽來比|Run both and compare
+才連抽 2 次，前面的牌還不夠比。多抽幾次再看。|Two presses are too few to compare. Try more.
+這手牌不套用「避開重複」，開和關補到的牌完全一樣。手牌指定了地點時常會這樣，會優先守住場景。|“Avoid repeats” does not apply to this hand: on and off add exactly the same cards. This is common when the hand names a place, because keeping the scene comes first.
+這次差不多。|About the same this time.
+開著比較不會補到同一套。|With it on, you get the same set less often.
+這次開著反而比較常補到同一套。|This time, the same set came up more often with it on.
+跟前面某一次超過一半一樣|more than half the same as an earlier fill
+{0} 次裡有 {1} 次。|{1} of {0} fills.
+最像的兩次是第 {0} 和第 {1} 次，{2} 張一樣：{3}|Closest pair: fills {0} and {1}, sharing {2} cards: {3}
+再抽一批來比|Run more and compare
+幾乎每次都會補到|Added almost every time
+試 {0} 次，補到 {1} 次|Added {1} times in {0} test fills
+再補 200 次|Run 200 more
+補越多次越準|More fills, more accurate
+下載|Download
+解開|Unpack
+整理|Prepare
+大約 {0} 分鐘|About {0} min
+大約 {0} 秒|About {0} sec
+快好了|Almost done
+先下載圖庫的統計資料|Download the art statistics first
+有了它，就知道大家畫這種圖時還會畫什麼，每張牌的水位就是它多常出現。不下載的話，另外三種看法照常能用。|It shows what else artists draw in pictures like this; the water level on each card is how often it appears. The other three views work without it.
+硬碟空間不夠，還缺 {0} MB|Not enough disk space: {0} MB short
+要下載 {0} MB，裝好佔 {1}。清出空間再下載；另外三種看法不需要它，照常能用。|It is a {0} MB download and takes {1} once installed. Free up space, then download. The other three views work without it.
+下載中|Downloading
+正在檢查檔案|Checking the file
+{0} MB 都下載好了，確認沒有壞掉。|All {0} MB downloaded. Making sure nothing is damaged.
+正在解開|Unpacking
+解開後佔 {0}。|Takes {0} once unpacked.
+正在整理|Preparing
+排成查得快的樣子，只要做這一次。|Sorting it for fast lookups. This happens only once.
+馬上換成真的牌。|Real cards are on the way.
+停下來了|Stopped
+已下載的 {0} MB 留著，隨時可以接著下載。|The {0} MB already downloaded is kept. Continue whenever you like.
+連線斷了，正在重連…|Connection lost. Reconnecting…
+已下載的 {0} MB 還在，接上就會繼續。|The {0} MB already downloaded is safe. It continues once reconnected.
+有一小段壞了，正在重抓|A small part was damaged. Fetching it again
+只重抓壞掉的那一段，抓好就繼續。|Only the damaged part is fetched again, then it continues.
+連不上下載的地方|Cannot reach the download
+檢查網路後再試一次。已下載的 {0} MB 還在，會從這裡接著下載。|Check your connection and try again. The {0} MB already downloaded is kept, and it continues from there.
+檢查網路後再試一次。|Check your connection and try again.
+清出空間再按一次，不用重新下載。|Free up space and press again. No need to start over.
+下載的檔案不對|The downloaded file is wrong
+重抓幾次內容還是不對，晚點再試。|It was still wrong after several tries. Try again later.
+這個版本的資料下載不到了|This version is no longer available
+更新墨池再試一次。|Update Mochi and try again.
+沒裝成功|Installation failed
+再試一次；還是不行，詳情在 data/setup.log。|Try again. If it still fails, see data/setup.log.
+這台沒有圖庫的統計資料|No art statistics on this computer
+另外三種看法不需要它，現在就能用。|The other three views work without it.
+正在整理這台的圖庫資料|Preparing the art data on this computer
+整理了 {0}%。只要做這一次，好了會自己出現。可以先看別的。|{0}% done. This happens only once and appears by itself when ready. Feel free to look at another view.
+整理了 {0}%。|{0}% done. 
+只要做這一次，好了會自己出現。可以先看別的。|This happens only once and appears by itself when ready. Feel free to look at another view.
+這台少了計算用的套件|A required package is missing
+裝好 NumPy，再打開墨池就能用。另外三種看法照常能用。|Install NumPy and reopen Mochi. The other three views still work.
+圖庫資料沒整理成功|The art data could not be prepared
+重開墨池會再整理一次。另外三種看法照常能用。|Reopen Mochi to try again. The other three views still work.
+連不到墨池的伺服器|Cannot reach the Mochi server
+確認它開著，再試一次。手上的牌都還在。|Make sure it is running, then try again. Your cards are still here.
+這次沒算出來|That did not work
+手上的牌都還在，再算一次就好。|Your cards are still here. Just try again.
+連不到墨池的伺服器。確認它開著，再試一次。|Cannot reach the Mochi server. Make sure it is running, then try again.
+圖庫資料更新好了。|Art data updated.
+圖庫資料 {0}%|Art data {0}%
+大家畫這種圖時，還會畫什麼|What else artists draw in pictures like this
+先不要，看 AI 多常補|Not now, show AI
+先看 AI 多常補|Show AI instead
+刪掉已下載的|Delete download
+清好了，再看一次|Space freed, check again
+接著下載|Continue download
+圖庫資料的進度|Art data progress
+全部進度|overall
+下載 {0} MB，會佔硬碟 {1}。之後可以在「怎麼算的」裡刪掉。|{0} MB download, {1} on disk. You can delete it later under “How it works”.
+可以離開這頁，或關掉網頁，會繼續下載。|You can leave or close this page. The download continues.
+示意|Example
+更新圖庫資料|Update art data
+更新中 {0}%，照常能看。|Updating: {0}%. You can keep using this view.
+留著|Keep
+刪了就看不到這一頁，要看得再下載一次。|This view stops working until you download it again.
+確定刪除|Delete
+更新停在一半，現在的照常能看。|The update stopped partway. The current data still works.
+有新的圖庫資料（{0} MB）。|New art data is available ({0} MB).
+更新|Update
+下載的圖庫資料佔 {0}。|The downloaded art data takes {0}.
+刪除下載的資料|Delete downloaded data
+幾乎每張都有它|Almost every image has it
+100 張裡有 {0} 張有它|{0} in 100 images have it
+1000 張裡有 {0} 張有它|{0} in 1,000 images have it
+幾乎沒有|Almost none
+停止|Stop
+停下來，已算好的留著|Stop and keep what is done
+很合|great fit
+普通|Normal
+勉強|weak fit
+補進來的牌|Cards added
+上一張|Previous
+下一張|Next
+上一張（←）|Previous card (←)
+下一張（→）|Next card (→)
+播放|Play
+播放速度|Playback speed
+一張一張看|Step through
+收起細節|Close details
+看它補一次|Watch one fill
+一張一張看它怎麼選。|Card by card.
+每補一張，就把整手牌重看一遍|After every card, it reads the whole hand again
+上一份還在收尾，等它結束就接著補…|The last job is finishing. This starts right after…
+正在補一次，大約 3 秒…|Filling once, about 3 seconds…
+正在補一次，已經 {0} 秒…|Filling once, {0} seconds so far…
+正在重新補…|Filling again… 
+正在重新補。|Filling again. 
+下面還是|Below is still the result for 
+的結果。|.
+按「再補一次」重新開始。|Press Fill again to restart.
+避開重複第 {0} 次，開著的那一手。|Avoid repeats, draw {0}: the hand with it on. 
+避開重複第 {0} 次，關著的那一手。|Avoid repeats, draw {0}: the hand with it off. 
+回到第 {0} 次|Back to draw {0}
+先放一張牌進合成池，這裡會一張一張播給你看 AI 怎麼補。|Put a card in the pool to watch AI fill it, one card at a time.
+補好的樣子|Finished hand
+補好了|Done
+第 {0}／{1} 張|Card {0} of {1}
+第 {0}／{1} 格|Step {0} of {1}
+第 {0} 張|Card {0}
+第 {0} 張 {1}|Card {0}: {1}
+第 {0} 張，共 {1} 張|Card {0} of {1}
+第一張先定畫面：要有地方、鏡頭或動作，後面的牌才有東西可以配。|The first card sets the picture: a place, a camera angle or an action the later cards can build on.
+它跟手上的牌最合，機會也最大。|It fits the hand best and had the best chance.
+它不是最合的那張。每次都用抽的，所以同一手牌每次補出來不一樣。|It was not the best fit. Every pick is a draw, so the same hand fills differently each time.
+抽到「{0}」|Drew “{0}”
+放進「{0}」|Added “{0}”
+{0} 張裡抽一張。|One drawn from {0}. 
+能放的只剩這一張。|It was the only card allowed.
+這次抽籤：每張牌佔的寬度就是抽中的機會|This draw: each card’s width is its chance
+{0}：抽中的機會 {1}，{2}|{0}: {1} chance, {2}
+越寬越容易抽中，紅線停在哪張就是哪張。點一張看它為什麼進來。|Wider means more likely. The red line marks the card drawn. Click one to see why it got in.
+這一張怎麼當上主軸，一格一格看|How this card became the lead, step by step
+這一張分七步，一格一格看：讀手牌、算機率、加減分、擋牌、去重複、抽籤、放進手牌|Seven steps: read the hand, compute odds, adjust scores, block, drop repeats, draw, add
+最後再檢查一遍，把{0}換成{1}。|A last check swapped {0} for {1}.
+最後再檢查一遍，沒有留下{0}。|A last check dropped {0}.
+最後再檢查一遍，有沒有哪張跟別張重複。這次都留下。|A last check looked for overlaps. Everything stayed.
+{0} 張補成 {1} 張|From {0} to {1} cards
+最後的檢查：拿掉一張再問，一格一格看|The last check: take one out and ask again, step by step
+看它在這次補牌裡的遭遇|See what happened to it in this fill
+{0}　第 {1} 行|{0}, line {1}
+再補一次|Fill again
+照你填的種子重新補，從頭看起|Fill again with your seed and watch from the start
+換一個種子重新補，從頭看起|Fill again with a new seed and watch from the start
+大家畫這種圖時，還會畫什麼。|What else artists draw in pictures like this.
+最常出現|Most common
+圖裡最多的排前面|Most frequent in art first
+特別多|Stands out
+又常見、又比平常多的排前面|Common, and more common than usual, first
+圖裡多常見|How common in art
+多 {0} 倍|{0}× usual
+有這些牌時多 {0} 倍|{0}× more common with these cards
+比平常少見|Rarer than usual
+跟平常差不多|As usual
+正在數有這些牌的圖…|Counting images with these cards…
+比平常少|Below usual
+只從「{0}」照比例抽一張|Draw one from {0} by frequency
+{0}沒有圖的資料，沒算進去。|No art data for {0}, so it was left out.
+「{0}」和「{1}」在圖裡是同一個標籤，算同一張。|“{0}” and “{1}” are the same tag in art and count as one.
+只算前 40 張牌。|Only the first 40 cards count.
+有 {0} 張牌不能用，沒算進去。|Left out {0} cards that cannot be used.
+先放一張牌進合成池，這裡會列出大家畫這種圖時還會畫什麼。|Put a card in the pool to see what else artists draw with it.
+・越常見的越容易抽到| · Common cards are drawn more often
+100 張有這些牌的圖裡，有幾張有它；照約 {0}張圖算|Per 100 images with these cards; from about {0} images
+有這幾張牌的圖只有約 {0} 張，不太準。|Only about {0} images have these cards, so this is rough. 
+找不到同時有這幾張牌的圖。|No images have all of these cards. 
+拿掉一張會準一點。|Taking one out helps.
+這些圖裡沒有哪張牌特別常出現。|No card stands out in these images.
+少放一張牌再看。|Try with one card fewer.
+全部的圖|All images
+約 {0} 張|About {0} images
+有「{0}」|With “{0}”
+一張一張加上去，圖越剩越少。最後剩下的那些圖裡，數每張牌出現在幾張。「多 3 倍」是跟平常比，平常是指全部的圖。|Each card added leaves fewer images. In what remains, we count how many have each card. “3× usual” compares with all images.
+抽到「{0}」・越常見的越容易抽到|Drew “{0}” · Common cards are drawn more often
+拿掉「{0}」，重抽一張|Take out “{0}” and draw another
+照比例抽一張|Draw by frequency
+越常見的越容易抽到|Common cards are drawn more often
+抽一張|Draw one
+開和關差在哪。|What turning it on changes.
+同一手牌連抽幾次來比|The same hand, drawn several times
+停了，抽好的 {0} 次留著。|Stopped. The {0} draws so far are kept.
+停了。|Stopped.
+停下來了，按「再抽一次」接著抽。|Stopped. Press Draw again to go on. 
+正在重新抽。|Drawing again. 
+先放一張牌進合成池，這裡會把「避開重複」關著和開著各連抽幾次來比。|Put a card in the pool to compare several draws with “Avoid repeats” off and on.
+停下來了。按「再抽一次」開始。|Stopped. Press Draw again to start.
+正在抽第 1 次，大約 2 秒…|First draw, about 2 seconds…
+出過|Seen
+才抽 {0} 次，還看不出差別。|Only {0} draws so far, too early to tell.
+兩邊都會避開剛出過的牌，多抽幾次才分得出來。|Both sides avoid cards that just came up. A few more draws will show the difference.
+這手牌指定了場景，開和關一樣。|This hand names a scene, so on and off match.
+開和關抽到的都一樣。|On and off drew the same cards.
+會優先守住場景，所以不套用避開重複。|Keeping the scene comes first, so Avoid repeats does not apply.
+手上的牌跟前面都還不夠像，沒有扣分。|No hand was close enough to an earlier one to lose points.
+開著，比較不會整套重來。|On: fewer repeats of a whole set.
+這幾次還差不多，再多抽幾次。|About the same so far. Draw a few more.
+這幾次開著反而比較像。|This time, the hands were more alike with it on.
+連抽 {0} 次，挑出最像的兩次來比|Comparing the two closest of {0} draws
+最像的兩次有|Closest two share
+張一樣|cards
+一共看到 {0} 種牌|{0} different cards in all
+每一次|Every draw
+第 {0} 次：關著有 {1} 張前面出過，開著 {2} 張|Draw {0}: seen before, off {1}, on {2}
+前面出過的牌　關 {0} 張　開 {1} 張|Seen before: off {0}, on {1}
+第 {0} 次|Draw {0}
+前面出過的牌|Seen before
+關著 {0} 張|Off {0}
+開著 {0} 張|On {0}
+第 {0} 次是怎麼補的：|How draw {0} was filled: 
+看關著的|With it off
+看開著的|With it on
+只有關著抽到|Only with it off
+兩邊都有|Both sides
+兩邊抽到一樣的牌|Both sides drew the same cards
+只有開著抽到|Only with it on
+沒有一樣的|none in common
+沒有|none
+關著：第 {0} 和第 {1} 次，{2}|Off: draws {0} and {1}, {2}
+開著：第 {0} 和第 {1} 次，{2}|On: draws {0} and {1}, {2}
+第 {0} 次，最像前面哪一次|Draw {0}: which earlier one is it closest to
+跟第 {0} 次比：關著 {1} 張一樣，開著 {2} 張一樣|Against draw {0}: off shares {1}, on shares {2}
+跟第 {0} 次一樣的|Shared with draw {0}
+關著：{0}|Off: {0}
+開著：{0}|On: {0}
+點一根柱子看是哪幾張。開著時，超過虛線就開始避開，越像避得越多。|Click a bar to see which cards. With it on, going past the dashed line starts the avoiding, and more overlap means more of it.
+前面還沒有可以比的。|Nothing earlier to compare with.
+最像的兩次|Closest two
+跟前面某一次超過一半一樣的：關著 {0} 次，開著 {1} 次|More than half the same as an earlier draw: off {0}, on {1}
+開著時，這次扣了誰的分|With it on, which cards lost points this time
+還是選了|still picked
+沒選|not picked
+抽第 {0} 張時，手上 {1} 張裡有 {2} 張跟第 {3} 次一樣（{4}），再放它就更像了。|At card {0}, {2} of the {1} cards in hand matched draw {3} ({4}). Adding this one would make it more alike. 
+抽第 {0} 張時，手上 {1} 張裡有 {2} 張跟你之前在墨池抽的一手一樣（{3}），再放它就更像了。|At card {0}, {2} of the {1} cards in hand matched one of your recent Mochi draws ({3}). Adding this one would make it more alike. 
+抽第 {0} 張時，手上 {1} 張裡有 {2} 張跟第 {3} 次一樣（{4}），再放它就更像了。這個題材少不了它，只扣一部分。|At card {0}, {2} of the {1} cards in hand matched draw {3} ({4}). Adding this one would make it more alike. The theme needs it, so it loses only part.
+抽第 {0} 張時，手上 {1} 張裡有 {2} 張跟你之前在墨池抽的一手一樣（{3}），再放它就更像了。這個題材少不了它，只扣一部分。|At card {0}, {2} of the {1} cards in hand matched one of your recent Mochi draws ({3}). Adding this one would make it more alike. The theme needs it, so it loses only part.
+數字是排序用的分數，越高越容易被選。扣分只降低機會，不會禁用一張牌。|The numbers are ranking scores: higher is likelier. Losing points lowers the chance but never bans a card.
+這一次手上的牌跟前面都不夠像，沒有扣分；通常第 4、5 次起才會有。|This hand was not close enough to an earlier one, so nothing lost points. That usually starts around draw 4 or 5.
+怎麼比的|How it is compared
+關著是 V7.2，開著是 V7.3：同一個補牌模型，只差「避開重複」這個開關。|Off is V7.2 and on is V7.3: the same fill model, differing only in the “Avoid repeats” switch.
+兩邊用同一手牌、同一個種子；下一次種子加 1。每一邊只記得自己抽過的牌。|Both sides use the same hand and seed, and the seed goes up by 1 each draw. Each side remembers only its own cards.
+兩邊本來就會避開最近 30 次的同類畫面；開著還會拿整手牌跟前面 100 次比，太像就扣分。你放進合成池的牌和「單人」不算重複。|Both sides already avoid similar scenes from the last 30 draws. With it on, the whole hand is also compared with the last 100, and being too alike costs points. Your pool cards and “solo” never count as repeats.
+手牌已經指定場景時，會優先守住場景，開和關的結果會一樣。|When the hand already names a scene, keeping it comes first, and on and off give the same result.
+想每次都不一樣就開著；想緊貼原本的題材、不在意重複，就關掉。|Leave it on for variety. Turn it off to stay close to the theme if repeats are fine.
+你在墨池選引擎先抽：底牌每次重抽，沒有避開重複，這裡只能當參考。|Mochi is set to Engine first, which redraws the base each time without avoiding repeats. Treat this as a guide.
+抽到 {0} 次|Up to {0}
+第 {0}／{1} 次|{0} of {1}
+{0}／{1} 次|{0} of {1}
+再抽一次|Draw again
+從頭抽|Start over
+清掉重來，換一個種子|Clear and start over with a new seed
+最多看 {0} 次，按「從頭抽」重來|Up to {0} draws. Press Start over to begin again
+按 AI補牌，最常補到誰|What Smart Fill adds most often
+看一次|Watch
+避開重複|Avoid repeats
+一張一張看它怎麼選|See how it picks, card by card
+開和關差在哪|What turning it on changes
+只補場景|Scene only
+只補服裝|Outfit only
+只補姿勢|Pose only
+只補長相|Looks only
+只補人數|People only
+只補風格|Style only
+只補角色|Characters only
+放學路上|After school
+上課中|In class
+制服基本款|Basic uniform
+點開看詳情|Open details
+選牌，看看會配上什麼|Pick cards and see what goes with them
+{0} 張超過這個分級，這次不算進去|Left out {0} cards above this rating
+一次最多看 {0} 張牌。|Up to {0} cards at a time.
+合成池清空了。|Pool cleared.
+牌沒帶過去：瀏覽器存不了資料。|The cards were not carried over: the browser cannot store data.
+在合成池裡|In the pool
+比平常|vs usual
+英文|English
+改回每次換新|New seed each time
+照你填的，換牌也不變；同一手牌會補出一樣的結果。|Your seed stays, even when cards change. The same hand gives the same fill.
+換牌時會自動換新的。想重看同一次，就把號碼填回來。|Changes with the cards. To see a fill again, type its number back in.
+引擎先抽|Engine first
+AI先抽|AI first
+時代混合|Mixed eras
+暗房風格|Darkroom styles
+最高品質|Best quality
+不補附帶的牌|No extra cards
+廢字簍和跳過清單的 {0} 張不抽|{0} trashed or skipped cards are never drawn
+避開重複從哪裡算起|Where Avoid repeats starts
+你在墨池選引擎先抽：底牌每次重抽，沒有避開重複。這裡用池中的牌起手，每次都從頭開始。|Mochi is set to Engine first, which redraws the base each time without avoiding repeats. This starts fresh from the pool every time.
+照我最近抽的 {0} 手|Follow my last {0} draws
+跟在墨池按下去的下一次一樣，會避開你最近抽過的牌。|Same as your next press in Mochi: it avoids cards you drew recently.
+從頭開始|Start fresh
+當作什麼都還沒抽過。|As if nothing had been drawn yet.
+沒有最近抽過的紀錄，從頭開始。|No recent draws, so it starts fresh.
+每次補|Each fill
+每次補幾張|Cards per fill
+模式|Mode
+全年齡只有一種|General has only one
+換一個|Another
+照墨池現在的設定|Using your Mochi settings
+沒有照。全部花色、不限時代、廢字簍的牌也會抽。|Not used. All suits, any era, and trashed cards can be drawn.
+不照這些|Do not use
+照回來|Use again
+連不到墨池的伺服器。|Cannot reach the Mochi server. 
+確認它開著，再試一次。|Make sure it is running, then try again.
+另一手牌還在算。|Another hand is still running. 
+等它好了再試一次。|Try again when it is done.
+算到一半斷了。|Cut off partway. 
+已算好的都留著，再試會接著算。|Finished results are kept. Trying again continues from there.
+這次沒算出來。|That did not work. 
+再試一次；還是不行就重開墨池伺服器。|Try again. If it still fails, restart the Mochi server.
+補牌模型沒辦法從這手牌開始。|The fill model cannot start from this hand. 
+再放一張它認得的牌，例如雨或夜晚。|Add a card it knows, such as rain or night.
+再試一次|Try again
+墨池帶來的牌讀不到，|Could not read the cards from Mochi. 
+先用這兩張。|Starting with these two instead.
+從墨池帶來，最近 {0} 手也在。這裡不會改動墨池。|From Mochi, with your last {0} draws. Nothing here changes Mochi.
+從墨池帶來。這裡不會改動墨池。|From Mochi. Nothing here changes Mochi.
+墨池的補牌解析：大家畫這種圖時還會畫什麼、AI 最常補到誰、一張一張看它怎麼選、避開重複開和關差在哪。|Mochi Fill analysis: what else artists draw, what AI adds most, how it picks card by card, and what Avoid repeats changes.
+字盒裡的牌：點一下放進合成池，再點一下拿出來|Library cards: click to add to the pool, click again to take out
+在這裡試牌，不會改動墨池的合成池。|Try cards here. Your Mochi pool stays as it is.
+帶回墨池|Take to Mochi
+貼上一段提示詞，詞庫有的變成牌|Paste a prompt; tags in the lexicon become cards
+套用存過的牌組|Use a saved deck
+合成池：要解析的牌|Pool: cards to analyze
+看法|View
+真實紀錄：補牌程式執行當下留下的數字。|Recorded: numbers saved while the fill ran.
+由紀錄推算：用留下的數字，在這一頁照同一條公式再算一次。|Derived: worked out again on this page from the recorded numbers, with the same formula.
+沒有記錄：錄製時沒留下，這裡只告訴你缺什麼。|Not recorded: nothing was saved, so this only tells you what is missing.
+避免數字過大|Keeps the numbers from growing too large
+亂數|Random number 
+它怎麼被選中的|How it was picked
+調整後的順序|Order after adjustments
+「{0}」、「{1}」|“{0}”, “{1}”
+「{0}」、「{1}」、「{2}」|“{0}”, “{1}”, “{2}”
+「{0}」、「{1}」、「{2}」、「{3}」|“{0}”, “{1}”, “{2}”, “{3}”
+第 {0}／{1} 張，{2}|Card {0} of {1}: {2}
+第 {0}／{1} 格，{2}|Step {0} of {1}: {2}
+補好了，{0}|Done: {0}
+還可以|fair fit
+次|presses
+關著|Off
+開著|On
+有 {0} 張不能用，已拿掉|Took out {0} cards that cannot be used
+挑牌|Cards
+符合張數 {0}|Matches {0}
+{0} MB・大約 {1} 秒|{0} MB · about {1} sec left
+{0} MB/s・大約 {1} 秒|{0} MB/s · about {1} sec left
+{0} MB・大約 {1} 分鐘|{0} MB · about {1} min left
+{0} MB/s・大約 {1} 分鐘|{0} MB/s · about {1} min left
+{0} MB/s・快好了|{0} MB/s · almost done
+{0} MB・快好了|{0} MB · almost done
 `.trim().split("\n") : [];
 const replayTemplate = line => /\{\d+!?\}/.test(line.split("|", 1)[0]);
 

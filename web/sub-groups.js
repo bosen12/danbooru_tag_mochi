@@ -2,7 +2,7 @@
  * 字盒的分類籤（細分類，見 scripts/subgroups.py）。
  * 同一家族（「地點・住家」的「地點」）連在一起的收成一串：家族名寫一次，籤上只寫後半，
  * 一個花色三十幾格也只佔幾行。章只在整格的牌都是同一個章時才標（細分類可能跨小分類收字）。
- * 補牌解析（replay-hand.js）用同一套，所以不放在 cards.js（那支會帶進整套介面和動畫）。英文名的分隔是「 · 」。
+ * 補牌解析（replay-library.js）用同一套，所以不放在 cards.js（那支會帶進整套介面和動畫）。英文名的分隔是「 · 」。
  * 回傳 [{ fam, seal, items: [{ g, zh, short, seal }] }]；fam 是 null 的那串就是單獨的籤。
  */
 export function groupChips(cards) {
