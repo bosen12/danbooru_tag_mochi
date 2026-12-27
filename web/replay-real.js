@@ -1,6 +1,6 @@
 /* 一、圖裡多常見：同時有這手牌的圖裡，每張牌出現在幾張。數字來自 /api/complete/ratios，每張牌的水位就是它。 */
 import { CARD_SUIT_INFO } from "./cards.js";
-import { $, h, act, pct, bigN, btn, post, seg, say, viewHead, memo } from "./replay-kit.js";
+import { $, h, act, pct, put, bigN, btn, post, seg, say, viewHead, memo } from "./replay-kit.js";
 import * as M from "./replay-motion.js";
 import { mountData } from "./replay-data.js";
 
@@ -165,8 +165,8 @@ export function mountReal(ctx, root) {
     const list = rows(), live = new Set([...cells].filter(([, v]) => v.isConnected).map(([k]) => k));
     const apply = () => {
       if (!list.length) return body.replaceChildren(ctx.emptyLine(n ? "這些圖裡沒有哪張牌特別常出現。" : "少放一張牌再看。"));
-      body.replaceChildren(...list.map(tide));
-      for (const r of list) tides.get(r.suit).querySelector(".tide-cards").replaceChildren(...r.list.map((x) => cells.get(x.tag) || cell(x)));
+      put(body, list.map(tide));
+      for (const r of list) put(tides.get(r.suit).querySelector(".tide-cards"), r.list.map((x) => cells.get(x.tag) || cell(x)));
     };
     if (moving) act("reorder", [body], apply);
     else apply();

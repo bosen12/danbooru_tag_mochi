@@ -227,9 +227,10 @@ i.k-real { width: 2px; height: 13px; background: var(--color-ink); }
 
 /* ---------- 停止鈕、小進度、接下來 N 次 ---------- */
 .stop-btn { position: relative; isolation: isolate; overflow: hidden; gap: 10px; border-color: var(--color-accent); }
-.stop-btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--color-pool), var(--color-pool)) 0 / calc(var(--v) * 100%) 100% no-repeat; opacity: .3; transition: background-size .4s linear; }
+.stop-btn::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--color-pool); opacity: .3; transform: scaleX(var(--v)); transform-origin: 0 50%; transition: transform .4s linear; }
 .stop-btn span { font: 500 var(--text-sm) var(--font-mono); }
-.mini-bar { display: inline-block; width: 120px; height: 6px; border-radius: 3px; background: linear-gradient(var(--color-pool), var(--color-pool)) 0 / calc(var(--v) * 100%) 100% no-repeat var(--color-paper-4); transition: background-size .4s linear; }
+.mini-bar { display: inline-block; width: 120px; height: 6px; overflow: hidden; border-radius: 3px; background: var(--color-paper-4); }
+.mini-bar::before { content: ""; display: block; height: 100%; background: var(--color-pool); transform: scaleX(var(--v, 0)); transform-origin: 0 50%; transition: transform .4s linear; }
 .next-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 6px; }
 .next-head h4 { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
 .next-head input, .seed-in { width: 62px; min-height: 34px; padding: 0 6px; border: 1px solid var(--color-rule); border-radius: var(--radius-sm); background: var(--color-paper-2); color: var(--color-ink); font: 500 var(--text-md) var(--font-mono); text-align: center; }

@@ -3,11 +3,12 @@
    切走會停，切回來接著算；自己按了停止就不再自己開始。 */
 import { searchCards } from "./cards.js";
 import { toast } from "./ui.js";
-import { h, act, pct, pctN, say, btn, stopBtn, viewHead, memo, odds, wilson, differs } from "./replay-kit.js";
+import { h, act, pct, put, pctN, say, btn, stopBtn, viewHead, memo, odds, wilson, differs } from "./replay-kit.js";
 import { t, english } from "./i18n.js";
 
 const RUN = 200, CHAINS = 40, ROUNDS_MAX = 30, DROP_RUNS = 100, DROP_MAX = 8, WANT_MAX = 6, PAIRS_MIN = 10;
 const SOLO = "solo";
+const LIVE_EVERY = 240; // 補牌中數字最快多久更新一次
 const LIST_EVERY = 900; // 補牌中清單最快多久重排一次
 const next = (hands) => hands.reduce((m, x) => Math.max(m, x.chain + 1), 0);
 
@@ -133,7 +134,7 @@ export function mountAi(ctx, root) {
   }
   function soon() {
     if (N && N.base.length >= 24) swapIn();
-    due ||= setTimeout(() => ((due = 0), paint(true)), 140);
+    due ||= setTimeout(() => ((due = 0), paint(true)), LIVE_EVERY);
   }
 
   function show(quick) {
@@ -182,7 +183,11 @@ export function mountAi(ctx, root) {
     const mid = firsts[Math.ceil(firsts.length / 2) - 1];
     return { reach, each, once, n: full.length, first: reach ? mid : null, done: reach === R.depth, mean: full.length ? full.reduce((a, r) => a + r.slice(0, reach).filter(Boolean).length, 0) / full.length : 0, again: last >= 15 ? twice / last : null };
   }
+  let countedOf = null, countedN = -1;
   function count() {
+    if (countedOf === R && countedN === R.base.length) return; // 連抽、拿掉一張那兩段不會多出新的次數
+    countedOf = R;
+    countedN = R.base.length;
     counts = new Map();
     for (const x of R.base) for (const y of x.has) counts.set(y, (counts.get(y) || 0) + 1);
     ranked = [...counts].filter(([x]) => !R.own.has(x) && lib.byTag.has(x)).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
@@ -288,7 +293,7 @@ export function mountAi(ctx, root) {
       const f = (v) => (now.p < 0.1 ? String(+v.toFixed(1)) : String(Math.round(v)));
       act("countTo", ui.num, was * 100, f);
       act("countTo", ui.num, now.p * 100, f);
-    } else ui.num.textContent = w.num;
+    } else if (ui.num.textContent !== w.num) ui.num.textContent = w.num;
     say(ui.line, w.line);
     if (ui.usual) say(ui.usual, w.usual);
     if (ui.verdict) say(ui.verdict, w.verdict);
@@ -297,7 +302,7 @@ export function mountAi(ctx, root) {
       say(ui.real.firstChild, `圖裡 ${pctN(other)}`);
       say(ui.beside, `圖裡 ${pctN(other)}`);
     }
-    want.forEach((x, i) => (ui.chips[i].querySelector("small").textContent = pct(rate(x))));
+    want.forEach((x, i) => say(ui.chips[i].querySelector("small"), pct(rate(x))));
     if (changed && !live) stage.setAttribute("aria-label", `${t(ui.name.textContent)}${english ? ": " : "，"}${t(w.line)}`);
   }
   function look1(x) {
@@ -325,14 +330,20 @@ export function mountAi(ctx, root) {
   }
 
   const rowsOf = new Map();
+  let listSig = "", listDue = false; // 清單上次照什麼畫的；名次還等著重排
   function drawList(force, live) {
     if (!R) return;
+    // 抽手時一直叫到這裡：次數、比例、看著的牌都沒變就不用碰清單。
+    const shown = ctx.views.real.has() && R.key === keyNow(), sig = [R.key, R.base.length, shown, want, focus, find, listN].join("|");
+    if (live && !force && !listDue && sig === listSig) return;
+    listSig = sig;
     const clock = performance.now(), held = list.matches(":hover") || list.contains(document.activeElement);
     let tags = find ? searchCards([...lib.byTag.values()].filter((c) => ctx.allowed(c.tag)), find.toLowerCase()).list.slice(0, 400).map((c) => c.tag) : ranked.map(([x]) => x);
     if (find) tags = tags.map((x, i) => [x, i]).sort((a, b) => rate(b[0]) - rate(a[0]) || a[1] - b[1]).map(([x]) => x);
     const order = tags.slice(0, listN), key = find + "|" + listN + "|" + R.key;
     // 補牌中名次一直跳：隔一下才重排，滑鼠或焦點在上面時先不動，只換數字。
     const move = force || !live || !list.childElementCount || (!held && clock - sorted > LIST_EVERY);
+    listDue = !move;
     if (move) {
       sorted = clock;
       const top = list.scrollTop, on = list.contains(document.activeElement) ? document.activeElement : null;
@@ -345,18 +356,20 @@ export function mountAi(ctx, root) {
       if (tags.length > listN) nodes.push(h("li", {}, h("button", { class: "btn btn-small btn-ghost ai-more", type: "button", onclick: () => ((listN += 60), drawList(true)) }, "再列一些")));
       if (!order.length) nodes.push(h("li", { class: "lib-empty" }, find ? `找不到「${find}」。` : "還沒補到牌。"));
       if (nodes.length !== list.childElementCount || nodes.some((n, i) => list.children[i] !== n)) {
-        list.replaceChildren(...nodes);
+        put(list, nodes);
         on?.isConnected && on.focus({ preventScroll: true });
         list.scrollTop = top;
       }
       if (listKey && listKey !== key) act("rise", [...list.children].slice(0, 14), { y: 8, step: 14 });
       listKey = key;
     }
-    const shown = ctx.views.real.has() && R.key === keyNow();
     for (const n of list.children) {
       const x = n.dataset.tag, r = rowsOf.get(x);
       if (!r) continue;
-      const own = R.own.has(x), p = own ? 1 : rate(x), other = shown ? real(x) : null;
+      const own = R.own.has(x), p = own ? 1 : rate(x), other = shown ? ctx.views.real.ratio(x)?.p ?? null : null;
+      const now = [own, p, other, want.includes(x), focus === x].join("|");
+      if (r.now === now) continue; // 這一列跟畫面上一樣
+      r.now = now;
       r.b.setAttribute("aria-pressed", String(want.includes(x)));
       r.b.dataset.on = String(focus === x);
       r.b.disabled = own;

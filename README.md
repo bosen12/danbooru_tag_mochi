@@ -86,7 +86,7 @@ Tags Generator is much faster and knows more tags. The test measures how well ta
 
 **Smart fill skip list.** Devices connected to the same Mochi server share `data/ai_fill_skip.json`. On first connection each browser merges its existing list into the server copy. Offline edits sync when the connection returns. Skipping a card affects Smart fill only.
 
-**Avoid repeats.** In the Smart fill panel, next to **Chained**, **Avoid repeats** (on by default) makes long runs less likely to bring back a near-identical set of filled cards; the change applies from the next fill. It remembers the last 100 Smart fill hands (up to 50 cards each) in this browser's local storage only: tabs share it, but it is not saved on the server or synced to other devices, and clearing browser data erases it. It only lowers the scores of cards from similar earlier hands and never bans a card. It does not touch the skip list. The panel and the Fuse Bed use it only with **Chained** on, and **Engine first** never uses it. Turned off, Smart fill behaves exactly as before, but hands are still recorded, so it picks up right away when turned back on.
+**Avoid repeats.** In the Smart fill panel, next to **Chained**, **Avoid repeats** (on by default) makes long runs less likely to bring back a near-identical set of filled cards; the change applies from the next fill. It remembers the last 100 Smart fill hands (up to 50 cards each) in this browser's local storage only: tabs share it, but it is not saved on the server or synced to other devices, and clearing browser data erases it. It only lowers the scores of cards from similar earlier hands and never bans a card. It does not touch the skip list. It works the same with **AI first** and **Engine first**; the panel and the Fuse Bed use it only with **Chained** on. Turned off, Smart fill behaves exactly as before, but hands are still recorded, so it picks up right away when turned back on.
 
 **No limit and the rating.** With **No limit** on, every card stays allowed, and Smart fill still follows the rating you picked beside it: Explicit fully, General and Sensitive at half strength so bolder cards can still appear.
 
@@ -132,7 +132,7 @@ cd danbooru_tag_mochi
 2. **Start Mochi.**
    - Windows: double-click `start.bat`. It finds Python (or opens the download page if you have none) and opens your browser.
    - macOS / Linux: `./start.sh`, or `python3 server.py` and open <http://127.0.0.1:8796>.
-3. **Press Draw & generate.** With nothing pinned, the engine draws every card itself, so the first image needs no setup. Mochi picks an Illustrious / SDXL checkpoint from ComfyUI's list until you choose one with the model button in the top bar. **Tour** in the top bar walks you through each room.
+3. **Pick a card or two, then press Draw & generate.** On the first open every section count is 0, so an empty pool only gives you a plain "1girl, solo" or "1boy, solo". Click a few cards in the library, raise the section counts, or switch on **Smart fill** in the draw bar to have the rest filled in. Mochi picks an Illustrious / SDXL checkpoint from ComfyUI's list until you choose one with the model button in the top bar. **Tour** in the top bar walks you through each room.
 
 Keep the server window open. After updating, reload the page with **Ctrl+F5**.
 
@@ -364,7 +364,7 @@ Tags Generator 快很多，認得的標籤也比較多。這個測試量的是�
 
 **補牌跳過清單**　連到同一台墨池伺服器的裝置共用 `data/ai_fill_skip.json`。每個瀏覽器首次連線會自動合併原有清單，離線時的修改會在恢復連線後同步。「不算／跳過」只影響 AI 補牌。
 
-**避開重複**　AI 補牌面板裡「連鎖推理」旁邊的「避開重複」（預設開），讓連抽時少出現整套幾乎相同的補牌；切換後從下一次補牌生效。它記最近 100 批 AI 補牌的整手牌（每批最多 50 張），只存在這個瀏覽器的 localStorage：同一個瀏覽器的分頁共用，不存到伺服器、不同步到其他裝置，清掉瀏覽器資料就沒了。它只調低跟先前相似的那幾批裡的牌的分數，不會禁掉任何牌，也不動跳過清單。面板和疊印台只有開「連鎖推理」時才用，「引擎先」一律不用。關掉時 AI 補牌跟原本一模一樣，但仍照常記錄，再打開馬上接得上。
+**避開重複**　AI 補牌面板裡「連鎖推理」旁邊的「避開重複」（預設開），讓連抽時少出現整套幾乎相同的補牌；切換後從下一次補牌生效。它記最近 100 批 AI 補牌的整手牌（每批最多 50 張），只存在這個瀏覽器的 localStorage：同一個瀏覽器的分頁共用，不存到伺服器、不同步到其他裝置，清掉瀏覽器資料就沒了。它只調低跟先前相似的那幾批裡的牌的分數，不會禁掉任何牌，也不動跳過清單。「AI 先」和「引擎先」都一樣會避開；面板和疊印台只有開「連鎖推理」時才用。關掉時 AI 補牌跟原本一模一樣，但仍照常記錄，再打開馬上接得上。
 
 **不限制與分級**　開著「不限制」時所有牌照樣放行，AI 補牌也會參考旁邊選的分級：色情完整參考，全年齡、敏感只參考一半，開放的牌仍有機會出現。
 
@@ -403,7 +403,7 @@ cd danbooru_tag_mochi
 
 1. **先把 ComfyUI 開起來**（一般版 8188 或 ComfyUI Desktop 的 8000 都會自動找到；在別的位址就點頂欄的 Comfy 燈號填網址）。
 2. **開墨池。** Windows 雙擊 `start.bat`（沒裝 Python 會直接打開下載頁）；macOS / Linux 跑 `./start.sh`，或 `python3 server.py` 再開 <http://127.0.0.1:8796>。
-3. **按「抽並生圖」。** 什麼都沒釘也行：引擎會把每一格都抽好，第一張圖不必先設定任何東西。底模在你用頂欄的模型按鈕選之前，墨池會從 ComfyUI 的清單挑一個 Illustrious／SDXL 的。頂欄的「導覽」會一步一步帶你走每個房間。
+3. **先點一兩張牌，再按「抽並生圖」。** 第一次打開時每一段的張數都是 0，池子空著只會抽到人數那兩張（像「1個女性、單人」）。從牌庫點幾張喜歡的，或把張數調高，或打開抽牌列的「AI補牌」，其他的就會自動補上。底模在你用頂欄的模型按鈕選之前，墨池會從 ComfyUI 的清單挑一個 Illustrious／SDXL 的。頂欄的「導覽」會一步一步帶你走每個房間。
 
 **安裝成 App**：Chrome、Edge 的頂欄會出現「安裝成 App」（或按網址列的安裝圖示），裝好後墨池有自己的視窗、桌面和開始選單的圖示，右鍵圖示可以直接開各個房間。手機可以加到主畫面（Safari：分享 → 加入主畫面；走 Tailscale 時用 `tailscale serve` 讓網頁是 HTTPS）。伺服器照樣要開著。
 

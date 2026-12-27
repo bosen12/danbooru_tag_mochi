@@ -15,6 +15,16 @@ export const h = (tag, props, ...kids) => {
   n.append(...kids.flat(3).filter((x) => x != null && x !== false && x !== ""));
   return n;
 };
+/** 換成這幾個、照這個順序，已經在對的位置的不碰：整批拆下來再裝回去，瀏覽器要全部重新排版。 */
+export const put = (box, nodes) => {
+  const keep = new Set(nodes);
+  for (const n of [...box.childNodes]) if (!keep.has(n)) n.remove();
+  let at = box.firstChild;
+  for (const n of nodes) {
+    if (n === at) at = at.nextSibling;
+    else box.insertBefore(n, at);
+  }
+};
 /** 動畫壞了也不能擋住內容。 */
 export const act = (name, ...a) => {
   try {
