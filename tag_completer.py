@@ -1061,7 +1061,7 @@ def complete(
     - reroll=True：chain 且 seed > 0、有 avoid（新到舊）時使用 V6.5。
       scene_history 是最近 30 批的牌序（新到舊；V7.1 以前的算法只看前 12 批），focus_tags 標示引擎抽牌前使用者指定的主題。
     - hand_history：避開重複（V7.3）的整手牌記憶，最近 100 批（新到舊，每批看前 50 張），跟 scene_history 各自獨立。
-      None、空的、或沒有一張算得上的，輸出跟沒給一樣；有 focus_tags（引擎先）時不用。
+      None、空的、或沒有一張算得上的，輸出跟沒給一樣。引擎先（focus_tags 不是 None，空的也算）一樣用，只看 AI 補的牌。
     - picked_rating：rating 是 free（不限制）時，使用者另外選的分級（general／sensitive／explicit）。只當模型的氛圍條件，
       不擋牌，補牌規則也照 free 那一套；沒給、或 rating 不是 free，輸出跟以前一樣。
     - reroll_guard=False：保留換批記憶，一般候選改用排序扣分（「AI 先」只補幾張時，V6.5 本來就不檢查）。
@@ -1350,15 +1350,17 @@ def complete(
     turn_hands = [[_norm(t) for t in b if isinstance(t, str)] for b in scene_history[:scene_plan.SPAN] if isinstance(b, list)] if turn is not None else []
     turn_dark = turn is not None and style == "darkroom" and use_path == darkroom_path
 
-    # 避開重複（V7.3）：整手牌記憶另外傳，不靠 scene_history。引擎先（有 focus_tags）、指定場景的複合主題照舊不用。
+    # 避開重複（V7.3）：整手牌記憶另外傳，不靠 scene_history。指定場景的複合主題照舊不用。
+    # hand_pins：使用者自己的牌。引擎先只看 focus_tags（沒放牌就是空的），引擎抽到的場景不算他指定的。
     hand_turn = None
     hand_rows: list[list[str]] = []
-    if planned and reroll and seed_i > 0 and rng is not None and not opening_batch and not focus_tags and isinstance(hand_history, (list, tuple)):
+    hand_pins = [t for t in (focus_tags if focus_tags is not None else norm_pool if theme_tags is None else theme_tags) if isinstance(t, str)]
+    if planned and reroll and seed_i > 0 and rng is not None and not opening_batch and isinstance(hand_history, (list, tuple)):
         hand_rows = [[t for t in (_norm(x) for x in b if isinstance(x, str)) if t][:scene_plan.HAND_SIZE]
                      for b in hand_history[:scene_plan.HAND_SPAN] if isinstance(b, (list, tuple))]
         hand_rows = [b for b in hand_rows if b]
         hand_turn = plan.hand_turn_for(rating_l, hand_rows)
-        if hand_turn is not None and plan.keep_scene({_norm(t) for t in (norm_pool if theme_tags is None else theme_tags) if isinstance(t, str)}, by_tag, rating_l, mode_l, style):
+        if hand_turn is not None and plan.keep_scene({_norm(t) for t in hand_pins}, by_tag, rating_l, mode_l, style):
             hand_turn = None
 
     policy = rank_policy = None
@@ -1752,23 +1754,23 @@ def complete(
                     p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
                     look_need = (p_own >= plan.need_p) & (np.log((p_own + 0.015) / (p_empty + 0.015)) >= 1.2)
         # 避開重複（V7.3）：最近 100 批的整手牌。題材回來時，別把那一次的細節也整套帶回來。構想、補牌、自檢都用這一份。
-        # 使用者的牌、附帶的和人數牌不算也不扣；指定尺度的首張是這次抽的，算。
+        # 使用者的牌、附帶的和人數牌不算也不扣，引擎先時引擎抽好的牌也是；指定尺度的首張是這次抽的，算。
         hands = None
         scene_own = False
-        if planned and hand_turn is not None and p_empty is not None and p_opening is None:
+        if planned and hand_turn is not None and p_empty is not None and (p_opening is None or plan.engine):
             given = init_lex_pool - (set(norm_pool) - {_norm(t) for t in theme_tags if isinstance(t, str)}) if theme_tags is not None else init_lex_pool
             # 使用者放了場景或動作牌（跟 topic_push 同一個條件）：跟他的牌綁在一起的固定內容（規格 D.3「彈鋼琴時保留鋼琴」）
             # 跟他的牌一樣不算相同、也不扣。定義照 look_need、must：模型看他自己的牌，多半會有、而且明顯是因為他的牌。
             # 其餘照報告全額扣。只給人物、長相、衣服時不走這條。
-            pins = theme_tags if theme_tags is not None else norm_pool
-            scene_own = any(by_tag.get(_norm(t), {}).get("section") in ("env", "pose") for t in pins if isinstance(t, str))
+            scene_own = any(by_tag.get(_norm(t), {}).get("section") in ("env", "pose") for t in hand_pins)
             if scene_own:
-                own = {_norm(t) for t in pins if isinstance(t, str)}
+                own = {_norm(t) for t in hand_pins}
                 ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
                 if any(_norm(tags_list[i]) not in rank_policy.cast_only for i in ids):
-                    if p_own is None:  # 跟下面 topic、own_bonus 同一組牌，算出來一樣，共用
+                    if p_opening is None and p_own is None:  # 跟下面 topic、own_bonus 同一組牌，算出來一樣，共用
                         p_own = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(ids), -20.0, 20.0)))
-                    bound = (p_own >= plan.need_p) & (np.log((p_own + 0.015) / (p_empty + 0.015)) >= 1.2)
+                    p_pins = p_own if p_opening is None else p_opening  # 引擎先：p_opening 就是只看他自己的牌
+                    bound = (p_pins >= plan.need_p) & (np.log((p_pins + 0.015) / (p_empty + 0.015)) >= 1.2)
                     given = given | {_norm(tags_list[i]) for i in np.flatnonzero(bound)}
             hands = scene_plan.HandMemory(hand_rows, tag2idx, len(tags_list), by_tag, given, hand_turn)
             if not hands.any:

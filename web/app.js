@@ -3817,7 +3817,7 @@ onAiFillPrefsChange(() => {
 
 /**
  * 抽牌列的「避開重複」：跟合成池AI補牌面板那顆是同一個開關（2026-12-25 專案主：開關要看情況，放在抽的地方才看得到）。
- * 用不到的時候畫淡、說明原因，還是可以切。條件跟伺服器一樣：AI先、花色全部、池裡有牌（tag_completer.py 的 planned）。
+ * 用不到的時候畫淡、說明原因，還是可以切。條件跟伺服器一樣：花色全部、池裡有牌（tag_completer.py 的 planned）；引擎先會自己開牌，池子空的也用得到。
  */
 function syncAvoidBtn() {
   const replay = $("go-bar")?.querySelector(".go-replay");
@@ -3828,9 +3828,9 @@ function syncAvoidBtn() {
   const btn = $("go-bar")?.querySelector(".auto-aif-avoid");
   if (!btn) return;
   btn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
-  const idle = ui.autoAiFillOrder === "engine" || !!aiFillSectionLabel() || !pool.size;
+  const idle = !!aiFillSectionLabel() || (ui.autoAiFillOrder !== "engine" && !pool.size);
   btn.classList.toggle("is-idle", idle);
-  btn.title = t(idle ? "現在用不到：選「AI先」、花色選「全部」、合成池裡有牌時才有作用。" : "開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。");
+  btn.title = t(idle ? "現在用不到：花色選「全部」、合成池裡有牌（或選「引擎先」）時才有作用。" : "開：連抽時少出現整套相同的牌。關：搭配更貼合你的牌，但連抽比較容易重複。");
 }
 onAvoidChange(syncAvoidBtn);
 
@@ -3886,7 +3886,7 @@ function replayHandoff() {
     order: aiFirst ? "ai" : "engine",
     left: new Set([...bans, ...readAiSkip()]).size, // 使用者自己不要的，畫面上只寫這個數
     // 三份跟 fetchAiSuggestions 送的 avoid、sceneHistory、handHistory 一樣。「避開重複」的開關兩頁共用，那邊自己讀。
-    memory: { avoid: recentAiFill, scenes: recentAiScenes, hands: aiFirst ? readHandHistory() : [] },
+    memory: { avoid: recentAiFill, scenes: recentAiScenes, hands: readHandHistory() },
     fill: {
       era: aiEraOf(lex, settings, tags, seed),
       section: pref.section,
@@ -5014,9 +5014,10 @@ async function drawBatchNow(gen, intent, epoch) {
           avoid: recentAiFill,
           ...(aiFillV6 ? {} : { avoidV65: avoidNow }),
           sceneHistory: recentAiScenes,
-          // 避開重複（V7.3）：只有 AI 先、開關開著才送；每張重讀，切換從下一張生效。引擎先一律不送。
-          ...(aiFillOrder === "ai" && avoidRepeats() ? { handHistory: readHandHistory() } : {}),
-          focusTags: aiFillOrder === "engine" ? [...intent.pool] : [],
+          // 避開重複（V7.3）：開關開著才送，AI 先、引擎先一樣；每張重讀，切換從下一張生效。
+          ...(avoidRepeats() ? { handHistory: readHandHistory() } : {}),
+          // 引擎先才送（池子空的也送空的）：伺服器靠它分出哪些是使用者的牌、哪些是引擎抽的。
+          ...(aiFillOrder === "engine" ? { focusTags: [...intent.pool] } : {}),
           reroll: true,
           limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
           exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans, ...aiHeat.exclude, ...castExclude(lex, cast, queryTags), ...groupBans])],
@@ -5079,7 +5080,7 @@ async function drawBatchNow(gen, intent, epoch) {
         }
         if (addedThisShot.length) {
           pushBatchAvoid(addedThisShot);
-          // 整手牌記憶：開關關著也記，打開就接得上。引擎先補的是細節、不是一手牌，不記。
+          // 整手牌記憶：開關關著也記，打開就接得上。
           rememberHand(addedThisShot);
         }
       }
@@ -5105,6 +5106,7 @@ async function drawBatchNow(gen, intent, epoch) {
         let curSet = new Set(drawnSet);
         let curBan = new Set(banned);
         const addedThisShot = [];
+        const picked = []; // AI 挑的，不含附帶的牌：整手牌記憶跟 AI 先記一樣的東西
         for (const it of gotAi.items) {
           const card = lib.byTag.get(it.tag);
           if (!card || curSet.has(it.tag) || curBan.has(it.tag) || aiSkipSet.has(it.tag)) continue;
@@ -5123,6 +5125,7 @@ async function drawBatchNow(gen, intent, epoch) {
           }
           curSet = next.pinned;
           curBan = next.userBanned;
+          picked.push(it.tag);
           if (addedThisShot.length >= aiFillCount) break;
         }
         if (addedThisShot.length) {
@@ -5145,6 +5148,7 @@ async function drawBatchNow(gen, intent, epoch) {
           drawn.positive = orderedPos.join(", ");
           drawn.shownHeat = maxShownHeat(drawn.shownHeat ?? null, shownHeatOfPrompt(lex, addedThisShot.join(", "), heatSubsOf(drawSettings, "tease")));
           pushBatchAvoid(addedThisShot, [...drawnSet].some((t) => isCharacter(lex.byTag.get(t))));
+          rememberHand(picked);
         }
       }
     }

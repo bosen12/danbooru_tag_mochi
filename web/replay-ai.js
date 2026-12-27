@@ -408,8 +408,8 @@ export function mountAi(ctx, root) {
   const read = h("p", { class: "fine-read" }), bars = h("div", { class: "tank", "aria-hidden": "true" }), range = h("input", { type: "range", min: 1, "aria-label": "看按到第幾次", oninput: () => ((look = +range.value), lookAt()) });
   const nextText = h("p", { class: "quiet" }), triesHead = h("h4", {}), triesRead = h("p", { class: "fine-read" }), tiles = h("div", { class: "tiles", "aria-hidden": "true" }), triesText = h("p", { class: "quiet" });
   const diff = h("section", { class: "ai-diff" }), howList = h("ul", {});
-  const setting = h("p", { class: "quiet" });
-  fine.append(h("summary", {}, "看細節"), h("div", { class: "fine-grid" }, h("section", { class: "next" }, nHead, read, bars, range, nextText, h("p", { class: "tank-key" }, h("i", { class: "k-ai" }), "到這次為止補到過", h("i", { class: "k-each" }), "只看那一次"), setting), h("section", {}, triesHead, triesRead, tiles, triesText)), diff, h("details", { class: "how" }, h("summary", {}, "怎麼算的"), howList));
+  const setting = h("p", { class: "quiet" }), engineNote = h("p", { class: "quiet" });
+  fine.append(h("summary", {}, "看細節"), h("div", { class: "fine-grid" }, h("section", { class: "next" }, nHead, read, bars, range, nextText, h("p", { class: "tank-key" }, h("i", { class: "k-ai" }), "到這次為止補到過", h("i", { class: "k-each" }), "只看那一次"), engineNote, setting), h("section", {}, triesHead, triesRead, tiles, triesText)), diff, h("details", { class: "how" }, h("summary", {}, "怎麼算的"), howList));
   let facts = null;
   function lookAt() {
     if (!facts?.reach) return;
@@ -442,7 +442,8 @@ export function mountAi(ctx, root) {
       const [lo, hi] = wilson(Math.round(ch.once.at(-1) * ch.n), ch.n);
       nextText.replaceChildren(h("span", {}, `連按 ${ch.reach} 次，有 ${pct(ch.once.at(-1))} 至少補到一次（大概 ${pct(lo)}～${pct(hi)}）。`), h("span", {}, `${ch.reach} 次裡大概出現 ${+ch.mean.toFixed(1)} 次。`), ch.again == null ? "" : h("span", {}, ch.again < 0.08 ? "剛出過的牌，下一次幾乎不會再出現。" : `剛出過，下一次又出現的機會 ${pct(ch.again)}。`));
     }
-    say(setting, ctx.engineFirst() ? "你在墨池選引擎先抽：底牌每次重抽，這裡只用池中的牌起手，當參考。" : side() === "on" ? "「避開重複」現在是開的，這裡照開的算。" : "「避開重複」現在是關的，這裡照關的算。");
+    say(engineNote, ctx.engineFirst() ? "你在墨池選引擎先抽：底牌每次重抽。這裡用池中的牌起手，當參考。" : "");
+    say(setting, side() === "on" ? "「避開重複」現在是開的，這裡照開的算。" : "「避開重複」現在是關的，這裡照關的算。");
     const [lo, hi] = wilson(now.hit, n);
     say(triesHead, `試補的 ${n} 次`);
     triesRead.replaceChildren(h("span", {}, `補到 ${now.hit} 次。`), h("small", {}, now.hit ? `次數有限，真正大概在 ${pct(lo)}～${pct(hi)}` : `一次都沒有，機會應該低於 ${pct(3 / n)}`));
@@ -463,7 +464,6 @@ export function mountAi(ctx, root) {
 
   /* 避開重複開和關：同一遍兩邊同種子，一遍一遍比「整手有幾張一樣」。 */
   function drawDiff() {
-    if (ctx.engineFirst()) return diff.replaceChildren();
     const turns = (hands) => { const out = new Map(); for (const x of hands) (out.get(x.chain) || out.set(x.chain, []).get(x.chain))[x.turn - 1] = [...x.has].filter((y) => !R.own.has(y) && y !== SOLO); return out; };
     const off = turns(R.chains.off), on = turns(R.chains.on), all = [...off].map(([c, a]) => [c, a, on.get(c)]).filter(([, a, b]) => a.length === R.depth && b?.length === R.depth);
     const key = `${R.key}|${all.length}|${R.depth}|${!!ctl}|${side()}`;

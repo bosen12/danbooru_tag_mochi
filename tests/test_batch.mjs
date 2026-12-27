@@ -147,8 +147,9 @@ test("Smart Fill keeps 30 ordered batches separate from look-filtered avoid and 
   assert.equal(last.sceneHistory.length, 30);
   assert.deepEqual(last.sceneHistory[0], ["black hair", "forest", "camera31"]);
   assert.deepEqual(last.sceneHistory.at(-1), ["black hair", "forest", "camera2"]);
-  // V7.3：引擎先一律不送整手牌記憶（報告 §8 第 2 點：原型在引擎先時結果會變）。
-  assert(queries.every((q) => !("handHistory" in q)), "engine first must not send handHistory");
+  // 引擎先也送整手牌記憶（2026-12-27 專案主：跟 AI 先吃同一套設定）。
+  assert.equal(last.handHistory.length, 31);
+  assert.deepEqual(last.handHistory[0], ["black hair", "forest", "camera31"]);
 });
 
 // ── V7.3 避開重複 ──────────────────────────────────────────────
@@ -226,13 +227,30 @@ test("Avoid repeats: switching applies from the next shot, even inside a running
   assert.deepEqual(has.slice(1), [true, false, false, true, true], JSON.stringify(has));
 });
 
-test("Avoid repeats: engine first never sends handHistory, even with memory and the switch on", async () => {
-  const h = harness();
-  for (let i = 0; i < 3; i++) h.ctx.rememberHand([`old-${i}`, "forest"]);
-  const queries = handFill(h, { order: "engine" });
-  await h.ctx.drawBatch(false, { n: 4 });
-  assert.equal(queries.length, 4);
-  assert(queries.every((q) => !("handHistory" in q)));
+test("Avoid repeats: engine first uses the same switch and memory as AI first, and remembers only the cards the AI picked", async () => {
+  const run = async (on, order = "engine") => {
+    const h = harness();
+    for (let i = 0; i < 3; i++) h.ctx.rememberHand([`old-${i}`, "forest"]);
+    h.ctx.setAvoidRepeats(on);
+    h.ctx.pool.clear();
+    const queries = handFill(h, { order });
+    // 每張都帶一張附帶的牌進來：圖上有，記憶不記（AI 先也只記挑的）。
+    h.ctx.applyPin = (_, pins, banned, tag) => ({ pinned: new Set([...pins, tag, `${tag}-dep`]), userBanned: banned });
+    await h.ctx.drawBatch(false, { n: 4 });
+    assert.equal(queries.length, 4);
+    return { h, queries };
+  };
+  const on = await run(true), off = await run(false), ai = await run(true, "ai");
+  assert.deepEqual(on.queries.map((q) => q.handHistory.length), [3, 4, 5, 6]);
+  assert.deepEqual(on.queries[0].handHistory[0], ["old-2", "forest"], "hands remembered by AI first count too");
+  const remembered = on.queries[1].handHistory[0];
+  assert(remembered.length && remembered.every((t) => /^1-\d+$/.test(t)), JSON.stringify(remembered));
+  assert.deepEqual(on.queries.map((q) => q.focusTags), Array(4).fill([]), "an empty pool is still sent, so the server knows nothing is the user's own");
+  assert(ai.queries.every((q) => !("focusTags" in q)), "AI first has no focusTags");
+  assert(off.queries.every((q) => !("handHistory" in q)));
+  assert.deepEqual(off.queries, on.queries.map(withoutHands), "apart from handHistory the requests are identical");
+  assert.deepEqual(off.h.records, on.h.records);
+  assert.deepEqual(off.h.hands.calls, on.h.hands.calls, "memory keeps recording while off");
 });
 
 test("Avoid repeats: the page uses hand-memory.js and the switch has its Chinese and English copy", () => {

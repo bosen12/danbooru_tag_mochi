@@ -155,15 +155,16 @@ for (const file of ["fuse.js", "app.js"]) {
   });
 }
 
-await check("contract: app.js batch fill — engine first never sends handHistory; AI first follows the switch", () => {
+await check("contract: app.js batch fill — AI first and engine first both follow the switch", () => {
   const src = srcOf("app.js");
-  const mark = src.indexOf("focusTags: aiFillOrder");
+  const mark = src.indexOf("{ focusTags: [...intent.pool] }");
   assert(mark > 0, "batch request has focusTags");
   const text = callArgs(src, src.lastIndexOf("body: JSON.stringify(", mark));
   const run = (order, on, recentAiScenes = []) =>
     runBody(text, { aiFillOrder: order, avoidRepeats: () => on, readHandHistory: () => HANDS.map((b) => [...b]), recentAiScenes, aiFillV6: true, aiSeed: 9, aiFillCount: 6, recentAiFill: [] });
-  assert(!("handHistory" in run("engine", true)), "engine first: no handHistory even with the switch on");
+  assert.deepEqual(run("engine", true).handHistory, HANDS, "engine first: memory sent");
   assert(!("handHistory" in run("engine", false)));
+  assert("focusTags" in run("engine", true) && !("focusTags" in run("ai", true)), "only engine first marks the user's own cards");
   const off = run("ai", false);
   const on = run("ai", true);
   assert(!("handHistory" in off), "switch off: no handHistory");

@@ -1156,14 +1156,17 @@ try {
       assert.deepEqual([asked[0].memory, asked[0].count], [MEMORY, 8]);
     });
 
-  await check("recent hands: engine first draws without Avoid repeats, and says so", async () => {
-    const page = await open("/replay.html?from=pool&view=ai", bring({ ...FROM, memory: { ...MEMORY, hands: [] } }));
+  await check("recent hands: engine first avoids repeats too, and says where it starts", async () => {
+    const page = await open("/replay.html?from=pool&view=ai", bring({ ...FROM, memory: MEMORY }));
     await calm(page, ".ai-row");
-    assert.ok(oddsAsked.length === 3 && oddsAsked.every((q) => q.runs.every((r) => r.avoid === false)));
+    assert.ok(oddsAsked.length === 3 && oddsAsked.every((q) => q.runs.every((r) => r.avoid === true)));
+    assert.deepEqual(oddsAsked[0].memory, MEMORY);
     await fine(page);
-    assert.match(await txt(page, ".next"), /引擎先/);
+    const says = await txt(page, ".next");
+    assert.match(says, /引擎先抽：底牌每次重抽。/);
+    assert.match(says, /「避開重複」現在是開的/);
     await rules(page);
-    assert.match(await txt(page, "#more-rules"), /引擎先抽：底牌每次重抽，沒有避開重複/);
+    assert.match(await txt(page, "#more-rules"), /照我最近抽的 2 手.*引擎先抽：底牌每次重抽。/s);
   });
 
   await check("from Mochi: a broken or missing hand opens the page as usual", async () => {

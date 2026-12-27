@@ -107,8 +107,8 @@ async function boot() {
   const wall = () => (s.rating === "free" ? "explicit" : s.rating);
   const allowed = (tag) => lib.byTag.has(tag) && !ratingBlocked(lib.byTag.get(tag).item, wall());
   const engineFirst = () => s.mochi && from?.order === "engine";
-  const avoiding = () => !engineFirst() && avoidRepeats();
-  const pastSize = () => (s.mochi && !engineFirst() ? Math.max(avoidRepeats() ? from.memory.hands.length : 0, from.memory.scenes.length) : 0);
+  const avoiding = () => avoidRepeats();
+  const pastSize = () => (s.mochi ? Math.max(avoidRepeats() ? from.memory.hands.length : 0, from.memory.scenes.length) : 0);
   const count = () => s.count || (s.mochi ? from.count : COUNT);
 
   const walls = new Map(); // 分級 → 擋掉的牌（一萬多張，每次重濾很慢）
@@ -327,7 +327,7 @@ async function boot() {
     const picks = [...new Set([...COUNTS, count()])].sort((a, b) => a - b);
     more.replaceChildren(
       h("div", { class: "rule-row" },
-        pair("避開重複從哪裡算起", engineFirst() ? h("span", { class: "quiet" }, "你在墨池選引擎先抽：底牌每次重抽，沒有避開重複。這裡用池中的牌起手，每次都從頭開始。") : n ? seg("避開重複從哪裡算起", [["true", `照我最近抽的 ${n} 手`, "跟在墨池按下去的下一次一樣，會避開你最近抽過的牌。"], ["false", "從頭開始", "當作什麼都還沒抽過。"]], String(s.past), (v) => set("past")(v === "true")) : h("span", { class: "quiet" }, "沒有最近抽過的紀錄，從頭開始。")),
+        pair("避開重複從哪裡算起", n ? seg("避開重複從哪裡算起", [["true", `照我最近抽的 ${n} 手`, "跟在墨池按下去的下一次一樣，會避開你最近抽過的牌。"], ["false", "從頭開始", "當作什麼都還沒抽過。"]], String(s.past), (v) => set("past")(v === "true")) : h("span", { class: "quiet" }, "沒有最近抽過的紀錄，從頭開始。"), engineFirst() && h("span", { class: "quiet" }, "你在墨池選引擎先抽：底牌每次重抽。這裡用池中的牌起手，當參考。")),
         pair("每次補", h("select", { class: "select", id: "rule-count", "aria-label": "每次補幾張", onchange: (e) => (set("count")(+e.target.value), drawRules()) }, picks.map((x) => h("option", { value: x, selected: x === count() }, `補 ${x} 張`)))),
         pair("模式", seg("模式", Object.entries(MODE), s.mode, set("mode"))),
         pair("尺度", heats.length > 1 ? seg("尺度", heats.map((x) => [x, HEAT[x]]), s.heat, set("heat")) : h("span", { class: "quiet" }, "全年齡只有一種")),

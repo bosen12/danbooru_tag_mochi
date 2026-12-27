@@ -152,10 +152,9 @@ class TestServerHandHistory(unittest.TestCase):
         got = self.parse(handHistory=[["beach", 1, None, "", "x" * 513, "smile"], "bad", None, ["forest"]])
         self.assertEqual(got, [["beach", "smile"], [], [], ["forest"]])
 
-    def test_engine_first_never_uses_hand_memory(self):
-        self.assertIsNone(self.parse(handHistory=[["beach"]], focusTags=["1girl"]))
-        self.assertEqual(self.parse(handHistory=[["beach"]], focusTags=[]), [["beach"]])
-        self.assertEqual(self.parse(handHistory=[["beach"]], focusTags=None), [["beach"]])
+    def test_engine_first_uses_hand_memory_too(self):
+        for focus in (["1girl"], [], None):
+            self.assertEqual(self.parse(handHistory=[["beach"]], focusTags=focus), [["beach"]], focus)
 
     # 實際打 /api/complete，換掉 complete_level，看它收到什麼。
 
@@ -245,12 +244,15 @@ class TestServerHandHistory(unittest.TestCase):
             self.assertEqual(small["hand_history"], got)
         self.v7_only(run)
 
-    def test_endpoint_engine_first_drops_hand_history(self):
+    def test_endpoint_engine_first_passes_hand_history(self):
         def run():
-            with_hands = self.post(self.base(handHistory=[["beach"]], focusTags=["1girl"]))
-            without = self.post(self.base(focusTags=["1girl"]))
-            self.assertNotIn("hand_history", with_hands)
-            self.assertTrue(self.same_but_plan(with_hands, without))
+            for focus in (["1girl"], []):  # 池子空的也要送到：complete() 靠它知道哪些是使用者的牌
+                with_hands = self.post(self.base(handHistory=[["beach"]], focusTags=focus))
+                without = self.post(self.base(focusTags=focus))
+                self.assertEqual(with_hands.pop("hand_history"), [["beach"]])
+                self.assertEqual(with_hands["focus_tags"], focus)
+                self.assertNotIn("hand_history", without)
+                self.assertTrue(self.same_but_plan(with_hands, without))
         self.v7_only(run)
 
     def test_endpoint_picked_rating_only_with_no_limit(self):
@@ -428,15 +430,15 @@ class TestV73Fill(unittest.TestCase):
                         self.assertEqual(self.fill(pool, need, hand_history=empty, **kw), want, (rating, name, empty))
 
     @unittest.skipUnless(V72_ROOT, "沒設 V72_ROOT")
-    def test_engine_first_and_keep_scene_ignore_hand_memory(self):
-        """引擎先（focus_tags）、指定場景的複合主題：有整手牌記憶也跟 V7.2 逐張相同。"""
+    def test_keep_scene_ignores_hand_memory(self):
+        """指定場景的複合主題：有整手牌記憶也跟 V7.2 逐張相同。引擎先看的是使用者自己的牌，一樣。"""
         hands = [[*self.flash[:3], *self.acts[:3], "smile", "beach", "bikini", "sweat"]] * 40
         for rating in RATINGS:
             need, base = self.opts(rating, scene_history=[["bathroom"], ["forest"]], avoid=["smile"])
-            engine = dict(base, focus_tags=CAST)
-            self.assertEqual(self.fill([*CAST, "library"], need, hand_history=hands, **engine),
-                             self.fill_v72([*CAST, "library"], need, **engine), rating)
             scene = [*CAST, self.job, self.place]
+            engine = dict(base, focus_tags=scene)
+            self.assertEqual(self.fill([*scene, "smile"], need, hand_history=hands, **engine),
+                             self.fill_v72([*scene, "smile"], need, **engine), rating)
             self.assertEqual(self.fill(scene, need, hand_history=hands, **base), self.fill_v72(scene, need, **base), rating)
         need, base = self.opts("general", scene_history=[["bathroom"]])
         self.assertEqual(self.fill([*CAST, self.place], need, hand_history=hands, **base),
@@ -456,6 +458,29 @@ class TestV73Fill(unittest.TestCase):
                 self.check(got, rating)
                 worst[(rating, seed)] = overlap(got, prev)
         self.assertLess(max(worst.values()), 14, worst)
+
+    ENGINE = ["solo", "long hair", "blue eyes", "white dress", "sitting", "library", "indoors"]  # 引擎抽好的一手
+
+    def test_engine_first_avoids_the_last_hand(self):
+        """引擎先也避開重複：同一手底牌帶著上一次 AI 補的牌，不會整套再補一次；張數、分級、禁牌照舊。"""
+        for rating in RATINGS:
+            for own in (CAST, []):  # 合成池空的也一樣（送空的 focus_tags）
+                for seed in (5, 41):
+                    pool = [*CAST, *self.ENGINE]
+                    need, kw = self.opts(rating, seed=seed, scene_history=[], avoid=[], focus_tags=own)
+                    prev = self.fill(pool, need, **kw)
+                    for empty in (None, [], [[], []]):
+                        self.assertEqual(self.fill(pool, need, hand_history=empty, **kw), prev, (rating, own, seed))
+                    got = self.fill(pool, need, hand_history=[prev], **kw)
+                    self.check(got, rating, pool)
+                    self.assertLess(overlap(got, prev), 14, (rating, own, seed))
+
+    def test_engine_first_does_not_count_the_drawn_cards(self):
+        """引擎抽好的牌是已定的：記憶裡只有它們時不算像，結果跟沒有記憶一樣。"""
+        pool = [*CAST, *self.ENGINE]
+        for rating in RATINGS:
+            need, kw = self.opts(rating, limit=40, scene_history=[], avoid=[], focus_tags=CAST)
+            self.assertEqual(self.fill(pool, None, hand_history=[self.ENGINE] * 100, **kw), self.fill(pool, None, **kw), rating)
 
     def test_hand_memory_never_refuses_a_card(self):
         """只扣分不擋牌：唯一的選擇在記憶裡出過 100 次，照樣補。"""

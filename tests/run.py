@@ -117,7 +117,8 @@ if not node or subprocess.run([node, "-e", "process.exit(require('node:module').
 stage = Path(tempfile.mkdtemp(prefix="mochi-checks-"))
 env = {**os.environ, "PYTHONUTF8": "1", "APP_CONFIG": str(stage / "config.json"), "APP_SETTINGS": str(stage / "settings.json")}
 # 整支抽幾千張的引擎測試：詞庫 8179 字之後，GitHub 的 Windows 機器跑引擎 release 超過 600 秒。
-SLOW = {"test_engine_shards.mjs", "test_engine_release.mjs"}
+# test_v73_variety：真模型連抽，單獨跑就要 11 分鐘。
+SLOW = {"test_engine_shards.mjs", "test_engine_release.mjs", "test_v73_variety.py"}
 
 
 def needs_browser(file: Path) -> bool:

@@ -225,6 +225,9 @@ try {
     const at = (p) => btn(p).evaluate((n) => ({ on: n.getAttribute("aria-pressed"), idle: n.classList.contains("is-idle"), title: n.title }));
     let s = await at(a);
     ok("V. 預設開；池子空的畫淡、說明原因", s.on === "true" && s.idle && s.title.includes("用不到"), JSON.stringify(s));
+    await a.locator('#go-bar .auto-aif-opt[data-order="engine"]').click();
+    ok("V. 池子空的、引擎先：引擎會開牌，不畫淡", !(await at(a)).idle);
+    await a.locator('#go-bar .auto-aif-opt[data-order="ai"]').click();
     await a.locator("#lib-grid .card[data-tag]").first().click();
     await sleep(400);
     s = await at(a);
@@ -236,9 +239,12 @@ try {
     ok("V. 補牌解析：貼齊「抽並生圖」右緣", Math.abs(from.main) < 1, String(from.main));
     await popup.close();
     await a.locator('#go-bar .auto-aif-opt[data-order="engine"]').click();
-    ok("V. 引擎先：畫淡", (await at(a)).idle);
+    s = await at(a);
+    ok("V. 引擎先：一樣有作用，不畫淡", !s.idle && s.title.startsWith("開："), JSON.stringify(s));
+    s = await at(b);
+    ok("V. 別的分頁（AI先、池子空的）：畫淡", s.idle, JSON.stringify(s));
     await a.locator('#go-bar .auto-aif-opt[data-order="ai"]').click();
-    ok("V. 切回 AI先：恢復", !(await at(a)).idle);
+    ok("V. 切回 AI先：不畫淡", !(await at(a)).idle);
     await btn(a).click();
     await sleep(200);
     ok("V. 按了就關，存得住", (await at(a)).on === "false" && (await a.evaluate(() => localStorage.getItem("mochi.avoidRepeats"))) === "0");
