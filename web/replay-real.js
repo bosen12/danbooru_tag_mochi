@@ -1,5 +1,6 @@
 /* 一、圖裡多常見：同時有這手牌的圖裡，每張牌出現在幾張。數字來自 /api/complete/ratios，每張牌的水位就是它。 */
 import { CARD_SUIT_INFO } from "./cards.js";
+import { RATINGS, RATING_LABEL, ratingBlocked } from "./rules/rating.js";
 import { $, h, act, pct, put, bigN, btn, post, seg, say, viewHead, memo } from "./replay-kit.js";
 import * as M from "./replay-motion.js";
 import { mountData } from "./replay-data.js";
@@ -15,27 +16,95 @@ export function mountReal(ctx, root) {
   const kept = memo(12);
   const open = new Set(), cells = new Map(), tides = new Map();
   let now = null, sort = "common", ctl = null, wait = 0, again = 0, startAt = 0, drawing = false, drawn = null, ready = Promise.resolve();
+  // 圖裡多常見的分級複選：null＝跟隨頂欄；有勾選時是 Set（至少留 1 個）。頂欄換分級時自動回到跟隨。
+  let pick = null, lastTop = s.rating;
+  const defaultRatings = () => (s.rating === "free" ? [...RATINGS] : [s.rating]);
+  const activeRatings = () => (pick ? RATINGS.filter((r) => pick.has(r)) : defaultRatings());
+  const realWall = () => (s.rating === "free" && !pick ? "explicit" : activeRatings().at(-1) || "general");
+  const realAllowed = (tag) => lib.byTag.has(tag) && !ratingBlocked(lib.byTag.get(tag).item, realWall());
+  const realHand = () => (pick ? s.hand.filter(realAllowed) : ctx.hand());
+  const sameAsDefault = (set) => {
+    const def = defaultRatings();
+    return set.size === def.length && def.every((r) => set.has(r));
+  };
 
   const small = h("small", {}), quiet = h("p", { class: "quiet real-quiet", hidden: true }), note = h("p", { class: "note", hidden: true }), body = h("div", { class: "tides" }), how = h("details", { class: "fine how real-how", hidden: true });
   const sorts = seg("排序", [["common", "最常出現", "圖裡最多的排前面"], ["linked", "特別多", "又常見、又比平常多的排前面"]], sort, (k) => ((sort = k), draw(true)));
   const tools = h("div", { class: "wall-tools" }, sorts);
   const head = viewHead("圖裡多常見", h("span", {}, LEAD), small, tools);
+  const rNote = h("span", { class: "real-r-note quiet", hidden: true }, "目前圖庫將情色與色情合併計算");
+  const rAll = h("button", { class: "link-btn real-r-act", type: "button", onclick: () => {
+    const next = new Set(RATINGS);
+    pick = sameAsDefault(next) ? null : next;
+    drawScope();
+    load();
+  } }, "全選");
+  const rReset = h("button", { class: "link-btn real-r-act", type: "button", hidden: true, onclick: () => {
+    pick = null;
+    drawScope();
+    load();
+  } }, "照頂欄");
+  const rChips = RATINGS.map((r) => {
+    const b = h("button", {
+      class: "real-r-chip pressable",
+      type: "button",
+      "data-r": r,
+      "aria-pressed": "false",
+      onclick: () => {
+        const next = new Set(activeRatings());
+        if (next.has(r)) {
+          if (next.size <= 1) {
+            b.classList.remove("is-shake");
+            void b.offsetWidth;
+            b.classList.add("is-shake");
+            return;
+          }
+          next.delete(r);
+        } else {
+          next.add(r);
+        }
+        pick = sameAsDefault(next) ? null : next;
+        drawScope();
+        load();
+      },
+    }, h("i", { class: "real-r-dot", "aria-hidden": "true" }), h("span", {}, RATING_LABEL[r]));
+    return b;
+  });
+  const scope = h("div", { class: "real-scope" },
+    h("span", { class: "real-scope-label" }, "統計分級"),
+    h("div", { class: "real-r-group", role: "group", "aria-label": "統計分級" }, ...rChips),
+    rAll, rReset, rNote);
+  function drawScope() {
+    const active = activeRatings();
+    const set = new Set(active);
+    rChips.forEach((b) => b.setAttribute("aria-pressed", String(set.has(b.dataset.r))));
+    rAll.hidden = active.length === RATINGS.length;
+    rReset.hidden = pick === null;
+    const halfQE = set.has("questionable") !== set.has("explicit");
+    rNote.hidden = !(now?.mergedQE && halfQE);
+    scope.hidden = !now && !!data.kind();
+  }
   const data = mountData(ctx, { onReady: (fresh) => ((now = null), fresh && ((startAt = 1), cells.clear()), load(true).then(() => (startAt = 0))), onChange: () => ctx.visible("real") && ctx.drawGo(), retry: () => load(true) });
-  root.append(head, quiet, note, body, how, data.live);
+  root.append(head, scope, quiet, note, body, how, data.live);
   // 手機：牌飛進上面看不見的池子，所以按鈕上方浮一張說抽到什麼，點了回到池子。
   const chip = h("button", { class: "drawn-chip pressable", type: "button", hidden: true, onclick: () => $("pool-well").scrollIntoView({ behavior: M.calm() ? "auto" : "smooth", block: "center" }) });
   document.body.append(chip);
 
   /* ---------- 數字 ---------- */
-  const key = () => JSON.stringify([ctx.hand(), s.rating]);
-  const read = (r) => ({ n: r.images, steps: r.steps, base: r.base, hand: r.hand, unknown: r.unknown || [], blocked: r.blocked || 0, same: r.same || {}, map: new Map(r.cards.filter(([x]) => lib.byTag.has(x)).map(([x, k, b]) => [x, { tag: x, p: r.images ? k / r.images : 0, usual: r.base ? b / r.base : 0 }])) });
+  const key = () => JSON.stringify([realHand(), s.rating, pick ? activeRatings() : null]);
+  const read = (r) => ({ n: r.images, steps: r.steps, base: r.base, hand: r.hand, unknown: r.unknown || [], blocked: r.blocked || 0, mergedQE: !!r.mergedQE, same: r.same || {}, map: new Map(r.cards.filter(([x]) => lib.byTag.has(x)).map(([x, k, b]) => [x, { tag: x, p: r.images ? k / r.images : 0, usual: r.base ? b / r.base : 0 }])) });
   const of = (tag) => now && (now.map.get(tag) || now.map.get(now.same[tag]));
   const lift = (x) => (x.usual ? x.p / x.usual : 0);
   const times = (x) => { const v = lift(x); return v >= 9.5 ? `多 ${Math.round(v)} 倍` : v >= 1.3 ? `多 ${+v.toFixed(1)} 倍` : ""; };
   const versus = (x) => (times(x) ? `有這些牌時${times(x)}` : lift(x) < 0.7 ? "比平常少見" : "跟平常差不多");
 
   async function load(force = false) {
-    const k = key(), hand = ctx.hand();
+    if (lastTop !== s.rating) {
+      lastTop = s.rating;
+      pick = null;
+    }
+    drawScope();
+    const k = key(), hand = realHand();
     ctl?.abort();
     ctl = null;
     clearTimeout(wait);
@@ -49,7 +118,8 @@ export function mountReal(ctx, root) {
     root.setAttribute("aria-busy", "true");
     let r;
     try {
-      const res = await post("/api/complete/ratios", { tags: hand.slice(0, 40), rating: s.rating }, { signal: mine.signal });
+      const bodyReq = { tags: hand.slice(0, 40), rating: s.rating, ...(pick ? { ratings: activeRatings() } : {}) };
+      const res = await post("/api/complete/ratios", bodyReq, { signal: mine.signal });
       r = await res.json().catch(() => null);
       if (!res.ok || !r?.ok) throw Object.assign(new Error(), { kind: "run" });
     } catch (err) {
@@ -90,7 +160,7 @@ export function mountReal(ctx, root) {
     const by = Object.fromEntries(ORDER.map((x) => [x, []]));
     for (const x of now.map.values()) {
       const c = lib.byTag.get(x.tag);
-      if (!by[c.suit] || ctx.inHand(x.tag) || !ctx.allowed(x.tag)) continue;
+      if (!by[c.suit] || ctx.inHand(x.tag) || !realAllowed(x.tag)) continue;
       if (sort === "common" ? x.p >= 0.005 : x.p >= 0.008 && lift(x) >= 1.3 && !ONE_SERIES.test(x.tag)) by[c.suit].push(x);
     }
     const rank = sort === "common" ? (x) => x.p : (x) => x.p * Math.log(lift(x));
@@ -135,14 +205,15 @@ export function mountReal(ctx, root) {
     return n;
   }
   function drawQuiet() {
-    const hand = ctx.hand(), same = now ? hand.filter((x) => now.same[x] && now.same[x] !== x) : [];
+    const hand = realHand(), same = now ? hand.filter((x) => now.same[x] && now.same[x] !== x) : [];
     const lines = now ? [now.unknown.length && `${ctx.handText(now.unknown)}沒有圖的資料，沒算進去。`, ...same.map((x) => `「${zh(x)}」和「${zh(now.same[x])}」在圖裡是同一個標籤，算同一張。`), hand.length > 40 && "只算前 40 張牌。", now.blocked && `有 ${now.blocked} 張牌不能用，沒算進去。`].filter(Boolean) : [];
     quiet.hidden = !lines.length;
     if (quiet.dataset.text !== lines.join("|")) (quiet.dataset.text = lines.join("|")), quiet.replaceChildren(...lines.map((x) => h("span", {}, x)));
   }
   function draw(moving) {
     if (!ctx.visible("real")) return;
-    const hand = ctx.hand();
+    const hand = realHand();
+    drawScope();
     drawQuiet();
     drawChip();
     tools.hidden = how.hidden = !now;
@@ -175,8 +246,10 @@ export function mountReal(ctx, root) {
   }
   function drawHow() {
     const top = Math.max(now.base, 1), names = now.hand;
+    const active = activeRatings();
+    const baseLabel = active.length === RATINGS.length ? "全部的圖" : `全部的圖（${active.map((r) => RATING_LABEL[r]).join("＋")}）`;
     how.replaceChildren(h("summary", {}, "怎麼算的"),
-      h("ol", { class: "steps" }, h("li", {}, h("span", {}, "全部的圖"), h("i", { style: "--v:1" }), h("b", {}, `約 ${bigN(now.base)} 張`)), names.map((x, i) => h("li", {}, h("span", {}, `有「${zh(x)}」`), h("i", { style: `--v:${Math.max(0.004, now.steps[i] / top)}` }), h("b", {}, `約 ${bigN(now.steps[i])} 張`)))),
+      h("ol", { class: "steps" }, h("li", {}, h("span", {}, baseLabel), h("i", { style: "--v:1" }), h("b", {}, `約 ${bigN(now.base)} 張`)), names.map((x, i) => h("li", {}, h("span", {}, `有「${zh(x)}」`), h("i", { style: `--v:${Math.max(0.004, now.steps[i] / top)}` }), h("b", {}, `約 ${bigN(now.steps[i])} 張`)))),
       h("p", { class: "quiet" }, "一張一張加上去，圖越剩越少。最後剩下的那些圖裡，數每張牌出現在幾張。「多 3 倍」是跟平常比，平常是指全部的圖。"), data.keep);
   }
 
@@ -239,6 +312,6 @@ export function mountReal(ctx, root) {
       const x = now?.key === key() ? of(tag) || { p: 0, usual: 0, none: true } : null;
       return x && !x.none ? { ...x, versus: versus(x) } : null;
     },
-    actions: () => [drawn && ctx.inHand(drawn) && btn("btn-ghost", "換一張", redraw, { title: `拿掉「${zh(drawn)}」，重抽一張` }), btn("btn-primary", "照比例抽一張", () => drawOne(), { disabled: !now?.n || !ctx.hand().length, title: "越常見的越容易抽到" })],
+    actions: () => [drawn && ctx.inHand(drawn) && btn("btn-ghost", "換一張", redraw, { title: `拿掉「${zh(drawn)}」，重抽一張` }), btn("btn-primary", "照比例抽一張", () => drawOne(), { disabled: !now?.n || !realHand().length, title: "越常見的越容易抽到" })],
   };
 }

@@ -348,6 +348,19 @@ async function boot() {
         pair("每次補", h("select", { class: "select", id: "rule-count", "aria-label": "每次補幾張", onchange: (e) => (set("count")(+e.target.value), drawRules()) }, picks.map((x) => h("option", { value: x, selected: x === count() }, `補 ${x} 張`)))),
         pair("模式", seg("模式", Object.entries(MODE), s.mode, set("mode"))),
         pair("尺度", heats.length > 1 ? seg("尺度", heats.map((x) => [x, HEAT[x]]), s.heat, set("heat")) : h("span", { class: "quiet" }, "全年齡只有一種")),
+        s.rating === "free" && pair("不限分級", seg("不限分級", [
+          ["false", "一半", "預設：一半頂欄分級＋一半自由，跨級釘牌更順"],
+          ["true", "完整", "100% 照 Danbooru 該分級分布，不擋牌"],
+        ], String(!!s.pickedFull), (v) => {
+          s.pickedFull = v === "true";
+          try {
+            const pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
+            localStorage.setItem("mochi.aiFill.v1", JSON.stringify({ ...pref, freeRatingFull: s.pickedFull }));
+          } catch {}
+          sync(false);
+          drawRules();
+          changed();
+        })),
         pair("種子", seedIn, h("button", { class: "btn btn-small btn-ghost pressable", type: "button", onclick: reseed }, "換一個"), seedAuto), seedSay),
       from ? h("div", { class: "rule-row brought" }, h("span", { class: "rule-label" }, "照墨池現在的設定"), setts ? h("span", { id: "brought-say" }, setts) : h("span", { class: "quiet", id: "brought-say" }, "沒有照。全部花色、不限時代、廢字簍的牌也會抽。"),
         h("button", { class: "link-btn", type: "button", id: "brought-btn", onclick: () => {

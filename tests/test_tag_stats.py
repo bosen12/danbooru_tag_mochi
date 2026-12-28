@@ -275,7 +275,7 @@ class EndpointTest(unittest.TestCase):
             self.assertTrue(0 <= reply["progress"] <= 1)
         status, reply = self.waited[-1]
         self.assertEqual((status, reply["available"]), (200, True))
-        self.assertEqual(set(reply), {"ok", "available", "images", "steps", "base", "hand", "cards", "same", "unknown", "blocked"})
+        self.assertEqual(set(reply), {"ok", "available", "images", "steps", "base", "hand", "cards", "same", "unknown", "blocked", "mergedQE"})
 
     def test_counts_and_ratings(self):
         """數字跟暴力算一樣；分級不合的牌不給（跟 AI補牌同一套），手牌自己照算。"""
@@ -287,6 +287,18 @@ class EndpointTest(unittest.TestCase):
                     want = {c: v for c, v in cards.items() if c not in (BANNED, ROLE) and {"bikini": 1, "nude": 2}.get(c, 0) <= LEVEL[level]}
                     self.assertEqual((status, got["steps"], got["images"], got["base"]), (200, steps, steps[-1], base))
                     self.assertEqual({c[0]: tuple(c[1:]) for c in got["cards"]}, want)
+
+    def test_multi_select_ratings(self):
+        """分級複選：總張數與各牌張數等於個別分級之和，亂填擋 400。"""
+        g = self.post(dict(tags=["1girl", "smile"], rating="general", ratings=["general"]))[1]
+        s = self.post(dict(tags=["1girl", "smile"], rating="general", ratings=["sensitive"]))[1]
+        e = self.post(dict(tags=["1girl", "smile"], rating="general", ratings=["explicit"]))[1]
+        gs = self.post(dict(tags=["1girl", "smile"], rating="general", ratings=["general", "sensitive"]))[1]
+        ge = self.post(dict(tags=["1girl", "smile"], rating="general", ratings=["general", "explicit"]))[1]
+        self.assertEqual((gs["base"], gs["images"]), (g["base"] + s["base"], g["images"] + s["images"]))
+        self.assertEqual((ge["base"], ge["images"]), (g["base"] + e["base"], g["images"] + e["images"]))
+        self.assertEqual(self.post(dict(tags=["1girl"], rating="general", ratings=[]))[0], 400)
+        self.assertEqual(self.post(dict(tags=["1girl"], rating="general", ratings=["nope"]))[0], 400)
 
     def test_two_cards_for_one_tag(self):
         """兩張牌同一個標籤：都列、數字一樣、same 說是同一個；手牌有其中一張，另一張不會變成 100% 的推薦。"""

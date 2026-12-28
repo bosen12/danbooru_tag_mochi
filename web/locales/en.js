@@ -3933,6 +3933,16 @@ AI 比大家更常用它。|AI uses it more than artists do.
 這些圖裡沒有哪張牌特別常出現。|No card stands out in these images.
 少放一張牌再看。|Try with one card fewer.
 全部的圖|All images
+全部的圖（{0}）|All images ({0})
+不限分級|No-limit rating
+一半|Half
+完整|Full
+預設：一半頂欄分級＋一半自由，跨級釘牌更順|Default: half rating strength + half free, smoother for cross-rating pins
+100% 照 Danbooru 該分級分布，不擋牌|100% Danbooru rating strength with no card blocking
+統計分級|Ratings to count
+全選|All
+照頂欄|Follow top bar
+目前圖庫將情色與色情合併計算|Current dataset merges NSFW and Explicit into one bucket
 約 {0} 張|About {0} images
 有「{0}」|With “{0}”
 一張一張加上去，圖越剩越少。最後剩下的那些圖裡，數每張牌出現在幾張。「多 3 倍」是跟平常比，平常是指全部的圖。|Each card added leaves fewer images. In what remains, we count how many have each card. “3× usual” compares with all images.

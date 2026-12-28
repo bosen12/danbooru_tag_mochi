@@ -499,17 +499,32 @@ class Index:
         mark[at] = True
         return np.packbits(mark, bitorder="little").view(np.uint64).reshape(self.nb, WORDS)
 
-    def in_rating(self, rating: str):
-        """這個分級的圖（連續的一段）。"""
+    def classes_of(self, rating) -> tuple[int, ...]:
+        """分級（單一字串或複選清單）→ 對應的索引段編號（排序不重複）。相容 4 段 v1（q+e 合併）與 5 段 v2（q/e 分開）。"""
+        n_cls = len(self.bounds) - 1
+        table = (
+            {"general": (0,), "sensitive": (1,), "questionable": (2,), "explicit": (3,), "free": (0, 1, 2, 3, 4)}
+            if n_cls >= 5
+            else {"general": (0,), "sensitive": (1,), "questionable": (2,), "explicit": (2,), "free": (0, 1, 2, 3)}
+        )
+        if isinstance(rating, str):
+            return table[rating]
+        got = set()
+        for r in rating:
+            got.update(table[r])
+        return tuple(sorted(got))
+
+    def in_rating(self, rating):
+        """這個分級（或複選分級）的圖。"""
         np = self.np
-        lo, hi = (self.bounds[i] for i in RATINGS[rating])
         mark = np.zeros(self.nb * BLOCK, dtype=np.bool_)
-        mark[lo:hi] = True
+        for c in self.classes_of(rating):
+            mark[self.bounds[c]:self.bounds[c + 1]] = True
         return np.packbits(mark, bitorder="little").view(np.uint64).reshape(self.nb, WORDS)
 
-    def base_of(self, rating: str):
-        a, b = RATINGS[rating]
-        return self.base[a:b].sum(axis=0), int(self.bounds[b] - self.bounds[a])
+    def base_of(self, rating):
+        cls = self.classes_of(rating)
+        return self.base[list(cls)].sum(axis=0), int(sum(self.bounds[c + 1] - self.bounds[c] for c in cls))
 
     def _rare_counts(self, bitmap, which):
         """這幾塊裡 bitmap 標到的圖，少見的標籤各幾次。
@@ -648,8 +663,8 @@ class Stats:
                 self._seen.clear()
         gc.collect()
 
-    def _count(self, index: Index, cols: tuple, rating: str):
-        key = (index.name, rating, cols)
+    def _count(self, index: Index, cols: tuple, rating):
+        key = (index.name, index.classes_of(rating), cols)
         with self._state:
             if key in self._seen:
                 self._seen.move_to_end(key)
@@ -674,7 +689,7 @@ class Stats:
         finally:
             self._queue.release()
 
-    def query(self, tags: list[str], rating: str, lexicon: Path = LEXICON, banned=frozenset(), keep=lambda _norm: True,
+    def query(self, tags: list[str], rating, lexicon: Path = LEXICON, banned=frozenset(), keep=lambda _norm: True,
               spell=lambda raw: [norm(raw)]) -> dict:
         """banned（norm 過的名字，每次都傳現在的名單）兩邊都擋：手牌裡的不參與、名字也不寫回去，只說擋了幾張。
         keep(名字) 決定一張牌給不給（分級）；spell(原文) 給出這段字拆掉權重、括號之後的寫法，認不得的字用它再比一次名單。"""
@@ -702,7 +717,7 @@ class Stats:
             cols.append(index.col_of_card[card])
         alone, total = index.base_of(rating)
         out = {"ok": True, "available": True, "images": 0, "steps": [], "base": total, "hand": hand,
-               "cards": [], "same": {}, "unknown": unknown, "blocked": blocked}
+               "cards": [], "same": {}, "unknown": unknown, "blocked": blocked, "mergedQE": len(index.bounds) < 6}
         if not cols:
             return out
         steps, counts = self._count(index, tuple(cols), rating)
