@@ -186,6 +186,7 @@ def pack(index: Path, out: Path, version: str, workers: int = 6, say=print) -> d
     out.mkdir(parents=True, exist_ok=True)
     cards = [t for t, _ in meta["cards"]]
     plan = [(name, how) for name, how in (("meta.json", "raw"), ("base.npy", "raw"), ("blocks.npy", "raw"), ("bits.npy", "raw"), ("post.npy", "gaps"))]
+    plan += [(name, "raw") for name in tag_stats.OPT_FILES if (index / name).is_file()]
     sizes = {name: (index / name).stat().st_size for name, _ in plan} | {"LICENSE.txt": len(LICENSE)}
     head = (index / "post.npy").stat().st_size - meta_items(index / "post.npy") * 2  # npy 檔頭：gaps 只編後面的數字
     jobs = [("LICENSE.txt", "raw", 0, len(LICENSE))]

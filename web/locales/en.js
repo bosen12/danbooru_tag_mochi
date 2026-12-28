@@ -3943,6 +3943,14 @@ AI 比大家更常用它。|AI uses it more than artists do.
 全選|All
 照頂欄|Follow top bar
 目前圖庫將情色與色情合併計算|Current dataset merges NSFW and Explicit into one bucket
+人氣|Popularity
+熱門|Popular
+頂尖|Top
+全站全部的圖|All images in the dataset
+收藏數前 20% 的圖|Top 20% most-favorited images
+收藏數前 3% 的圖，對齊 AI 補牌的「熱門氛圍」|Top 3% most-favorited images (matches Smart Fill’s Popular vibe)
+熱門前 20%|Top 20%
+頂尖前 3%|Top 3%
 約 {0} 張|About {0} images
 有「{0}」|With “{0}”
 一張一張加上去，圖越剩越少。最後剩下的那些圖裡，數每張牌出現在幾張。「多 3 倍」是跟平常比，平常是指全部的圖。|Each card added leaves fewer images. In what remains, we count how many have each card. “3× usual” compares with all images.

@@ -15,7 +15,12 @@ export function mountReal(ctx, root) {
   const { s, lib, zh } = ctx;
   const kept = memo(12);
   const open = new Set(), cells = new Map(), tides = new Map();
-  let now = null, sort = "common", ctl = null, wait = 0, again = 0, startAt = 0, drawing = false, drawn = null, ready = Promise.resolve();
+  let now = null, sort = "common", pop = "all", ctl = null, wait = 0, again = 0, startAt = 0, drawing = false, drawn = null, ready = Promise.resolve();
+  const POP_OPTS = [
+    ["all", "全部", "全站全部的圖"],
+    ["hot", "熱門", "收藏數前 20% 的圖"],
+    ["top", "頂尖", "收藏數前 3% 的圖，對齊 AI 補牌的「熱門氛圍」"],
+  ];
   // 圖裡多常見的分級複選：null＝跟隨頂欄；有勾選時是 Set（至少留 1 個）。頂欄換分級時自動回到跟隨。
   let pick = null, lastTop = s.rating;
   const defaultRatings = () => (s.rating === "free" ? [...RATINGS] : [s.rating]);
@@ -70,16 +75,38 @@ export function mountReal(ctx, root) {
     }, h("i", { class: "real-r-dot", "aria-hidden": "true" }), h("span", {}, RATING_LABEL[r]));
     return b;
   });
+  const popBtns = POP_OPTS.map(([k, label, tip]) =>
+    h("button", {
+      class: "real-pop-btn pressable",
+      type: "button",
+      role: "radio",
+      "data-pop": k,
+      "aria-checked": String(pop === k),
+      title: tip,
+      onclick: () => {
+        if (pop === k) return;
+        pop = k;
+        drawScope();
+        load();
+      },
+    }, label)
+  );
+  const popWrap = h("div", { class: "real-pop-wrap", hidden: true },
+    h("span", { class: "real-scope-sep", "aria-hidden": "true" }),
+    h("span", { class: "real-scope-label" }, "人氣"),
+    h("div", { class: "real-pop-seg", role: "radiogroup", "aria-label": "人氣" }, ...popBtns));
   const scope = h("div", { class: "real-scope" },
     h("span", { class: "real-scope-label" }, "統計分級"),
     h("div", { class: "real-r-group", role: "group", "aria-label": "統計分級" }, ...rChips),
-    rAll, rReset, rNote);
+    rAll, rReset, popWrap, rNote);
   function drawScope() {
     const active = activeRatings();
     const set = new Set(active);
     rChips.forEach((b) => b.setAttribute("aria-pressed", String(set.has(b.dataset.r))));
     rAll.hidden = active.length === RATINGS.length;
     rReset.hidden = pick === null;
+    popWrap.hidden = !now?.hasPop;
+    popBtns.forEach((b) => b.setAttribute("aria-checked", String(b.dataset.pop === pop)));
     const halfQE = set.has("questionable") !== set.has("explicit");
     rNote.hidden = !(now?.mergedQE && halfQE);
     scope.hidden = !now && !!data.kind();
@@ -91,8 +118,8 @@ export function mountReal(ctx, root) {
   document.body.append(chip);
 
   /* ---------- 數字 ---------- */
-  const key = () => JSON.stringify([realHand(), s.rating, pick ? activeRatings() : null]);
-  const read = (r) => ({ n: r.images, steps: r.steps, base: r.base, hand: r.hand, unknown: r.unknown || [], blocked: r.blocked || 0, mergedQE: !!r.mergedQE, same: r.same || {}, map: new Map(r.cards.filter(([x]) => lib.byTag.has(x)).map(([x, k, b]) => [x, { tag: x, p: r.images ? k / r.images : 0, usual: r.base ? b / r.base : 0 }])) });
+  const key = () => JSON.stringify([realHand(), s.rating, pick ? activeRatings() : null, pop]);
+  const read = (r) => ({ n: r.images, steps: r.steps, base: r.base, hand: r.hand, unknown: r.unknown || [], blocked: r.blocked || 0, mergedQE: !!r.mergedQE, hasPop: !!r.hasPop, popThresholds: r.popThresholds || {}, same: r.same || {}, map: new Map(r.cards.filter(([x]) => lib.byTag.has(x)).map(([x, k, b]) => [x, { tag: x, p: r.images ? k / r.images : 0, usual: r.base ? b / r.base : 0 }])) });
   const of = (tag) => now && (now.map.get(tag) || now.map.get(now.same[tag]));
   const lift = (x) => (x.usual ? x.p / x.usual : 0);
   const times = (x) => { const v = lift(x); return v >= 9.5 ? `多 ${Math.round(v)} 倍` : v >= 1.3 ? `多 ${+v.toFixed(1)} 倍` : ""; };
@@ -118,7 +145,7 @@ export function mountReal(ctx, root) {
     root.setAttribute("aria-busy", "true");
     let r;
     try {
-      const bodyReq = { tags: hand.slice(0, 40), rating: s.rating, ...(pick ? { ratings: activeRatings() } : {}) };
+      const bodyReq = { tags: hand.slice(0, 40), rating: s.rating, ...(pick ? { ratings: activeRatings() } : {}), ...(pop !== "all" ? { quality: pop } : {}) };
       const res = await post("/api/complete/ratios", bodyReq, { signal: mine.signal });
       r = await res.json().catch(() => null);
       if (!res.ok || !r?.ok) throw Object.assign(new Error(), { kind: "run" });
@@ -247,7 +274,11 @@ export function mountReal(ctx, root) {
   function drawHow() {
     const top = Math.max(now.base, 1), names = now.hand;
     const active = activeRatings();
-    const baseLabel = active.length === RATINGS.length ? "全部的圖" : `全部的圖（${active.map((r) => RATING_LABEL[r]).join("＋")}）`;
+    const parts = [];
+    if (active.length < RATINGS.length) parts.push(active.map((r) => RATING_LABEL[r]).join("＋"));
+    if (now.hasPop && pop === "hot") parts.push("熱門前 20%");
+    else if (now.hasPop && pop === "top") parts.push("頂尖前 3%");
+    const baseLabel = parts.length ? `全部的圖（${parts.join("・")}）` : "全部的圖";
     how.replaceChildren(h("summary", {}, "怎麼算的"),
       h("ol", { class: "steps" }, h("li", {}, h("span", {}, baseLabel), h("i", { style: "--v:1" }), h("b", {}, `約 ${bigN(now.base)} 張`)), names.map((x, i) => h("li", {}, h("span", {}, `有「${zh(x)}」`), h("i", { style: `--v:${Math.max(0.004, now.steps[i] / top)}` }), h("b", {}, `約 ${bigN(now.steps[i])} 張`)))),
       h("p", { class: "quiet" }, "一張一張加上去，圖越剩越少。最後剩下的那些圖裡，數每張牌出現在幾張。「多 3 倍」是跟平常比，平常是指全部的圖。"), data.keep);

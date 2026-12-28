@@ -52,16 +52,19 @@ CACHE = Path(os.environ.get("TAG_STATS_CACHE") or ROOT / "scripts" / ".cache_rel
 LEXICON = ROOT / "web" / "lexicon.json"
 # 下載來的索引。放 data/：桌面版更新不會動它。測試用環境變數導開。
 PACK_DIR = Path(os.environ.get("TAG_STATS_DIR") or ROOT / "data" / "ratio-pack")
-VERSION = 1
+VERSION = 2
+COMPAT_VERSIONS = (1, 2)
 DENSE = 256  # 存 bitmap 的標籤數
 LEAD = 10  # 排圖用的標籤數
 BLOCK = 32768  # 一塊幾張圖：塊內序號、每塊的次數都放得進 uint16
 WORDS = BLOCK // 64
 NONE = 0xFFFF
-RATINGS = {"general": (0, 1), "sensitive": (1, 2), "questionable": (2, 3), "explicit": (2, 3), "free": (0, 4)}  # 分級 → 第幾段到第幾段
-# post_meta.npz 的 rating（fetch_danbooru_meta.py 的 RATING_MAP）：0 全年齡、1 敏感、2 存疑、3 色情、-1 不知道 → 第幾段。
-CLASS_OF_RATING = {0: 0, 1: 1, 2: 2, 3: 2}
+RATINGS = {"general": (0, 1), "sensitive": (1, 2), "questionable": (2, 3), "explicit": (3, 4), "free": (0, 5)}  # 分級 → 第幾段到第幾段
+# post_meta.npz 的 rating（fetch_danbooru_meta.py 的 RATING_MAP）：0 全年齡、1 敏感、2 情色、3 色情、-1 不知道 → 第幾段。
+CLASS_OF_RATING = {0: 0, 1: 1, 2: 2, 3: 3}
+POP_TIERS = (("hot", 80), ("top", 97))  # 人氣檔位：(名稱, fav_count 百分位) → 前 20%、前 3%（對齊熱門氛圍）
 FILES = ("bits.npy", "fwd.npy", "fwd_at.npy", "post.npy", "blocks.npy", "base.npy")
+OPT_FILES = ("pop_bits.npy", "pop_base.npy")
 EXIT_LOCKED = 75
 KEEP_RESULTS = 48  # 記住最近幾種組合（一種約 50 KB）
 RETRY_AFTER = 600  # 建失敗了，隔幾秒才再試
@@ -106,15 +109,16 @@ def index_names(lexicon: Path) -> list[str]:
 
 def fingerprint(files: dict, names: list[str]) -> str:
     stats = [(k, p.stat().st_size, p.stat().st_mtime_ns) for k, p in sorted(files.items())]
-    text = json.dumps([VERSION, DENSE, LEAD, BLOCK, stats, sorted(names)], ensure_ascii=False)
+    text = json.dumps([VERSION, "pop_per_rating", DENSE, LEAD, BLOCK, stats, sorted(names)], ensure_ascii=False)
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:20]
 
 
 def valid(folder: Path) -> dict | None:
-    """這個索引完整嗎：meta.json 在，每個檔的大小都對得上。"""
+    """這個索引完整嗎：meta.json 在，每個檔的大小都對得上。相容 v1（無人氣檔）與 v2（含人氣檔）。"""
     try:
         meta = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-        return meta if all((folder / n).stat().st_size == meta["sizes"][n] for n in FILES) else None
+        sizes = meta["sizes"]
+        return meta if all(n in sizes for n in FILES) and all((folder / n).stat().st_size == sz for n, sz in sizes.items()) else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
@@ -137,7 +141,7 @@ def installed_packs(home: Path) -> list[Path]:
         found.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     except OSError:
         return []
-    return [p for p in found if (valid(p) or {}).get("version") == VERSION]
+    return [p for p in found if (valid(p) or {}).get("version") in COMPAT_VERSIONS]
 
 
 # ---------------------------------------------------------------- 建索引（子行程）
@@ -221,9 +225,12 @@ def write_index(np, tmp: Path, files: dict, cards: list[str], tell) -> dict:
     tag_ids = np.load(files["tag_ids"], mmap_mode="r", allow_pickle=False)
     with np.load(files["meta"], allow_pickle=False) as z:
         rating = z["rating"]
+        fav = z["fav_count"] if "fav_count" in z else None
     n = len(offsets) - 1
     if len(rating) != n:
         raise SystemExit("post_meta.npz 跟資料集的圖數不一樣：重跑 fetch_danbooru_meta.py")
+    if fav is not None and len(fav) != n:
+        fav = None
 
     # 一種 id 組一欄（兩張牌對到同一個標籤共用一欄），多的在前面。
     groups = sorted({g for g in matched if g}, key=lambda g: (-sum(vocab_counts[i] for i in g), g))
@@ -257,20 +264,58 @@ def write_index(np, tmp: Path, files: dict, cards: list[str], tell) -> dict:
         keys = distinct(np, row * lead + col[hit])
         sig[s:e] = np.bincount(keys // lead, weights=np.left_shift(1, lead - 1 - keys % lead), minlength=e - s)
         tell(0.02 + 0.18 * e / n)
-    klass = np.full(n, 3, dtype=np.uint32)
+    n_cls = 5
+    klass = np.full(n, 4, dtype=np.uint32)
     for value, k in CLASS_OF_RATING.items():
         klass[rating == value] = k
     order = np.argsort((klass << lead) | ((1 << lead) - 1 - sig), kind="stable")
-    bounds = np.concatenate(([0], np.cumsum(np.bincount(klass, minlength=4))))
+    bounds = np.concatenate(([0], np.cumsum(np.bincount(klass, minlength=n_cls))))
     del sig, klass, rating
     tell(0.22)
 
-    # 2. 照新的順序寫 bitmap 和 fwd。
+    # 2. 照新的順序寫 bitmap 和 fwd；有 fav_count 就順便算人氣 bitmap 與各分級總數。
     dense = min(DENSE, c)
     nb = max(1, -(-n // BLOCK))
+    pop_meta = None
+    pop_mask = None
+    pop_base = None
+    if fav is not None and n > 0:
+        fav_ord = fav[order]
+        pop_mask = np.zeros((len(POP_TIERS), n), dtype=np.bool_)
+        pop_totals = np.zeros((len(POP_TIERS), n_cls), dtype=np.int64)
+        ths_by_cls = [[0] * n_cls for _ in POP_TIERS]
+        has_any = False
+        for k in range(n_cls):
+            a, b = int(bounds[k]), int(bounds[k + 1])
+            if b <= a:
+                continue
+            seg = fav_ord[a:b]
+            vf = seg[seg >= 0]
+            if not len(vf):
+                continue
+            has_any = True
+            for ti, (_, pct) in enumerate(POP_TIERS):
+                th = int(np.percentile(vf, pct))
+                ths_by_cls[ti][k] = th
+                m = seg >= th
+                pop_mask[ti, a:b] = m
+                pop_totals[ti, k] = int(m.sum())
+        if has_any:
+            pop_bits = np.zeros((len(POP_TIERS), nb, WORDS), dtype=np.uint64)
+            for ti in range(len(POP_TIERS)):
+                padded = np.zeros(nb * BLOCK, dtype=np.bool_)
+                padded[:n] = pop_mask[ti]
+                pop_bits[ti] = np.packbits(padded, bitorder="little").view(np.uint64).reshape(nb, WORDS)
+            np.save(tmp / "pop_bits.npy", pop_bits)
+            del pop_bits
+            pop_base = np.zeros((len(POP_TIERS), n_cls, c), dtype=np.int64)
+            pop_meta = {"tiers": [name for name, _ in POP_TIERS], "thresholds": ths_by_cls, "totals": pop_totals.tolist()}
+        else:
+            pop_mask = None
+        del fav_ord, fav
     bits = np.lib.format.open_memmap(tmp / "bits.npy", "w+", np.uint64, (nb, dense, WORDS))
     blocks = np.zeros((nb, c), dtype=np.uint16)
-    base = np.zeros((4, c), dtype=np.int64)
+    base = np.zeros((n_cls, c), dtype=np.int64)
     fwd_n = np.zeros(n, dtype=np.uint8 if c <= dense else np.int64)
     raw = tmp / "fwd.raw"
     with raw.open("wb") as out:
@@ -291,9 +336,17 @@ def write_index(np, tmp: Path, files: dict, cards: list[str], tell) -> dict:
             key = distinct(np, key)  # 照圖、欄排好；同一張圖有合併牌的兩個字只算一次
             row, col = np.divmod(key, c)
             blocks[b0:b0 + 4] = np.bincount((row // BLOCK) * c + col, minlength=len(range(b0, min(nb, b0 + 4))) * c).reshape(-1, c)
-            for k in range(4):
+            for k in range(n_cls):
                 a, z = np.searchsorted(row, [bounds[k] - s, bounds[k + 1] - s])
-                base[k] += np.bincount(col[a:z], minlength=c)
+                if a < z:
+                    base[k] += np.bincount(col[a:z], minlength=c)
+                    if pop_mask is not None:
+                        rows_k = row[a:z] + s
+                        cols_k = col[a:z]
+                        for ti in range(len(POP_TIERS)):
+                            pm = pop_mask[ti, rows_k]
+                            if pm.any():
+                                pop_base[ti, k] += np.bincount(cols_k[pm], minlength=c)
             common = col < dense
             for b in range(b0, min(nb, b0 + 4)):
                 a, z = np.searchsorted(row, [(b - b0) * BLOCK, (b - b0 + 1) * BLOCK])
@@ -319,6 +372,9 @@ def write_index(np, tmp: Path, files: dict, cards: list[str], tell) -> dict:
     np.save(tmp / "fwd_at.npy", fwd_at.astype(np.uint32 if total < 2 ** 32 else np.int64))
     np.save(tmp / "blocks.npy", blocks)
     np.save(tmp / "base.npy", base)
+    if pop_base is not None:
+        np.save(tmp / "pop_base.npy", pop_base)
+        del pop_base, pop_mask
 
     # 3. 每個少見的標籤有哪些圖（塊內序號），一個標籤一段，照塊排。
     rare_n = blocks[:, dense:].astype(np.int64)
@@ -337,8 +393,11 @@ def write_index(np, tmp: Path, files: dict, cards: list[str], tell) -> dict:
     else:
         post.flush()
     del post, fwd
-    return {"version": VERSION, "images": n, "columns": c, "dense": dense, "bounds": [int(x) for x in bounds],
-            "cards": [[t, column[g] if g else -1] for t, g in zip(cards, matched)], "alias": alias_names(cards, files)}
+    out_meta = {"version": VERSION, "images": n, "columns": c, "dense": dense, "bounds": [int(x) for x in bounds],
+                "cards": [[t, column[g] if g else -1] for t, g in zip(cards, matched)], "alias": alias_names(cards, files)}
+    if pop_meta is not None:
+        out_meta["pop"] = pop_meta
+    return out_meta
 
 
 def settle(tmp: Path, folder: Path) -> None:
@@ -433,7 +492,8 @@ def _build(cache: Path, lexicon: Path, root: Path, say) -> int:
     tmp.mkdir()
     try:
         meta = write_index(np, tmp, files, cards, tell)
-        meta["sizes"] = {name: (tmp / name).stat().st_size for name in FILES}
+        present = list(FILES) + [name for name in OPT_FILES if (tmp / name).is_file()]
+        meta["sizes"] = {name: (tmp / name).stat().st_size for name in present}
         (tmp / "meta.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
         if fingerprint(dataset_files(cache) or {}, cards) != fp:
             raise SystemExit("建到一半資料換了")
@@ -467,6 +527,16 @@ class Index:
         self.bits, self.fwd, self.post = load("bits.npy"), load("fwd.npy"), load("post.npy")
         self.fwd_at = load("fwd_at.npy")
         self.blocks, self.base = load("blocks.npy", None), load("base.npy", None)
+        pop_info = meta.get("pop") if isinstance(meta.get("pop"), dict) else None
+        if pop_info and (folder / "pop_bits.npy").is_file() and (folder / "pop_base.npy").is_file():
+            self.pop_bits = load("pop_bits.npy", None)
+            self.pop_base = load("pop_base.npy", None)
+            self.pop_tiers = {name: i for i, name in enumerate(pop_info.get("tiers") or ())}
+            self.pop_totals = pop_info.get("totals") or []
+            self.pop_thresholds = dict(zip(pop_info.get("tiers") or (), pop_info.get("thresholds") or ()))
+        else:
+            self.pop_bits = self.pop_base = None
+            self.pop_tiers, self.pop_totals, self.pop_thresholds = {}, [], {}
         self.n, self.c, self.dense, self.bounds = meta["images"], meta["columns"], meta["dense"], meta["bounds"]
         self.cards = [t for t, _ in meta["cards"]]
         self.col_of_card = [i for _, i in meta["cards"]]
@@ -522,8 +592,17 @@ class Index:
             mark[self.bounds[c]:self.bounds[c + 1]] = True
         return np.packbits(mark, bitorder="little").view(np.uint64).reshape(self.nb, WORDS)
 
-    def base_of(self, rating):
+    def in_scope(self, rating, quality: str = "all"):
+        hits = self.in_rating(rating)
+        if self.pop_bits is not None and quality in self.pop_tiers:
+            hits &= self.pop_bits[self.pop_tiers[quality]]
+        return hits
+
+    def base_of(self, rating, quality: str = "all"):
         cls = self.classes_of(rating)
+        if self.pop_base is not None and quality in self.pop_tiers:
+            ti = self.pop_tiers[quality]
+            return self.pop_base[ti, list(cls)].sum(axis=0), int(sum(self.pop_totals[ti][c] for c in cls))
         return self.base[list(cls)].sum(axis=0), int(sum(self.bounds[c + 1] - self.bounds[c] for c in cls))
 
     def _rare_counts(self, bitmap, which):
@@ -554,10 +633,10 @@ class Index:
             out += self.ones(both).sum(axis=1, dtype=np.uint32)
         return out
 
-    def count(self, cols: list[int], rating: str):
+    def count(self, cols: list[int], rating, quality: str = "all"):
         """(每張牌加進去之後剩幾張, 每一欄幾張)。"""
         np = self.np
-        hits, steps = self.in_rating(rating), []
+        hits, steps = self.in_scope(rating, quality), []
         for col in cols:
             hits &= self.images_of(col)
             steps.append(int(self.ones(hits).sum(dtype=np.int64)))
@@ -663,8 +742,9 @@ class Stats:
                 self._seen.clear()
         gc.collect()
 
-    def _count(self, index: Index, cols: tuple, rating):
-        key = (index.name, index.classes_of(rating), cols)
+    def _count(self, index: Index, cols: tuple, rating, quality: str = "all"):
+        q = quality if quality in index.pop_tiers else "all"
+        key = (index.name, index.classes_of(rating), q, cols)
         with self._state:
             if key in self._seen:
                 self._seen.move_to_end(key)
@@ -678,7 +758,7 @@ class Stats:
                 with self._state:
                     got = self._seen.get(key)  # 排隊時前一個人剛好算了同一組
                 if got is None:
-                    got = index.count(list(cols), rating)
+                    got = index.count(list(cols), rating, q)
                     with self._state:
                         self._seen[key] = got
                         while len(self._seen) > KEEP_RESULTS:
@@ -690,7 +770,7 @@ class Stats:
             self._queue.release()
 
     def query(self, tags: list[str], rating, lexicon: Path = LEXICON, banned=frozenset(), keep=lambda _norm: True,
-              spell=lambda raw: [norm(raw)]) -> dict:
+              spell=lambda raw: [norm(raw)], quality: str = "all") -> dict:
         """banned（norm 過的名字，每次都傳現在的名單）兩邊都擋：手牌裡的不參與、名字也不寫回去，只說擋了幾張。
         keep(名字) 決定一張牌給不給（分級）；spell(原文) 給出這段字拆掉權重、括號之後的寫法，認不得的字用它再比一次名單。"""
         index, why = self.ready(lexicon)
@@ -715,12 +795,14 @@ class Stats:
                 continue
             hand.append(index.cards[card])
             cols.append(index.col_of_card[card])
-        alone, total = index.base_of(rating)
+        q = quality if quality in index.pop_tiers else "all"
+        alone, total = index.base_of(rating, q)
         out = {"ok": True, "available": True, "images": 0, "steps": [], "base": total, "hand": hand,
-               "cards": [], "same": {}, "unknown": unknown, "blocked": blocked, "mergedQE": len(index.bounds) < 6}
+               "cards": [], "same": {}, "unknown": unknown, "blocked": blocked, "mergedQE": len(index.bounds) < 6,
+               "hasPop": index.pop_bits is not None, "popThresholds": index.pop_thresholds}
         if not cols:
             return out
-        steps, counts = self._count(index, tuple(cols), rating)
+        steps, counts = self._count(index, tuple(cols), rating, q)
         used, first = set(cols), {}
         rows = []
         got, alone = counts.tolist(), alone.tolist()

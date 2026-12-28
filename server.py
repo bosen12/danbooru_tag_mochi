@@ -3930,8 +3930,10 @@ def ratios_payload(payload: dict) -> tuple[int, dict]:
     """(狀態碼, 回應)。索引裡也有不能用的字的數字，全靠這裡擋：hardban、characterBan 每次都用現在的名單。分級照 AI補牌：全年齡只給平常的牌、敏感多給 flash、其他都給。
     手牌自己不看分級（AI補牌也不丟使用者放的牌）。"""
     tags, rating, ratings = payload.get("tags"), payload.get("rating"), payload.get("ratings")
+    quality = payload.get("quality", "all")
     if (not replay_hand_ok(tags) or len(tags) > RATIO_TAGS or not isinstance(rating, str)
-            or rating not in ("general", "sensitive", "questionable", "explicit", "free")):
+            or rating not in ("general", "sensitive", "questionable", "explicit", "free")
+            or not isinstance(quality, str) or quality not in ("all", "hot", "top")):
         return 400, {"ok": False, "error": "invalid_input"}
     if ratings is not None:
         if (not isinstance(ratings, list) or not (1 <= len(ratings) <= 4)
@@ -3951,7 +3953,7 @@ def ratios_payload(payload: dict) -> tuple[int, dict]:
     hand = [t for t in tags if not banned_in_prompt(t, hard)]  # 加了權重、跟別的字寫在一起的也認得
     try:
         res = _TAG_STATS.query(hand, query_rating, lexicon, banned, lambda name: name in by_tag and by_tag[name]["heat_lv"] <= most,
-                               lambda raw: [plain_piece(p) for p in prompt_pieces(raw)])
+                               lambda raw: [plain_piece(p) for p in prompt_pieces(raw)], quality=quality)
     except tag_stats.Busy:
         return 429, {"ok": False, "error": "busy"}
     if res.get("reason") == "numpy" and not setup_tasks.numpy_coming():

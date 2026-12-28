@@ -28,7 +28,7 @@ import tag_stats  # noqa: E402
 
 fetch = setup_tasks.ratio_pack
 
-RATING_OF = {"general": (0,), "sensitive": (1,), "explicit": (2, 3), "free": (-1, 0, 1, 2, 3)}
+RATING_OF = {"general": (0,), "sensitive": (1,), "questionable": (2,), "explicit": (3,), "free": (-1, 0, 1, 2, 3)}
 BANNED = sorted(hardban.load_hard_ban())[0]
 ROLE = "banned test role"
 
@@ -45,7 +45,7 @@ CARDS = {
     "never used": ["never_used"], "Missing Card": [], **{f"extra {i}": [f"extra_{i}"] for i in range(20)},
 }
 HEAT = {"bikini": ["flash", "sex"], "nude": ["sex"]}
-LEVEL = {"general": 0, "sensitive": 1, "explicit": 2, "free": 2}
+LEVEL = {"general": 0, "sensitive": 1, "questionable": 1, "explicit": 2, "free": 2}
 
 
 def make_dataset(cache: Path, lexicon: Path, n=3000, seed=5):
@@ -55,12 +55,13 @@ def make_dataset(cache: Path, lexicon: Path, n=3000, seed=5):
     has = rng.random((n, len(VOCAB))) < chance
     has[n // 2] = False  # 一張完全沒有標籤的圖
     rating = rng.choice([-1, 0, 1, 2, 3], n, p=[.05, .35, .3, .15, .15]).astype(np.int8)
+    fav_count = rng.integers(0, 300, n, dtype=np.int32)
     data = cache / "hf" / "data"
     data.mkdir(parents=True)
     np.save(data / "image_ids.npy", np.arange(1, n + 1, dtype=np.uint32))
     np.save(data / "offsets.npy", np.concatenate(([0], np.cumsum(has.sum(axis=1)))).astype(np.uint32))
     np.save(data / "tag_ids.npy", np.concatenate([rng.permutation(np.flatnonzero(r)) for r in has]).astype(np.uint32))
-    np.savez_compressed(data / "post_meta.npz", rating=rating)
+    np.savez_compressed(data / "post_meta.npz", rating=rating, fav_count=fav_count)
     rows = [f"{i}\t{t}\tgeneral\t{int(has[:, i].sum())}" for i, t in enumerate(VOCAB)]
     (data / "vocab.tsv").write_text("\n".join(["tag_id\ttag\tcategory\tcount", *rows]) + "\n", encoding="utf-8")
     (cache / "aliases.json").write_text(json.dumps({
@@ -275,7 +276,9 @@ class EndpointTest(unittest.TestCase):
             self.assertTrue(0 <= reply["progress"] <= 1)
         status, reply = self.waited[-1]
         self.assertEqual((status, reply["available"]), (200, True))
-        self.assertEqual(set(reply), {"ok", "available", "images", "steps", "base", "hand", "cards", "same", "unknown", "blocked", "mergedQE"})
+        self.assertEqual(set(reply), {"ok", "available", "images", "steps", "base", "hand", "cards", "same", "unknown", "blocked", "mergedQE", "hasPop", "popThresholds"})
+        self.assertFalse(reply["mergedQE"])
+        self.assertTrue(reply["hasPop"])
 
     def test_counts_and_ratings(self):
         """數字跟暴力算一樣；分級不合的牌不給（跟 AI補牌同一套），手牌自己照算。"""
@@ -299,6 +302,18 @@ class EndpointTest(unittest.TestCase):
         self.assertEqual((ge["base"], ge["images"]), (g["base"] + e["base"], g["images"] + e["images"]))
         self.assertEqual(self.post(dict(tags=["1girl"], rating="general", ratings=[]))[0], 400)
         self.assertEqual(self.post(dict(tags=["1girl"], rating="general", ratings=["nope"]))[0], 400)
+
+    def test_popularity_tiers(self):
+        """人氣篩選（hot 前 20%、top 前 3%）：樣本遞減且合乎範圍，亂填擋 400。"""
+        all_r = self.post(dict(tags=["1girl", "smile"], rating="free", quality="all"))[1]
+        hot_r = self.post(dict(tags=["1girl", "smile"], rating="free", quality="hot"))[1]
+        top_r = self.post(dict(tags=["1girl", "smile"], rating="free", quality="top"))[1]
+        self.assertGreaterEqual(all_r["base"], hot_r["base"])
+        self.assertGreaterEqual(hot_r["base"], top_r["base"])
+        self.assertGreater(top_r["base"], 0)
+        self.assertGreaterEqual(all_r["images"], hot_r["images"])
+        self.assertGreaterEqual(hot_r["images"], top_r["images"])
+        self.assertEqual(self.post(dict(tags=["1girl"], rating="free", quality="bad"))[0], 400)
 
     def test_two_cards_for_one_tag(self):
         """兩張牌同一個標籤：都列、數字一樣、same 說是同一個；手牌有其中一張，另一張不會變成 100% 的推薦。"""
@@ -508,7 +523,7 @@ class DownloadTest(unittest.TestCase):
     def test_pack_says_where_it_came_from(self):
         self.assertEqual((self.info["source"]["dataset"], self.info["source"]["license"]), ("nyanko-devs/danbooru2026", "MIT"))
         self.assertIn("Permission is hereby granted, free of charge", self.info["license"])
-        self.assertEqual({p["file"] for p in self.info["pieces"]}, {"meta.json", "base.npy", "blocks.npy", "bits.npy", "post.npy", "LICENSE.txt"})
+        self.assertEqual({p["file"] for p in self.info["pieces"]}, {"meta.json", "base.npy", "blocks.npy", "bits.npy", "post.npy", "pop_bits.npy", "pop_base.npy", "LICENSE.txt"})
         self.assertGreater(len(self.info["pieces"]), 6)
         self.assertEqual(self.pack["bytes"], (self.shelf / "tag-stats-v9.bin").stat().st_size)
 

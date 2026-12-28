@@ -314,7 +314,7 @@ def load_info(parts: Path) -> dict:
         raw = path.read_bytes() if path.is_file() else b""
         if hashlib.sha256(raw).hexdigest() == PACK["sha256"]:
             info = json.loads(raw)
-            if info.get("format") != tag_stats.VERSION:
+            if info.get("format") not in tag_stats.COMPAT_VERSIONS:
                 raise Trouble(BAD_FILE, "bad_file", f"format {info.get('format')}")
             return info
         path.write_bytes(_get(_url(PACK["info"])))
@@ -398,8 +398,10 @@ def unpack(job, info: dict, parts: Path, tmp: Path) -> None:
 
     import numpy as np
 
-    names = {"bits.npy", "post.npy", "blocks.npy", "base.npy", "meta.json", "LICENSE.txt"}
-    if {p["file"] for p in info["pieces"]} != names or set(info["files"]) != names:
+    base_names = {"bits.npy", "post.npy", "blocks.npy", "base.npy", "meta.json", "LICENSE.txt"}
+    allowed_names = base_names | set(tag_stats.OPT_FILES)
+    have_pieces, have_files = {p["file"] for p in info["pieces"]}, set(info["files"])
+    if have_pieces != have_files or not base_names <= have_files or not have_files <= allowed_names:
         raise Trouble(BAD_FILE, "bad_file", "unexpected files in the pack")
     for name, size in info["files"].items():
         with (tmp / name).open("wb") as f:
