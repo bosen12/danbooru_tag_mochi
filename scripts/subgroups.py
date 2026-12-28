@@ -523,7 +523,7 @@ SUBS = {
             "back focus", "hand focus", "thigh focus", "pectoral focus", "hair focus",
             "navel focus", "leg focus",
             "spread cleavage", "wardrobe malfunction", "accidental exposure",
-            "groping", "sexual harassment", "pulling another's clothes", "voyeurism", "breastfeeding", "netorare", "cheating (relationship)",
+            "sexual harassment", "pulling another's clothes", "voyeurism", "breastfeeding", "netorare", "cheating (relationship)",
             "face to breasts", "breasts on head", "breast pillow", "breasts on another's back",
             "covering another's breasts", "imminent breast grab", "cheek-to-breast",
             "tickling breasts", "torso grab", "pectoral docking", "surrounded by hands",
@@ -597,6 +597,7 @@ SUBS = {
             "caressing testicles", "gloved handjob", "two-footed footjob", "cooperative fellatio",
         ]),
         ("sex_touch", "性愛・自慰愛撫", [
+            "groping",
             "masturbation", "public masturbation", "masturbating while watching", "female masturbation", "male masturbation",
             "masturbation through clothes", "mutual masturbation", "hand in panties",
             "fingering", "anal fingering", "spread pussy", "spread ass", "spread anus",
@@ -679,7 +680,7 @@ SUBS = {
         ]),
         ("sex_fetish", "性愛・特殊癖好", [
             "mind control", "hypnosis", "corruption", "transformation", "petrification",
-            "encasement", "food on body", "whipped cream", "chocolate on body",
+            "encasement", "food on body", "chocolate on body",
             "cum on food", "nyotaimori", "peeing", "scat", "vore", "unbirthing", "digestion",
             "guro", "necrophilia",
             "sex doll", "penis measuring",
@@ -1222,6 +1223,7 @@ SUBS = {
             "crystal", "seashell", "shallow water", "starfish", "waves",
         ]),
         ("obj_food", "物品・飲食", [
+            "whipped cream",
             "bento", "water bottle", "thermos",
             "cup", "mug", "bottle", "wine glass", "coffee", "bubble tea", "beer",
             "wine", "sake", "champagne", "rice bowl", "chopsticks", "onigiri", "sushi",

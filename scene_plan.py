@@ -511,20 +511,24 @@ class LookMemory:
         self.by_tag, self.every = by_tag, every
         hands = [set(b) for b in history if b][:SPAN]
         self.rows = [
-            self._row(hands, tags_list, turn, self.name, turn.strength),
-            self._row(hands, tags_list, turn, self.frame, turn.frame),
+            self._row(hands, tags_list, turn, self.name, turn.strength, by_tag, "look_every" if every else "look"),
+            self._row(hands, tags_list, turn, self.frame, turn.frame, None, "look_frame"),
         ]
         self.of = self.rows[0][0]
         self.any = any(bool(cost.any()) for _of, _names, cost, _name in self.rows)
 
     @staticmethod
-    def _row(hands, tags_list, turn, name, weight):
-        names: dict[str, int] = {}
-        of = np.zeros(len(tags_list), dtype=np.int32)  # 0：不記
-        for i, t in enumerate(tags_list):
-            n = name(t)
-            if n:
-                of[i] = names.setdefault(n, len(names) + 1)
+    def _row(hands, tags_list, turn, name, weight, by_tag=None, kind=""):
+        def build():
+            names: dict[str, int] = {}
+            of = np.zeros(len(tags_list), dtype=np.int32)  # 0：不記
+            for i, t in enumerate(tags_list):
+                n = name(t)
+                if n:
+                    of[i] = names.setdefault(n, len(names) + 1)
+            of.setflags(write=False)
+            return of, names
+        of, names = _tag_index(tags_list, by_tag, kind, build) if kind else build()
         cost = np.zeros(len(names) + 1, dtype=np.float32)
         for age in reversed(range(len(hands))):  # 出過好幾次的，照最近那次算
             for n in {name(t) for t in hands[age]}:
@@ -595,8 +599,35 @@ class HandMemory:
         return out
 
 
+def _tag_index(tags_list, by_tag, kind: str, build: Callable):
+    """跟整份牌名表（和詞庫）綁在一起、每次補牌都一樣的索引（V8 S1-D）。
+    只認 tag_completer 傳來的同一個 tuple（不會被改）；牌名表或詞庫換了一份就重算，其他型別照舊每次現算。"""
+    if not isinstance(tags_list, tuple):
+        return build()
+    key = (kind, id(tags_list), id(by_tag))
+    hit = _TAG_INDEX.get(key)
+    if hit is not None and hit[0] is tags_list and hit[1] is by_tag:
+        return hit[2]
+    if len(_TAG_INDEX) > 32:
+        _TAG_INDEX.clear()
+    out = build()
+    _TAG_INDEX[key] = (tags_list, by_tag, out)
+    return out
+
+
+_TAG_INDEX: dict[tuple, tuple] = {}
+
+
 def hard_views(tags_list, weight, cost=0.0):
-    return np.fromiter((weight * _HARD_TO_READ.get(t, 0.0) + (cost if t in _SPECIAL_VIEW else 0.0) for t in tags_list), dtype=np.float32, count=len(tags_list))
+    def build():
+        hard = np.fromiter((_HARD_TO_READ.get(t, 0.0) for t in tags_list), dtype=np.float64, count=len(tags_list))
+        special = np.fromiter((t in _SPECIAL_VIEW for t in tags_list), dtype=np.bool_, count=len(tags_list))
+        hard.setflags(write=False)
+        special.setflags(write=False)
+        return hard, special
+    hard, special = _tag_index(tags_list, None, "views", build)
+    # 跟逐張算 weight * 難讀 + (cost 或 0) 一樣：先用 float64 算完再轉 float32。
+    return (weight * hard + np.where(special, cost, 0.0)).astype(np.float32)
 
 
 def theme_is_look(pins, by_tag) -> bool:
@@ -799,6 +830,21 @@ PROFILES = {
 }
 
 
+def _ranking_index(tags, meta) -> dict[str, Any]:
+    """Ranking 用的逐牌索引：牌名 → 位置、主動作、會被焦點規則扣分的牌（male focus、topic_focus、cast_mix、pairing／relation）。"""
+    acts = np.fromiter((meta.get(t, {}).get("mutex") == "sex_act" for t in tags), dtype=np.bool_, count=len(tags))
+    acts.setflags(write=False)
+    pos: dict[str, list[int]] = {}
+    focus: list[int] = []
+    for i, t in enumerate(tags):
+        pos.setdefault(t, []).append(i)
+        info = meta.get(t)
+        if info and (t == "male focus" or info["mutex"] == "topic_focus" or info["sub"] == "cast_mix" and "other" in t
+                     or info["sub"] in ("pairing", "relation")):
+            focus.append(i)
+    return {"acts": acts, "act_idx": np.flatnonzero(acts).tolist(), "pos": pos, "focus": focus}
+
+
 class Ranking:
     """只加減有限分數。所有狀態只存在這一次補牌，沒有全域換批記憶。"""
 
@@ -829,7 +875,8 @@ class Ranking:
             _mask, lack, base = common
             ok = np.where(_mask, np.clip(4.0 * lack, 0., 1.), 1.)  # 表情、視線、衣服：最近補得不夠才放寬，補夠了照扣
             self.ease -= profile.common * np.clip((np.asarray(base) - .03) / .12, 0., 1.) * ok
-        acts = np.fromiter((meta.get(t, {}).get("mutex") == "sex_act" for t in tags), dtype=np.bool_, count=len(tags))
+        index = _tag_index(tags, meta, "ranking", lambda: _ranking_index(tags, meta))
+        acts = index["acts"]
         wanted = heat == "sex" or heat == "mixed" and key == "explicit"
         self.quiet = acts if key in ("explicit", "free") and heat not in ("sex", "mixed") else None
         if profile.main and wanted:
@@ -846,7 +893,14 @@ class Ranking:
         men = any(meta.get(t, {}).get("group") == "count_m" for t in pool)
         mixed = men and any(meta.get(t, {}).get("group") == "count_f" for t in pool)
         people = "no humans" not in pool
-        for i, t in enumerate(tags):
+        # 下面逐張的計算只會動到三種牌：近三批出過的、（要加主動作分時）主動作、焦點類。其餘每張都是 continue，
+        # 只走這幾張，每張的算法照舊（V8 S1-D：以前每次補牌掃一萬多張）。
+        visit = {i for t in seen for i in index["pos"].get(t, ())}
+        visit.update(index["focus"])
+        if profile.main and wanted:
+            visit.update(index["act_idx"])
+        for i in sorted(visit):
+            t = tags[i]
             info = meta.get(t)
             if not info:
                 continue

@@ -782,7 +782,7 @@ SEX = {
     "gaping",
     "bound ankles",
     "frogtie",
-    "whipped cream",
+    "groping",
     "sleep molestation",
     "molestation",
     "chocolate on body",

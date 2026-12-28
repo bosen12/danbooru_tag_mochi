@@ -41,11 +41,16 @@ LEXICON_PATH = ROOT / "web" / "lexicon.json"
 TAG_LINKS_PATH = ROOT / "web" / "tag_links.json"
 
 _LOCK = threading.Lock()
+_FWD_LOCK = threading.Lock()
 _MODELS: dict[str, dict[str, Any]] = {}
 _LEX_CACHE: dict[str, Any] = {"path": None, "mtime": None, "data": None}
 _SIM_CACHE: dict[str, Any] = {"path": None, "mtime": None, "data": None}
+_FWD_MEMO_SIZE = 96  # 單張前向的結果，連抽時空池、起手池那幾次每批都一樣（V8 S1-D）
 
 _HEAT_TO_ID = {"tease": 0, "flash": 1, "sex": 2, "mixed": 1}
+# 與 web/rules/rating.js 和 engine.js 一致。直接呼叫補牌 API 時也可能沒有前端 exclude。
+_EXPLICIT_ONLY_TAGS = frozenset({"breast milk", "paizuri gesture", "ass ripple", "pov crotch", "frontless outfit", "groping"})
+_FOOD_CONTEXT = frozenset({"eating", "cooking", "baking", "holding food", "holding cake", "cafe", "restaurant", "kitchen", "bakery"})
 _RATING_TO_ID = {"general": 0, "safe": 0, "sfw": 0, "sensitive": 1, "questionable": 2, "nsfw": 2, "explicit": 3, "free": 3}
 # 分級「不限制」只放行牌，另外選的分級照樣告訴模型（picked_rating，2026-12-25）。
 # 色情完整給；全年齡、敏感、情色跟「未知」各一半（_load_model 加在 rating_emb 第 5、6、7 列），完整給的話開放的牌幾乎不會自己補出來。
@@ -250,6 +255,48 @@ def _norm(tag: str) -> str:
     if type(tag) is str and len(tag) <= 200 and len(_NORM_CACHE) < 100_000:  # 外面送來的怪字串不讓它無限長大
         _NORM_CACHE[tag] = out
     return out
+
+
+def _tag_static(m: dict[str, Any], by_tag: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """跟模型詞表、詞庫綁在一起，每次補牌都一樣的東西：正規化後的牌名、各種逐牌遮罩（V8 S1-D）。
+
+    以前每次補牌對一萬多張牌各重算好幾遍。掛在模型上，模型換檔就跟著丟；詞庫重新載入（by_tag 換了一份）就整份重算。
+    陣列一律唯讀，誰改到會直接報錯，不會悄悄改到下一次補牌。"""
+    st = m.get("_static")
+    if st is not None and st["by_tag"] is by_tag:
+        return st
+    import numpy as np
+
+    norm = tuple(_norm(t) for t in m["tags"])
+    n = len(norm)
+
+    def mask(pred):
+        out = np.fromiter((pred(by_tag.get(t)) for t in norm), dtype=np.bool_, count=n)
+        out.setflags(write=False)
+        return out
+
+    st = {
+        "by_tag": by_tag,
+        "norm": norm,
+        "sex_act": mask(lambda i: bool(i) and i["mutex"] == "sex_act"),
+        "sec": {},
+    }
+    m["_static"] = st
+    return st
+
+
+def _sec_mask(st: dict[str, Any], section: str):
+    """只補某一段時（section），哪些牌屬於那一段。"""
+    hit = st["sec"].get(section)
+    if hit is None:
+        import numpy as np
+
+        by_tag = st["by_tag"]
+        hit = np.fromiter((by_tag.get(t, {}).get("section") == section for t in st["norm"]), dtype=np.bool_, count=len(st["norm"]))
+        hit.setflags(write=False)
+        if hit.any():
+            st["sec"][section] = hit
+    return hit
 
 
 def _content_words(tag_norm: str) -> set[str]:
@@ -478,13 +525,15 @@ def _sim_apply_pin(
                 if not _same_chain(meta, tag, sib):
                     next_pin.discard(sib)
 
-    if not era_mix:
+    # 這張牌不限時代（絕大多數）時跟誰都相容，_era_compatible 一律 True，不用逐張比（V8 S1-D：補一手牌會比幾十萬次）。
+    tag_info = by_tag.get(tag)
+    if not era_mix and tag_info and tag_info["era_specific"] is not None:
         for other in list(next_pin):
             if other != tag and not _era_compatible(by_tag, tag, other):
                 next_pin.discard(other)
 
     next_pin.add(tag)
-    info = by_tag.get(tag) if companions else None
+    info = tag_info if companions else None
     if info:
         for b in info["bind"]:
             next_pin.add(b)
@@ -934,6 +983,40 @@ def _forward_v4(
     return logits
 
 
+def _forward_v4_memo(
+    m: dict[str, Any],
+    in_idxs: list[int],
+    req_heat: int,
+    req_rating: int,
+    req_era: int,
+    n_anchors: int,
+    req_qual: int = 4,
+    oov_idxs: list[int] | None = None,
+):
+    """_forward_v4 加上記憶：輸入（牌序、條件、起手張數、唯讀線索）一模一樣才拿上次的結果，差一張就重算（V8 S1-D）。
+
+    連抽時空池、起手池的前向每批都一樣。記憶掛在模型上，模型換檔就整份丟；_forward_v4 被換掉（測試替身、計次包裝）也整份丟。
+    回傳的陣列唯讀，呼叫端只能讀。"""
+    fwd = _forward_v4
+    key = (tuple(in_idxs), req_heat, req_rating, req_era, n_anchors, req_qual, tuple(oov_idxs or ()))
+    with _FWD_LOCK:
+        memo = m.get("_fwd_memo")
+        if memo is None or m.get("_fwd_memo_fn") is not fwd:
+            memo = m["_fwd_memo"] = {}
+            m["_fwd_memo_fn"] = fwd
+        hit = memo.pop(key, None)
+        if hit is not None:
+            memo[key] = hit  # 移到最新
+            return hit
+    z = fwd(m, in_idxs, req_heat, req_rating, req_era, n_anchors, req_qual, oov_idxs)
+    z.setflags(write=False)
+    with _FWD_LOCK:
+        memo[key] = z
+        while len(memo) > _FWD_MEMO_SIZE:
+            memo.pop(next(iter(memo)))
+    return z
+
+
 def _forward_v4_batch(
     m: dict[str, Any],
     seq_idxs_list: list[list[int]],
@@ -1138,6 +1221,11 @@ def complete(
     norm_pool = [_norm(t) for t in (pool_tags or []) if _norm(t)]
     pool_set = set(norm_pool)
     user_excl_only = ({_norm(t) for t in (exclude or []) if _norm(t)} - pool_set) | banned
+    rating_l = str(rating or "explicit").lower()
+    if _RATING_TO_ID.get(rating_l, 3) < 3:
+        user_excl_only |= _EXPLICIT_ONLY_TAGS - pool_set
+    if _RATING_TO_ID.get(rating_l, 3) == 0:
+        user_excl_only |= {"seikan hikou"} - pool_set
     excl_set = user_excl_only | pool_set
     avoid_set = {_norm(t) for t in (avoid or []) if _norm(t)} - pool_set
     avoid_main_words: list[tuple[set[str], str]] = []
@@ -1225,7 +1313,6 @@ def complete(
                             pool_has_garment = True
         excl_set = excl_set | init_lex_pool
 
-    rating_l = str(rating or "explicit").lower()
     if rating_l in ("free", "any", "mixed"):
         # 自由尺度（不限制分級）：允許全部尺度牌，並改用 UNKNOWN_RATING (4) 交給池中骨架牌自然決定，
         # 避免把「一男一女在咖啡廳」等日常題硬逼成 100% R-18。
@@ -1272,6 +1359,8 @@ def complete(
     req_qual = _QUAL_TO_ID.get(qual_l, 4)
     n_anchors_init = len(in_idxs)
     tags_list = m["tags"]
+    st = _tag_static(m, by_tag)
+    norm_tags = st["norm"]  # tags_list 逐張 _norm 過，唯讀
 
     # v4.5 模型具備每花色可學條件閘門（q_cond_gate）＋訓練期 Condition Dropout，單次前向即可自然解耦
     # 時代服飾／場景與尺度姿勢，不再需要額外 7ms 的 z_hist_clean 雙重前向或手動服裝硬加權。
@@ -1284,7 +1373,7 @@ def complete(
     suppressed_mask = None
     if suppressed_motifs:
         suppressed_mask = np.fromiter(
-            (_norm(t) in suppressed_motifs for t in tags_list),
+            (t in suppressed_motifs for t in norm_tags),
             dtype=np.bool_,
             count=len(tags_list),
         )
@@ -1328,7 +1417,7 @@ def complete(
     def _run_logits(cur_idxs: list[int]):
         ver = m.get("version", 1)
         if ver in (4, 5):
-            z = _forward_v4(m, cur_idxs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs)
+            z = _forward_v4_memo(m, cur_idxs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs)
         elif ver == 3:
             z = _forward_v3(m, cur_idxs, req_heat, req_rating)
         elif ver == 2:
@@ -1359,11 +1448,7 @@ def complete(
     sec_filter = str(section or "all").lower()
     sec_mask = None
     if sec_filter != "all":
-        sec_mask = np.fromiter(
-            (by_tag.get(_norm(t), {}).get("section") == sec_filter for t in m["tags"]),
-            dtype=np.bool_,
-            count=len(m["tags"]),
-        )
+        sec_mask = _sec_mask(st, sec_filter)
 
     items = []
     seed_i = int(seed or 0)
@@ -1491,6 +1576,10 @@ def complete(
         if not cur_pool.issubset(next_pool):
             return None, nt, None
         added_tags = next_pool - cur_pool
+        if "whipped cream" in added_tags and _FOOD_CONTEXT.isdisjoint(cur_pool) and not any(
+            by_tag.get(t, {}).get("sub") == "obj_food" for t in cur_pool
+        ):
+            return None, nt, None
         if not added_tags.isdisjoint(banned):
             return None, nt, None
         # 手上有純色背景就不補天空、天氣、傢俱、景物，反過來也一樣；附帶的牌一起看（拿蠟燭會帶出蠟燭）。
@@ -1529,9 +1618,9 @@ def complete(
         # 常常只剩一張過門檻，換幾批都是它，所以有最可能那張 5% 以上的也留著。全都不到門檻就照樣從裡面挑。
         probs = 1.0 / (1.0 + np.exp(-np.clip(_run_logits(in_idxs), -20.0, 20.0)))
         picks = []
-        for idx, raw in enumerate(m["tags"]):
-            if _norm(raw) in only:
-                info, nt, _next_p = _valid_info(raw, init_lex_pool, excl_set, implied_set, pool_has_garment)
+        for idx, nt_i in enumerate(norm_tags):
+            if nt_i in only:
+                info, nt, _next_p = _valid_info(tags_list[idx], init_lex_pool, excl_set, implied_set, pool_has_garment)
                 if info is not None:
                     picks.append((float(probs[idx]), info, nt))
         if picks:
@@ -1668,8 +1757,12 @@ def complete(
             p0 = 1.0 / (1.0 + np.exp(-np.clip(z0, -20.0, 20.0)))
             ts = np.clip(np.log((p0 + 0.015) / (p_empty + 0.015)), -1.5, 2.0)
             nonlocal attention, ease, mood, lack, everyday, must
-            norm_list = [_norm(t) for t in tags_list]
-            attention = scene_plan.attention_mask(norm_list, by_tag)
+            norm_list = norm_tags
+            attention = st.get("attention")
+            if attention is None:
+                attention = scene_plan.attention_mask(norm_list, by_tag)
+                attention.setflags(write=False)
+                st["attention"] = attention
             past = [[_norm(t) for t in b if isinstance(t, str)] for b in (scene_history or []) if isinstance(b, list)]
             ease, mood = scene_plan.look_back(plan, past, norm_list, m["emb"], p0 if p_opening is None else p_opening, p_empty, list(in_idxs))
             nonlocal far
@@ -1781,14 +1874,14 @@ def complete(
         # 最近 30 批出過的同一種畫面（浴室、床、手機自拍…）少補；構想、補牌、自檢都用這一份。
         look = None
         if planned and turn is not None and p_empty is not None and (p_opening is None or plan.engine):
-            look = scene_plan.LookMemory(turn_hands, [_norm(t) for t in tags_list], by_tag, turn)
+            look = scene_plan.LookMemory(turn_hands, norm_tags, by_tag, turn)
             if not look.any:
                 look = None
         # 模型認為這個主題多半會有的減半，只看使用者自己的牌（護士 → 醫院）；指定尺度的首張是這次抽的，不算。
         # 主動作不減：不然「巨乳」每次都給乳交優惠，連抽一半都是它。
         look_need = look_acts = p_own = None
         if look is not None:
-            look_acts = np.fromiter((by_tag.get(_norm(t), {}).get("mutex") == "sex_act" for t in tags_list), dtype=np.bool_, count=len(tags_list))
+            look_acts = st["sex_act"]
             if theme_tags is not None:
                 own = {_norm(t) for t in theme_tags if isinstance(t, str)}
                 ids = [i for i in in_idxs if _norm(tags_list[i]) in own]
@@ -1845,7 +1938,7 @@ def complete(
                 if any(by_tag.get(_norm(t), {}).get("group") == "place" for t in pins if isinstance(t, str)):
                     weight, expected = plan.detail_repeat[rating_k, turn_dark]
             if weight:
-                over = weight * scene_plan.overused(turn_hands, [_norm(t) for t in tags_list], by_tag, p_starters * expected)
+                over = weight * scene_plan.overused(turn_hands, norm_tags, by_tag, p_starters * expected)
 
         def _look_cost(pool):
             cost = None
@@ -1937,8 +2030,7 @@ def complete(
                 own_tags = {_norm(t) for t in theme_tags if isinstance(t, str)}
                 sec_have.update(by_tag[t]["section"] for t in dict.fromkeys(norm_pool) if t in by_tag and t not in own_tags)
             rows: dict[str, list[int]] = {s: [] for s in real_mix}
-            for i, raw in enumerate(tags_list):
-                nt = _norm(raw)
+            for i, nt in enumerate(norm_tags):
                 info = by_tag.get(nt)
                 if (
                     info and info["section"] in rows and nt not in user_excl_only and info["heat_lv"] <= max_heat_allowed
@@ -2000,7 +2092,7 @@ def complete(
 
         main_ease = None
         if tuned and plan.keep_main > 0.0:
-            main_ease = np.fromiter((plan.keep_main if by_tag.get(_norm(t), {}).get("mutex") == "sex_act" else 0.0 for t in tags_list), dtype=np.float32, count=len(tags_list))
+            main_ease = np.where(st["sex_act"], np.float32(plan.keep_main), np.float32(0.0))
             if far is not None:
                 far = far * (1.0 - main_ease)
             if mood is not None:

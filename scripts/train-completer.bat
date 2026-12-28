@@ -78,6 +78,7 @@ if errorlevel 1 (
 )
 
 rem --- Check PyTorch + CUDA GPU ---
+if /i "%~1"=="--prep-only" goto :prep_data
 "%PY%" -c "import torch; ok=torch.cuda.is_available(); print('[env] PyTorch', torch.__version__, '| CUDA:', ok, '| GPU:', torch.cuda.get_device_name(0) if ok else 'CPU ONLY')" 2>nul
 if errorlevel 1 (
   echo [ERROR] PyTorch is NOT installed in: %PY%
@@ -97,29 +98,38 @@ if errorlevel 1 (
 echo.
 
 rem --- [1/6] Install required data-prep Python packages if missing ---
-echo [1/6] Checking data-prep packages: numpy, huggingface_hub, zstandard, fsspec, pyarrow...
-"%PY%" -c "import importlib.util, subprocess, sys; miss=[m for m in ('numpy','huggingface_hub','zstandard','fsspec') if importlib.util.find_spec(m) is None]; sys.exit(subprocess.call([sys.executable,'-m','pip','install','-q',*miss])) if miss else None"
-if errorlevel 1 (
-  echo [ERROR] Failed to install required Python packages.
-  goto :fail
-)
-"%PY%" -c "import importlib.util, subprocess, sys, numpy; p='pyarrow==17.0.0' if int(numpy.__version__.split('.')[0]) < 2 else 'pyarrow'; sys.exit(subprocess.call([sys.executable,'-m','pip','install','-q',p])) if importlib.util.find_spec('pyarrow') is None else None"
-if errorlevel 1 (
-  echo [ERROR] Failed to install pyarrow.
-  goto :fail
-)
-echo [OK] All required packages are ready.
-echo.
-
+:prep_data
 set "CACHE_DIR=scripts\.cache_related_tags"
 set "DATA_DIR=%CACHE_DIR%\hf\data"
-
-rem --- [2/6] Download Danbooru 2026 pure tag dataset (~1.3 GB, cached) ---
 set "HAVE_DATA=1"
 if not exist "%DATA_DIR%\vocab.tsv" set "HAVE_DATA=0"
 if not exist "%DATA_DIR%\tag_ids.npy" set "HAVE_DATA=0"
 if not exist "%DATA_DIR%\offsets.npy" set "HAVE_DATA=0"
 if not exist "%DATA_DIR%\image_ids.npy" set "HAVE_DATA=0"
+
+echo [1/6] Checking data-prep packages...
+"%PY%" -c "import importlib.util, subprocess, sys; sys.exit(subprocess.call([sys.executable,'-m','pip','install','-q','numpy'])) if importlib.util.find_spec('numpy') is None else None"
+if errorlevel 1 (
+  echo [ERROR] Failed to install NumPy.
+  goto :fail
+)
+if "%HAVE_DATA%"=="0" (
+  call :require_packages huggingface_hub zstandard
+  if errorlevel 1 goto :fail
+)
+if not exist "%DATA_DIR%\post_meta.npz" (
+  call :require_packages huggingface_hub fsspec
+  if errorlevel 1 goto :fail
+  "%PY%" -c "import importlib.util, subprocess, sys, numpy; p='pyarrow==17.0.0' if int(numpy.__version__.split('.')[0]) < 2 else 'pyarrow'; sys.exit(subprocess.call([sys.executable,'-m','pip','install','-q',p])) if importlib.util.find_spec('pyarrow') is None else None"
+  if errorlevel 1 (
+    echo [ERROR] Failed to install pyarrow.
+    goto :fail
+  )
+)
+echo [OK] All required packages are ready.
+echo.
+
+rem --- [2/6] Download Danbooru 2026 pure tag dataset (~1.3 GB, cached) ---
 if "%HAVE_DATA%"=="1" (
   echo [2/6] [SKIP] Danbooru 2026 tag dataset already cached in %DATA_DIR%
 ) else (
@@ -193,6 +203,14 @@ echo  Exported model: %CD%\web\tag_completer.npz
 echo  Restart Mochi server.py to load the newly trained v4 model.
 echo ================================================================
 goto :done
+
+:require_packages
+"%PY%" -c "import importlib.util, subprocess, sys; miss=[m for m in sys.argv[1:] if importlib.util.find_spec(m) is None]; sys.exit(subprocess.call([sys.executable,'-m','pip','install','-q',*miss])) if miss else None" %*
+if errorlevel 1 (
+  echo [ERROR] Failed to install required Python packages.
+  exit /b 1
+)
+exit /b 0
 
 :show_help
 echo ================================================================

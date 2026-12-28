@@ -14,6 +14,7 @@ const SFW_KEEP = new Set([
 
 // regex 抓不到、但一樣不該出現的。
 const SFW_EXTRA = new Set([
+  "seikan hikou", // 星間飛行手勢，待同種子實圖確認後再評估全年齡。
   // 這兩個本來全年齡就抽得到，但實測帶著 3 倍於基準的成人圖，
   // 語意上也確實是「性感取向」而不是中性 —— 往上挪一層到敏感。
   "biting own lip",      // 3.1x
@@ -137,7 +138,12 @@ const FLASH_UNDRESS_RE =
   /\b(lift|pull|aside|slip|undress|flashing|exhibitionism|wedgie|grab|tweak|chikan|nude|spread pussy)\b/i;
 
 // 這些不是暴露，是明講的性 —— 不管穿多少都只能在 explicit。
+// 這些詞在權限及內容判定都屬色情，兩層閘共用同一份名單。
+const EXPLICIT_CONTENT_ONLY = [
+  "breast milk", "paizuri gesture", "ass ripple", "pov crotch", "frontless outfit",
+];
 const EXPLICIT_ONLY_EXTRA = new Set([
+  ...EXPLICIT_CONTENT_ONLY,
   // 2026-10-26 衣服一批：名字對不到露點規則，但本身就是性物或露點。
   "lube",
   "used tissue",
@@ -291,6 +297,7 @@ const EXPLICIT_RE = new RegExp(
 // Danbooru 真實邊界：內衣、透視、半脫走光、遮點、繩縛、上空／泡湯裸背、裸體圍裙、露乳頭、揉胸挑逗等
 // 在 questionable（情色）放行，但仍在 sensitive（敏感）擋掉。
 const EXPLICIT_STRICT_EXTRA = new Set([
+  ...EXPLICIT_CONTENT_ONLY,
   "lube", "used tissue", "dilation tape", "clitoral piercing", "anal tail",
   "crotch cutout", "cleft of venus", "hand on own crotch", "grinding",
   "fucked silly", "rolling eyes", "pussy focus", "masturbation through clothes",
@@ -305,7 +312,7 @@ const EXPLICIT_STRICT_EXTRA = new Set([
   // 500 抽深度稽核補齊：生殖器／分泌物／下體露出／高潮臉／極端重口調教
   "flaccid", "half-erect", "phimosis", "foreskin", "smegma",
   "long labia", "dark labia", "perineum",
-  "suggestive fluid", "stained panties", "breast milk",
+  "suggestive fluid", "stained panties",
   "bikini top only", "crotchless", "crotchless panties",
   "lipstick ring", "torogao", "panties aside", "panties around one leg",
   "quadruple amputee", "spreader bar", "wooden horse", "vacuum bed",

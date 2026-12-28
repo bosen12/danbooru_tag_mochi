@@ -2724,14 +2724,6 @@
   "reason": "推到頭上的潛水鏡不是面具"
  },
  {
-  "child": "shoujo kitou-chuu",
-  "parent": "masturbation",
-  "kind": "implies",
-  "pct": 0,
-  "label": "wrong",
-  "reason": "少女祈禱中不是自慰"
- },
- {
   "child": "implied masturbation",
   "parent": "masturbation",
   "kind": "implies",

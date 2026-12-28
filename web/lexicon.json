@@ -1198,8 +1198,8 @@
     "masterpiece": "傑作",
     "best quality": "最高品質",
     "amazing quality": "極致品質",
-    "nsfw": "限制級",
     "explicit": "露骨",
+    "nsfw": "限制級",
     "absurdres": "超高解析",
     "highres": "高解析",
     "very aesthetic": "非常有美感",
@@ -33362,8 +33362,6 @@
       "section": "pose",
       "gate": "any",
       "heat": [
-        "tease",
-        "flash",
         "sex"
       ],
       "mutex": null,
@@ -33373,8 +33371,8 @@
       "era": [
         "any"
       ],
-      "group": "tease",
-      "sub": "pose_situ",
+      "group": "sex",
+      "sub": "sex_touch",
       "needs": [
         "pair"
       ],
@@ -48930,9 +48928,11 @@
     },
     {
       "tag": "whipped cream",
-      "section": "pose",
+      "section": "env",
       "gate": "any",
       "heat": [
+        "tease",
+        "flash",
         "sex"
       ],
       "mutex": null,
@@ -48942,8 +48942,8 @@
       "era": [
         "any"
       ],
-      "group": "sex",
-      "sub": "sex_fetish",
+      "group": "other",
+      "sub": "obj_food",
       "zh": "鮮奶油"
     },
     {
@@ -261964,23 +261964,22 @@
     },
     {
       "tag": "shoujo kitou-chuu",
-      "section": "pose",
-      "gate": "female",
+      "section": "env",
+      "gate": "any",
       "heat": [
+        "tease",
+        "flash",
         "sex"
       ],
-      "mutex": null,
+      "mutex": "effect",
       "bind": [],
       "implies": [],
       "layer": "normal",
       "era": [
         "any"
       ],
-      "group": "sex",
-      "sub": "sex_touch",
-      "needs": [
-        "female"
-      ],
+      "group": "effect",
+      "sub": "fx_comic",
       "zh": "少女祈禱中"
     },
     {
@@ -262116,23 +262115,22 @@
     {
       "tag": "seikan hikou",
       "section": "pose",
-      "gate": "female",
+      "gate": "any",
       "heat": [
+        "tease",
+        "flash",
         "sex"
       ],
-      "mutex": "sex_act",
+      "mutex": null,
       "bind": [],
       "implies": [],
       "layer": "normal",
       "era": [
         "any"
       ],
-      "group": "sex",
-      "sub": "sex_insert",
-      "needs": [
-        "female"
-      ],
-      "zh": "子宮口插入"
+      "group": "tease",
+      "sub": "pose_sign",
+      "zh": "星間飛行手勢"
     },
     {
       "tag": "hand over another's mouth",

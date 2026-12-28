@@ -943,6 +943,14 @@ class TestSmartFillV7(unittest.TestCase):
         self.assertEqual(self.fill(["1girl"], only={"holding candle"}), ["holding candle"])
         self.assertEqual(self.fill(["1girl", "white background"], only={"holding candle"}), [])
 
+    def test_batch_a_direct_fill(self):
+        explicit = {"breast milk", "paizuri gesture", "ass ripple", "pov crotch", "frontless outfit", "groping"}
+        for rating in ("general", "sensitive", "questionable"):
+            self.assertEqual(self.fill(["1girl"], only=explicit, rating=rating), [])
+        self.assertEqual(self.fill(["1girl"], only={"seikan hikou"}), [])
+        self.assertEqual(self.fill(["1girl"], only={"whipped cream"}), [])
+        self.assertEqual(self.fill(["cake"], only={"whipped cream"}), ["whipped cream"])
+
     def test_scenery_stays_empty_of_people(self):
         for seed in range(1, 5):
             self.assertFalse([t for t in self.fill(["no humans", "forest"], seed=seed) if self.by_tag[t]["is_person"]])

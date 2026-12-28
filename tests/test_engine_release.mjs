@@ -4,8 +4,40 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { indexLexicon, defaultSettings, applyPin, drawOne, mulberry32, missingPins, ratingBlocked, bringsCharacterLook, aiEraOf, aiHeatOf, aiActivityShut, shownHeatOfItem, sanitizeSettings, SKELETON, ratingOf, toggleHeatCell, heatCellSwitch, stepSkeletonKeepHeat } from '../web/engine.js';
 import { genderCount } from '../web/rules/cast.js';
+import { explicitOnly, explicitStrictOnly, hasExplicitContent } from '../web/rules/rating.js';
 const data = JSON.parse(readFileSync(resolve(import.meta.dirname, '../web/lexicon.json'), 'utf8'));
 const lex = indexLexicon(data);
+// Batch A：嚴格色情閘必須同時通過普通色情判定，否則敏感、情色都會漏掉。
+{
+  assert.deepEqual(data.tags.filter(t => explicitStrictOnly(t) && !explicitOnly(t)).map(t => t.tag), []);
+  for (const tag of ['breast milk', 'paizuri gesture', 'ass ripple', 'pov crotch', 'frontless outfit', 'groping']) {
+    const item = lex.byTag.get(tag);
+    assert.ok(hasExplicitContent(item), tag);
+    assert.deepEqual(['general', 'sensitive', 'questionable', 'explicit'].map(r => ratingBlocked(item, r)),
+      [true, true, true, false], tag);
+    for (const rating of ['general', 'sensitive', 'questionable']) {
+      const s = { ...defaultSettings(data), rating, relatedFill: { on: true, max: 1, tags: [tag] } };
+      for (const pins of [[], [tag]]) {
+        const got = drawOne(lex, s, new Set(pins), new Set(), mulberry32(7), 7).positive.split(', ');
+        assert.ok(!got.includes(tag), rating + ' ' + tag);
+        if (tag === 'breast milk') assert.ok(!got.includes('lactation'));
+      }
+    }
+  }
+  assert.equal(shownHeatOfItem(lex.byTag.get('groping')), 'sex');
+  for (const [tag, sub] of [['seikan hikou', 'pose_sign'], ['shoujo kitou-chuu', 'fx_comic'], ['whipped cream', 'obj_food']]) {
+    const t = lex.byTag.get(tag);
+    assert.equal(t.sub, sub);
+    assert.equal(shownHeatOfItem(t), null);
+    assert.ok(!t.implies.includes('masturbation'));
+  }
+  const sign = lex.byTag.get('seikan hikou');
+  assert.equal(sign.zh, '星間飛行手勢');
+  assert.ok(ratingBlocked(sign, 'general') && !ratingBlocked(sign, 'sensitive'));
+  const food = { ...defaultSettings(data), rating: 'general', era: 'modern', relatedFill: { on: true, max: 1, tags: ['whipped cream'] } };
+  const cream = pins => drawOne(lex, food, new Set(pins), new Set(), mulberry32(7), 7).positive.split(', ').includes('whipped cream');
+  assert.ok(!cream([]) && cream(['cake']) && cream(['whipped cream']));
+}
 // 抽角色時「AI 先」補牌靠這個判斷哪些長相要留給角色；服裝、場地、動作不能被誤擋。
 {
   const look = (t) => bringsCharacterLook(lex, lex.byTag.get(t));

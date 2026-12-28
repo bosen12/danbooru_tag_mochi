@@ -184,7 +184,7 @@ def patch_completer(p: Patch):
     p.head("return logits", "_R.forward(locals())", fn)
     p.head("return logits", "_R.batch(len(seq_idxs_list), n_tok)", "def _forward_v4_batch(")
 
-    p.head("rating_l = str(rating", "_R.init(locals())")
+    p.head("heat_l = str(heat", "_R.init(locals())")
     p.head("share = 0.65 if turn is not None", "_R.prep(locals())")
     p.tail("extra = dict(worn=worn", "_R.worn = worn")
     p.tail("added_now = next_pool - cur_pool", "_R.placed(step_no, nt, p_idx, added_now)")

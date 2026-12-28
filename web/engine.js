@@ -4347,6 +4347,7 @@ const HAND_MOTIF = new Set(["disembodied hand", "shadow hands", "giant hand", "t
 // 2026-10-12 進池的非人五官與「整張圖變成介面」的構圖。跟 HAND_MOTIF 同一種：
 // 會改寫角色是什麼、畫面是什麼。正常場景不自己補（以前 1500 張裡裂嘴 26、無嘴 22、
 // 無眼 20、假截圖類 102），釘它、必抽、或開多元／奇葩照舊抽得到。
+const FOOD_CONTEXT = new Set(["eating", "cooking", "baking", "holding food", "holding cake", "cafe", "restaurant", "kitchen", "bakery"]);
 const ODD_MOTIF = new Set([
   "split mouth", "no mouth", "no nose", "faceless", "no eyes", "extra eyes", "eyeball",
   "third eye", "one-eyed", "black sclera", "yellow sclera", "extra ears", "patchwork skin",
@@ -6367,6 +6368,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     }
     if (needsEyes(item) && usedHas(used, "_eyeless", (t) => EYELESS_CAM.has(t))) return false;
     if (EYELESS_CAM.has(item.tag) && hasUsed((t) => needsEyes(lex.byTag.get(t)))) return false;
+    // 鮮奶油是配料。補相關、必抽飲食小類和一般抽牌都先看餐飲語境，直接釘牌則保留。
+    if (item.tag === "whipped cream" && !pinned.has(item.tag) &&
+        !hasUsed((t) => lex.byTag.get(t)?.sub === "obj_food" || FOOD_CONTEXT.has(t))) return false;
     // 使用者明講要的（釘選、必抽）不受下面兩條限制。
     const askedFor = pinned.has(item.tag) || commitMeta.source === SOURCES.must_draw;
     // 補相關牌也補「只有自己釘才會出現」的牌（2026-11-28 專案主：全部都補）：它是從你放進合成池的牌找出來、
