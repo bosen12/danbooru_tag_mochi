@@ -671,6 +671,12 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                 hc_raw = z["heat_cap_emb"].astype(np.float32)             # (4, D)
                 hc_emb = np.concatenate([hc_raw, np.zeros((1, hc_raw.shape[1]), dtype=np.float32)], axis=0)  # +UNK=0
                 model["heat_flag_emb"] = hf_emb
+                lut = np.zeros((16, hf_emb.shape[1]), dtype=np.float32)
+                for mask in range(1, 16):
+                    for bi in range(4):
+                        if mask & (1 << bi):
+                            lut[mask] += hf_emb[bi]
+                model["heat_flag_lut"] = lut
                 model["heat_cap_emb"] = hc_emb
                 if "tag_shown_heat" in z:
                     model["tag_shown_heat"] = z["tag_shown_heat"].astype(np.int8)
@@ -1028,14 +1034,7 @@ def _v4_queries(
         else:
             # 舊呼叫端傳 int（0=tease, 1=flash, 2=sex, 3=UNK）的相容換算
             flag_mask, cap_id = {0: (1 << 1, 2), 1: (1 << 2, 3), 2: (1 << 3, 4)}.get(int(req_heat), (0, 4))
-        hf_emb = m["heat_flag_emb"]
-        if flag_mask:
-            hf_vec = np.zeros(hf_emb.shape[1], dtype=np.float32)
-            for bi in range(4):
-                if flag_mask & (1 << bi):
-                    hf_vec += hf_emb[bi]
-        else:
-            hf_vec = np.zeros(hf_emb.shape[1], dtype=np.float32)
+        hf_vec = m["heat_flag_lut"][flag_mask & 15]
         g = m["q_cond_gate"]  # (6, 5): [rating, heat_flag, heat_cap, era, qual]
         qual_emb = m["qual_emb"]
         q_id = min(max(0, int(req_qual)), len(qual_emb) - 1)

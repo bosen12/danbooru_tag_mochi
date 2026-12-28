@@ -10818,25 +10818,30 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   const off = new Set(cells.filter((c, i) => !on.has(c) && (free || i > top)));
   const heat = !one && (on.size === cells.length || (on.has("sex") && on.size > 1)) ? "mixed" : ["sex", "flash"].find((c) => on.has(c)) || "tease";
   if (off.has("flash") && !cells.includes("sex")) off.add("sex");
-  // V8 正交尺度條件（MOCHI_SMART_FILL_V8.md §2 原理 3）：單格送 [flag]＋上限，複選 OR 不強制 AND 只送最高上限，含 sex 或自改 teaseSubs 放行。
+  // V8 正交尺度條件（MOCHI_SMART_FILL_V8.md §2 原理 3）：單格送 [flag]＋上限，複選 OR 不強制 AND 只送最高上限，含 sex 放行。
+  // 若使用者自改過 teaseSubs，只對涉及 tease 的單格／上限退回 UNK，不影響 activity／flash／sex 的上限保護。
   const rank = (c) => SHOWN_HEAT_ORDER.indexOf(c);
   let heatFlags = [];
   let heatCap = "unk";
-  if (!customTease) {
-    if (one) {
+  if (one) {
+    if (!(customTease && one === "tease")) {
       heatFlags = [one];
       heatCap = one === "sex" ? "unk" : one;
-    } else {
-      const allLit = ["activity", ...cells].filter((c) => (c === "activity" ? !quiet && picked.includes("activity") : on.has(c)));
-      if (allLit.length === 1) {
+    }
+  } else {
+    const allLit = ["activity", ...cells].filter((c) => (c === "activity" ? !quiet && picked.includes("activity") : on.has(c)));
+    if (allLit.length === 1) {
+      if (!(customTease && allLit[0] === "tease")) {
         heatFlags = [allLit[0]];
         heatCap = allLit[0] === "sex" ? "unk" : allLit[0];
-      } else if (allLit.length > 1) {
-        const hi = allLit.reduce((a, b) => (rank(b) > rank(a) ? b : a));
-        heatCap = hi === "sex" ? "unk" : hi;
-      } else {
-        heatCap = "none";
       }
+    } else if (allLit.length > 1) {
+      const hi = allLit.reduce((a, b) => (rank(b) > rank(a) ? b : a));
+      if (!(customTease && hi === "tease")) {
+        heatCap = hi === "sex" ? "unk" : hi;
+      }
+    } else {
+      heatCap = "none";
     }
   }
   // 尺度也看不在姿勢段的牌（特徵、服裝）：只在熄掉的尺度才會出現的，一起擋。活動只擋活動牌本身，不算進這條。

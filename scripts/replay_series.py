@@ -139,7 +139,6 @@ def main():
 
     by_tag, config = tc._load_lex_meta()["by_tag"], sp.Config()
     fill = tc.complete
-    turn = config.turns[sp.rating_key(rating)]
     own = {tc._norm(t) for t in tags}
 
     def past(key):
@@ -163,10 +162,12 @@ def main():
         )
         if not res["available"]:
             die(f"模型讀不到：{tc.MODEL_PATH}")
-        return [{"tag": it["tag"], "zh": it["zh"] or it["tag"]} for it in res["items"][:size]], rec
+        return [{"tag": it["tag"], "zh": it["zh"] or it["tag"]} for it in res["items"][:size]], rec, int(res.get("version") or 0)
 
     old, new = past("history72"), past("history73")
-    on_cards, rec = run(new, True)
+    on_cards, rec, ver = run(new, True)
+    is_v8 = ver >= 6
+    turn = config.turns[sp.rating_key(rating, v8=is_v8)]
     # 整手避重這一手沒作用、歷史又一樣，兩邊就是同一次計算，不必再跑（第一手都是這樣）。
     off_cards = on_cards if not rec.active and old == new else run(old, False)[0]
 
@@ -184,7 +185,7 @@ def main():
         "v73": {**side(on_cards, new), "changes": rec.changes(len(on_cards)), "active": rec.active},
         "profile": {
             "share": turn.share, "hand": turn.hand, "top": turn.top,
-            "protected": bool(config.keep_scene(own, by_tag, rating, mode, ARGS.get("style", "base"))),
+            "protected": bool(config.keep_scene(own, by_tag, rating, mode, ARGS.get("style", "base"), v8=is_v8)),
         },
     }
     sys.stdout.buffer.write(json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8"))

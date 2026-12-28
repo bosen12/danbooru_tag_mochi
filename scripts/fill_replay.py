@@ -776,7 +776,7 @@ def main():
         "cols": {"terms": TERMS, "adj": ADJ},
         "tags": rec.tags, **rec.out, "plan": rec.plan, "math": rec.math, "passes": rec.passes,
         "final": [[rec.tid(tc._norm(it["tag"])), it["prob"], 1 if it.get("refined") else 0, it["step"]] for it in before[0]["items"]],
-        "mix": sp.MIX_BY_RATING[sp.rating_key(ARGS["rating"])], "denyAt": {str(k): v for k, v in used.items()},
+        "mix": sp.MIX_BY_RATING[sp.rating_key(ARGS["rating"], v8=before[0]["version"] >= 6)], "denyAt": {str(k): v for k, v in used.items()},
         "code": snippets(src_tc, src_sp, src_rp),
     }
     data["tags"] = rec.tags

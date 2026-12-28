@@ -144,8 +144,12 @@ async function boot() {
       out.count = s.count;
       if (s.count > COUNT) out.fill = { limit: s.count };
     }
-    // 墨池只選一種尺度時會先保證一張；這裡換了分級或尺度就不算數。
-    if (s.mochi && s.heatSkip && from.need?.length) out.need = from.need;
+    // 墨池只選一種尺度時會先保證一張；這裡換了分級或尺度就不算數。V8 正交尺度條件（heatFlags／heatCap）一併帶過去。
+    if (s.mochi && s.heatSkip) {
+      if (from.need?.length) out.need = from.need;
+      if (Array.isArray(from.heatFlags) && from.heatFlags.length) out.heatFlags = from.heatFlags;
+      if (from.heatCap) out.heatCap = from.heatCap;
+    }
     if (pastSize() && s.past) out.memory = hand && !avoidRepeats() ? { ...from.memory, hands: [] } : from.memory;
     return out;
   }

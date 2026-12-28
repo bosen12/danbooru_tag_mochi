@@ -66,6 +66,13 @@ const lex = indexLexicon(data);
   };
   assert.deepEqual(aiHeatOf(lex, defaultSettings(data)), { heat: 'mixed', exclude: [] }, 'Default heat keeps the old request');
   assert.doesNotThrow(() => aiHeatOf(lex, { ...defaultSettings(data), poseHeatSubs: { tease: [] } }), 'Empty tease subs (null Set) must not throw');
+  {
+    const d = defaultSettings(data);
+    const others = (d.offGroups || []).filter(k => !/^pose:(activity|tease|flash|sex)$/.test(k));
+    const s = sanitizeSettings({ ...d, rating: 'explicit', heatCellsV: 1, counts: { ...d.counts, pose: 0 }, poseHeatSubs: { tease: [] }, offGroups: [...others, 'pose:sex'] }, data);
+    const r = aiHeatOf(lex, s);
+    assert.equal(r.heatCap, 'flash', 'Custom tease subs still keep flash cap when sex is off');
+  }
   assert.deepEqual(ask([]), ['mixed', '']);
   assert.deepEqual(ask(['sex']), ['flash', 'sex']);
   assert.deepEqual(ask(['sex', 'flash']), ['tease', 'flash,sex']);
