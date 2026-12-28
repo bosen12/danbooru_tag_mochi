@@ -38,7 +38,7 @@ CARDS = ROOT / "web" / "cards"
 # 這一版公開卡面包的版本。換新包時跟 BASE、THUMBS、FULL、UPDATE 一起換；標記的名字跟著它，不用另外改。
 # 2026-12-02：BASE 換成 v14 時標記忘了換（還叫 .card-art-v13），有 v13 的人被當成「已經是最新」，
 # 永遠抓不到 v14 的增量包（test_fetch_card_art 會檢查 BASE、UPDATE 跟它對得上）。
-PACK_VERSION = "v14"
+PACK_VERSION = "v15"
 # 換版時標記跟著換：有 v1 標記、沒有 v2 標記的人，下次啟動會去補 v2 多的那些。
 MARKER = CARDS / f".card-art-{PACK_VERSION}"
 # 縮圖包已經解好（原圖包還沒）：中斷、下次啟動直接從原圖包接著抓。
@@ -70,15 +70,17 @@ UPGRADE = CARDS / ".card-art-upgrade.json"
 #   4others、多人騎乘、偷看、躲藏…畫錯人數或主角）。第一包增量包：已經有 v12 的人只抓 0.8 MB 的 card-art-update.zip。
 # v14（2026-11-26）：8176 張。補上 2026-11-26 詞庫這一批（模型認得的新字、Danbooru 一般字、版面外框畫材）的全年齡牌 1596 張；
 #   已經有 v13 的人只抓 90 MB 的 card-art-update.zip。
+# v15（2026-12-28）：9165 張。v14 之後詞庫新增的 1011 張，加上提示詞改過重畫的 324 張（精靈、鬼等 8 種種族改成女生）；
+# 22 張改了分級的拿掉。有 v14 的人只抓增量包（約 73 MB）。
 # CARD_ART_BASE 可以換來源（測試時指向本機的 file:// 資料夾）；大小、雜湊照樣要對。
-BASE = os.environ.get("CARD_ART_BASE") or "https://github.com/bosen12/danbooru_tag_mochi/releases/download/card-art-v14/"
-THUMBS = {"name": "card-art-thumbs.zip", "size": 96333987, "sha256": "dd7ade0d549419d0722470f3722f244adc5f6cbbc1f761c0d3050f9aeafc57e0"}
-FULL = {"name": "card-art-full.zip", "size": 312730010, "sha256": "9bd724cac3a6ad194c19f5ddb7ea4055988b6555936051986a16449cd933fff0"}
-EXPECTED = 8176  # 這一版全年齡的張數
+BASE = os.environ.get("CARD_ART_BASE") or "https://github.com/bosen12/danbooru_tag_mochi/releases/download/card-art-v15/"
+THUMBS = {"name": "card-art-thumbs.zip", "size": 109465392, "sha256": "05a2e3f2bf34857dbdb9b8e0a4b0fff3585b0f896de44d53bfa082e786573027"}
+FULL = {"name": "card-art-full.zip", "size": 354230050, "sha256": "413e965b3a441ab81bd647458df0ce41eadf5b794763abef5fb2d7a59c2175e5"}
+EXPECTED = 9165  # 這一版全年齡的張數
 # 增量包（v13 起，pack_card_art.py --previous 打的）：只放比上一版（from）新增或重畫的卡，縮圖、原圖、manifest 都在裡面。
 # 已經有上一版標記（.card-art-<from>）的人只抓這一包，不再整包重抓（v11 升 v12 要 318 MB，只抓新的是 131 MB）。
 # 沒有增量包的版本寫 None。
-UPDATE = {"name": "card-art-update.zip", "size": 90120663, "sha256": "73c0e6f5630b6c16e8b0f66b203f55de68933db84d16b6291a765c6985a2e848", "from": "v13"}
+UPDATE = {"name": "card-art-update.zip", "size": 73115220, "sha256": "92f00914171d33c15d403407ee7566f0ad7bf20436254942698dc05cf2a65d9a", "from": "v14"}
 
 
 JOBS = ROOT / "scripts" / "card_jobs.json"

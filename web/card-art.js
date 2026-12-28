@@ -238,6 +238,15 @@ const PERSON_FRAME = {
 
 // 單獨畫會怪的字，補一個道具。
 const ART_EXTRA = {
+  // 不分性別的種族（2026-12-28 重畫成女生）：光寫種族名，特徵常常不見或裁在畫面外。
+  elf: "pointy ears, long hair, dress",
+  "dark elf": "pointy ears, dark-skinned female, white hair, dress",
+  oni: "horns, mature female, long hair, kimono",
+  vampire: "fangs, red eyes, black dress, cape",
+  zombie: "grey skin, stitches, torn dress, long hair",
+  tanuki: "raccoon ears, raccoon tail, mature female, long hair, kimono",
+  lamia: "snake tail, scales, mature female, long hair, jewelry, chinese clothes, cowboy shot",
+  centaur: "horse legs, horse tail, armor, full body",
   // 2026-11-26：暗房（沖洗照片的房間），只寫 dark room 會畫成一片黑；補紅色安全燈與晾著的照片。
   "dark room": "red light, photograph, hanging, indoors, dim lighting",
   // 2026-11-02：v12 卡面包裡畫壞的（scripts/scan_card_art.py 抓到的）。人數不對的在 castOf 改卡司。
@@ -1290,6 +1299,10 @@ export const STILL_LIFE = new Set([
 ]);
 
 export const ART_SEED = 1383;
+/** 個別換種子的牌：同一段提示詞畫了幾張，挑了別張（2026-12-28 專案主挑的）。沒寫的都用 ART_SEED。 */
+export const ART_SEEDS = {
+  elf: 1484, "dark elf": 1484, oni: 1484, lamia: 1484, vampire: 1484, zombie: 1484, tanuki: 1484, centaur: 1484,
+};
 const QUALITY = "masterpiece, best quality, amazing quality";
 const TAIL = { general: "sfw, general", sensitive: "sensitive", explicit: "nsfw, explicit" };
 
@@ -1335,9 +1348,9 @@ const ADULT_CAST = new Set(["mature female", "mature male", "adult male"]);
 
 // 不分性別的種族（2026-12-27 從男性專用改過來），卡面還是當初畫的男生。提示詞先照舊，
 // 已經有圖的人才不會被當成舊版重抓。哪天要重畫成女生，把那張從這裡拿掉，再 --write、烤圖。
+// 2026-12-28：圖裡女生佔多數的 8 種（精靈、黑暗精靈、鬼、吸血鬼、蛇妖、殭屍、狸貓、半人馬）已經重畫成女生。
 const MALE_PICTURE = new Set([
-  "elf", "dark elf", "vampire", "oni", "ogre", "troll", "kobold", "centaur", "satyr", "demon",
-  "werewolf", "lamia", "zombie", "skeleton", "alien", "tanuki",
+  "ogre", "troll", "kobold", "satyr", "demon", "werewolf", "skeleton", "alien",
 ]);
 
 /** 畫這張牌要幾個人、誰。依詞庫的 needs／gate 判斷；ART_SKIP_CAST 可以個別拿掉字。 */

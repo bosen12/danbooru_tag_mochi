@@ -75,7 +75,7 @@ def card_jobs() -> list[dict]:
     return [
         {"key": j["tag"], "file": j["file"], "positive": j["positive"], "negative": j.get("negative", ""),
          "rating": j["rating"], "kind": j.get("kind", "card"), "width": CARD_W, "height": CARD_H,
-         "thumb": (THUMB_W, THUMB_H), "seed": SEED, "small": True}
+         "thumb": (THUMB_W, THUMB_H), "seed": j.get("seed", SEED), "small": True}
         for j in card_art_custom.apply(card_job_list())
     ]
 

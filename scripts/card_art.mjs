@@ -11,7 +11,7 @@ import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { ACT_PLACE, indexLexicon } from "../web/engine.js";
 import { ratingBlocked } from "../web/rules/rating.js";
-import { artPrompt, artFile, isCard, cardSuit, ratingTier, HARD_BANNED } from "../web/card-art.js";
+import { ART_SEEDS, artPrompt, artFile, isCard, cardSuit, ratingTier, HARD_BANNED } from "../web/card-art.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -46,7 +46,7 @@ export function cardArtJobs() {
     if (!isCard(item)) continue;
     cards.push(item);
     const art = artPrompt(item, ctx);
-    if (art) jobs.push({ tag: item.tag, file: artFile(item.tag), positive: art.positive, negative: art.negative, rating: art.rating, ...(art.kind ? { kind: art.kind } : {}) });
+    if (art) jobs.push({ tag: item.tag, file: artFile(item.tag), positive: art.positive, negative: art.negative, rating: art.rating, ...(art.kind ? { kind: art.kind } : {}), ...(ART_SEEDS[item.tag] ? { seed: ART_SEEDS[item.tag] } : {}) });
   }
   const rank = characterRank();
   const isChar = (j) => j.kind === "character";
