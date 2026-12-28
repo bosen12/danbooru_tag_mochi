@@ -519,7 +519,7 @@ def normalize_recipe(raw, *, rid: str | None = None, existing: dict | None = Non
         heats = (existing or {}).get("heats") or []
     heats = [h for h in heats if h in _SHOWN_HEATS]
     rating = str(src.get("rating") or (existing or {}).get("rating") or "explicit")
-    if rating not in ("general", "sensitive", "explicit"):
+    if rating not in ("general", "sensitive", "questionable", "explicit"):
         rating = "explicit"
     scene = str(src.get("sceneMode") or (existing or {}).get("sceneMode") or "normal")
     if scene not in ("normal", "diverse", "weird"):

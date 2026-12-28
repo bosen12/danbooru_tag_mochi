@@ -36,7 +36,7 @@ font-family:var(--peek-display,"Chiron Hei HK","Noto Serif TC",sans-serif);overf
 border-radius:3px;background:color-mix(in oklch,var(--peek-suit,oklch(72% .07 250)) 22%,oklch(93.5% .024 86));font-weight:800;font-size:15px;line-height:1;
 font-family:var(--peek-display,"Chiron Hei HK","Noto Serif TC",sans-serif)}
 .card-peek-rate{font-size:11px;font-weight:800;padding:2px 4px;border-radius:3px;line-height:1}
-.card-peek-rate[data-r="sensitive"]{background:oklch(80% .13 80)}.card-peek-rate[data-r="explicit"]{background:oklch(46% .16 31);color:oklch(97% .012 80)}
+.card-peek-rate[data-r="sensitive"]{background:oklch(80% .13 80)}.card-peek-rate[data-r="questionable"]{background:oklch(62% .15 55);color:oklch(97% .012 80)}.card-peek-rate[data-r="explicit"]{background:oklch(46% .16 31);color:oklch(97% .012 80)}
 .card-peek-art{position:relative;overflow:hidden;background:oklch(88.5% .028 84)}
 .card-peek-art img{width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block}
 .card-peek-glyph{position:absolute;inset:0;display:grid;place-items:center;font-size:84px;font-weight:800;color:oklch(46% .022 60);
@@ -108,7 +108,7 @@ function render(info) {
   name.style.setProperty("--len", String(wrap ? Math.ceil(nameLen / 2) : nameLen));
   spine.append(suit, name);
   if (info.rating && info.rating !== "general") {
-    const r = h("span", "card-peek-rate", info.rating === "explicit" ? "色" : "敏");
+    const r = h("span", "card-peek-rate", info.rating === "explicit" ? "色" : info.rating === "questionable" ? "情" : "敏");
     r.dataset.r = info.rating;
     spine.append(r);
   }

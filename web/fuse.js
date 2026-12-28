@@ -99,7 +99,7 @@ const TRIALS = 4;
 const PAGE = 24;
 const PRINT_MAX = 40;
 const HISTORY_MAX = 60;
-const RATING_RANK = { general: 0, sensitive: 1, explicit: 2 };
+const RATING_RANK = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
 const HEAT_ZH = { activity: "活動", tease: "誘惑", flash: "走光", sex: "性愛" };
 const SECTION_ORDER = ["subject", "feature", "clothing", "pose", "env", "style", "quality"];
 // 卡池、試印的種子、挑哪一張都不存：重新整理就是空白的版和一批新種子。
@@ -215,7 +215,9 @@ function put(node, ...kids) {
 }
 
 function rankOk(card) {
-  return (RATING_RANK[card.rating] ?? 2) <= (RATING_RANK[ratingOf(settings)] ?? 0);
+  if (!card) return false;
+  if (card.item) return !ratingBlocked(card.item, ratingOf(settings));
+  return (RATING_RANK[card.rating] ?? 3) <= (RATING_RANK[ratingOf(settings)] ?? 0);
 }
 
 function announce(text) {
@@ -4435,7 +4437,7 @@ function renderCase() {
   dealCase = false;
   // 跟墨池的字盒一樣（2026-11-21）：換花色、找牌整排重發時舊的整片淡出（殘影）；
   // 只換了一部分（放牌後「相配」、找字多打一個字）時被拿掉的淡出、留下來的滑到新位置、新冒出來的發進來。
-  const rankNow = { general: 0, sensitive: 1, explicit: 2 }[ratingOf(settings)] ?? 2;
+  const rankNow = RATING_RANK[ratingOf(settings)] ?? 3;
   const lowered = caseRatingShown != null && rankNow < caseRatingShown;
   caseRatingShown = rankNow;
   const caseGrid = $("case-grid");
@@ -4788,7 +4790,7 @@ const drag = createDrag({
 
 function renderRating() {
   syncChoices($("rating"), "aria-checked",
-    ...["general", "sensitive", "explicit"].map((r) =>
+    ...["general", "sensitive", "questionable", "explicit"].map((r) =>
       el(
         "button",
         {

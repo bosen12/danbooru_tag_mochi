@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 import secrets
 
-RATINGS = ("general", "sensitive", "explicit")
+RATINGS = ("general", "sensitive", "questionable", "explicit")
 MODES = ("any", "all")
 MAX_ROUTES = 20
 MAX_CHARS = 3
@@ -140,7 +140,7 @@ def clean_route(raw: dict, old: "dict | None", webhook_ok) -> dict:
         raise ValueError("分級要是清單")
     ratings = [r for r in RATINGS if r in ratings_raw]
     if len(ratings) != len(set(ratings_raw)):
-        raise ValueError("分級只能是全年齡、敏感、色情")
+        raise ValueError("分級只能是全年齡、敏感、情色、色情")
     chars = _tag_list(raw.get("chars"), MAX_CHARS, "角色")
     series = _tag_list(raw.get("series"), MAX_CHARS, "系列")
     if len(chars) + len(series) > MAX_CHARS:

@@ -1445,7 +1445,7 @@ def main() -> None:
                 missing.remove(item["tag"])
     data["zh"] = {
         t: ZH[t]
-        for t in list(data["quality"]) + list(data["nsfwTail"]) + list(data["alwaysEnv"]) + list(QUALITY_BOOST)
+        for t in list(data["quality"]) + list(data["nsfwTail"]) + list(data.get("questionableTail") or []) + list(data["alwaysEnv"]) + list(QUALITY_BOOST)
         if t in ZH
     }
     LEX.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -118,7 +118,7 @@ class RerollPolicy:
         self.frequency: Counter[str] = Counter()
         self.pairs: Counter[str] = Counter()
         self.used_kinds: set[str] = set()
-        rating = {"questionable": "sensitive", "any": "free", "mixed": "free"}.get(rating, rating)
+        rating = {"questionable": "sensitive", "nsfw": "sensitive", "any": "free", "mixed": "free"}.get(rating, rating)
         self.recent = _RECENT.get(rating, {}).get(mode, 0.0)
         self.previous: set[str] = set()
         self.cast_only = {

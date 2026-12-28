@@ -70,7 +70,7 @@ const GATE_ZH = { any: "不限", female: "女性才有", male: "男性才有" };
 const SECTION_ZH = { subject: "人數／角色", feature: "長相", pose: "姿勢", clothing: "服裝", env: "場景" };
 // 四段合計 16 左右，加上人數、附帶、分級與品質字，成品大約 25 個 tag（墨池網頁預設更多，約 30 多個）。
 const DEFAULT_COUNTS = { subject: 2, feature: 5, pose: 4, clothing: 3, env: 4 };
-const TAIL = new Set([...(data.quality || []), ...(data.nsfwTail || []), ...(data.sfwTail || []), ...(data.sensitiveTail || [])]);
+const TAIL = new Set(data.quality || []);
 
 const items = (lex.data?.tags || data.tags).filter((it) => !isMinor(it.tag));
 const zhOf = (tag) => lex.byTag.get(tag)?.zh || data.zh?.[tag] || "";
@@ -254,7 +254,7 @@ function explainCard({ tag }) {
 
 const people = (tags) => tags.some((t) => lex.byTag.get(t)?.section === "subject");
 
-const RANK = { general: 0, sensitive: 1, explicit: 2 };
+const RANK = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
 
 /**
  * 沒講尺度、分級：全年齡，只亮活動格（以前沒寫就抽出緊身衣加 nsfw）。
@@ -267,7 +267,7 @@ function contentLevel(spec) {
   const rating = E.RATINGS.includes(spec.rating) ? spec.rating : null;
   if (!heats && !rating) return { heats: ["activity"], rating: "general", note: "沒指定尺度和分級：全年齡，只亮姿勢的活動格。要更露骨得明確指定尺度格。" };
   if (rating) return { heats, rating, note: null };
-  const r = heats.some((h) => h === "sex" || h === "flash") ? "explicit" : heats.includes("tease") ? "sensitive" : "general";
+  const r = heats.includes("sex") ? "explicit" : heats.includes("flash") ? "questionable" : heats.includes("tease") ? "sensitive" : "general";
   return { heats, rating: r, note: `沒指定分級：照尺度格用 ${r}。` };
 }
 
@@ -729,36 +729,58 @@ function guard(positive) {
 function ratingOf(args, positive) {
   if (E.RATINGS.includes(args.rating)) return args.rating;
   const parts = new Set(partsOf(positive));
-  if (parts.has("explicit") || parts.has("nsfw")) return "explicit";
+  if (parts.has("explicit")) return "explicit";
+  if (parts.has("nsfw") || parts.has("questionable")) return "questionable";
   if (parts.has("sensitive")) return "sensitive";
   return "general";
 }
 
-const RATING_TAIL = { general: data.sfwTail || [], sensitive: data.sensitiveTail || [], explicit: data.nsfwTail || [] };
-const RATING_WORDS = new Set(Object.values(RATING_TAIL).flat());
+const RATING_TAIL = {
+  general: data.sfwTail || ["general"],
+  sensitive: data.sensitiveTail || ["sensitive"],
+  questionable: data.questionableTail || ["nsfw"],
+  explicit: data.nsfwTail || ["explicit"],
+};
+const RATING_WORDS = new Set([...Object.values(RATING_TAIL).flat(), "sfw", "general", "sensitive", "questionable", "nsfw", "explicit"]);
 const QUALITY = data.quality || [];
+const CAST_PREFIX_RE = /^(?:\d+\+?(?:girls?|boys?|others?)|multiple (?:girls|boys|others)|solo|solo focus|male focus|hetero|yuri|yaoi|no humans|scenery|duo|trio)$/;
 
 /**
  * 經墨池處理：AI 自己寫的提示詞常常沒有分級字、品質字（墨池抽出來的一定有）。
- * 照引擎的結尾補齊：分級字換成這個分級的（別的分級的拿掉）；品質字補在最後。
+ * 照引擎的新順序補齊：分級字寫在主體（人數／角色／作品）後面、外貌前（別的分級的拿掉）；品質字補在最後。
  * draw_prompt 抽出來的本來就齊，原樣不動。調過份量的 (masterpiece:1.2) 照留。
  */
 function mochiTail(positive, rating) {
   const want = RATING_TAIL[rating] || [];
   const dropped = [];
-  const tokens = String(positive).split(",").map((t) => t.trim()).filter(Boolean).filter((t) => {
+  const raw = String(positive).split(",").map((t) => t.trim()).filter(Boolean);
+  let foundRatingAt = -1;
+  const tokens = [];
+  for (const t of raw) {
     const b = bareTag(t);
-    if (RATING_WORDS.has(b) && !want.includes(b)) return dropped.push(t), false;
-    return true;
-  });
+    if (RATING_WORDS.has(b)) {
+      if (foundRatingAt < 0) foundRatingAt = tokens.length;
+      if (!want.includes(b)) {
+        dropped.push(t);
+        continue;
+      }
+    }
+    tokens.push(t);
+  }
   const has = new Set(tokens.map(bareTag));
   const added = [];
   const missRating = want.filter((t) => !has.has(t));
   if (missRating.length) {
-    // 插在結尾那串品質字前面（引擎的順序：…場景, 分級字, 品質字）
-    let q = tokens.length;
-    while (q > 0 && QUALITY.includes(bareTag(tokens[q - 1]))) q--;
-    tokens.splice(q, 0, ...missRating);
+    let nonQualityLen = tokens.length;
+    while (nonQualityLen > 0 && QUALITY.includes(bareTag(tokens[nonQualityLen - 1]))) nonQualityLen--;
+    let pos;
+    if (foundRatingAt > 0 && foundRatingAt < nonQualityLen) {
+      pos = foundRatingAt;
+    } else {
+      pos = 0;
+      while (pos < nonQualityLen && CAST_PREFIX_RE.test(bareTag(tokens[pos]))) pos++;
+    }
+    tokens.splice(pos, 0, ...missRating);
     added.push(...missRating);
   }
   const missQuality = QUALITY.filter((t) => !has.has(t));

@@ -68,9 +68,9 @@ LOOK = {t: n for n, ts in {
 
 
 def rating_key(rating: str) -> str:
-    """跟 tag_completer 同一套歸類；認不得的當色情（限制跟著那一級走）。"""
+    """跟 tag_completer 同一套歸類；questionable（情色）max_heat=1 不抽性愛，規劃走 sensitive，模型仍吃 rating_emb[2]。"""
     r = str(rating or "explicit").lower()
-    return {"safe": "general", "sfw": "general", "questionable": "sensitive", "any": "free", "mixed": "free"}.get(r, r if r in ("general", "sensitive", "free") else "explicit")
+    return {"safe": "general", "sfw": "general", "questionable": "sensitive", "nsfw": "sensitive", "any": "free", "mixed": "free"}.get(r, r if r in ("general", "sensitive", "free") else "explicit")
 
 
 @dataclass(frozen=True)

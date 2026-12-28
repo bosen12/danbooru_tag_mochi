@@ -11,8 +11,8 @@ import { el } from "./ui.js";
 import { neverDraw } from "./engine.js";
 
 const BASE = "https://danbooru.donmai.us";
-// Danbooru 的分級：g 全年齡、s 敏感、q 可疑、e 露骨。墨池的敏感＝g、s；色情不篩。
-const RATING_QUERY = { general: "rating:g", sensitive: "rating:g,s" };
+// Danbooru 的分級：g 全年齡、s 敏感、q 可疑、e 露骨。墨池的敏感＝g、s；情色＝g、s、q；色情不篩。
+const RATING_QUERY = { general: "rating:g", sensitive: "rating:g,s", questionable: "rating:g,s,q" };
 
 export const danbooruTag = (tag) => String(tag || "").trim().replace(/\s+/g, "_");
 

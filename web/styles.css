@@ -455,13 +455,13 @@ body #wf-pick-btn.has {
 /* 分級（全年齡／敏感／色情）的三顆鈕是腳本畫的：HTML 裡那一格是空的、只有 6px 高。
    先把畫好之後的大小留出來，開頁時底下整頁才不會在一兩百毫秒後被往下推 30px（手機最明顯）。 */
 #rating.segmented:empty {
-  min-width: 176px;
+  min-width: 224px;
   min-height: 38px;
 }
 
 @media (max-width: 34rem) {
   #rating.segmented:empty {
-    min-width: 126px;
+    min-width: 168px;
     min-height: 36px;
   }
   /* 墨池手機：LoRA、底模、工作流程那幾顆要等伺服器回話才插進來，一插進來工具就放不下分級那一排、
@@ -743,6 +743,10 @@ body #wf-pick-btn.has {
     background-color var(--dur-short) var(--ease-out);
 }
 
+.segmented[data-kind="rating"] .seg-thumb[data-v="questionable"] {
+  background: color-mix(in oklch, var(--color-accent-3) 58%, var(--color-warn));
+}
+
 .segmented[data-kind="rating"] .seg-thumb[data-v="explicit"] {
   background: var(--color-accent-3);
 }
@@ -776,6 +780,11 @@ body #wf-pick-btn.has {
   background: var(--color-paper-4);
   color: var(--color-ink);
   font-weight: 700;
+}
+
+.segmented[data-kind="rating"] button[data-v="questionable"][aria-checked="true"] {
+  background: color-mix(in oklch, var(--color-accent-3) 58%, var(--color-warn));
+  color: var(--color-accent-ink);
 }
 
 .segmented[data-kind="rating"] button[data-v="explicit"][aria-checked="true"] {

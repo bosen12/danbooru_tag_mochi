@@ -5425,7 +5425,7 @@ function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
   const nsfw = sec.nsfw || [];
   const style = sec.style || [];
   const quality = sec.quality || [];
-  const positive = [...new Set([...subject, ...feature, ...clothing, ...pose, ...env, ...nsfw, ...style, ...quality])];
+  const positive = [...new Set([...subject, ...nsfw, ...feature, ...clothing, ...pose, ...env, ...style, ...quality])];
   // 2026-11-30 專案主：必抽報表照成品計數，收尾拿掉或補上的牌都要反映在 got。
   const mustReport = (d.mustReport || []).map((m) => {
     const matches = mustMatcher(lex, m.key, m.section, m.group);
@@ -10086,11 +10086,14 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
   const shownRating = pickedRating;
   const nsfw =
     shownRating === "explicit"
-      ? lex.data.nsfwTail
-      : shownRating === "sensitive"
-        ? lex.data.sensitiveTail || []
-        : lex.data.sfwTail || [];
-  const ordered = [...subject, ...feature, ...clothing, ...pose, ...env, ...nsfw, ...style, ...quality];
+      ? lex.data.nsfwTail || ["explicit"]
+      : shownRating === "questionable"
+        ? lex.data.questionableTail || ["nsfw"]
+        : shownRating === "sensitive"
+          ? lex.data.sensitiveTail || ["sensitive"]
+          : lex.data.sfwTail || ["general"];
+  // 分級詞寫在主體（人數／角色／作品）後面、外貌前面（落在第一個 CLIP 75-token chunk 內）。
+  const ordered = [...subject, ...nsfw, ...feature, ...clothing, ...pose, ...env, ...style, ...quality];
   const seen = new Set();
   const positive = [];
   for (const t of ordered) {
@@ -10780,8 +10783,8 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
     const acts = lex.data.tags.filter((it) => shownHeatOfItem(it, teaseSubs) === "activity").map((it) => it.tag);
     return { heat: "tease", exclude: [...new Set([...wall, ...acts])] };
   }
-  // 敏感分級的性愛格點得亮，但一張牌都不會有：不算進來，熄掉它才不會改到結果。
-  const cells = rating === "sensitive" ? ["tease", "flash"] : ["tease", "flash", "sex"];
+  // 敏感與情色分級的性愛格點得亮，但一張牌都不會有：不算進來，熄掉它才不會改到結果。
+  const cells = rating === "sensitive" || rating === "questionable" ? ["tease", "flash"] : ["tease", "flash", "sex"];
   let free = posePickFree(settings) || !(Number(settings?.counts?.pose) > 0);
   let picked = free ? heatCellsLit(settings) : heatCellsEffective(settings);
   let one = null;
@@ -10807,6 +10810,7 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   const top = Math.max(-1, ...[...on].map((c) => cells.indexOf(c)));
   const off = new Set(cells.filter((c, i) => !on.has(c) && (free || i > top)));
   const heat = !one && (on.size === cells.length || (on.has("sex") && on.size > 1)) ? "mixed" : ["sex", "flash"].find((c) => on.has(c)) || "tease";
+  if (off.has("flash") && !cells.includes("sex")) off.add("sex");
   // 尺度也看不在姿勢段的牌（特徵、服裝）：只在熄掉的尺度才會出現的，一起擋。活動只擋活動牌本身，不算進這條。
   const shutCell = (cell) => off.has(cell) || (quiet && cell === "activity");
   const exclude = off.size || quiet ? lex.data.tags.filter((it) => shutCell(shownHeatOfItem(it, teaseSubs))

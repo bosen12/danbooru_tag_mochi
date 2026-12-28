@@ -9,7 +9,7 @@ Created by [bosen12](https://github.com/bosen12) · Code: GPLv3
 
 English · [繁體中文](#繁體中文)
 
-Danbooru tags as illustrated cards. Pin a few cards, let the engine draw the rest by its rules, and send the composition to your local ComfyUI (WAI / Illustrious SDXL). Pony, Anima, Krea 2, Z-Image Turbo and MOSS-Image are supported too: the model family comes from LoRA Manager's base model, the prompt is rewritten into that family's format, the UNET families run on their own workflows, and each family keeps its own steps, CFG, sampler and scheduler. The negative prompt can be edited per family, per checkpoint or per custom workflow, by striking or adding words on top of the default or by writing your own; the rating words and the minor guard are always added. The LoRA picker shows the LoRAs that match your checkpoint first and can sort by newest or most used.
+Danbooru tags as illustrated cards. Pin a few cards, let the engine draw the rest by its rules, and send the composition to your local ComfyUI (WAI / Illustrious SDXL). Pony, Anima, Krea 2, Z-Image Turbo and MOSS-Image are supported too: the model family comes from LoRA Manager's base model, the prompt is rewritten into that family's format, the UNET families run on their own workflows, and each family keeps its own steps, CFG, sampler and scheduler. The negative prompt can be edited per family, per checkpoint or per custom workflow, by striking or adding words on top of the default or by writing your own; the minor guard is always added. The LoRA picker shows the LoRAs that match your checkpoint first and can sort by newest or most used.
 
 Questions, prints to share, card requests: **[join the Mochi Discord](https://discord.gg/UtDK9w3Hw)**.
 
@@ -88,7 +88,7 @@ Tags Generator is much faster and knows more tags. The test measures how well ta
 
 **Avoid repeats.** In the Smart fill panel, next to **Chained**, **Avoid repeats** (on by default) makes long runs less likely to bring back a near-identical set of filled cards; the change applies from the next fill. It remembers the last 100 Smart fill hands (up to 50 cards each) in this browser's local storage only: tabs share it, but it is not saved on the server or synced to other devices, and clearing browser data erases it. It only lowers the scores of cards from similar earlier hands and never bans a card. It does not touch the skip list. It works the same with **AI first** and **Engine first**; the panel and the Fuse Bed use it only with **Chained** on. Turned off, Smart fill behaves exactly as before, but hands are still recorded, so it picks up right away when turned back on.
 
-**No limit and the rating.** With **No limit** on, every card stays allowed, and Smart fill still follows the rating you picked beside it: Explicit fully, General and Sensitive at half strength so bolder cards can still appear.
+**No limit and the rating.** With **No limit** on, every card stays allowed, and Smart fill still follows the rating you picked beside it: Explicit fully, General, Sensitive and NSFW at half strength so bolder cards can still appear.
 
 **Keep cards for later.** Favorite cards are your long-term row of individual cards, as many as you like (Ink Pool and the Card Book share one set; Overprint keeps its own). In the Card Book, + always sends a card straight to the Ink Pool mix while you keep browsing; with favorite cards open, clicking a card adds it to the row. Decks save a full selection and its weights for reuse. **Card groups** are pools to draw from: build several groups each for appearance, clothing, pose and scene on the shelf at the top of the Card Book (tap ＋, then tap cards to stamp them in), and next to each count under *Cards per category* in the Ink Pool choose which groups that category draws from. Only the slots a group covers are restricted; the rest draw as usual. The same panel sets how many cards each group gives per image, and for every slot (accessories, props, eyes…) which sub-categories to draw from and how many cards, from 0 up or a random range. With several groups checked, each image can use one whole group or mix them. The Gallery distinguishes recipe-only works from images that failed to load, and offers a retry for the latter.
 
@@ -298,7 +298,7 @@ Mochi code is distributed under **GNU GPLv3 only (`GPL-3.0-only`)**, see [LICENS
 
 原作者：[bosen12](https://github.com/bosen12) · 程式授權：GPLv3 · [加入 Discord 伺服器](https://discord.gg/UtDK9w3Hw)
 
-把 Danbooru 標籤做成一張張有插畫的牌：挑幾張放進合成池，引擎依規則抽牌補齊，整組送進本機的 ComfyUI（WAI / Illustrious SDXL）生圖。也支援 Pony、Anima、Krea 2、Z-Image Turbo、MOSS-Image：照 LoRA Manager 的基礎模型判斷是哪一家，提示詞換成那一家的格式，UNET 那幾家走自己的工作流，每家各存一套步數、CFG、採樣器、排程。負面提示詞可以照家族、單一底模或自訂工作流程各改一份：在預設上劃掉、加字，或整串自己寫；分級補的字和防未成年的字一定會加上。選 LoRA 時預設只看跟底模相配的，也能照最新加入、最常用排序。
+把 Danbooru 標籤做成一張張有插畫的牌：挑幾張放進合成池，引擎依規則抽牌補齊，整組送進本機的 ComfyUI（WAI / Illustrious SDXL）生圖。也支援 Pony、Anima、Krea 2、Z-Image Turbo、MOSS-Image：照 LoRA Manager 的基礎模型判斷是哪一家，提示詞換成那一家的格式，UNET 那幾家走自己的工作流，每家各存一套步數、CFG、採樣器、排程。負面提示詞可以照家族、單一底模或自訂工作流程各改一份：在預設上劃掉、加字，或整串自己寫；防未成年的字一定會加上。選 LoRA 時預設只看跟底模相配的，也能照最新加入、最常用排序。
 
 有問題、想分享作品、許願新牌：**[加入墨池的 Discord](https://discord.gg/UtDK9w3Hw)**。
 
@@ -367,7 +367,7 @@ Tags Generator 快很多，認得的標籤也比較多。這個測試量的是�
 
 **避開重複**　AI 補牌面板裡「連鎖推理」旁邊的「避開重複」（預設開），讓連抽時少出現整套幾乎相同的補牌；切換後從下一次補牌生效。它記最近 100 批 AI 補牌的整手牌（每批最多 50 張），只存在這個瀏覽器的 localStorage：同一個瀏覽器的分頁共用，不存到伺服器、不同步到其他裝置，清掉瀏覽器資料就沒了。它只調低跟先前相似的那幾批裡的牌的分數，不會禁掉任何牌，也不動跳過清單。「AI 先」和「引擎先」都一樣會避開；面板和疊印台只有開「連鎖推理」時才用。關掉時 AI 補牌跟原本一模一樣，但仍照常記錄，再打開馬上接得上。
 
-**不限制與分級**　開著「不限制」時所有牌照樣放行，AI 補牌也會參考旁邊選的分級：色情完整參考，全年齡、敏感只參考一半，開放的牌仍有機會出現。
+**不限制與分級**　開著「不限制」時所有牌照樣放行，AI 補牌也會參考旁邊選的分級：色情完整參考，全年齡、敏感、情色只參考一半，開放的牌仍有機會出現。
 
 **保存牌**：偏好卡牌是長期常用的單張牌，不限張數（墨池、卡冊同一份，疊印台另一份）；卡冊牌上的「＋」一律把牌送去墨池合成池、人留在卡冊繼續挑，展開偏好卡牌時點牌就收進那一排；牌組保存整組選牌與權重，方便重複套用。**卡片群組**是抽牌的候選池：在卡冊上方的群組書架替長相、服裝、姿勢、場景各建好幾組（按 ＋ 再點牌蓋章加進去），墨池「每段抽幾個」每一段旁邊選要從哪幾組抽。群組只管它有放牌的格子，其他照常抽；同一個面板也能設每組每張抽幾張，以及每一格（飾品、道具、眼睛…）從哪幾個小分類抽、抽幾張（0 張起，也可以是隨機範圍）。勾了好幾組時，每張可以整組一起用，也可以混著抽。作品冊會區分只有配方與圖片讀取失敗，後者可以重試。
 

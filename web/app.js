@@ -582,7 +582,7 @@ let ratingFreePaint = null;
 function renderRating() {
   const box = $("rating");
   syncChoices(box, "aria-checked",
-    ...["general", "sensitive", "explicit"].map((r) =>
+    ...["general", "sensitive", "questionable", "explicit"].map((r) =>
       el(
         "button",
         {
@@ -1088,8 +1088,8 @@ function flushSearch() {
   renderLibrary();
 }
 
-// 上一次畫字盒時的分級（0 全年齡、1 敏感、2 色情）：調低時不做殘影。
-const RATING_RANK = { general: 0, sensitive: 1, explicit: 2 };
+// 上一次畫字盒時的分級（0 全年齡、1 敏感、2 情色、3 色情）：調低時不做殘影。
+const RATING_RANK = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
 let libRatingShown = null;
 function renderLibrary() {
   // 別處直接重畫了（換花色、助手借字盒）：還在等的那一次就不用了。
@@ -1100,7 +1100,7 @@ function renderLibrary() {
   const q = ui.query.toLowerCase();
   // 換花色整排重發；搜尋或細分篩選保留同一張牌的位置，其餘淡出、浮入。
   // 分級往下調的那一次不做殘影：被分級擋掉的牌要立刻看不到，不能再淡出一下。
-  const libRating = RATING_RANK[ratingOf(settings)] ?? 2;
+  const libRating = RATING_RANK[ratingOf(settings)] ?? 3;
   const lowered = libRatingShown != null && libRating < libRatingShown;
   libRatingShown = libRating;
   const ghost = lowered ? { done() {} } : dealLibrary ? ghostOut($("lib-grid"), ".card") : ghostOut($("lib-grid"), ".card", { key: (n) => n.dataset.tag, onlyGone: true });
@@ -1239,7 +1239,7 @@ function libraryMiss(q) {
 /** 字盒的牌被什麼收起來（lib-hint.js 的 reasons）：第一條是花色、分類，其餘是分級、性別、時代。 */
 function libReasons() {
   const shownBy = (c) => visible(c) && (ui.suit === "all" || c.suit === ui.suit) && (!ui.group || c.group === ui.group);
-  const unlockRating = (c) => ["general", "sensitive", "explicit"].find((r) => !ratingBlocked(c.item, r)) || "explicit";
+  const unlockRating = (c) => ["general", "sensitive", "questionable", "explicit"].find((r) => !ratingBlocked(c.item, r)) || "explicit";
   const radio = (label, i) => $("rules").querySelectorAll(`[aria-label="${t(label)}"] [role="radio"]`)[i];
   return [
     {
@@ -4513,7 +4513,7 @@ function assistantCtx() {
   const cardName = (c) => (english ? String(c.tag).replace(/_/g, " ") : c.zh);
   const zhOf = (t) => (isCustomTag(t) ? customOf(t)?.name : lib.byTag.has(t) ? cardName(lib.byTag.get(t)) : null) || t;
   const countPool = (set) => [...set].filter((t) => lib.byTag.has(t) && !isCustomTag(t)).length;
-  const ratingName = (item) => (!ratingBlocked(item, "general") ? "general" : !ratingBlocked(item, "sensitive") ? "sensitive" : "explicit");
+  const ratingName = (item) => (!ratingBlocked(item, "general") ? "general" : !ratingBlocked(item, "sensitive") ? "sensitive" : !ratingBlocked(item, "questionable") ? "questionable" : "explicit");
   const banned = new Set((data.characterBan || []).map((t) => String(t).toLowerCase()));
   const tagKey = (text) => text.toLowerCase().replace(/[_\s]+/g, " ").trim();
   let tagIndex = null;
@@ -5274,7 +5274,7 @@ async function drawBatchNow(gen, intent, epoch) {
         if (addedThisShot.length) {
           const orderedPos = [];
           const seenPos = new Set();
-          for (const sec of ["quality", "style", "subject", "feature", "pose", "clothing", "env", "nsfw"]) {
+          for (const sec of ["subject", "nsfw", "feature", "clothing", "pose", "env", "style", "quality"]) {
             for (const t of drawn.sections[sec] || []) {
               if (!seenPos.has(t)) {
                 seenPos.add(t);

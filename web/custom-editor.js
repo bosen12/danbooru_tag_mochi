@@ -25,7 +25,7 @@ import {
   RATING_NAME, SUIT_ORDER, MAX_MEMBERS, MAX_EXTRA,
 } from "./custom-cards.js";
 
-const RATINGS = ["general", "sensitive", "explicit"];
+const RATINGS = ["general", "sensitive", "questionable", "explicit"];
 const W_MIN = 0.5;
 const W_MAX = 1.5;
 const round1 = (w) => Math.round(w * 10) / 10;

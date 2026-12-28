@@ -48,7 +48,7 @@ guardPrerender("album");
 
 const sfx = getSfx();
 const $ = (id) => document.getElementById(id);
-const RANK = { general: 0, sensitive: 1, explicit: 2 };
+const RANK = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
 
 let lib = null;
 // 詞庫的舊名→新名（做成自製牌時拆提示詞用）。
@@ -370,7 +370,7 @@ async function load() {
 function renderRating() {
   const box = $("rating");
   syncChoices(box, "aria-checked",
-    ...["general", "sensitive", "explicit"].map((r) =>
+    ...["general", "sensitive", "questionable", "explicit"].map((r) =>
       el(
         "button",
         {
@@ -565,7 +565,7 @@ async function pickTab(v) {
 
 /* ================= 大圖牆 ================= */
 
-const visible = (w) => (RANK[w.rating] ?? 2) <= RANK[seeRating()];
+const visible = (w) => (RANK[w.rating] ?? 3) <= RANK[seeRating()];
 
 // 開著的那件詳情。別的房間把分級調低、這件已經看不到時要把窗關掉，不能留著受限的圖。
 let openDetail = null;
@@ -601,8 +601,12 @@ function guardOpenDetails() {
  * 作品都被分級擋住：以前只寫一行「看不到」，要自己想到去頂欄換。說清楚有幾件、要哪一級，給一鍵換（跟卡冊一樣）。
  */
 function ratingNeed(target) {
-  if (target) return (RANK[target.rating] ?? 2) <= RANK.sensitive ? "sensitive" : "explicit";
-  return works.some((w) => (RANK[w.rating] ?? 2) <= RANK.sensitive) ? "sensitive" : "explicit";
+  const order = ["general", "sensitive", "questionable", "explicit"];
+  const rank = (r) => RANK[r] ?? 3;
+  if (target) return order[Math.max(1, Math.min(3, rank(target.rating)))];
+  const hidden = works.filter((w) => !visible(w));
+  if (!hidden.length) return "explicit";
+  return order[Math.max(1, Math.min(3, Math.min(...hidden.map((w) => rank(w.rating)))))];
 }
 
 function hiddenNote(target) {

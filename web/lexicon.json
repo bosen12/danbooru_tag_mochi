@@ -5,11 +5,12 @@
     "amazing quality"
   ],
   "nsfwTail": [
-    "nsfw",
     "explicit"
   ],
+  "questionableTail": [
+    "nsfw"
+  ],
   "sfwTail": [
-    "sfw",
     "general"
   ],
   "sensitiveTail": [

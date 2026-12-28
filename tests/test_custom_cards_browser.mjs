@@ -156,7 +156,7 @@ try {
     assert.match(await page.textContent('.cce-grid .lib-hint'), /才看得到/);
     await page.click('.cce-grid .lib-hint .btn');
     await page.waitForSelector('.cce-grid > .card[data-tag="nude"]');
-    assert.equal(await page.getAttribute('.cce-rating button[aria-checked="true"]', 'data-v'), 'explicit');
+    assert.equal(await page.getAttribute('.cce-rating button[aria-checked="true"]', 'data-v'), 'questionable');
     // 被花色篩掉：說在哪一格、給「看全部」。
     await page.click('.cce-suits .suit-tab[data-suit="scene"]');
     await page.fill('.cce-q', 'kimono');
@@ -215,10 +215,10 @@ try {
     assert.ok(!got.chips.includes('loli') && /loli/.test(got.banned), 'banned words are dropped and reported');
     assert.match(got.sug, /blonde hair/, 'near spelling is suggested');
     assert.deepEqual(got.notes['bikini'], ['「乳牛紋比基尼」已經會帶出它'], 'implied card: one note, no false “same slot”');
-    assert.deepEqual(got.ratings.map((r) => r[1]), [true, false, false], 'all-ages is below the floor (bursting breasts is sensitive)');
+    assert.deepEqual(got.ratings.map((r) => r[1]), [true, false, false, false], 'all-ages is below the floor (bursting breasts is sensitive)');
     assert.equal(got.ratings.find((r) => r[2] === 'true')[0], 'sensitive');
     assert.match(got.fill, /\(huge breasts:1\.2\)/, 'weights survive');
-    assert.match(got.face, /^1girl, solo focus, falin touden, dungeon meshi, adult, .*sensitive, masterpiece/, 'auto card face adds series, adult, rating tail');
+    assert.match(got.face, /^1girl, solo focus, falin touden, dungeon meshi, sensitive, adult, .*masterpiece/, 'auto card face adds series, rating, adult, quality');
     await page.click('.cce-sug');
     await page.fill('.cce-seed', '1383');
     await page.click('.cce-face-ctl .btn');

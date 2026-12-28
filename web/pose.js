@@ -302,12 +302,12 @@ export function openPosePicker({ recent = () => [], rating = () => "general", si
     );
   const mine = recent().slice(0, 18);
   const albumBox = el("div", {}, el("p", { class: "pose-empty" }, "讀取作品冊…"));
-  const rank = { general: 0, sensitive: 1, explicit: 2 };
+  const rank = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
   fetch("/api/recipes", { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then((j) => {
       const works = (j.items || [])
-        .filter((w) => (rank[w.rating] ?? 2) <= rank[rating()] && (w.thumbnail?.file || w.image?.file))
+        .filter((w) => (rank[w.rating] ?? 3) <= (rank[rating()] ?? 0) && (w.thumbnail?.file || w.image?.file))
         .slice(0, 24)
         .map((w) => ({ src: `/api/recipes/files/${encodeURIComponent((w.thumbnail || w.image).file)}`, full: w.image?.file ? `/api/recipes/files/${encodeURIComponent(w.image.file)}` : null }));
       albumBox.replaceChildren(works.length ? grid(works) : el("p", { class: "pose-empty" }, "作品冊裡還沒有（這一級分級看得到的）作品。"));

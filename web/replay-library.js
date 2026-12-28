@@ -78,7 +78,7 @@ export function mountLibrary({ cards, assets, has, toggle, wall, setRating, size
     if (scroller.scrollHeight > scroller.clientHeight + 1 && scroller.scrollTop > top) scroller.scrollTop = top;
   }
   const reasons = () => {
-    const unlock = (c) => ["general", "sensitive", "explicit"].find((r) => !ratingBlocked(c.item, r)) || "explicit";
+    const unlock = (c) => ["general", "sensitive", "questionable", "explicit"].find((r) => !ratingBlocked(c.item, r)) || "explicit";
     return [
       { hides: (c) => visible(c) && !((ui.suit === "all" || c.suit === ui.suit) && (!ui.group || c.group === ui.group) && (!ui.gender || c.gate === ui.gender)), text: (c) => `「${c.zh}」在「${CARD_SUIT_INFO[c.suit]?.zh || c.suit}」裡`, label: () => "看全部", run: () => pickSuit("all") },
       { hides: (c) => !visible(c), text: (c) => `「${c.zh}」要在「${RATING_LABEL[unlock(c)]}」才看得到`, label: (c) => `切到${RATING_LABEL[unlock(c)]}`, run: (c) => setRating(unlock(c)) },

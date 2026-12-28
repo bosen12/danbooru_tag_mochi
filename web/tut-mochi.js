@@ -22,8 +22,8 @@ export const LIBRARY = { x0: -725, y0: -128, dx: 92, dy: 131, cols: 4, w: 84 };
 export const slotOf = (i) => ({ x: LIBRARY.x0 + (i % LIBRARY.cols) * LIBRARY.dx, y: LIBRARY.y0 + Math.floor(i / LIBRARY.cols) * LIBRARY.dy });
 export const POOL = { cx: 212, y: -224, pitch: 108, w: 96, left: -333, top: -307, width: 1090, height: 165 };
 
-const RATING_TIER = ["general", "sensitive", "explicit"];
-const RATING_ZH = { general: "全年齡", sensitive: "敏感", explicit: "色情" };
+const RATING_TIER = ["general", "sensitive", "questionable", "explicit"];
+const RATING_ZH = { general: "全年齡", sensitive: "敏感", questionable: "情色", explicit: "色情" };
 const SUITS = ["cast", "look", "wear", "pose", "scene", "style"];
 
 /** 字盒裡看不看得到（跟 app.js 的 visible() 同一套，只是不看合成池）。 */
@@ -99,9 +99,9 @@ export function buildMochiScreen(S, ctx) {
   const nav = box(O, "tnav", -717, -430, 156, 38, `<i class="on">墨池</i><i>疊印台</i>`);
   m.ui.navFuse = { x: -640, y: -411 };
   label(O, "tmore", -548, -424, "介紹影片");
-  m.ui.rating = segmented(O, 45, -432, RATING_TIER.map((r) => RATING_ZH[r]), 60, 44);
+  m.ui.rating = segmented(O, 45, -432, RATING_TIER.map((r) => RATING_ZH[r]), 46, 44);
   m.ui.rating.set(0);
-  m.ui.ratingX = (i) => 45 + 3 + i * 60 + 30;
+  m.ui.ratingX = (i) => 45 + 3 + i * 46 + 23;
   box(O, "tbtn", 239, -432, 119, 44, `${ICON.lora}<span>選 LoRA</span>`);
   m.ui.loraBtn = { x: 298, y: -410 };
   box(O, "tbtn", 367, -432, 180, 44, `${ICON.model}<span>waiIllustriousS…</span>`);

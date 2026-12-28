@@ -5,7 +5,7 @@ import { sourceLabel } from "./trace-copy.js";
 import { tagsOfPositive } from "./usage.js";
 import { HARD_BANNED } from "./card-art.js";
 
-const RANK = { general: 0, sensitive: 1, explicit: 2 };
+const RANK = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
 const BANNED = new Set(HARD_BANNED);
 const SHOT_DRAG = "application/x-mochi-assistant-shot";
 const ROUTE = "/api/recipes";
@@ -27,7 +27,7 @@ function recipeImage(work) {
 
 function visibleRating(ctx) {
   const { rating, ratingFree } = ctx.state().settings;
-  return ratingFree ? 2 : RANK[rating] ?? 0;
+  return ratingFree ? 3 : RANK[rating] ?? 0;
 }
 
 function makeReference(ctx, work, kind) {
@@ -92,7 +92,7 @@ async function recipeJson(path, signal) {
 
 export async function referenceFromAlbum(ctx, id, signal) {
   const { recipe } = await recipeJson(`${ROUTE}/${encodeURIComponent(id)}`, signal);
-  return recipe?.id === id && (RANK[recipe.rating] ?? 2) <= visibleRating(ctx) ? makeReference(ctx, recipe, "album") : null;
+  return recipe?.id === id && (RANK[recipe.rating] ?? 3) <= visibleRating(ctx) ? makeReference(ctx, recipe, "album") : null;
 }
 
 function localDate(value) {
@@ -109,7 +109,7 @@ export async function findReferences(ctx, { from, to, favorite, tags, limit }, s
   const rating = visibleRating(ctx);
   const works = [];
   for (const work of items || []) {
-    if (!work?.id || (RANK[work.rating] ?? 2) > rating) continue;
+    if (!work?.id || (RANK[work.rating] ?? 3) > rating) continue;
     const day = localDate(work.createdAt);
     if (from && day < from || to && (!day || day > to)) continue;
     // 作品冊收藏會複製原圖進來。匯入的純配方也列在作品冊，但沒有收藏圖。

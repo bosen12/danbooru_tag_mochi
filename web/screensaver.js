@@ -35,9 +35,10 @@ const SCOPE = [
 const BLUR = [
   ["none", "不模糊"],
   ["explicit", "色情的"],
-  ["sensitive", "敏感和色情的"],
+  ["questionable", "情色和色情的"],
+  ["sensitive", "敏感以上的"],
 ];
-const TIERS = ["general", "sensitive", "explicit"];
+const TIERS = ["general", "sensitive", "questionable", "explicit"];
 const ORIGIN_ZH = { mochi: "墨池", fuse: "疊印台", case: "排字匣" };
 // 每一幕的片名（左邊浮出來的明體大字）。
 const ACT_NO = ["第一幕", "第二幕", "第三幕", "第四幕"];
@@ -71,7 +72,11 @@ function allowed(conf) {
   const rating = conf.scope === "general" ? "general" : S.loadSettings()?.rating || "general";
   return new Set(TIERS.slice(0, Math.max(1, TIERS.indexOf(rating) + 1)));
 }
-const blurred = (conf, rating) => (conf.blur === "explicit" ? rating === "explicit" : conf.blur === "sensitive" ? rating === "explicit" || rating === "sensitive" : false);
+const blurred = (conf, rating) => {
+  if (conf.blur === "none") return false;
+  const rank = (r) => { const i = TIERS.indexOf(r); return i < 0 ? 0 : i; };
+  return rank(rating) >= rank(conf.blur);
+};
 
 const preloadHref = (prefix, fallback) => document.querySelector(`link[rel="preload"][href^="${prefix}"]`)?.href || fallback;
 

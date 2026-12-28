@@ -360,7 +360,7 @@ function buildDraw() {
   const rbox = $("draw-rating");
   const paintRating = () =>
     rbox.replaceChildren(
-      ...["general", "sensitive", "explicit"].map((r) =>
+      ...["general", "sensitive", "questionable", "explicit"].map((r) =>
         el("button", { type: "button", role: "radio", "aria-checked": drawState.rating === r ? "true" : "false", onclick: () => ((drawState.rating = r), paintRating()) }, RATING_LABEL[r])
       )
     );
@@ -558,11 +558,11 @@ function buildRating() {
   const cardsBox = $("rating-cards");
   const usable = lib.cards.filter((c) => !c.banned);
   const at = (r) => usable.filter((c) => !ratingBlocked(c.item, r));
-  const n = { general: at("general").length, sensitive: at("sensitive").length, explicit: usable.length };
+  const n = { general: at("general").length, sensitive: at("sensitive").length, questionable: at("questionable").length, explicit: usable.length };
   let cur = "general";
   const paint = () => {
     ladder.replaceChildren(
-      ...["general", "sensitive", "explicit"].map((r, i, all) =>
+      ...["general", "sensitive", "questionable", "explicit"].map((r, i, all) =>
         el(
           "button",
           { type: "button", role: "radio", class: "rung", "aria-checked": cur === r ? "true" : "false", dataset: { r }, onclick: () => ((cur = r), paint()) },
@@ -572,14 +572,14 @@ function buildRating() {
         )
       )
     );
-    // 敏感、色情多開的那些只寫名字，不放卡面。
+    // 敏感、情色、色情多開的那些只寫名字，不放卡面。
     if (cur === "general") {
       const pool = preferArt(at("general"));
       const rand = mulberry32(42);
       const pick = [...new Set(Array.from({ length: 14 }, () => pool[Math.floor(rand() * pool.length)]))].filter(Boolean).slice(0, 8);
       cardsBox.replaceChildren(el("p", { class: "dim" }, "全年齡：大部分的牌都在這一級。"), el("div", { class: "suit-cards" }, pick.map((c) => miniCard(c.tag, 64))));
     } else {
-      const prev = cur === "sensitive" ? "general" : "sensitive";
+      const prev = cur === "sensitive" ? "general" : cur === "questionable" ? "sensitive" : "questionable";
       const extra = at(cur).filter((c) => ratingBlocked(c.item, prev));
       const rand = mulberry32(7);
       const pick = [...new Set(Array.from({ length: 14 }, () => extra[Math.floor(rand() * extra.length)]))];

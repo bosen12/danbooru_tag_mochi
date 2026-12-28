@@ -287,18 +287,58 @@ const EXPLICIT_RE = new RegExp(
   "i"
 );
 
+// 只有 explicit（色情）才能出現：明確性行為、下體性器、體液、性玩具、高潮阿黑顏、極端重口調教、完全露下體裸體。
+// Danbooru 真實邊界：內衣、透視、半脫走光、遮點、繩縛、上空／泡湯裸背、裸體圍裙、露乳頭、揉胸挑逗等
+// 在 questionable（情色）放行，但仍在 sensitive（敏感）擋掉。
+const EXPLICIT_STRICT_EXTRA = new Set([
+  "lube", "used tissue", "dilation tape", "clitoral piercing", "anal tail",
+  "crotch cutout", "cleft of venus", "hand on own crotch", "grinding",
+  "fucked silly", "rolling eyes", "pussy focus", "masturbation through clothes",
+  "netorare", "voyeurism", "breastfeeding", "used condom",
+  "dildo", "condom", "futanari", "glory hole",
+  "tentacle pit", "breast pump", "milking machine",
+  "strap-on", "speculum", "uncensored", "rape face", "uterus", "cervix",
+  "full-package futanari", "testicle peek", "just the tip", "cock ring", ":>=",
+  "clitoris piercing", "artificial vagina", "tenga", "rectum", "futanari pov",
+  "self milking", "lactating into container", "multiple condoms",
+  "you gonna get raped",
+  // 500 抽深度稽核補齊：生殖器／分泌物／下體露出／高潮臉／極端重口調教
+  "flaccid", "half-erect", "phimosis", "foreskin", "smegma",
+  "long labia", "dark labia", "perineum",
+  "suggestive fluid", "stained panties", "breast milk",
+  "bikini top only", "crotchless", "crotchless panties",
+  "lipstick ring", "torogao", "panties aside", "panties around one leg",
+  "quadruple amputee", "spreader bar", "wooden horse", "vacuum bed",
+  "chastity belt", "nose hook", "pillory", "stocks",
+  "nipple clamps", "nipple suction cups", "pearl thong",
+  "whip marks", "branded", "pubic tattoo", "tally",
+  "completely nude", "zenra", "public nudity", "just shoes",
+]);
+
+const EXPLICIT_STRICT_RE = new RegExp(
+  "\\b(pussy|pussies|penis(?:es)?|clitor\\w*|testicl\\w*|cum\\w*|anus|anal|sex|erections?|" +
+    "masturbat\\w*|fellatio|paizuri|cunnilingus|orgasm|ahegao|condoms?|dildos?|vibrators?|" +
+    "futanari|rape|molest|bottomless|ejaculat\\w*|lactation)\\b",
+  "i"
+);
+
+export function explicitStrictOnly(item) {
+  if (!item) return false;
+  const tag = item.tag;
+  if (SFW_KEEP.has(tag)) return false;
+  if (item.group === "sex" || item.mutex === "sex_act") return true;
+  if (EXPLICIT_STRICT_EXTRA.has(tag)) return true;
+  if (EXPLICIT_STRICT_RE.test(tag)) return true;
+  return false;
+}
+
 export function explicitOnly(item) {
   if (!item) return false;
   const tag = item.tag;
   if (SFW_KEEP.has(tag)) return false;
   if (item.layer === "skin") return true;
-  // 用 group 不用 mutex：ejaculation、cumdrip、masturbation 都是 group="sex"
-  // 但 mutex 是 null，寫成 mutex === "sex_act" 的話它們會整批從旁邊走過去
-  // 混進 sensitive。這是這個 session 第四次踩到「規則掛錯層級」。
   if (item.group === "sex" || item.mutex === "sex_act") return true;
-  // 脫衣動作是 explicit，但「穿著衣服擺姿勢」不是 —— 所以不用 heat 判斷。
-  // flash 那一檔的姿勢（彎腰、張腿、跨坐）heat 裡本來就沒有 tease，
-  // 拿 heat 當鑰匙會把整個 sensitive 檔位掏空。
+  // 脫衣動作是 questionable+，但「穿著衣服擺姿勢」不是 —— 所以不用 heat 判斷。
   if (item.mutex === "clothes_action") return true;
   if (item.mutex === "underwear_top" || item.mutex === "underwear_bottom") return true;
   if (item.group === "flash" && FLASH_UNDRESS_RE.test(tag)) return true;
@@ -379,15 +419,23 @@ export function hasSensitiveContent(item) {
 export function ratingOfDrawnTags(items, cap) {
   let level = "general";
   for (const it of items) {
-    if (hasExplicitContent(it)) { level = "explicit"; break; }
-    if (hasSensitiveContent(it)) level = "sensitive";
+    if (hasExplicitContent(it)) {
+      if (explicitStrictOnly(it)) { level = "explicit"; break; }
+      if (level !== "explicit") level = "questionable";
+      continue;
+    }
+    if (explicitOnly(it) && !explicitStrictOnly(it)) {
+      if (level === "general" || level === "sensitive") level = "questionable";
+      continue;
+    }
+    if (hasSensitiveContent(it) && level === "general") level = "sensitive";
   }
-  const order = { general: 0, sensitive: 1, explicit: 2 };
+  const order = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
   return order[level] <= order[cap] ? level : cap;
 }
 
-export const RATINGS = ["general", "sensitive", "explicit"];
-export const RATING_LABEL = { general: "全年齡", sensitive: "敏感", explicit: "色情" };
+export const RATINGS = ["general", "sensitive", "questionable", "explicit"];
+export const RATING_LABEL = { general: "全年齡", sensitive: "敏感", questionable: "情色", explicit: "色情" };
 
 export function ratingOf(settings) {
   // 「不限制」開關（settings.ratingFree）：所有牌都不受分級限制，抽牌、字盒都當色情處理。
@@ -401,6 +449,7 @@ export function ratingOf(settings) {
 // general 沿用已經逐字審過、實抽 4320 張驗證過的 sfwBlocked()，不重寫。
 export function ratingBlocked(item, rating) {
   if (rating === "explicit") return false;
+  if (rating === "questionable") return explicitOnly(item) && explicitStrictOnly(item);
   if (rating === "sensitive") return explicitOnly(item);
   // 全年齡是階梯的最底層，所以「敏感擋掉的，這裡一定也擋」。
   //
@@ -433,7 +482,7 @@ export function sfwBlocked(item) {
   return false;
 }
 
-// 舊的布林開關還留著給既有呼叫端用：非 explicit 就代表要過濾。
+// 舊的布林開關還留著給既有呼叫端用：非 explicit 就代表有過濾。
 export function sfwOn(settings) {
   return ratingOf(settings) !== "explicit";
 }

@@ -5790,7 +5790,8 @@ function indoorOutdoorClash(have) {
     // 2026-12-02：補牌改成抽到才問 allow（分布不變、同 seed 的牌換了），這張跟 test_draw_baseline 的 seed 42 一起換；仍是 1girl solo、沒有男生。
     // 2026-12-22：10 張牌的時代修正（a9d64ac、7ce8143），候選池位移，跟 test_draw_baseline.mjs 的 seed 42 一起換。
     // 2026-12-25：弓道護臂、遺照從表情移到服裝、環境，候選池位移，跟 test_draw_baseline.mjs 的 seed 42 一起換；仍是 1girl solo、沒有男生。
-    "1girl, solo, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, underwear writing, clothes writing, nejiri hachimaki, hachimaki, maid apron, naked hoodie, fingering, on one knee, knees out of frame, looking around, laughing, pussy juice on fingers, pussy juice, karaoke box, indoors, night, vacuum bed, rose bush, nsfw, explicit, masterpiece, best quality, amazing quality");
+    // 2026-12-28：四段分級＋分級詞前移（人數後、外貌前，explicit 單寫），內容牌一字不差，跟 test_draw_baseline.mjs 的 seed 42 一起換。
+    "1girl, solo, explicit, medium hair, black eyes, dark blue hair, twintails, large breasts, lips, tan, scar on neck, underwear writing, clothes writing, nejiri hachimaki, hachimaki, maid apron, naked hoodie, fingering, on one knee, knees out of frame, looking around, laughing, pussy juice on fingers, pussy juice, karaoke box, indoors, night, vacuum bed, rose bush, masterpiece, best quality, amazing quality");
   ok("drawOne exposes shadow diagnostics", Array.isArray(shadowIntegrationDraw.shadowViolations));
 
   const eatProneShadow = validateSupportShadow({
@@ -8373,7 +8374,7 @@ function indoorOutdoorClash(have) {
       for (let i = 1; i <= 40; i++) {
         const arr = drawOne(lex, s, new Set(), new Set(), mulberry32(i), i).positive.split(", ");
         total += 1;
-        if (!arr.includes("sfw")) noTail += 1;
+        if (!arr.includes("general")) noTail += 1;
         if (arr.includes("nsfw") || arr.includes("explicit")) hadNsfw += 1;
         for (const t of arr) {
           kinds.add(t);
@@ -8386,7 +8387,7 @@ function indoorOutdoorClash(have) {
   ok("SFW 的取樣夠多，這條測試不是空轉", total >= 900 && kinds.size >= 300,
      `${total} 張，${kinds.size} 種字`);
   eq("SFW：正面不帶 nsfw/explicit", hadNsfw, 0);
-  eq("SFW：正面帶著 sfw", noTail, 0);
+  eq("SFW：正面帶著 general", noTail, 0);
   eq("SFW：沒有任何被擋的字漏出來", leaks.size, 0);
   if (leaks.size) console.error(`      漏出來的：${[...leaks.keys()].slice(0, 8).join("  ")}`);
 

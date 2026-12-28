@@ -58,7 +58,7 @@ LEAD = 10  # 排圖用的標籤數
 BLOCK = 32768  # 一塊幾張圖：塊內序號、每塊的次數都放得進 uint16
 WORDS = BLOCK // 64
 NONE = 0xFFFF
-RATINGS = {"general": (0, 1), "sensitive": (1, 2), "explicit": (2, 3), "free": (0, 4)}  # 分級 → 第幾段到第幾段
+RATINGS = {"general": (0, 1), "sensitive": (1, 2), "questionable": (2, 3), "explicit": (2, 3), "free": (0, 4)}  # 分級 → 第幾段到第幾段
 # post_meta.npz 的 rating（fetch_danbooru_meta.py 的 RATING_MAP）：0 全年齡、1 敏感、2 存疑、3 色情、-1 不知道 → 第幾段。
 CLASS_OF_RATING = {0: 0, 1: 1, 2: 2, 3: 2}
 FILES = ("bits.npy", "fwd.npy", "fwd_at.npy", "post.npy", "blocks.npy", "base.npy")

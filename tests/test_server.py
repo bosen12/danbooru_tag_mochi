@@ -2732,7 +2732,11 @@ _cac.remove(_job_tag)
 import prompt_formats as _pf
 
 _ill = _pf.convert_positive("1girl, masterpiece, best quality, amazing quality, nsfw, explicit", _pf.ILLUSTRIOUS, "general")
-ok("format: illustrious rating and quality at the end", _ill == "1girl, sfw, general, masterpiece, best quality, amazing quality", _ill)
+ok("format: illustrious rating after cast, quality at the end", _ill == "1girl, general, masterpiece, best quality, amazing quality", _ill)
+_ill_q = _pf.convert_positive("1girl, solo, long hair, smile", _pf.ILLUSTRIOUS, "questionable")
+ok("format: illustrious questionable writes nsfw after cast", _ill_q == "1girl, solo, nsfw, long hair, smile, masterpiece, best quality, amazing quality", _ill_q)
+_ill_char = _pf.convert_positive("1girl, solo, hatsune miku, vocaloid, explicit, long hair", _pf.ILLUSTRIOUS, "questionable")
+ok("format: illustrious preserves rating slot after character and series", _ill_char == "1girl, solo, hatsune miku, vocaloid, nsfw, long hair, masterpiece, best quality, amazing quality", _ill_char)
 _pony = _pf.convert_positive(_ill, _pf.PONY, "sensitive")
 ok(
     "format: pony prefix, old quality removed",
@@ -2826,8 +2830,10 @@ try:
     )
     _aneg = _aw["37"]["inputs"]["text"]
     ok(
-        "anima negative adds the model page words once",
-        all(w in _aneg.split(", ") for w in ("low quality", "score_1", "score_2", "score_3", "artist name", "jpeg artifacts", "chromatic aberration", "sepia", "sensitive", "worst quality"))
+        "anima negative adds the model page words once without rating negatives",
+        all(w in _aneg.split(", ") for w in ("low quality", "score_1", "score_2", "score_3", "artist name", "jpeg artifacts", "chromatic aberration", "sepia", "worst quality"))
+        and "sensitive" not in _aneg.split(", ")
+        and "explicit" not in _aneg.split(", ")
         and _aneg.split(", ").count("worst quality") == 1,
         _aneg[:180],
     )
@@ -2974,8 +2980,9 @@ for _fmt in ("krea2", "zimage"):
     ok(f"{_fmt}: Pony prompt converts cleanly", _from_pony == "1girl, smile, (red hair:1.2)", _from_pony)
     _neg = _pf.negative_for(_fmt, "general", "nsfw, lowres")
     ok(f"{_fmt}: negative adds its own words before the base", _neg.startswith("worst quality, low quality, blurry") and _neg.endswith("nsfw, lowres"), _neg)
-ok("existing formats unchanged", _pf.convert_positive("1girl, smile", "illustrious", "general") == "1girl, smile, sfw, general, masterpiece, best quality, amazing quality"
-   and _pf.convert_positive("1girl", "anima", "sensitive") == "masterpiece, best quality, sensitive, 1girl")
+ok("existing formats updated cleanly", _pf.convert_positive("1girl, smile", "illustrious", "general") == "1girl, general, smile, masterpiece, best quality, amazing quality"
+   and _pf.convert_positive("1girl", "anima", "sensitive") == "masterpiece, best quality, sensitive, 1girl"
+   and _pf.convert_positive("1girl", "anima", "questionable") == "masterpiece, best quality, questionable, 1girl")
 
 _saved3 = (server.ksampler_choices, server.menu_names)
 try:

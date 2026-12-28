@@ -31,8 +31,8 @@ const VIEWS = [
   ["hand", "看它補一次", "看一次", "一張一張看它怎麼選"],
   ["series", "避開重複", english ? "Repeats" : "避開重複", "開和關差在哪"],
 ];
-const RATINGS = ["general", "sensitive", "explicit"];
-const HEATS_OF = { general: ["tease"], sensitive: ["tease", "flash", "mixed"], explicit: ["tease", "flash", "sex", "mixed"], free: ["tease", "flash", "sex", "mixed"] };
+const RATINGS = ["general", "sensitive", "questionable", "explicit"];
+const HEATS_OF = { general: ["tease"], sensitive: ["tease", "flash", "mixed"], questionable: ["tease", "flash", "mixed"], explicit: ["tease", "flash", "sex", "mixed"], free: ["tease", "flash", "sex", "mixed"] };
 const HEAT = { tease: "誘惑", flash: "走光", sex: "性愛", mixed: "混合" };
 const MODE = { safe: "穩健", balanced: "平衡", context: "語境" };
 const ERA = { modern: "現代", ancient_china: "古中國", ancient_greece: "古希臘", medieval: "中世紀", edo: "江戶", victorian: "維多利亞" };

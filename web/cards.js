@@ -2,7 +2,7 @@
  * 墨池的卡牌：整本詞庫 → 卡牌資料，以及卡面 DOM。
  * 花色、分級、插畫檔名都來自 web/card-art.js（字鋪、烘焙腳本共用同一份）。
  */
-import { isCard, cardSuit, ratingTier, artFile, artSources, artUrl, groupSeal, CARD_SUIT_INFO, CARD_SUITS } from "./card-art.js";
+import { isCard, cardSuit, artFile, artSources, artUrl, groupSeal, CARD_SUIT_INFO, CARD_SUITS } from "./card-art.js";
 import { searchKey, cardMatches, matchRank, searchCards, indexSearchNames, searchNoteText, warmSearchKeys } from "./card-search.js";
 import { el, ICONS } from "./ui.js";
 import { miniSet, bindArt, artFallback } from "./card-images.js";
@@ -25,11 +25,18 @@ export const ERA_ZH = {
   victorian: "維多利亞",
 };
 
-export const RATING_ZH = { general: "全年齡", sensitive: "敏感", explicit: "色情" };
+export const RATING_ZH = { general: "全年齡", sensitive: "敏感", questionable: "情色", explicit: "色情" };
 
 /** 詞庫 → 卡牌。順序照詞庫，所以同一類的字會排在一起。 */
 export function buildLibrary(data, { ratingBlocked }) {
   registerLexicon(data);
+  const uiRating = (item) => {
+    if (!ratingBlocked) return "general";
+    if (!ratingBlocked(item, "general")) return "general";
+    if (!ratingBlocked(item, "sensitive")) return "sensitive";
+    if (!ratingBlocked(item, "questionable")) return "questionable";
+    return "explicit";
+  };
   const cards = [];
   const byTag = new Map();
   for (const item of data.tags) {
@@ -42,7 +49,7 @@ export function buildLibrary(data, { ratingBlocked }) {
       group: item.sub || item.group,
       groupZh: (data.groupZh && data.groupZh[item.sub || item.group]) || item.sub || item.group,
       seal: groupSeal(item),
-      rating: ratingTier(item, ratingBlocked),
+      rating: uiRating(item),
       gate: item.gate,
       eras: item.era || ["any"],
       item,
@@ -508,7 +515,7 @@ export function cardNode(card, assets, { tagName = "button", flag, src } = {}) {
       { class: "card-spine", "aria-hidden": "true", dataset: { marks } },
       el("span", { class: "card-suit" }, suit.glyph),
       el("span", { class: "card-name", dataset: wrap ? { len: "8", wrap: "" } : { len: String(Math.min(len, 8)) }, style: `--len:${size}` }, wrap ? splitSpine(spine) : spine),
-      card.rating !== "general" ? el("span", { class: "card-rate", dataset: { r: card.rating } }, card.rating === "explicit" ? "色" : "敏") : null,
+      card.rating !== "general" ? el("span", { class: "card-rate", dataset: { r: card.rating } }, card.rating === "explicit" ? "色" : card.rating === "questionable" ? "情" : "敏") : null,
       card.seal ? el("span", { class: "card-seal", title: card.groupZh }, card.seal) : null
     ),
     el(

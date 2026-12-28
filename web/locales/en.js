@@ -539,6 +539,7 @@ Enter 開啟首張，↓ 移到牌面|Enter opens first · ↓ moves to cards
 尺度|Content level
 全年齡|General
 敏感|Sensitive
+情色|NSFW
 色情|Explicit
 時代|Era
 不限時代|Any era
@@ -720,6 +721,8 @@ Enter 放上第一張，↓ 走進字盒|Enter adds the first result; ↓ moves 
 規則的「人物」沒開女生，女角色都收起來了。|Women are off under People in the rules, so female characters are hidden.
 不限|Any
 隨機（每張一個時代）|Random · one era per image
+不限制開著：所有牌都不受全年齡／敏感／情色／色情限制，右邊選的分級是圖本身標的分級，AI 補牌也會參考|No limit is on: every card is allowed regardless of rating; the rating picked on the right is how each image is labeled, and Smart fill follows it too
+不限制：打開後所有牌都不受全年齡／敏感／情色／色情限制|No limit: allow every card regardless of General / Sensitive / NSFW / Explicit
 不限制開著：所有牌都不受全年齡／敏感／色情限制，右邊選的分級是圖本身標的分級，AI 補牌也會參考|No limit is on: every card is allowed regardless of rating; the rating picked on the right is how each image is labeled, and Smart fill follows it too
 不限制：打開後所有牌都不受全年齡／敏感／色情限制|No limit: allow every card regardless of General / Sensitive / Explicit
 混合|Mixed
@@ -1639,6 +1642,7 @@ ComfyUI 沒有回報 checkpoint|ComfyUI returned no checkpoints.
 「牌組」把現在的合成池取名存起來，下次一鍵套用；手機、電腦共用同一份。只存牌，不存規則。|Decks saves your pinned cards under a name so you can apply them again in one click, on phone or desktop alike. It stores cards only, not rules.
 視窗底部的偏好卡牌：常用的牌收在這裡，點一下就放進合成池。把字盒的牌拖到托盤，或按「＋ 挑牌」再點牌就加進來；墨池、疊印台、卡冊和每台裝置共用同一份。|Favorite cards sit in the tray at the bottom: click one to pin it. Drag a card from the library onto the tray, or press + Browse cards and click cards to add them. Ink Pool, Fuse Bed, Card Book and every device share the same set.
 右下角的廢字簍：丟進去的牌不會被抽到（例如永遠不想要的服裝）。把牌拖進去；或點開它，再點字盒的牌丟進來，點第二次撿回去。|Blocked cards, bottom right: cards you drop here are never drawn (say, an outfit you never want). Drag a card in, or open it and click library cards to block them; click again to bring one back.
+頂欄的分級：全年齡、敏感、情色、色情，決定哪些牌抽得到、哪些尺度能用。旁邊的「不限」打開後，所有牌都不受分級限制。|Rating in the header (General, Sensitive, NSFW, Explicit) decides which cards can be drawn and which content levels are available. Turn on Any next to it to lift the rating limit for every card.
 頂欄的分級：全年齡、敏感、色情，決定哪些牌抽得到、哪些尺度能用。旁邊的「不限」打開後，所有牌都不受分級限制。|Rating in the header (General, Sensitive, Explicit) decides which cards can be drawn and which content levels are available. Turn on Any next to it to lift the rating limit for every card.
 頂欄的印章是墨池助手（實驗功能）：用一句話說想要的畫面，它幫你配牌、改規則、勾群組、抽一輪；每一步都看得到，寫入的可以復原。Ctrl+/ 開關。|The seal in the header is the Ink Pool assistant (beta): describe the picture you want and it pins cards, adjusts rules, picks groups and draws a round. Every step is shown and changes can be undone. Ctrl+/ opens and closes it.
 視窗底部的偏好卡牌：常用的牌收在這裡，點一下就放上卡池。跟墨池、卡冊和每台裝置共用同一份。|Favorite cards sit in the tray at the bottom: click one to add it to the layers. Ink Pool, Card Book and every device share the same set.
@@ -1717,6 +1721,8 @@ ComfyUI 沒有回報 checkpoint|ComfyUI returned no checkpoints.
 要模糊的圖|Blur images
 不模糊|No blur
 色情的|Explicit
+情色和色情的|NSFW and explicit
+敏感以上的|Sensitive and up
 敏感和色情的|Sensitive and explicit
 生成的圖和牌的插畫都算；模糊的只看得到顏色，牌名照樣看得到。|Applies to generated images and card art. Blurred images show only their colors; card names stay readable.
 現在看看|Preview now
@@ -2004,6 +2010,7 @@ ComfyUI 裡的模型。底模決定畫風；LoRA 加角色、服裝、風格。�
 點上面一張牌|Click a card above
 放回|Put back
 最大的幾個互斥格|The largest exclusive slots
+分級是上限：全年齡、敏感、情色、色情，往上一級才多開一批牌。尺度是這一張要多露：活動、誘惑、走光、性愛。時代決定場景和衣服：江戶抽木屐、和服，現代抽球鞋、地鐵站。|Rating is the ceiling: General, Sensitive, NSFW, Explicit, and each step up unlocks more cards. Content level is how much one picture shows: Activity, Suggestive, Exposure, Sexual. Era sets the places and clothes: Edo draws geta and kimono, Modern draws sneakers and subway stations.
 分級是上限：全年齡、敏感、色情，往上一級才多開一批牌。尺度是這一張要多露：活動、誘惑、走光、性愛。時代決定場景和衣服：江戶抽木屐、和服，現代抽球鞋、地鐵站。|Rating is the ceiling: General, Sensitive, Explicit, and each step up unlocks more cards. Content level is how much one picture shows: Activity, Suggestive, Exposure, Sexual. Era sets the places and clothes: Edo draws geta and kimono, Modern draws sneakers and subway stations.
 最安全的一級|The safest level
 全年齡：大部分的牌都在這一級。|General: most cards live here.
@@ -2162,6 +2169,7 @@ Hires 放大、修臉（只重畫臉）、換底模重印，都從成品下面�
 懂畫面|It understands the picture
 一張圖只有一種髮色；雙馬尾帶出髮飾；夜景不配陽光；室內不下雨。互斥、附帶、時代、白天黑夜都有規則。|One hair color per image. Twintails bring hair ties. No sunlight at night, no rain indoors. Conflicts, dependencies, eras and time of day all have rules.
 分級分得清|Clear ratings
+全年齡、敏感、情色、色情四段，再配尺度。跟未成年有關的字一律擋掉，不會抽到、也送不出去。|General, Sensitive, NSFW and Explicit, plus content levels. Anything related to minors is blocked: never drawn and never sent.
 全年齡、敏感、色情三段，再配尺度。跟未成年有關的字一律擋掉，不會抽到、也送不出去。|General, Sensitive and Explicit, plus content levels. Anything related to minors is blocked: never drawn and never sent.
 你的電腦、你的模型|Your computer, your models
 連你自己的 ComfyUI：底模、LoRA、放大、修臉、姿勢參考都在面板裡挑。資料只存在你的電腦上。|It drives your own ComfyUI. Choose checkpoints, LoRAs, upscaling, face fixes and pose references in the panels. Your data stays on your computer.
@@ -3106,6 +3114,7 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 不限制|No limit
 不限制（全年齡）|No limit (General)
 不限制（敏感）|No limit (Sensitive)
+不限制（情色）|No limit (NSFW)
 不限制（色情）|No limit (Explicit)
 混合|Mixed
 額外線索|Extra cue

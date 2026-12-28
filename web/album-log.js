@@ -31,7 +31,7 @@ export const cardHref = (tag) => `book.html#card=${encodeURIComponent(tag)}`;
 
 const PAGE = 300;
 const ORIGIN_ZH = { mochi: "墨池", fuse: "疊印台", mcp: "AI", ios: "iPhone" };
-const RANK = { general: 0, sensitive: 1, explicit: 2 };
+const RANK = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
 export const LOG_FILTERS = [
   ["all", "全部"],
   ["fav", "★ 收藏的"],
@@ -723,8 +723,8 @@ export function createLog(ctx) {
       // 換篩選、找字（同一頁換一批列）：舊的列淡出（殘影），新出現的列一列一列浮進來。
       // 以前兩邊都是一格換掉（2026-11-21 專案主：切換不能生硬）。同一列還在原位的不動。
       // 分級往下調的那一次不做殘影：受限的列要立刻看不到，不能再淡出一下。
-      const lowered = paintedRating != null && (RANK[view.rating] ?? 2) < paintedRating;
-      paintedRating = RANK[view.rating] ?? 2;
+      const lowered = paintedRating != null && (RANK[view.rating] ?? 3) < paintedRating;
+      paintedRating = RANK[view.rating] ?? 3;
       const changed = !deal && !lowered && paintedKey !== viewKey(view);
       const keyOf = (n) => (n.classList.contains("log-row") ? n.dataset.id : n.classList.contains("log-day-head") ? "day:" + n.parentElement?.dataset.day : "more");
       const ghost = changed ? ghostOut(container, ".log-row, .log-day-head, .log-more", { key: keyOf }) : null;

@@ -10,9 +10,9 @@
 Krea 2、Z-Image、MOSS-Image 是自然語言（Qwen 文字編碼器）：拿掉那些字之後不再加頭尾。
 
 格式（照各模型的說明）：
-  Illustrious：… , 分級字, masterpiece, best quality, amazing quality（現在的樣子，照舊）
+  Illustrious：[人數／角色／作品], general|sensitive|nsfw|explicit, …, masterpiece, best quality, amazing quality
   Pony（V6 XL）：score_9, score_8_up, score_7_up, score_6_up, source_anime, rating_safe|rating_questionable|rating_explicit, …
-  Anima：masterpiece, best quality, safe|sensitive|explicit, …（[品質／分級] [人數] [角色] [作品] [畫師] [一般 tag]）
+  Anima：masterpiece, best quality, safe|sensitive|questionable|explicit, …（[品質／分級] [人數] [角色] [作品] [畫師] [一般 tag]）
   Krea 2、Z-Image：只留內容 tag，不加品質字、分級字
 底模怎麼對到格式：config.json 的 models.formats（檔名片段）最優先；其次是 LoRA Manager／
 metadata 的 base_model（family_of_base）；對不上再看檔名。unet: 開頭且含 krea2 是 Krea 2，
@@ -43,27 +43,48 @@ UNET_PREFIX = "unet:"
 # 會出現在底模清單裡的 diffusion model。Flux、SD 1.5 之類不在這裡。
 UNET_FAMILIES = (ANIMA, KREA2, ZIMAGE, MOSS)
 
-# Illustrious 的頭尾（跟 web/lexicon.json 的 quality、sfwTail、sensitiveTail、nsfwTail 一樣）。
+# Illustrious 的頭尾（跟 web/lexicon.json 的 quality、sfwTail、sensitiveTail、questionableTail、nsfwTail 一樣）。
 ILLUSTRIOUS_QUALITY = ["masterpiece", "best quality", "amazing quality"]
-ILLUSTRIOUS_RATING = {"general": ["sfw", "general"], "sensitive": ["sensitive"], "explicit": ["nsfw", "explicit"]}
+ILLUSTRIOUS_RATING = {
+    "general": ["general"],
+    "sensitive": ["sensitive"],
+    "questionable": ["nsfw"],
+    "explicit": ["explicit"],
+}
 
 PONY_PREFIX = ["score_9", "score_8_up", "score_7_up", "score_6_up", "source_anime"]
-PONY_RATING = {"general": "rating_safe", "sensitive": "rating_questionable", "explicit": "rating_explicit"}
+PONY_RATING = {
+    "general": "rating_safe",
+    "sensitive": "rating_questionable",
+    "questionable": "rating_questionable",
+    "explicit": "rating_explicit",
+}
 # Pony 常見的負面：低分、其他畫風來源（這裡只畫動漫）。
 PONY_NEGATIVE = ["score_6", "score_5", "score_4", "source_pony", "source_furry", "source_cartoon"]
 
 ANIMA_QUALITY = ["masterpiece", "best quality"]
-ANIMA_RATING = {"general": "safe", "sensitive": "sensitive", "explicit": "explicit"}
+ANIMA_RATING = {
+    "general": "safe",
+    "sensitive": "sensitive",
+    "questionable": "questionable",
+    "explicit": "explicit",
+}
 # Anima 模型頁建議的負面（score_1～3 是它少數用得到的 score 字）。
 ANIMA_NEGATIVE = ["worst quality", "low quality", "score_1", "score_2", "score_3", "artist name", "blurry", "jpeg artifacts", "chromatic aberration", "sepia"]
 
 # Krea 2、Z-Image 預設 CFG 1，負面用不到；使用者把 CFG 調高時接在原本那串前面。
 NATURAL_NEGATIVE = ["worst quality", "low quality", "blurry", "jpeg artifacts", "watermark", "text"]
-# 伺服器的負面詞是給動漫底模的（不要 3D、不要寫實）。這幾家多半拿來畫寫實照片：畫風類的字拿掉，防兒童、分級的字照留。
+# 伺服器的負面詞是給動漫底模的（不要 3D、不要寫實）。這幾家多半拿來畫寫實照片：畫風類的字拿掉，防兒童的字照留。
 _ANIME_STYLE_NEGATIVE = {"3d", "photorealistic", "realistic", "photo", "real life", "sketch"}
 
-# 各家的分級字裡，比這一級高的那些放進負面（Illustrious 不加：它的負面本來就有 nsfw、explicit 那一串）。
-_HIGHER = {"general": ["sensitive", "explicit"], "sensitive": ["explicit"], "explicit": []}
+# 分級字集合與人數前綴：Illustrious 把分級插在主體（人數／角色／作品）後面、外貌前面。
+_RATING_WORDS = {
+    "sfw", "general", "sensitive", "questionable", "nsfw", "explicit", "safe",
+    "rating_safe", "rating_questionable", "rating_explicit",
+}
+_CAST_PREFIX = re.compile(
+    r"^(?:\d+\+?(?:girls?|boys?|others?)|multiple (?:girls|boys|others)|solo|solo focus|male focus|hetero|yuri|yaoi|no humans|scenery|duo|trio)$"
+)
 
 # 轉換前先拿掉的字：所有格式的品質字、分級字、score／source 字。
 _META = {
@@ -97,10 +118,12 @@ def split_tags(positive: str) -> list[str]:
 
 
 def rating_key(rating) -> str:
-    """分級：general／sensitive／explicit（舊的 True／False 當全年齡／色情）。"""
+    """分級：general／sensitive／questionable／explicit（舊的 True／False 當全年齡／色情；nsfw 當 questionable）。"""
     if rating is True:
         return "general"
-    if rating in ("general", "sensitive", "explicit"):
+    if rating == "nsfw":
+        return "questionable"
+    if rating in ("general", "sensitive", "questionable", "explicit"):
         return rating
     return "explicit"
 
@@ -181,26 +204,48 @@ def listed_unet_family(name: str | None, base_model: str | None = None) -> str |
     return None
 
 
+def _illustrious_rating_pos(raw_tags: list[str], body: list[str]) -> int:
+    """Illustrious 分級詞要插在 body 的哪個位置：
+    - 原本已經把分級詞放在中間（人數／角色／作品後面、外貌前面）就保留同一個位置；
+    - 否則（例如舊圖放尾巴、或從 Pony／Anima 轉過來放最前面）就插在開頭的人數前綴後面。
+    """
+    non_meta = 0
+    found_at = None
+    for t in raw_tags:
+        if is_meta(t):
+            if _bare(t) in _RATING_WORDS and found_at is None:
+                found_at = non_meta
+        else:
+            non_meta += 1
+    if found_at is not None and 0 < found_at < len(body):
+        return found_at
+    pos = 0
+    while pos < len(body) and _CAST_PREFIX.match(_bare(body[pos])):
+        pos += 1
+    return pos
+
+
 def convert_positive(positive: str, fmt: str, rating) -> str:
-    """換成這個格式的頭尾。其他字的順序、份量都不動。"""
+    """換成這個格式的頭尾與分級位置。其他字的順序、份量都不動。"""
     r = rating_key(rating)
-    body = [t for t in split_tags(positive) if not is_meta(t)]
+    raw = split_tags(positive)
+    body = [t for t in raw if not is_meta(t)]
     if fmt == PONY:
         return ", ".join(PONY_PREFIX + [PONY_RATING[r]] + body)
     if fmt == ANIMA:
         return ", ".join(ANIMA_QUALITY + [ANIMA_RATING[r]] + body)
     if fmt in (KREA2, ZIMAGE, MOSS):
         return ", ".join(body)
-    return ", ".join(body + ILLUSTRIOUS_RATING[r] + ILLUSTRIOUS_QUALITY)
+    pos = _illustrious_rating_pos(raw, body)
+    return ", ".join(body[:pos] + ILLUSTRIOUS_RATING[r] + body[pos:] + ILLUSTRIOUS_QUALITY)
 
 
 def negative_for(fmt: str, rating, base: str) -> str:
-    """這個格式的負面詞：base 是伺服器照分級組好的那串（Illustrious 用的），其他格式在前面加自己的。"""
-    r = rating_key(rating)
+    """這個格式的負面詞：不額外補分級負面字，只加各家本身的畫質／來源負面詞。"""
     if fmt == PONY:
-        extra = PONY_NEGATIVE + [PONY_RATING[x] for x in _HIGHER[r]]
+        extra = list(PONY_NEGATIVE)
     elif fmt == ANIMA:
-        extra = ANIMA_NEGATIVE + [ANIMA_RATING[x] for x in _HIGHER[r]]
+        extra = list(ANIMA_NEGATIVE)
     elif fmt in (KREA2, ZIMAGE, MOSS):
         extra = list(NATURAL_NEGATIVE)
         base = ", ".join(t for t in split_tags(base) if _bare(t) not in _ANIME_STYLE_NEGATIVE)

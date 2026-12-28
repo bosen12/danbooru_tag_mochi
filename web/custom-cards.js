@@ -14,8 +14,8 @@ import { keepTrying } from "./synced-list.js";
 export const CUSTOM = "custom:";
 export const isCustomTag = (t) => typeof t === "string" && t.startsWith(CUSTOM);
 export const customTag = (id) => CUSTOM + id;
-const RATINGS = ["general", "sensitive", "explicit"];
-export const RATING_NAME = { general: "全年齡", sensitive: "敏感", explicit: "色情" };
+const RATINGS = ["general", "sensitive", "questionable", "explicit"];
+export const RATING_NAME = { general: "全年齡", sensitive: "敏感", questionable: "情色", explicit: "色情" };
 export const MAX_MEMBERS = 20;
 export const MAX_EXTRA = 12;
 // 編輯畫面的段落順序（跟字盒的花色一樣）；詞庫外排最後。
@@ -138,6 +138,7 @@ function itemFor(c) {
   const tag = customTag(c.id);
   const base = { tag, section: "custom", group: "custom", sub: "custom", layer: "normal", mutex: null, bind: [], implies: [], era: ["any"], gate: "any", zh: c.name, custom: true };
   if (c.rating === "explicit") return { ...base, group: "sex", heat: ["sex"] };
+  if (c.rating === "questionable") return { ...base, mutex: "clothes_action", heat: ["flash", "sex"] };
   if (c.rating === "sensitive") return { ...base, heat: ["flash", "sex"] };
   return { ...base, heat: ["tease", "flash", "sex"] };
 }
@@ -346,7 +347,7 @@ function editDistance(a, b) {
 /* ---------------- 卡面提示詞（自動產生）：照 web/card-art.js 的卡面規則 ---------------- */
 
 const QUALITY = "masterpiece, best quality, amazing quality";
-const TAIL = { general: "sfw, general", sensitive: "sensitive", explicit: "nsfw, explicit" };
+const TAIL = { general: "general", sensitive: "sensitive", questionable: "nsfw", explicit: "explicit" };
 const GIRLS = /^(?:\d\+?girls?|multiple girls|yuri)$/;
 const BOYS = /^(?:\d\+?boys?|multiple boys)$/;
 const MULTI = /^(?:[2-9]\+?(?:girls|boys)|multiple (?:girls|boys)|yuri)$/;
@@ -369,10 +370,13 @@ export function autoFace(c, lex) {
   }
   if (people) {
     if (!castTags.some((t) => GIRLS.test(t) || BOYS.test(t) || t === "solo")) out.unshift("1girl");
+    push(TAIL[c.rating] || TAIL.general);
     push("adult");
     const group = castTags.some((t) => MULTI.test(t)) || (castTags.some((t) => GIRLS.test(t)) && castTags.some((t) => BOYS.test(t)));
     if (group && castTags.some((t) => GIRLS.test(t))) push("mature female");
     if (group && castTags.some((t) => BOYS.test(t))) (push("adult male"), push("mature male"));
+  } else {
+    push(TAIL[c.rating] || TAIL.general);
   }
   for (const t of tags) if (!castTags.includes(t)) push(t);
   for (const x of c.extra || []) push(x.text);
@@ -380,7 +384,7 @@ export function autoFace(c, lex) {
   const hasScene = items.some((it) => it.section === "env");
   if (people && !hasCamera) push("upper body");
   if (!hasScene) (push("simple background"), push("white background"));
-  return `${out.join(", ")}, ${TAIL[c.rating] || TAIL.general}, ${QUALITY}`;
+  return `${out.join(", ")}, ${QUALITY}`;
 }
 
 /* ---------------- 分享碼 ---------------- */
@@ -455,7 +459,7 @@ export function takeCustomStart() {
 
 /** 一段提示詞（成品的 positive）＋分級 → 編輯面板的起點。品質、分級尾巴的字不要。 */
 export function startFromPrompt(positive, { lib, renamed = {}, rating = "general", name = "" } = {}) {
-  const skip = new Set(["masterpiece", "best quality", "amazing quality", "high quality", "absurdres", "highres", "sfw", "nsfw", "general", "sensitive", "explicit", "adult", "very aesthetic", "newest"]);
+  const skip = new Set(["masterpiece", "best quality", "amazing quality", "high quality", "absurdres", "highres", "sfw", "nsfw", "general", "sensitive", "questionable", "explicit", "adult", "very aesthetic", "newest"]);
   const kept = String(positive || "").split(",").filter((p) => !skip.has(normTag(p)));
   const r = parsePrompt(kept.join(","), { lib, renamed });
   return { name, rating, members: r.members.slice(0, MAX_MEMBERS), extra: r.extra.slice(0, MAX_EXTRA) };

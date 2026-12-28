@@ -1149,8 +1149,9 @@ a.btn {
 }
 
 .rung[data-r="general"] { min-height: 110px; }
-.rung[data-r="sensitive"] { min-height: 150px; }
-.rung[data-r="explicit"] { min-height: 190px; }
+.rung[data-r="sensitive"] { min-height: 140px; }
+.rung[data-r="questionable"] { min-height: 170px; }
+.rung[data-r="explicit"] { min-height: 200px; }
 
 .rung b {
   color: var(--color-ink);

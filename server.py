@@ -264,22 +264,8 @@ SENSITIVE_NEGATIVE = _rating_negative(
 
 
 def negative_for(rating) -> str:
-    """依分級決定負面詞。
-
-    正面那邊由 engine.js 換掉尾巴，而且該級不能出現的字根本抽不出來；
-    這裡是第二道保險 —— 模型就算自己想畫，負面也會把它拉回來。
-
-    為了相容舊的呼叫方式，傳 True/False 仍然當成 general／explicit。
-    """
-    if rating is True:
-        rating = "general"
-    elif rating is False or rating is None:
-        rating = "explicit"
-    if rating == "explicit":
-        return NEGATIVE
-    extra = SFW_NEGATIVE if rating == "general" else SENSITIVE_NEGATIVE
-    add = [t for t in extra if t not in NEGATIVE]
-    return NEGATIVE + (", " + ", ".join(add) if add else "")
+    """依分級決定負面詞：四級均不額外補分級負面字，只回基礎負面（含防未成年護欄）。"""
+    return NEGATIVE
 _DEFAULT_ALLOW_NET = "127.0.0.0/8,100.64.0.0/10"
 
 # 卡面 manifest 裡給烘焙腳本的欄位（提示詞、種子）佔了一半以上，瀏覽器用不到：
@@ -3945,13 +3931,13 @@ def ratios_payload(payload: dict) -> tuple[int, dict]:
     手牌自己不看分級（AI補牌也不丟使用者放的牌）。"""
     tags, rating = payload.get("tags"), payload.get("rating")
     if (not replay_hand_ok(tags) or len(tags) > RATIO_TAGS or not isinstance(rating, str)
-            or rating not in ("general", "sensitive", "explicit", "free")):
+            or rating not in ("general", "sensitive", "questionable", "explicit", "free")):
         return 400, {"ok": False, "error": "invalid_input"}
     lexicon = _lexicon_file()
     if lexicon is None:
         return 200, {"ok": True, "available": False, "reason": "no_dataset", "download": setup_tasks.ratios_status()}
     by_tag = tag_completer._load_lex_meta(lexicon)["by_tag"]
-    most = {"general": 0, "sensitive": 1}.get(rating, 2)
+    most = {"general": 0, "sensitive": 1, "questionable": 1}.get(rating, 2)
     hard = _hard_ban_now()
     banned = {norm_tag(t) for t in hard | character_ban()}
     hand = [t for t in tags if not banned_in_prompt(t, hard)]  # 加了權重、跟別的字寫在一起的也認得
@@ -6105,7 +6091,7 @@ DC_COLOR_HIRES = 0xD9A441
 DC_FIELD_MAX = 1024
 DC_AUTHOR_MAX = 256
 DC_FOOTER_MAX = 2048
-DC_RATING_ZH = {"general": "全年齡", "sensitive": "敏感", "explicit": "色情"}
+DC_RATING_ZH = {"general": "全年齡", "sensitive": "敏感", "questionable": "情色", "explicit": "色情"}
 # 中文標籤照詞庫的 section 分欄，順序就是畫面上的順序。查不到的（LoRA 觸發詞、手打的字）歸「其他」。
 DC_SECTIONS = (
     ("subject", "人物"),
@@ -6896,7 +6882,7 @@ def dc_apply_config(payload: dict) -> dict:
 
 
 HAND_HISTORY_BATCHES, HAND_HISTORY_TAGS = 100, 50
-RATING_PICKS = ("general", "sensitive", "explicit")
+RATING_PICKS = ("general", "sensitive", "questionable", "explicit")
 
 
 def complete_hand_history(payload: dict) -> list[list[str]] | None:
@@ -6958,7 +6944,7 @@ def replay_args(payload: dict) -> dict | None:
     """補牌解析（單手、連抽對照、查機率）共用的條件：種子、不抽的牌、分級、尺度、模式、面板設定、
     最近抽過的牌（memory）、真的會放幾張（count；其餘是備用的，不算也不記）。格式不對回 None。"""
     seed, exclude = payload.get("seed", 1234), payload.get("exclude", [])
-    opts = {"mode": ("balanced", "safe", "context"), "rating": ("general", "sensitive", "explicit", "free"),
+    opts = {"mode": ("balanced", "safe", "context"), "rating": ("general", "sensitive", "questionable", "explicit", "free"),
             "heat": ("tease", "flash", "sex", "mixed")}
     args = {k: payload.get(k, choices[0]) for k, choices in opts.items()}
     if (not isinstance(exclude, list) or len(exclude) > 30000 or
@@ -8435,8 +8421,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             raw_rating = (qs.get("rating") or [""])[0].strip()
             # 空的＝不篩（舊卡冊沒帶這個參數）。寫了但不認得的擋下來，不要默默當成全年齡把圖藏光。
-            if raw_rating and raw_rating not in ("general", "sensitive", "explicit"):
-                self._json(400, {"ok": False, "error": "分級要是 general、sensitive 或 explicit"})
+            if raw_rating and raw_rating not in ("general", "sensitive", "questionable", "explicit"):
+                self._json(400, {"ok": False, "error": "分級要是 general、sensitive、questionable 或 explicit"})
                 return
             self._json(200, {"ok": True, **gen_log.by_tag((qs.get("tag") or [""])[0], favorite_index(), limit, offset, alive=output_alive(), rating=raw_rating or None)})
             return

@@ -509,7 +509,7 @@ def stats(known, favorites) -> dict:
 
 
 # 沒寫、寫壞的舊日誌當全年齡（跟作品冊日誌同一套），全年齡仍看得到。
-_RATING_RANK = {"general": 0, "sensitive": 1, "explicit": 2}
+_RATING_RANK = {"general": 0, "sensitive": 1, "questionable": 2, "explicit": 3}
 
 
 def _rating_rank(value) -> int:

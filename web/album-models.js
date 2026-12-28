@@ -10,7 +10,7 @@ import { enter, reducedMotion, DUR } from "./motion.js";
 import { viewSrc } from "./gen.js";
 import { secs } from "./album-log.js";
 
-const RANK = { general: 0, sensitive: 1, explicit: 2 };
+const RANK = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
 const pct = (k, n) => (n ? Math.round((k / n) * 100) : 0);
 
 function ago(at) {

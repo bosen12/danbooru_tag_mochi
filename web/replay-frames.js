@@ -217,7 +217,7 @@ export function build(R, { english = false, banned = () => false } = {}) {
   const names = M.cards.map(c => zh(c.t));
   const inputNames = pool.map(zh);
   const modelIDs = M.cards.map(c => c.t);
-  const ratingName = { general:"全年齡", sensitive:"敏感", explicit:"色情", free:"不限制" };
+  const ratingName = { general:"全年齡", sensitive:"敏感", questionable:"情色", explicit:"色情", free:"不限制" };
   const modeName = { safe:"穩健", balanced:"平衡", context:"語境" };
   const toks = [...ASK, ...names];
   while (toks.length < M.layers[0].q.length) toks.push("額外線索");

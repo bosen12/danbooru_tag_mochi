@@ -441,7 +441,8 @@ function shotOf(drawn, seed, pool, weights, extras, trigger, settings) {
   const added = [];
   if (extras.length) {
     const tags = positive.split(",").map((s) => s.trim()).filter(Boolean);
-    const tail = new Set([...(data.quality || []), ...(data.nsfwTail || []), ...(data.sfwTail || []), ...(data.sensitiveTail || [])]);
+    // 分級詞已移到主體後面，詞庫外的字仍接在尾巴品質詞前面。
+    const tail = new Set(data.quality || []);
     let at = tags.findIndex((x) => tail.has(parseWeighted(x).tag));
     if (at < 0) at = tags.length;
     const add = extras.filter((x) => !tags.some((y) => parseWeighted(y).tag === x.text)).map((x) => (x.w && x.w !== 1 ? `(${x.text}:${x.w})` : x.text));

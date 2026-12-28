@@ -38,7 +38,7 @@ MAX_EXTRA_TEXT = 300
 MAX_NAME = 24
 MAX_FACE = 1200
 DRAFT_TTL = 24 * 3600
-RATINGS = ("general", "sensitive", "explicit")
+RATINGS = ("general", "sensitive", "questionable", "explicit")
 _ID_RE = re.compile(r"^c_[0-9a-f]{8}$")
 DRAFT_RE = re.compile(r"^[0-9a-f]{16}$")
 _ART_RE = re.compile(r"^c_[0-9a-f]{8}-[0-9a-f]{10}(?:\.thumb)?\.webp$")
@@ -161,10 +161,12 @@ def _clean(payload: dict, banned) -> dict:
         raise CustomError("至少要有一張牌或一個字")
     rating = str(payload.get("rating") or "")
     if rating not in RATINGS:
-        raise CustomError("分級要是全年齡、敏感或色情")
+        raise CustomError("分級要是全年齡、敏感、情色或色情")
     floor = rating_floor([m["tag"] for m in members])
-    if RATINGS.index(rating) < RATINGS.index(floor):
-        raise CustomError("分級不能低於裡面的牌（最低：" + {"general": "全年齡", "sensitive": "敏感", "explicit": "色情"}[floor] + "）")
+    # 舊的三段卡面 manifest 沒有 questionable，把情色／色情牌都標成 explicit；允許存成 questionable（前端已照 live 4 級檢查）。
+    legacy_q_ok = rating == "questionable" and floor == "explicit" and "questionable" not in _manifest_ratings().values()
+    if RATINGS.index(rating) < RATINGS.index(floor) and not legacy_q_ok:
+        raise CustomError("分級不能低於裡面的牌（最低：" + {"general": "全年齡", "sensitive": "敏感", "questionable": "情色", "explicit": "色情"}[floor] + "）")
     face_in = payload.get("face") if isinstance(payload.get("face"), dict) else {}
     face_pos = " ".join(str(face_in.get("positive") or "").split())[:MAX_FACE]
     seed = face_in.get("seed")

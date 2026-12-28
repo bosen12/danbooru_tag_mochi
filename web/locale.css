@@ -271,8 +271,12 @@ html[lang="en"] .tseg span { font-size: 12px; letter-spacing: -0.02em; }
 @media (max-width: 24rem) {
   .mast-controls { flex-wrap: wrap; overflow-x: visible; }
 }
-/* 320 寬的英文版：分級那排右邊沒有空位了，顯存小鈕改跟其他工具排在一起，只留墨線（數字點開看，讀屏照念）。 */
-@media (max-width: 22rem) {
+/* 窄螢幕下四段分級較寬：顯存小鈕改跟其他工具排在一起，避免蓋住情色／色情按鈕。 */
+@media (max-width: 24rem) {
+  .mast-tools .vram-chip { position: relative; top: auto; right: auto; width: 26px; }
+  .vram-chip-num { display: none; }
+}
+@media (max-width: 27rem) {
   html[lang="en"] .mast-tools .vram-chip { position: relative; top: auto; right: auto; width: 26px; }
   html[lang="en"] .vram-chip-num { display: none; }
 }

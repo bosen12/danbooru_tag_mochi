@@ -19,6 +19,7 @@ import { onDcPanel, dcRefresh, openDiscordSettings } from "./discord.js";
 const RATINGS = [
   ["general", "全年齡"],
   ["sensitive", "敏感"],
+  ["questionable", "情色"],
   ["explicit", "色情"],
 ];
 // 角色那欄：單一角色和整個系列合起來最多 3 個（伺服器 discord_routes.MAX_CHARS）。

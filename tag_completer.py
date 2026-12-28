@@ -46,10 +46,10 @@ _LEX_CACHE: dict[str, Any] = {"path": None, "mtime": None, "data": None}
 _SIM_CACHE: dict[str, Any] = {"path": None, "mtime": None, "data": None}
 
 _HEAT_TO_ID = {"tease": 0, "flash": 1, "sex": 2, "mixed": 1}
-_RATING_TO_ID = {"general": 0, "safe": 0, "sfw": 0, "sensitive": 1, "questionable": 2, "explicit": 3, "free": 3}
+_RATING_TO_ID = {"general": 0, "safe": 0, "sfw": 0, "sensitive": 1, "questionable": 2, "nsfw": 2, "explicit": 3, "free": 3}
 # 分級「不限制」只放行牌，另外選的分級照樣告訴模型（picked_rating，2026-12-25）。
-# 色情完整給；全年齡、敏感跟「未知」各一半（_load_model 加在 rating_emb 第 5、6 列），完整給的話開放的牌幾乎不會自己補出來。
-_FREE_RATING_TO_ID = {"general": 5, "sensitive": 6, "explicit": 3}
+# 色情完整給；全年齡、敏感、情色跟「未知」各一半（_load_model 加在 rating_emb 第 5、6、7 列），完整給的話開放的牌幾乎不會自己補出來。
+_FREE_RATING_TO_ID = {"general": 5, "sensitive": 6, "questionable": 7, "nsfw": 7, "explicit": 3}
 _QUAL_TO_ID = {"low": 0, "normal": 1, "high": 2, "top": 3, "neutral": 4, "auto": 4, "unknown": 4}
 _ERA_TO_ID = {
     "mixed": 0,
@@ -616,8 +616,8 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                 sec_indices = [np.nonzero(tag_sec == s)[0] for s in range(6)]
                 model["query_embs"] = z["query_embs"].astype(np.float32)  # (6, D)
                 rating_emb = z["rating_emb"].astype(np.float32)  # (4 or 5, D)
-                if len(rating_emb) == 5:  # 5、6：全年齡、敏感各跟「未知」平均，見 _FREE_RATING_TO_ID
-                    rating_emb = np.concatenate([rating_emb, (rating_emb[:2] + rating_emb[4:5]) / 2])
+                if len(rating_emb) == 5:  # 5、6、7：全年齡、敏感、情色各跟「未知」平均，見 _FREE_RATING_TO_ID
+                    rating_emb = np.concatenate([rating_emb, (rating_emb[:3] + rating_emb[4:5]) / 2])
                 model["rating_emb"] = rating_emb
                 model["sec_emb"] = z["sec_emb"].astype(np.float32)        # (6, D)
                 model["tag_sec"] = tag_sec
@@ -1231,12 +1231,14 @@ def complete(
         max_heat_allowed = 2
         req_rating = 4 if (m.get("rating_emb") is not None and m["rating_emb"].shape[0] >= 5) else 3
         if req_rating == 4 and m["rating_emb"].shape[0] >= 7:
-            req_rating = _FREE_RATING_TO_ID.get(str(picked_rating or "").lower(), 4)
+            cand = _FREE_RATING_TO_ID.get(str(picked_rating or "").lower(), 4)
+            if cand < m["rating_emb"].shape[0]:
+                req_rating = cand
     else:
         req_rating = _RATING_TO_ID.get(rating_l, 3)
         if rating_l in ("general", "safe", "sfw"):
             max_heat_allowed = 0
-        elif rating_l in ("sensitive", "questionable"):
+        elif rating_l in ("sensitive", "questionable", "nsfw"):
             max_heat_allowed = 1
         else:
             max_heat_allowed = 2

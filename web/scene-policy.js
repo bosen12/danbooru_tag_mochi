@@ -41,6 +41,7 @@ export function realisticOn(settings) {
 export const RATING_BLOCKS_HEAT = Object.freeze({
   general: Object.freeze(["flash", "sex"]),
   sensitive: Object.freeze([]),
+  questionable: Object.freeze([]),
   explicit: Object.freeze([]),
 });
 

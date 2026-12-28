@@ -7488,8 +7488,9 @@ def main() -> None:
             "best quality",
             "amazing quality",
         ],
-        "nsfwTail": ["nsfw", "explicit"],
-        "sfwTail": ["sfw", "general"],
+        "nsfwTail": ["explicit"],
+        "questionableTail": ["nsfw"],
+        "sfwTail": ["general"],
         "sensitiveTail": ["sensitive"],
         # areolae 拿掉了：Danbooru 上它是 deprecated（17671 篇但已停用），
         # 而同一份清單裡的 nipples 有 1142587 篇，本來就把它蓋住了。

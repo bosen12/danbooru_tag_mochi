@@ -342,8 +342,8 @@ class TestTagCompleter(unittest.TestCase):
 
         m = tag_completer._load_model(tag_completer.MODEL_PATH)
         rows = m["rating_emb"]
-        self.assertEqual(len(rows), 7)
-        for half, full in ((5, 0), (6, 1)):
+        self.assertEqual(len(rows), 8)
+        for half, full in ((5, 0), (6, 1), (7, 2)):
             np.testing.assert_allclose(rows[half], (rows[full] + rows[4]) / 2, atol=1e-6)
         asked = []
         real = tag_completer._v4_queries
@@ -363,7 +363,7 @@ class TestTagCompleter(unittest.TestCase):
             plain = fill("free")
             self.assertEqual(plain[1], {4})
             self.assertEqual(fill("free", "nope"), plain)
-            for picked, row in (("general", 5), ("sensitive", 6), ("explicit", 3)):
+            for picked, row in (("general", 5), ("sensitive", 6), ("questionable", 7), ("explicit", 3)):
                 got, seen = fill("free", picked)
                 self.assertEqual((seen, len(got)), ({row}, 20), picked)
             self.assertEqual(fill("general", "explicit"), fill("general"))

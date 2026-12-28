@@ -468,7 +468,7 @@ function openFromHash() {
 function renderRating() {
   const box = $("rating");
   syncChoices(box, "aria-checked",
-    ...["general", "sensitive", "explicit"].map((r) =>
+    ...["general", "sensitive", "questionable", "explicit"].map((r) =>
       el(
         "button",
         {
@@ -2293,7 +2293,7 @@ function render({ animate = true, shuffle = false, deal = false, resetSearch = f
   // 這次被拿掉的牌淡出（殘影）：留下來的自己滑到新位置，新的淡入；以前拿掉的一格就不見（motion.js ghostOut）。
   // 重新發牌（換花色）：留下來的也會從頭發一次，整片都要殘影，不然那幾張先閃不見才發進來。
   // 分級往下調的那一次不做殘影：擋掉的牌要立刻看不到。
-  const rankNow = WORK_RANK[seeRating()] ?? 2;
+  const rankNow = WORK_RANK[seeRating()] ?? 3;
   const lowered = gridRatingShown != null && rankNow < gridRatingShown;
   gridRatingShown = rankNow;
   const ghost = !motion || lowered ? null : deal ? ghostOut(grid, ".book-cell:not(.is-skel)") : ghostOut(grid, ".book-cell:not(.is-skel)", { key: (n) => n.dataset.tag, onlyGone: true });
@@ -2425,7 +2425,7 @@ function emptyNote() {
     );
   }
   if (hidden.length) {
-    const need = hidden.some((c) => !ratingBlocked(c.item, "sensitive")) ? "sensitive" : "explicit";
+    const need = ["sensitive", "questionable", "explicit"].find((r) => hidden.some((c) => !ratingBlocked(c.item, r))) || "explicit";
     const first = hidden[0];
     return el(
       "div",
@@ -3127,7 +3127,7 @@ function readList(key) {
 }
 
 // 成品的分級跟作品冊日誌同一套：沒寫的舊圖當全年齡（作品冊沒寫的那份是當色情，那是另一份名單）。
-const WORK_RANK = { general: 0, sensitive: 1, explicit: 2 };
+const WORK_RANK = { general: 0, sensitive: 1, questionable: 2, explicit: 3 };
 const withinRating = (r) => (WORK_RANK[r] ?? 0) <= WORK_RANK[seeRating()];
 
 /** 成品牆、晾紙繩上還留著、用到這張牌的（日誌以前的也在這裡）。這一級看不到的不放進來。 */

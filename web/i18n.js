@@ -158,7 +158,7 @@ export function translateTree(root) {
   for (const node of elements) {
     if (node.closest(excludedElement)) continue;
     if (node.matches(".card-rate, .card-peek-rate")) {
-      const rates = { 色: "E", 敏: "S" };
+      const rates = { 色: "E", 情: "N", 敏: "S" };
       if (rates[node.textContent]) node.textContent = rates[node.textContent];
     }
     glyph(node);

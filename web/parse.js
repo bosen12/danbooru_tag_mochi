@@ -182,7 +182,7 @@ async function fetchOptions() {
 function renderRating() {
   const box = $("rating");
   syncChoices(box, "aria-checked",
-    ...["general", "sensitive", "explicit"].map((r) =>
+    ...["general", "sensitive", "questionable", "explicit"].map((r) =>
       el(
         "button",
         {

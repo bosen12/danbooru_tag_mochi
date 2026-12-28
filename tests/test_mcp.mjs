@@ -200,7 +200,7 @@ try {
   const zero = await tool("draw_prompt", { pins: ["huge breasts", "mature female", "wedding ring", "swimming", "swimsuit", "pool"], counts: { feature: 0, pose: 0, clothing: 0, env: 0 }, seed: 5 });
   const zr = zero.data.results?.[0];
   const randomZero = (zr?.cards["隨機抽取"] || []).filter((x) => !x.includes("（solo）"));
-  ok("不要抽（四段 0）：只有釘的牌和附帶的，不隨機補", zr && randomZero.length === 0 && zr.cards["暗示帶入"]?.some((x) => x.includes("（ring）")) && /sfw, general, masterpiece/.test(zr.positive), JSON.stringify(zr?.cards));
+  ok("不要抽（四段 0）：只有釘的牌和附帶的，不隨機補", zr && randomZero.length === 0 && zr.cards["暗示帶入"]?.some((x) => x.includes("（ring）")) && /^1girl, solo, general, /.test(zr.positive) && /masterpiece/.test(zr.positive), JSON.stringify(zr?.cards));
   ok("說明書教 AI：不要抽就 counts 全 0、照樣用 draw_prompt", /不要抽/.test(guide.text) && /counts 四段都給 0/.test(guide.text));
   // 沒傳 heats：沒指定分級＝只亮活動格；只給分級＝引擎預設（誘惑、走光、性愛）。不斷言抽出哪張牌。
   const gOnly = await tool("draw_prompt", { seed: 11 });
@@ -251,7 +251,7 @@ try {
   const two = await tool("draw_prompt", { pins: ["2girls"], seed: 3, heats: ["activity"], rating: "general" });
   ok("抽牌：釘了人數就不再補 1girl", two.data.defaultedPeople === null && two.data.results[0].positive.startsWith("2girls"), two.data.results?.[0]?.positive);
   const extra = await tool("draw_prompt", { pins: ["park"], extra: ["made-up tag"], seed: 1, heats: ["activity"], rating: "general" });
-  ok("抽牌：extra 接在分級字前面", /made-up tag, sfw|made-up tag, general/.test(extra.data.results[0].positive), extra.data.results?.[0]?.positive);
+  ok("抽牌：extra 接在品質字前面", /made-up tag, masterpiece/.test(extra.data.results[0].positive), extra.data.results?.[0]?.positive);
   // 釘選寫成底線、大小寫不同、中文名：換成詞庫的正式寫法再判斷（2026-11-20 第六輪檢查：以前當詞庫外，原字串進提示詞）
   const lh = await tool("draw_prompt", { pins: ["Long_hair", "長髮"], weights: { long_hair: 1.3 }, seed: 4, heats: ["activity"], rating: "general" });
   const lp = lh.data.results?.[0]?.positive || "";
@@ -331,12 +331,12 @@ try {
   const three = got.filter((x) => x.body).slice(before).map((x) => x.body);
   const rs = three.map((b) => b.rating);
   ok("生圖沒給分級：看提示詞尾巴（general／explicit），看不出來當全年齡", rs.join() === "general,explicit,general", rs.join());
-  ok("生圖：AI 自己寫的提示詞經墨池補齊分級字、品質字（不補 adult）", three[2].positive === "1girl, solo, sfw, general, masterpiece, best quality, amazing quality" && three[0].positive === "1girl, solo, smile, sfw, general, masterpiece, best quality, amazing quality" && three[1].positive === "1girl, solo, nude, nsfw, explicit, masterpiece, best quality, amazing quality", three.map((b) => b.positive).join(" | "));
+  ok("生圖：AI 自己寫的提示詞經墨池補齊分級字、品質字（不補 adult）", three[2].positive === "1girl, solo, general, masterpiece, best quality, amazing quality" && three[0].positive === "1girl, solo, smile, general, masterpiece, best quality, amazing quality" && three[1].positive === "1girl, solo, nude, explicit, masterpiece, best quality, amazing quality", three.map((b) => b.positive).join(" | "));
   ok("生圖：抽出來的提示詞原樣送（已經齊了）", sent.positive === res.positive.replace("park", "baseball \\(object\\), park"), sent.positive);
   const before2 = got.filter((x) => x.body).length;
   const tidy = await tool("generate_image", { positive: "1girl, (masterpiece:1.2), nsfw, explicit, beach", rating: "general" });
   const tb = got.filter((x) => x.body).at(-1).body;
-  ok("生圖：分級字換成指定分級的、份量照留、回報補了什麼", got.filter((x) => x.body).length === before2 + 1 && tb.positive === "1girl, (masterpiece:1.2), beach, sfw, general, best quality, amazing quality" && /墨池補上/.test(tidy.data.tidied) && /explicit/.test(tidy.data.tidied), tb.positive + " / " + tidy.data?.tidied);
+  ok("生圖：分級字換成指定分級的、份量照留、回報補了什麼", got.filter((x) => x.body).length === before2 + 1 && tb.positive === "1girl, (masterpiece:1.2), general, beach, best quality, amazing quality" && /墨池補上/.test(tidy.data.tidied) && /explicit/.test(tidy.data.tidied), tb.positive + " / " + tidy.data?.tidied);
 
   const face = await tool("fix_image", { mode: "face", job: g.data.job });
   const fb = got.filter((x) => x.body).at(-1).body;
@@ -406,7 +406,7 @@ try {
   const beforeLora = got.filter((x) => x.body).length;
   const gLora = await tool("generate_image", { positive: "1girl, solo, smile", loras: [{ file: "detail.safetensors", folder: "style", strength: 0.8 }] });
   const lb = got.filter((x) => x.body).at(-1)?.body;
-  ok("生圖 LoRA：觸發詞插在人物牌後、tidied 寫了、送給墨池的沒有 triggers", got.filter((x) => x.body).length === beforeLora + 1 && lb?.positive.includes("1girl, solo, detailed, smile") && /補上觸發詞/.test(gLora.data.tidied || "") && /detailed/.test(gLora.data.tidied || "") && lb.loras?.length === 1 && lb.loras[0].file === "detail.safetensors" && !lb.loras.some((l) => Object.hasOwn(l, "triggers")), (lb?.positive || "") + " / " + (gLora.data?.tidied || "") + " / " + JSON.stringify(lb?.loras));
+  ok("生圖 LoRA：觸發詞插在人物牌後、tidied 寫了、送給墨池的沒有 triggers", got.filter((x) => x.body).length === beforeLora + 1 && lb?.positive.includes("1girl, solo, general, detailed, smile") && /補上觸發詞/.test(gLora.data.tidied || "") && /detailed/.test(gLora.data.tidied || "") && lb.loras?.length === 1 && lb.loras[0].file === "detail.safetensors" && !lb.loras.some((l) => Object.hasOwn(l, "triggers")), (lb?.positive || "") + " / " + (gLora.data?.tidied || "") + " / " + JSON.stringify(lb?.loras));
   const gDup = await tool("generate_image", { positive: "1girl, solo, detailed, smile", loras: [{ file: "detail.safetensors", folder: "style" }] });
   const db = got.filter((x) => x.body).at(-1)?.body;
   ok("生圖 LoRA：提示詞裡已經有的不重插", (db?.positive.match(/detailed/g) || []).length === 1 && !/補上觸發詞/.test(gDup.data.tidied || ""), (db?.positive || "") + " / " + (gDup.data?.tidied || ""));
@@ -418,7 +418,7 @@ try {
   ok("生圖 LoRA：強度 0 不插觸發詞", ob && !ob.positive.includes("detailed") && ob.loras?.[0]?.strength === 0 && !ob.loras.some((l) => Object.hasOwn(l, "triggers")), ob?.positive);
   const fx = await tool("fix_image", { mode: "face", job: gLora.data.job, positive: "1girl, solo, smile", loras: [{ file: "detail.safetensors", folder: "style" }] });
   const fxb = got.filter((x) => x.body).at(-1)?.body;
-  ok("修圖 LoRA：一樣把觸發詞插在人物牌後", !fx.error && fxb?.positive.includes("1girl, solo, detailed, smile") && /補上觸發詞/.test(fx.data.tidied || "") && !fxb.loras.some((l) => Object.hasOwn(l, "triggers")), (fxb?.positive || "") + " / " + (fx.data?.tidied || ""));
+  ok("修圖 LoRA：一樣把觸發詞插在人物牌後", !fx.error && fxb?.positive.includes("1girl, solo, general, detailed, smile") && /補上觸發詞/.test(fx.data.tidied || "") && !fxb.loras.some((l) => Object.hasOwn(l, "triggers")), (fxb?.positive || "") + " / " + (fx.data?.tidied || ""));
   const fxKeep = await tool("fix_image", { mode: "face", job: gBeta.data.job });
   const kb = got.filter((x) => x.body).at(-1)?.body;
   ok("修圖沿用 LoRA：已指定的觸發詞不改插成預設的第一個", !fxKeep.error && kb?.positive.includes("beta trigger") && !kb.positive.includes("alpha trigger"), kb?.positive);
