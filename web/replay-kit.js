@@ -96,7 +96,7 @@ export async function replay(body, opt) {
   return data.replay;
 }
 /** 補很多手：一收到就交給 onHand(第幾組, { chain, turn, has })。 */
-export async function odds(body, { signal, onWait, onHand, onKnown }) {
+export async function odds(body, { signal, onWait, onHand, onKnown, onGpu }) {
   const r = await post("/api/complete/odds", body, { signal, onWait });
   if (!r.ok || !r.body) throw new Fail("run");
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -117,6 +117,7 @@ export async function odds(body, { signal, onWait, onHand, onKnown }) {
       const row = JSON.parse(line);
       if (Array.isArray(row)) onHand(row[0], { chain: row[1], turn: row[2], has: new Set(row[3]) });
       else if (row.known) onKnown?.(new Set(row.known));
+      else if (row.gpu) onGpu?.(row.gpu);
       else if (row.error) throw new Fail(row.error === "no_model_input" ? "input" : "run");
       else if (row.done) done = true;
     }

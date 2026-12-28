@@ -3741,6 +3741,8 @@ AI 比大家更常用它。|AI uses it more than artists do.
 「是哪張牌帶來的」：一次拿掉一張再補 {0} 次，看少掉多少。|“Which card causes it”: take out one card at a time, fill {0} more times and see how much the chance drops.
 「接下來 {0} 次」：從現在連按 {1} 次，每一次都記得前面補過什麼；這樣重來 {2} 遍，遍數越多越準。大的 % 就是這些的平均。|“Next {0}”: press {1} times in a row, each remembering what came before. Repeated {2} times; more runs are more accurate. The big % is the average of these.
 「圖裡」是另一回事：同時有合成池這些牌的圖，有多少張也有它。|“In art” is separate: of the images with every pool card, how many also have it.
+這次有用顯示卡加速（{0!}）。只是比較快，機率跟用 CPU 算的一樣準。|This run used your graphics card ({0!}). It is only faster; the chances are as accurate as on the CPU.
+顯示卡加速中|Using graphics card
 避開重複，開和關差在哪|Avoid repeats: on vs off
 開著和關著都連抽過才比得出來。|Both sides need repeated fills before they can be compared.
 兩邊都連抽來比|Run both and compare

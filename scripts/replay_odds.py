@@ -5,6 +5,7 @@ stdin 收 {runs: [{tags, rounds, chains, from, avoid}], rating, heat, mode, seed
 run 的 resume 是上次抽到一半的 [第幾條, [抽好的每一手]]：從下一輪接著抽，跟一次抽完一模一樣。
 外層的 memory 是從墨池帶來的最近抽過什麼：每一條都從它開始，沒帶就從沒有記憶開始。count 是真的會放幾張，多補的備用牌不印也不記。
 每抽完一手印一行 JSON：[第幾組, 第幾條, 第幾輪, [牌…]]。第 0 份開頭先印一行 {"known": [模型認得的牌]}。
+gpu 是顯示卡小幫手的名字（見 odds_gpu.py）：連得上就把打分交給它，真的換過去時印一行 {"gpu": true}。
 同時補好幾手，模型打分合在一起算（見 odds_batch.py）；規則跟正式補牌是同一份。補牌參數跟 replay_series.py 一樣；第 c 條第 r 輪的種子固定，所以不同組可以一手對一手比。
 """
 from __future__ import annotations
@@ -33,7 +34,7 @@ def main():
     request = json.load(sys.stdin.buffer)
     import scene_plan as sp
     import tag_completer as tc
-    from odds_batch import Batch
+    from odds_batch import Batch, forward
 
     out = sys.stdout.buffer
 
@@ -58,6 +59,11 @@ def main():
     todo = [*half, *((n, request["runs"][n]["from"] + i, []) for i, n in fresh)][part::parts]
     batch = Batch().install()
     batch.ready = part != 0  # 第 0 份先單獨補完一手，網頁才會很快就有東西看
+
+    if request.get("gpu"):
+        from odds_gpu import Client, Scorer
+
+        batch.forward = Scorer(forward, lambda: Client(request["gpu"]), lambda: say({"gpu": True}))
 
     def draw(n, chain, done):
         job = request["runs"][n]

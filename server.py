@@ -34,6 +34,7 @@ import ssl
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -7018,10 +7019,106 @@ def odds_request(payload: dict) -> dict | None:
     return dict(args, runs=clean)
 
 
+# 查機率用顯示卡打分（scripts/odds_gpu.py）：開一個小幫手，補牌的每一份都問它；連不上、變慢、壞掉，每一份自己退回 CPU。
+# 墨池自己的 Python 沒有 PyTorch，小幫手借 ComfyUI 或內建引擎的。閒一陣子它自己會結束。
+ODDS_GPU = str(cfg("odds.gpu", "ODDS_GPU", "auto")).strip().lower() not in ("0", "off", "false", "no")
+ODDS_GPU_HANDS = 100         # 一次補這麼多手才開
+ODDS_GPU_PARTS = 9           # 打分交給顯示卡時最多開幾份。2026-12-28 在 24 緒、5070 Ti 上補 800 手：CPU 18.5 秒；6 份 8.6、9 份 7.3、12 份 7.1 秒
+ODDS_GPU_ROOM = 1500 << 20   # ComfyUI 開著時，顯存至少要剩這麼多（小幫手約占 0.4 GB）
+ODDS_GPU_STATE = ROOT / "data" / "odds_gpu.json"  # 上次能用的 Python：下次 ComfyUI 沒開也找得到
+_ODDS_GPU = {"proc": None, "address": "", "card": "", "bad": set(), "busy": False}  # card 有字才是開好了；bad：試過不能用的 Python
+_ODDS_GPU_LOCK = threading.Lock()
+
+
+def _odds_gpu_pythons() -> list[str]:
+    """哪些 Python 可能有 PyTorch：上次能用的、內建引擎的、ComfyUI 的，最後是墨池自己的。"""
+    try:
+        last = json.loads(ODDS_GPU_STATE.read_text(encoding="utf-8"))["python"]
+    except (OSError, ValueError, TypeError, KeyError):
+        last = None
+    # ComfyUI 在哪：開著就問它；沒開就看模型資料夾的設定（…/ComfyUI/models/checkpoints）
+    roots = [comfy_root_dir(), *(p.parent for p in Path(_ckpt_dir or ".").parents if p.name.lower() == "models")]
+    found = [last, (ENGINE.runtime() or {}).get("python"), ENGINE._saved().get("python"),
+             *(p for root in roots if root for p in engine_host.python_candidates(root)), sys.executable]
+    return list(dict.fromkeys(str(p) for p in found if isinstance(p, (str, Path)) and str(p) and Path(p).is_file()))
+
+
+def _odds_gpu_start(address: str) -> None:
+    """背景開小幫手：一個一個 Python 試，N 卡、A 卡都一樣，它真的打一批分、跟 CPU 對得上才算開好。"""
+    try:
+        for python in _odds_gpu_pythons():
+            if python in _ODDS_GPU["bad"]:
+                continue
+            try:
+                proc = subprocess.Popen([python, "-B", "-s", str(ROOT / "scripts" / "odds_gpu.py"), address], cwd=ROOT, stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except OSError:
+                _ODDS_GPU["bad"].add(python)
+                continue
+            _ODDS_GPU["proc"] = proc  # stdin 開著：墨池結束時會斷，它就跟著結束
+            late = threading.Timer(120, proc.kill)
+            late.start()
+            try:
+                card = json.loads(proc.stdout.readline())["name"]
+            except (ValueError, KeyError, TypeError):
+                proc.kill()
+                if proc.wait() != 4:  # 4 是顯存不夠：等一下可能就夠了
+                    _ODDS_GPU["bad"].add(python)
+                continue
+            finally:
+                late.cancel()
+            _ODDS_GPU["card"] = str(card)
+            try:
+                ODDS_GPU_STATE.parent.mkdir(parents=True, exist_ok=True)
+                ODDS_GPU_STATE.write_text(json.dumps({"python": python}, ensure_ascii=False), encoding="utf-8")
+            except OSError:
+                pass  # 記不住就下次再找
+            return
+    finally:
+        _ODDS_GPU["busy"] = False
+
+
+def _odds_gpu_free() -> bool:
+    """顯示卡現在有沒有空：ComfyUI（或內建引擎）正在畫、排著隊、顯存不夠，就不去搶。沒開的話沒有人在用。"""
+    base = comfy_base()
+    if not comfy_is_local(base):
+        return True
+    knock = engine_host._knock(base)
+    if knock != "up":
+        return knock == "refused"
+    try:
+        queue = api("GET", "/queue", timeout=2, base=base)
+        if queue.get("queue_running") or queue.get("queue_pending"):
+            return False
+        card = (api("GET", "/system_stats", timeout=2, base=base).get("devices") or [{}])[0]
+        # vram_free 把 ComfyUI 自己留著沒用的也算進去，那些別人拿不到
+        return int(card.get("vram_free") or 0) - int(card.get("torch_vram_free") or 0) >= ODDS_GPU_ROOM
+    except Exception:  # noqa: BLE001 —— 問不到就不去搶
+        return False
+
+
+def odds_gpu(hands: int) -> tuple[str, bool]:
+    """這次查機率：(小幫手的名字, 開好了沒)。不用顯示卡時名字是空的。還沒開就在背景開，補牌先用 CPU，開好了自己會連上。"""
+    if not ODDS_GPU or hands < ODDS_GPU_HANDS or not _odds_gpu_free():
+        return "", False
+    with _ODDS_GPU_LOCK:
+        proc = _ODDS_GPU["proc"]
+        if not _ODDS_GPU["busy"] and (proc is None or proc.poll() is not None):
+            where = r"\\.\pipe" if os.name == "nt" else tempfile.gettempdir()
+            _ODDS_GPU.update(card="", busy=True, address=os.path.join(where, "mochi-odds-" + secrets.token_hex(8)))
+            threading.Thread(target=_odds_gpu_start, args=(_ODDS_GPU["address"],), name="odds-gpu", daemon=True).start()
+        return _ODDS_GPU["address"], bool(_ODDS_GPU["card"])
+
+
 def odds_lines(request: dict, gone):
     """開幾個行程一起補牌，誰先補完一手就先交出那一行（JSON 的 bytes，不含換行）；最後一行是 {"done": true} 或 {"error": …}。
     gone()：網頁關了或按了停止。離開時（包含中途不要了）一定把行程收掉。"""
-    parts = min(max(1, min(6, (os.cpu_count() or 4) // 4)), sum(j["chains"] + len(j.get("resume") or []) for j in request["runs"]))
+    chains = sum(j["chains"] + len(j.get("resume") or []) for j in request["runs"])
+    address, ready = odds_gpu(sum(j["rounds"] * j["chains"] + sum(j["rounds"] - len(done) for _c, done in j.get("resume") or []) for j in request["runs"]))
+    cores = os.cpu_count() or 4
+    # 用 CPU 打分時，開多了會搶記憶體、反而更慢；打分交給顯示卡就能多開。
+    parts = min(max(1, min(ODDS_GPU_PARTS, cores // 2) if ready else min(6, cores // 4)), chains)
+    request = dict(request, gpu=address) if address else request
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
     lines: queue.Queue = queue.Queue()
     workers: list[subprocess.Popen] = []
@@ -7066,6 +7163,8 @@ def odds_lines(request: dict, gone):
                 if got.wait():
                     yield b'{"error":"no_model_input"}' if got.returncode == 3 else b'{"error":"odds_failed"}'
                     return
+            elif got == b'{"gpu":true}':
+                yield json.dumps({"gpu": _ODDS_GPU["card"]}, ensure_ascii=False).encode("utf-8")
             elif got:
                 yield got
         yield b'{"done":true}'

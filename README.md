@@ -53,7 +53,7 @@ It is included from v1.13 on, in the no-install package and with git. The deskto
 
 - **By hand:** put cards in the pool, open **Smart fill**, then add single cards or the whole set. Ask for another set if you don't like it; your own picks stay.
 - **On every draw:** switch on **Smart fill** in the draw bar. **AI first** lets the model fill before the rule engine; **Engine first** does the reverse.
-- **See why:** **Fill analysis** walks through a hand step by step, and shows how often AI adds a card. With an optional 280 MB download, it also shows how common each card is in 11.7 million Danbooru posts. (That last part and the current Fill analysis page are newer than v1.13: with git now, in the packages from the next release on.)
+- **See why:** **Fill analysis** walks through a hand step by step, and shows how often AI adds a card (big runs use your NVIDIA or AMD card by themselves if ComfyUI's PyTorch can; otherwise the CPU). With an optional 280 MB download, it also shows how common each card is in 11.7 million Danbooru posts. (That last part and the current Fill analysis page are newer than v1.13: with git now, in the packages from the next release on.)
 
 **How well it fits.** Our own test (December 2026): 29 short SFW prompts, 3 hands each, 15 tags per hand. A tag counts as fitting when it is at least 1.5 times as common in real Danbooru posts with that prompt as in posts overall.
 
@@ -332,7 +332,7 @@ v1.13 起才有：免安裝包和 git 都有；桌面版目前還是 v1.12，還
 
 - **自己補**：先在合成池放牌，打開「AI補牌」，可以一張一張加，也可以整批補入。不喜歡就換一批，你自己選的牌會留著。
 - **每次抽牌都補**：在抽牌列打開「AI補牌」。「AI先」是模型先補、規則引擎再補齊；「引擎先」相反。
-- **看它怎麼想**：「補牌解析」會一步步說明這一手是怎麼補出來的，也看得到 AI 多常補到某張牌。選用下載 280 MB 的資料後，還能看每張牌在 1,174 萬張 Danbooru 圖裡多常見。（「多常見」和現在這版補牌解析比 v1.13 新：用 git 的現在就有，免安裝包等下一版。）
+- **看它怎麼想**：「補牌解析」會一步步說明這一手是怎麼補出來的，也看得到 AI 多常補到某張牌（量大時會自己用 N 卡或 A 卡加速，借的是 ComfyUI 的 PyTorch；沒有就用 CPU）。選用下載 280 MB 的資料後，還能看每張牌在 1,174 萬張 Danbooru 圖裡多常見。（「多常見」和現在這版補牌解析比 v1.13 新：用 git 的現在就有，免安裝包等下一版。）
 
 **補得搭不搭**　我們自己的測試（2026 年 12 月）：29 組全年齡短題目，每組補 3 手，每手 15 張。某個標籤在符合題目的真實 Danbooru 貼文裡，出現比例至少是平常的 1.5 倍，就算搭。
 

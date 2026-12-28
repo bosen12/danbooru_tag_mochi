@@ -80,6 +80,7 @@ class _Hand:
 class Batch:
     def __init__(self, width: int = WIDTH, memory: int = MEMORY):
         self.width, self.memory = width, memory
+        self.forward = forward  # 有顯示卡時 replay_odds.py 換成 odds_gpu.Scorer
         self.seen: OrderedDict = OrderedDict()
         self.back = threading.Semaphore(0)
         self.now: _Hand | None = None
@@ -134,7 +135,7 @@ class Batch:
                 parts, n = tc._v4_tokens_matrix(model, list(ids), anchors, list(oov))
                 rows.append(np.concatenate([tc._v4_queries(model, heat, rating, era, qual), *parts]))
                 counts.append(n)
-            for key, row in zip(keys, forward(model, rows, counts)):
+            for key, row in zip(keys, self.forward(model, rows, counts)):
                 have[key] = self.seen[key] = row.copy()
         while len(self.seen) > self.memory:
             self.seen.popitem(last=False)

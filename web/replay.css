@@ -29,6 +29,9 @@
 .view-head h2 { font-family: var(--font-heading); font-size: var(--text-xl); white-space: nowrap; }
 .view-head p { font-size: var(--text-sm); color: var(--color-ink-2); }
 .view-head p small { margin-inline-start: var(--space-sm); font-size: var(--text-xs); color: var(--color-muted); }
+.view-head p small[hidden] { display: none; }
+.view-head p .gpu-on { color: var(--color-ink-2); transition: opacity 0.3s; }
+@starting-style { .view-head p .gpu-on { opacity: 0; } }
 .note { display: flex; flex-wrap: wrap; gap: 2px var(--space-xs); margin: 0 var(--space-md) var(--space-md); padding: var(--space-sm) var(--space-md); border-radius: var(--radius-sm); font-size: var(--text-sm); line-height: 1.6; color: var(--color-ink-2); background: color-mix(in oklch, var(--color-warn) 12%, transparent); }
 .note b { color: var(--color-ink); }
 .wall-empty-line { padding: var(--space-xl) var(--space-md); color: var(--color-muted); }
@@ -484,6 +487,7 @@ button.fc:hover { text-decoration: underline; text-underline-offset: 3px; }
   .view-head .wall-tools { margin-inline-start: auto; }
   .view-head p { flex: 1 1 100%; order: 2; line-height: 1.45; }
   .view-head p small { display: block; margin: 0; }
+  .view-head p .gpu-on { display: none; } /* 多一列字，整頁會跳一下；「怎麼算的」裡還是有寫 */
   .note, .why, .fine, .real-quiet { margin-inline: 0; }
   .fill { grid-template-columns: minmax(0, 1fr); gap: 44px; padding: var(--space-lg) var(--space-md) 40px; }
   .fill-cards { order: -1; padding-top: 4px; }

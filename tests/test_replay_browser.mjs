@@ -90,6 +90,7 @@ const PATHS = {
     if (mode.odds === "input") return res.writeHead(200).end('{"error":"no_model_input"}\n');
     res.writeHead(200, { "Content-Type": "application/x-ndjson" });
     res.write(JSON.stringify({ known: ["1girl", "rain", "red eyes", "dress", "smile", "long hair", "hat", "black hair", ...(mode.front ? [mode.front] : []), ...(mode.known || []), ...(mode.extra || [])] }) + "\n");
+    if (mode.gpu) res.write(JSON.stringify({ gpu: mode.gpu }) + "\n");
     // hang：前 100 次給完就停住不動
     // half：每一遍同時抽（跟真的一樣），抽了幾輪就停住不動
     if (mode.odds === "half" && body.runs[0].rounds) {
@@ -624,6 +625,31 @@ try {
       assert.match(await txt(page, ".ai-diff"), says);
       assert.deepEqual(await texts(page, ".diff-two .ser-sum b"), rates);
     });
+
+  await check("ai: says when the graphics card is helping", async () => {
+    mode = { odds: "hang", gpu: "AMD Radeon RX 9070 XT" };
+    const page = await open(at("ai")), chip = page.locator("#v-ai .gpu-on");
+    await page.waitForFunction(() => /100／200/.test(document.querySelector(".stop-btn")?.textContent));
+    assert.deepEqual([await chip.isVisible(), await chip.textContent(), await chip.getAttribute("title")], [true, "顯示卡加速中", mode.gpu]);
+    await shot(page, "ai-gpu");
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await chip.isVisible(), false, "a phone has no room for it");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.locator(".stop-btn").click();
+    assert.equal(await chip.isVisible(), false, "only while it is working");
+    reset({ gpu: "AMD Radeon RX 9070 XT" });
+    await visit(page, at("ai"));
+    await aiDone(page);
+    await fine(page);
+    assert.match(await page.locator("#v-ai .how").textContent(), /這次有用顯示卡加速（AMD Radeon RX 9070 XT）/);
+    // 用 CPU 的時候一個字都不提。
+    reset({});
+    await visit(page, at("ai"));
+    await aiDone(page);
+    await fine(page);
+    assert.equal(await chip.isVisible(), false);
+    assert.doesNotMatch(await page.locator("#v-ai").textContent(), /這次有用顯示卡/);
+  });
 
   await check("ai: busy, stop, cut off, cards the model can't read", async () => {
     mode = { odds: "busy" };

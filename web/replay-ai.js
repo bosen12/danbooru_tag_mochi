@@ -35,13 +35,13 @@ export function mountAi(ctx, root) {
   let ctl = null, plan = null, waiting = false, halted = false, fail = "", wait = 0, due = 0;
   let ranked = [], counts = new Map(), autoAt = "", shownRow = "", stageKey = "", stageP = null, sorted = 0, listKey = "", fineKey = "";
 
-  const sub = h("small"), stale = h("div", {}), quiet = h("p", { class: "quiet real-quiet", hidden: true });
+  const sub = h("small"), fast = h("small", { class: "gpu-on", hidden: true }, "顯示卡加速中"), stale = h("div", {}), quiet = h("p", { class: "quiet real-quiet", hidden: true });
   const list = h("ol", { class: "ai-list" });
   const search = h("input", { type: "search", placeholder: "找牌：中文或英文", "aria-label": "找想要的牌", autocomplete: "off", oninput: () => ((find = search.value.trim()), (listN = 40), drawList(true)) });
   const stage = h("div", { class: "ai-stage", "data-tilt": "off" }), why = h("section", { class: "why" }), fine = h("details", { class: "fine" });
   const top = h("div", { class: "ai-top" }, stage, h("section", { class: "ai-side", "aria-label": "AI 最常補的牌" }, h("div", { class: "ai-side-head" }, h("h3", {}, "AI 最常補的牌"), h("span", { class: "ai-legend" }, h("i", { class: "k-ai" }), "AI", h("i", { class: "k-real" }), "圖裡")), h("div", { class: "lib-search" }, search), list), why);
   const body = h("div", {}, top, fine), none = h("div", {});
-  root.append(viewHead("AI 多常補", "按 AI補牌，最常補到誰。", sub), stale, quiet, none, body);
+  root.append(viewHead("AI 多常補", "按 AI補牌，最常補到誰。", [sub, fast]), stale, quiet, none, body);
   fine.addEventListener("toggle", () => fine.open && drawFine(true));
 
   /* ---------- 算 ---------- */
@@ -59,7 +59,7 @@ export function mountAi(ctx, root) {
     if (!all) return;
     plan = { kind, got: 0, all };
     paintBar();
-    await odds({ ...r.request, runs }, { signal: ctl.signal, onKnown: (x) => (r.known = x), onWait: (on) => ((waiting = on), paintBar()), onHand: (k, x) => (plan.got++, onHand(k, x), soon()) });
+    await odds({ ...r.request, runs }, { signal: ctl.signal, onKnown: (x) => (r.known = x), onGpu: (name) => ((plan.gpu = r.gpu = name), paintBar()), onWait: (on) => ((waiting = on), paintBar()), onHand: (k, x) => (plan.got++, onHand(k, x), soon()) });
   }
   const tagsOf = (r, minus) => r.tags.filter((x) => x !== minus);
   const runBase = (n) => { const r = N || R; return draw("runs", [{ tags: r.tags, chains: n, from: next(r.base), avoid: side() === "on" }], (_, x) => r.base.push(x)); };
@@ -251,6 +251,8 @@ export function mountAi(ctx, root) {
     if (!ctx.visible("ai")) return;
     const r = N || R, a = r && r === R ? steady() : null;
     say(sub, !r ? "" : waiting ? "上一份還在收尾，等它結束就接著抽…" : plan?.kind === "runs" ? (a ? `正在補，${plan.got}／${plan.all} 次` : `先看第一次按的，已補 ${plan.got}／${plan.all} 次，越來越準`) : plan?.kind === "next" ? (a ? `正在連著按，${plan.got}／${plan.all} 次，好了會更準` : `先看第一次按的；正在算連著按的平均，${plan.got}／${plan.all} 次`) : plan?.kind === "drop" ? `正在比是哪張牌帶來的，${plan.got}／${plan.all} 次` : a ? `% 是連著按時，平均每次會補到它的機會；試了 ${a.n} 次` : r.base.length ? `% 是第一次按會補到它的機會；試了 ${r.base.length} 次` : "% 是按一次會補到它的機會");
+    fast.hidden = !plan?.gpu;
+    if (plan?.gpu) fast.title = plan.gpu;
     const b = document.querySelector("#go-actions .stop-btn");
     if (b && plan) b.style.setProperty("--v", plan.got / plan.all), say(b.lastChild, `${plan.got}／${plan.all} 次`);
   }
@@ -537,9 +539,9 @@ export function mountAi(ctx, root) {
     }
     say(triesText, "一格是一次，亮的那幾格有補到。" + (n > 200 ? "這裡畫最近 200 次。" : ""));
     drawDiff();
-    if (howList.dataset.n !== `${n}|${R.depth}`) {
-      howList.dataset.n = `${n}|${R.depth}`;
-      howList.replaceChildren(h("li", {}, `用跟墨池一樣的 AI補牌，把這手牌補 ${n} 次，數第一次按會補到幾次。一次補 ${ctx.count()} 張。`), h("li", {}, `「是哪張牌帶來的」：一次拿掉一張再補 ${DROP_RUNS} 次，看少掉多少。`), h("li", {}, `「接下來 ${rounds} 次」：從現在連按 ${rounds} 次，每一次都記得前面補過什麼；這樣重來 ${CHAINS} 遍，遍數越多越準。大的 % 就是這些的平均。`), h("li", {}, "「圖裡」是另一回事：同時有合成池這些牌的圖，有多少張也有它。"));
+    if (howList.dataset.n !== `${n}|${R.depth}|${R.gpu || ""}`) {
+      howList.dataset.n = `${n}|${R.depth}|${R.gpu || ""}`;
+      howList.replaceChildren(h("li", {}, `用跟墨池一樣的 AI補牌，把這手牌補 ${n} 次，數第一次按會補到幾次。一次補 ${ctx.count()} 張。`), h("li", {}, `「是哪張牌帶來的」：一次拿掉一張再補 ${DROP_RUNS} 次，看少掉多少。`), h("li", {}, `「接下來 ${rounds} 次」：從現在連按 ${rounds} 次，每一次都記得前面補過什麼；這樣重來 ${CHAINS} 遍，遍數越多越準。大的 % 就是這些的平均。`), h("li", {}, "「圖裡」是另一回事：同時有合成池這些牌的圖，有多少張也有它。"), ...(R.gpu ? [h("li", {}, `這次有用顯示卡加速（${R.gpu}）。只是比較快，機率跟用 CPU 算的一樣準。`)] : []));
     }
   }
 

@@ -39,6 +39,10 @@
     "_comment": "AI補牌的挑牌規則：v7（預設）或 v6.5（舊規則）。改完重開伺服器。",
     "version": "v7"
   },
+  "odds": {
+    "_comment": "補牌解析「AI 多常補」要不要用顯示卡加速：auto（預設，自己偵測，N 卡、A 卡都可以；沒有能用的顯示卡、正在生圖或顯存不夠就用 CPU，機率一樣準）或 off（一律用 CPU）。",
+    "gpu": "auto"
+  },
   "output": {
     "_comment": "ComfyUI 的 output/danbooru_case 只留最近幾張，舊的移到資源回收筒（收進作品冊的另有一份，不受影響）。0 = 不清",
     "keep": 200

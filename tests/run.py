@@ -61,6 +61,7 @@ checks = [
     ("test_astra6_a_browser.mjs", "test_astra6_a_browser.mjs"),
     ("test_astra6_b_browser.mjs", "test_astra6_b_browser.mjs"),
     ("test_astra6_c.py", "test_astra6_c.py"),
+    ("test_odds_gpu.py", "test_odds_gpu.py"),
     ("test_motion_transitions_browser.mjs", "test_motion_transitions_browser.mjs"),
     ("test_hand_reflow_browser.mjs", "test_hand_reflow_browser.mjs"),
     ("test_fav_chars_browser.mjs", "test_fav_chars_browser.mjs"),
