@@ -1,5 +1,37 @@
 # Release notes
 
+## v1.14 — 2026-12-28
+
+Changes since [v1.13](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.13).
+
+- **Fill analysis, rebuilt.** One hand, four views: how common each card is in real art, how often AI adds it, one fill step by step, and Avoid repeats on and off. It can start from the cards you drew recently.
+  - **In art** counts 11.7 million Danbooru posts. It is an optional download (about 280 MB, 1.06 GB on disk) that you can stop, resume and delete.
+  - **How often AI adds it** now scores several hands together, and uses your graphics card by itself when it can: 800 fills went from 18.5 to 7.3 seconds on an RTX 5070 Ti. It borrows the PyTorch from ComfyUI or the built-in engine, and uses the CPU when there is none or the card is busy. AMD cards are supported but have only been tested in simulation; please report how it goes.
+- **Skip the image being drawn.** Don't like the preview? Press the X in the middle, or the X key. Only that image stops, and you can undo it.
+- **See which cards AI added** in the card list of a finished image.
+- **Avoid repeats** now works with **Engine first** too.
+- **Card art v15**: 9,165 all-ages cards, 1,011 of them new and 324 redrawn. If you have v14, only about 73 MB is downloaded.
+- **No more flashes**: the page, finished images and the card tray no longer flicker when they appear or change.
+- **Drawing fixes**: “Swap this card and redraw” always changes the card and keeps the rest, “Print this again” repeats the exact image, 16 species such as elf and vampire are no longer treated as male-only, and eye colour is left out when the eyes can't be seen.
+- **Setup** says what went wrong and lets you try again. `start.bat` explains what to do when it is run inside the ZIP.
+- Many smaller fixes for phones, the English version, and using many tabs at once.
+
+### 繁體中文
+
+與 [v1.13](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.13) 相比：
+
+- **補牌解析整頁重做。** 同一手牌，四個看法：圖裡多常見、AI 多常補、看它補一次、避開重複。也可以從你最近抽過的牌接著算。
+  - **圖裡多常見**：在 1,174 萬張 Danbooru 圖裡真的數。資料可以選擇下載（約 280 MB，裝好約 1.06 GB），能停下來、接著下載、刪除。
+  - **AI 多常補**：好幾手一起算，而且會自己用顯示卡加速：RTX 5070 Ti 上補 800 手從 18.5 秒變 7.3 秒。借的是 ComfyUI 或內建引擎的 PyTorch；沒有、或顯示卡在忙，就用 CPU。A 卡也支援，但只用模擬測過，歡迎回報結果。
+- **正在畫的圖可以「跳過」**：看預覽不喜歡，按中間的叉或 X 鍵，只停這一張，也可以復原。
+- **看得出哪些牌是 AI 補的**：打開成品的「牌」就看得到。
+- **「避開重複」**：「引擎先」也有效了。
+- **卡面包 v15**：9,165 張全年齡卡，新增 1,011 張、重畫 324 張。已經有 v14 的人只要下載約 73 MB。
+- **不再閃爍**：整頁、印好的圖、換房間時的托盤，出現和切換時不會再閃一下。
+- **抽牌修正**：「換掉這張重抽」一定換得掉，其他牌不動；「照這張再印」印出來就是原來那張；精靈、吸血鬼等 16 個種族不再當成男性專用；看不到眼睛的圖不再抽瞳色。
+- **第一次準備**：有步驟失敗會說明原因，可以再試一次；在壓縮檔裡直接開 `start.bat` 會告訴你該怎麼做。
+- 還有很多手機、英文版、同時開很多分頁的小修正。
+
 ## v1.13 — 2026-12-25
 
 Changes since [v1.12](https://github.com/bosen12/danbooru_tag_mochi/releases/tag/v1.12).
