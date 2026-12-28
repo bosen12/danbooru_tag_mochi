@@ -10780,7 +10780,7 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   const wall = ratingWallOf(lex, rating);
   const noPose = !(Number(settings?.counts?.pose) > 0);
   const teaseSubs = heatSubsOf(settings, "tease");
-  const customTease = teaseSubs.size !== 1 || !teaseSubs.has("pose_situ");
+  const customTease = !teaseSubs || teaseSubs.size !== 1 || !teaseSubs.has("pose_situ");
   const quiet = aiActivityShut(settings) && !pins.some((t) => shownHeatOfItem(lex.byTag.get(t), teaseSubs) === "activity");
   // 全年齡不看尺度，只看活動是不是自己關掉的；姿勢 0 那時整排鎖著、點不回來，就不看。
   if (rating === "general") {

@@ -65,6 +65,7 @@ const lex = indexLexicon(data);
     return [r.heat, closed.join()];
   };
   assert.deepEqual(aiHeatOf(lex, defaultSettings(data)), { heat: 'mixed', exclude: [] }, 'Default heat keeps the old request');
+  assert.doesNotThrow(() => aiHeatOf(lex, { ...defaultSettings(data), poseHeatSubs: { tease: [] } }), 'Empty tease subs (null Set) must not throw');
   assert.deepEqual(ask([]), ['mixed', '']);
   assert.deepEqual(ask(['sex']), ['flash', 'sex']);
   assert.deepEqual(ask(['sex', 'flash']), ['tease', 'flash,sex']);
