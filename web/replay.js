@@ -94,11 +94,12 @@ async function boot() {
     view: "real", hand: [], own: false, seed: newSeed(), mode: "balanced", heat: "tease", count: 0, // count 0＝照墨池帶來的，或 19
     rating: app.ratingFree ? "free" : RATINGS.includes(app.rating) ? app.rating : "general",
     picked: RATINGS.includes(app.rating) ? app.rating : "general",
+    pickedFull: false,
     past: true, // 照最近抽的 N 手
     mochi: !!from, // 照墨池現在的設定
     heatSkip: true, // 墨池「這個尺度不抽」的那幾張；這裡換了分級或尺度就不算數
   };
-  if (from) Object.assign(s, { rating: from.rating, picked: RATINGS.includes(from.picked) ? from.picked : "general", heat: from.heat, mode: from.mode in MODE ? from.mode : "balanced", seed: from.seed || s.seed });
+  if (from) Object.assign(s, { rating: from.rating, picked: RATINGS.includes(from.picked) ? from.picked : "general", pickedFull: !!from.pickedFull, heat: from.heat, mode: from.mode in MODE ? from.mode : "balanced", seed: from.seed || s.seed });
   // 禁用的牌不進池子。拿掉幾張要說，但不寫是誰；手牌再改就不提了。
   let refused = { n: 0, hand: "" };
   const usable = (list, words = []) => {
@@ -129,7 +130,10 @@ async function boot() {
       tags.push(...from.words.filter((w) => !tags.includes(w)));
     }
     const out = { tags, seed: s.seed, rating: s.rating, heat: s.heat, mode: s.mode, exclude };
-    if (s.rating === "free") out.pickedRating = s.picked;
+    if (s.rating === "free") {
+      out.pickedRating = s.picked;
+      if (s.pickedFull) out.pickedFull = true;
+    }
     if (s.mochi) {
       out.fill = { ...from.fill, ...(hand ? { section: "all" } : {}) };
       if (s.count) out.fill.limit = Math.min(50, Math.max(s.count + 4, 12));

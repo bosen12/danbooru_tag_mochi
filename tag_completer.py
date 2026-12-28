@@ -1072,6 +1072,7 @@ def complete(
     scene_history: list[list[str]] | None = None,
     hand_history: list[list[str]] | None = None,
     picked_rating: str | None = None,
+    picked_full: bool = False,
     focus_tags: list[str] | None = None,
     only: set[str] | None = None,
     level_fill: bool = False,
@@ -1230,8 +1231,14 @@ def complete(
         # 避免把「一男一女在咖啡廳」等日常題硬逼成 100% R-18。
         max_heat_allowed = 2
         req_rating = 4 if (m.get("rating_emb") is not None and m["rating_emb"].shape[0] >= 5) else 3
-        if req_rating == 4 and m["rating_emb"].shape[0] >= 7:
-            cand = _FREE_RATING_TO_ID.get(str(picked_rating or "").lower(), 4)
+        if req_rating == 4 and picked_rating:
+            pr = str(picked_rating).lower()
+            if picked_full:
+                cand = _RATING_TO_ID.get(pr, 4)
+            elif m["rating_emb"].shape[0] >= 7:
+                cand = _FREE_RATING_TO_ID.get(pr, 4)
+            else:
+                cand = 4
             if cand < m["rating_emb"].shape[0]:
                 req_rating = cand
     else:

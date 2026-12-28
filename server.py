@@ -6955,6 +6955,8 @@ def replay_args(payload: dict) -> dict | None:
         return None
     if args["rating"] == "free" and payload.get("pickedRating"):
         args["picked_rating"] = payload["pickedRating"]
+        if payload.get("pickedFull") is True:
+            args["picked_full"] = True
     if "fill" in payload:
         args["fill"] = replay_fill(payload["fill"])
         if args["fill"] is None:
@@ -8773,6 +8775,8 @@ class Handler(BaseHTTPRequestHandler):
                 # 不限制開著時，另外選的分級給模型當氛圍（不擋牌）；舊網頁不送，結果跟以前一樣。
                 if payload.get("rating") == "free" and payload.get("pickedRating") in RATING_PICKS:
                     v7["picked_rating"] = payload["pickedRating"]
+                    if payload.get("pickedFull") is True:
+                        v7["picked_full"] = True
             res = tag_completer.complete_level(
                 tags,
                 payload.get("need") if isinstance(payload.get("need"), list) else None,

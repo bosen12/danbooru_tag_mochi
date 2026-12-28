@@ -702,6 +702,8 @@ def main():
     ARGS.update(request.get("fill") or {})  # 從墨池帶過來的面板設定（server.py 的 replay_fill 檢查過）
     if request.get("picked_rating"):
         ARGS["picked_rating"] = request["picked_rating"]
+        if request.get("picked_full") is True:
+            ARGS["picked_full"] = True
     exclude = request.get("exclude", [])
 
     try:

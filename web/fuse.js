@@ -5119,6 +5119,7 @@ function wireChrome() {
     const heatRoll = (Math.random() * 0xffffffff) >>> 0 || 1; // 尺度隨機：第一批還沒有種子，每次打開面板擲一次
     openPoolComplete(anchor, {
       getAiCount: () => currentAiList().length,
+      isRatingFree: () => !!settings.ratingFree,
       initialAvoid: () => currentAiList(),
       tagLabel: (tag) => {
         const c = lib.byTag.get(tag);
@@ -5132,7 +5133,7 @@ function wireChrome() {
         const c = lib.byTag.get(it.tag);
         return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
       },
-      query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
+      query: async ({ section, mode, style, quality, chain, freeRatingFull, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
         const r = ratingOf(settings);
         const aiRating = settings.ratingFree ? "free" : r;
         const hasAi = currentAiList().length > 0;
@@ -5154,7 +5155,7 @@ function wireChrome() {
             heat: aiHeat.heat,
             need: aiHeat.need,
             rating: aiRating,
-            ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }) } : {}),
+            ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }), ...(freeRatingFull ? { pickedFull: true } : {}) } : {}),
             era,
             section,
             mode,

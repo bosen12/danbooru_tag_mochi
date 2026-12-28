@@ -138,10 +138,11 @@ function readPrefs() {
         style: raw.style === "darkroom" ? "darkroom" : "base",
         quality: raw.quality === "top" ? "top" : "neutral",
         chain: raw.chain !== false,
+        freeRatingFull: raw.freeRatingFull === true,
       };
     }
   } catch {}
-  return { section: "all", mode: "balanced", max: 3, style: "base", quality: "neutral", chain: true };
+  return { section: "all", mode: "balanced", max: 3, style: "base", quality: "neutral", chain: true, freeRatingFull: false };
 }
 
 function savePrefs(p) {
@@ -202,6 +203,7 @@ export function openPoolComplete(
     onBring,
     onReplace = null,
     getAiCount = () => 0,
+    isRatingFree = () => false,
     initialAvoid = () => [],
     onSkipEditChange = null,
     tagLabel = null,
@@ -371,6 +373,21 @@ export function openPoolComplete(
     },
     t("避開重複")
   );
+  // 不限制開著時可切換「完整分級」（100% 照 Danbooru 該分級分布，仍不擋牌）；預設關著＝一半強度（50/50）。
+  const FREE_FULL_OFF_TIP = "不限制開著時預設參考一半頂欄分級（跨級釘牌更自由）；點一下改為完整 100% 照 Danbooru 該分級分布（仍不擋牌）";
+  const FREE_FULL_ON_TIP = "目前 100% 完整參考頂欄分級（照 Danbooru 真實分布，不擋牌）；點一下切回預設一半";
+  const freeRatingBtn = el(
+    "button",
+    {
+      class: "rf-seg pressable aif-style-btn",
+      type: "button",
+      hidden: !isRatingFree?.(),
+      "aria-pressed": state.freeRatingFull ? "true" : "false",
+      title: t(state.freeRatingFull ? FREE_FULL_ON_TIP : FREE_FULL_OFF_TIP),
+      onclick: () => toggleFreeRatingFull(),
+    },
+    t("完整分級")
+  );
 
   const maxOut = el("output", { class: "rf-n", title: t("一次直接補入的張數（上限 50 張）") }, String(state.max));
   const unit = el("span", { class: "rf-unit" }, t("張"));
@@ -450,7 +467,7 @@ export function openPoolComplete(
     el("div", { class: "rf-head aif-head" }, el("div", { class: "aif-head-row" }, el("b", {}, t("AI補牌")), skipBtn), sub),
     skipDrawer,
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("花色")), el("div", { class: "rf-segs aif-segs", role: "group" }, secBtns)),
-    el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("風格")), el("div", { class: "rf-segs aif-segs", role: "group" }, ...modeBtns, chainBtn, avoidBtn, qualBtn, darkroomBtn)),
+    el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("風格")), el("div", { class: "rf-segs aif-segs", role: "group" }, ...modeBtns, chainBtn, avoidBtn, freeRatingBtn, qualBtn, darkroomBtn)),
     el("div", { class: "rf-row" }, el("span", { class: "rf-label" }, t("批次")), el("div", { class: "rf-stepper" }, minus, maxOut, plus), unit),
     list,
     note,
@@ -560,6 +577,9 @@ export function openPoolComplete(
     chainBtn.setAttribute("aria-pressed", state.chain ? "true" : "false");
     avoidBtn.setAttribute("aria-pressed", avoidRepeats() ? "true" : "false");
     paintAvoid();
+    freeRatingBtn.hidden = !isRatingFree?.();
+    freeRatingBtn.setAttribute("aria-pressed", state.freeRatingFull ? "true" : "false");
+    freeRatingBtn.title = t(state.freeRatingFull ? FREE_FULL_ON_TIP : FREE_FULL_OFF_TIP);
     qualBtn.hidden = !meta.hasQualityCond;
     qualBtn.setAttribute("aria-pressed", state.quality === "top" ? "true" : "false");
     darkroomBtn.hidden = !meta.hasDarkroom;
@@ -726,7 +746,7 @@ export function openPoolComplete(
       });
       // handHistory：只有連鎖推理＋避開重複開著才給（null＝不送，跟 V7.2 一樣）；sceneHistory 清空了照樣給。
       const handHistory = state.chain && avoidRepeats() ? readHandHistory() : null;
-      const reply = query({ signal: ask.signal, section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], handHistory, limit: reqLimit });
+      const reply = query({ signal: ask.signal, section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, freeRatingFull: state.freeRatingFull, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], handHistory, limit: reqLimit });
       res = await Promise.race([reply, late]);
     } catch (err) {
       res = null;
@@ -833,6 +853,14 @@ export function openPoolComplete(
   function toggleStyle() {
     resetHistory();
     state = { ...state, style: state.style === "darkroom" ? "base" : "darkroom" };
+    savePrefs(state);
+    paintControls();
+    load(true, true);
+  }
+
+  function toggleFreeRatingFull() {
+    resetHistory();
+    state = { ...state, freeRatingFull: !state.freeRatingFull };
     savePrefs(state);
     paintControls();
     load(true, true);

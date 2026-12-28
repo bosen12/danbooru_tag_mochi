@@ -2958,6 +2958,9 @@ AI補入的牌：點一下保留為自選，清掉補牌或換批時不會移除
 連鎖推理|Chained
 逐張接龍推演：每補一張就放回池裡再推下一張，補多張更連貫不互撞|Step-by-step chaining: each added card feeds back into the next prediction for coherent multi-card fills
 避開重複|Avoid repeats
+完整分級|Full rating
+不限制開著時預設參考一半頂欄分級（跨級釘牌更自由）；點一下改為完整 100% 照 Danbooru 該分級分布（仍不擋牌）|With No limit on, Smart Fill follows your selected rating at half strength by default (freer for cross-rating pins); click to follow the Danbooru rating at 100% strength (still no card blocking)
+目前 100% 完整參考頂欄分級（照 Danbooru 真實分布，不擋牌）；點一下切回預設一半|Following your selected rating at 100% Danbooru strength (no card blocking); click to return to half strength
 帶著合成池的牌和現在的設定，一步步看 AI 怎麼補（開新分頁，不會改動合成池）|Take the pool and your current settings, and watch step by step how Smart Fill draws (opens a new tab; your pool stays as it is)
 合成池還是空的：先放一張牌，補牌解析才有起手牌|The pool is empty. Add a card first so Fill analysis has an opening hand
 瀏覽器存不下這一手，補牌解析開不了|The browser could not store this hand, so Fill analysis cannot open

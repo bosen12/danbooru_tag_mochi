@@ -352,9 +352,9 @@ class TestTagCompleter(unittest.TestCase):
             asked.append(rating_)
             return real(m_, heat_, rating_, *rest)
 
-        def fill(rating, picked=None):
+        def fill(rating, picked=None, picked_full=False):
             asked.clear()
-            kw = {} if picked is None else {"picked_rating": picked}
+            kw = {} if picked is None else {"picked_rating": picked, **({"picked_full": True} if picked_full else {})}
             res = tag_completer.complete(["1girl", "large breasts"], heat="mixed", rating=rating, limit=20, chain=True, seed=101, reroll=True, **kw)
             return [it["tag"] for it in res["items"]], set(asked)
 
@@ -366,6 +366,9 @@ class TestTagCompleter(unittest.TestCase):
             for picked, row in (("general", 5), ("sensitive", 6), ("questionable", 7), ("explicit", 3)):
                 got, seen = fill("free", picked)
                 self.assertEqual((seen, len(got)), ({row}, 20), picked)
+            for picked, row in (("general", 0), ("sensitive", 1), ("questionable", 2), ("explicit", 3)):
+                got, seen = fill("free", picked, picked_full=True)
+                self.assertEqual((seen, len(got)), ({row}, 20), f"full:{picked}")
             self.assertEqual(fill("general", "explicit"), fill("general"))
         finally:
             tag_completer._v4_queries = real

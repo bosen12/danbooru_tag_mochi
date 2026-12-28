@@ -3960,6 +3960,7 @@ function aiFillPrefs() {
     style: pref?.style === "darkroom" ? "darkroom" : "base",
     section: ["env", "clothing", "pose", "feature"].includes(pref?.section) ? pref.section : "all",
     quality: pref?.quality === "top" ? "top" : "neutral",
+    freeRatingFull: pref?.freeRatingFull === true,
   };
 }
 
@@ -4002,6 +4003,7 @@ function replayHandoff() {
     seed,
     rating: settings.ratingFree ? "free" : ratingOf(settings),
     picked: ratingOf({ ...settings, ratingFree: false }),
+    pickedFull: !!pref.freeRatingFull,
     heat: heat.heat,
     mode: pref.mode,
     skip,
@@ -5058,7 +5060,7 @@ async function drawBatchNow(gen, intent, epoch) {
   let aiFillEnabled = !!intent.autoAiFill?.on;
   const aiFillCount = Math.max(1, Math.min(50, Number(intent.autoAiFill?.count) || 15));
   const aiFillOrder = intent.autoAiFill?.order === "engine" ? "engine" : "ai";
-  const { mode: aiPrefMode, style: aiPrefStyle, section: aiPrefSection, quality: aiPrefQuality } = aiFillPrefs();
+  const { mode: aiPrefMode, style: aiPrefStyle, section: aiPrefSection, quality: aiPrefQuality, freeRatingFull: aiPrefFreeFull } = aiFillPrefs();
   const aiSkipSet = aiFillEnabled ? new Set(readAiSkip()) : null;
   const mainAvoidMutex = new Set(["sex_act", "place", "onepiece", "top", "activity", "body_pose", "job"]);
   const isMainAvoidTag = (t) => mainAvoidMutex.has(lib?.byTag?.get?.(t)?.item?.mutex || "");
@@ -5134,7 +5136,7 @@ async function drawBatchNow(gen, intent, epoch) {
           heat: aiHeat.heat,
           need: aiHeat.need,
           rating: aiRatingNow,
-          ...(intent.settings.ratingFree ? { pickedRating: ratingOf({ ...intent.settings, ratingFree: false }) } : {}),
+          ...(intent.settings.ratingFree ? { pickedRating: ratingOf({ ...intent.settings, ratingFree: false }), ...(aiPrefFreeFull ? { pickedFull: true } : {}) } : {}),
           era: eraNow,
           section: aiPrefSection,
           mode: aiPrefMode,
@@ -7679,6 +7681,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
   const heatRoll = randomSeed(); // 尺度隨機：第一批還沒有種子，每次打開面板擲一次
   openPoolComplete(anchor, {
     getAiCount: () => currentAiList().length,
+    isRatingFree: () => !!settings.ratingFree,
     initialAvoid: () => currentAiList(),
     tagLabel: (tag) => {
       const c = lib.byTag.get(tag);
@@ -7696,7 +7699,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
       const c = lib.byTag.get(it.tag);
       return english ? String(it.tag).replace(/_/g, " ") : c?.zh || it.zh || it.tag;
     },
-    query: async ({ section, mode, style, quality, chain, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
+    query: async ({ section, mode, style, quality, chain, freeRatingFull, seed, avoid, sceneHistory, handHistory, limit, signal }) => {
       const r = ratingOf(settings);
       const aiRating = settings.ratingFree ? "free" : r;
       // 若池裡已有補牌，以「使用者自選的骨架牌」為推演基準（不會被上次補牌越滾越偏，方便一鍵換批）
@@ -7716,7 +7719,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
           heat: aiHeat.heat,
           need: aiHeat.need,
           rating: aiRating,
-          ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }) } : {}),
+          ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }), ...(freeRatingFull ? { pickedFull: true } : {}) } : {}),
           era,
           section,
           mode,
@@ -8074,11 +8077,13 @@ poolType = mountPoolType($("pool-type"), {
     let savedStyle = "base";
     let savedMode = "balanced";
     let savedQuality = "neutral";
+    let savedFreeFull = false;
     try {
       const pref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}");
       if (pref.style === "darkroom") savedStyle = "darkroom";
       if (["safe", "balanced", "context"].includes(pref.mode)) savedMode = pref.mode;
       if (pref.quality === "top") savedQuality = "top";
+      if (pref.freeRatingFull === true) savedFreeFull = true;
     } catch {
       // ignore
     }
@@ -8095,7 +8100,7 @@ poolType = mountPoolType($("pool-type"), {
         heat: aiHeat.heat,
         need: aiHeat.need,
         rating: aiRating,
-        ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }) } : {}),
+        ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }), ...(savedFreeFull ? { pickedFull: true } : {}) } : {}),
         era,
         section: "all",
         mode: savedMode,
