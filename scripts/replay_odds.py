@@ -42,7 +42,7 @@ def main():
         out.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode("utf-8") + b"\n")
         out.flush()
 
-    args = {**ARGS, **(request.get("fill") or {}), "rating": request["rating"], "heat": request["heat"], "mode": request["mode"], "picked_rating": request.get("picked_rating")}
+    args = {**ARGS, **(request.get("fill") or {}), "rating": request["rating"], "heat": request["heat"], "mode": request["mode"], "picked_rating": request.get("picked_rating"), "picked_full": bool(request.get("picked_full"))}
     size = take(request, args)
     exclude, part, parts = request.get("exclude") or [], request["part"], request["parts"]
     by_tag, model = tc._load_lex_meta()["by_tag"], tc._load_model(tc.MODEL_PATH)

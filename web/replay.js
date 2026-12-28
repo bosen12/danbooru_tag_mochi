@@ -90,11 +90,13 @@ async function boot() {
   const handed = readHandoff();
   const from = handed === "bad" ? null : handed;
   const app = S.loadSettings() || {};
+  let aiFillPref = {};
+  try { aiFillPref = JSON.parse(localStorage.getItem("mochi.aiFill.v1") || "{}"); } catch {}
   const s = {
     view: "real", hand: [], own: false, seed: newSeed(), mode: "balanced", heat: "tease", count: 0, // count 0＝照墨池帶來的，或 19
     rating: app.ratingFree ? "free" : RATINGS.includes(app.rating) ? app.rating : "general",
     picked: RATINGS.includes(app.rating) ? app.rating : "general",
-    pickedFull: false,
+    pickedFull: aiFillPref?.freeRatingFull === true,
     past: true, // 照最近抽的 N 手
     mochi: !!from, // 照墨池現在的設定
     heatSkip: true, // 墨池「這個尺度不抽」的那幾張；這裡換了分級或尺度就不算數
@@ -110,7 +112,7 @@ async function boot() {
   const opened = from ? usable(from.tags, from.words) : usable(SAMPLE);
   if (from) from.words = from.words.filter((x) => !banned(x));
   const opening = () => [...opened];
-  const KEEP = ["own", "seed", "mode", "heat", "count", "rating", "picked", "past", "mochi", "heatSkip"];
+  const KEEP = ["own", "seed", "mode", "heat", "count", "rating", "picked", "pickedFull", "past", "mochi", "heatSkip"];
   const wall = () => (s.rating === "free" ? "explicit" : s.rating);
   const allowed = (tag) => lib.byTag.has(tag) && !ratingBlocked(lib.byTag.get(tag).item, wall());
   const engineFirst = () => s.mochi && from?.order === "engine";
@@ -148,7 +150,7 @@ async function boot() {
     return out;
   }
   /** 這兩次問的是不是同一件事。種子是自動換的就不算：同一手牌換看法、重補一次，別的看法不用跟著重算。 */
-  const key = (more = "") => JSON.stringify([s.hand.filter(allowed), s.rating, s.rating === "free" ? s.picked : "", s.heat, s.mode, count(), s.mochi, s.mochi && s.heatSkip, pastSize() ? s.past : "", s.own ? s.seed : "", more]);
+  const key = (more = "") => JSON.stringify([s.hand.filter(allowed), s.rating, s.rating === "free" ? s.picked : "", s.rating === "free" ? !!s.pickedFull : false, s.heat, s.mode, count(), s.mochi, s.mochi && s.heatSkip, pastSize() ? s.past : "", s.own ? s.seed : "", more]);
   const handText = (tags) => tags.map((x) => `「${zh(x)}」`).join("");
 
   /* ---------- 牌面 ---------- */

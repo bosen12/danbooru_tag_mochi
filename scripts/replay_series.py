@@ -159,7 +159,7 @@ def main():
         res = tc.complete_level(
             list(tags), request.get("need"), plan=sp.Config(), exclude=request.get("exclude") or [], avoid=avoid, scene_history=scenes or None,
             hand_history=hands if avoid_repeats else None,
-            **{**ARGS, "rating": rating, "mode": mode, "seed": request["seed"], "heat": request["heat"], "picked_rating": request.get("picked_rating")},
+            **{**ARGS, "rating": rating, "mode": mode, "seed": request["seed"], "heat": request["heat"], "picked_rating": request.get("picked_rating"), "picked_full": bool(request.get("picked_full"))},
         )
         if not res["available"]:
             die(f"模型讀不到：{tc.MODEL_PATH}")
