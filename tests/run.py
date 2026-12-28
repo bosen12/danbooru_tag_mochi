@@ -78,6 +78,7 @@ checks = [
     ("test_hand_memory.mjs", "test_hand_memory.mjs"),
     ("test_v73_browser.mjs", "test_v73_browser.mjs"),
     ("test_v73_variety.py", "test_v73_variety.py"),
+    ("test_v8_inference.py", "test_v8_inference.py"),
     ("test_launchers.py", "test_mochi_launchers.py"), ("test_smoke.py", "test_mochi_smoke.py"),
     ("test_lexicon_rebuild.py", "test_lexicon_rebuild.py"),
     ("test_ink_intro_browser.mjs", "test_ink_intro_browser.mjs"),

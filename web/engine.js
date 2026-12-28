@@ -10780,12 +10780,13 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   const wall = ratingWallOf(lex, rating);
   const noPose = !(Number(settings?.counts?.pose) > 0);
   const teaseSubs = heatSubsOf(settings, "tease");
+  const customTease = teaseSubs.size !== 1 || !teaseSubs.has("pose_situ");
   const quiet = aiActivityShut(settings) && !pins.some((t) => shownHeatOfItem(lex.byTag.get(t), teaseSubs) === "activity");
   // 全年齡不看尺度，只看活動是不是自己關掉的；姿勢 0 那時整排鎖著、點不回來，就不看。
   if (rating === "general") {
-    if (!quiet || noPose) return { heat: "tease", exclude: wall };
+    if (!quiet || noPose) return { heat: "tease", heatFlags: [], heatCap: "tease", exclude: wall };
     const acts = lex.data.tags.filter((it) => shownHeatOfItem(it, teaseSubs) === "activity").map((it) => it.tag);
-    return { heat: "tease", exclude: [...new Set([...wall, ...acts])] };
+    return { heat: "tease", heatFlags: [], heatCap: "none", exclude: [...new Set([...wall, ...acts])] };
   }
   // 敏感與情色分級的性愛格點得亮，但一張牌都不會有：不算進來，熄掉它才不會改到結果。
   const cells = rating === "sensitive" || rating === "questionable" ? ["tease", "flash"] : ["tease", "flash", "sex"];
@@ -10806,7 +10807,9 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
     if (level) one = level;
   }
   const on = new Set(cells.filter((c) => picked.includes(c)));
-  if (!one && !quiet && on.size === cells.length) return { heat: "mixed", exclude: wall };
+  if (!one && !quiet && on.size === cells.length) {
+    return cells.includes("sex") ? { heat: "mixed", exclude: wall } : { heat: "mixed", heatFlags: [], heatCap: "flash", exclude: wall };
+  }
   for (const t of pins) {
     const cell = shownHeatOfItem(lex.byTag.get(t), teaseSubs);
     if (cells.includes(cell)) on.add(cell);
@@ -10815,12 +10818,32 @@ export function aiHeatOf(lex, settings, pins = [], roll = 0) {
   const off = new Set(cells.filter((c, i) => !on.has(c) && (free || i > top)));
   const heat = !one && (on.size === cells.length || (on.has("sex") && on.size > 1)) ? "mixed" : ["sex", "flash"].find((c) => on.has(c)) || "tease";
   if (off.has("flash") && !cells.includes("sex")) off.add("sex");
+  // V8 正交尺度條件（MOCHI_SMART_FILL_V8.md §2 原理 3）：單格送 [flag]＋上限，複選 OR 不強制 AND 只送最高上限，含 sex 或自改 teaseSubs 放行。
+  const rank = (c) => SHOWN_HEAT_ORDER.indexOf(c);
+  let heatFlags = [];
+  let heatCap = "unk";
+  if (!customTease) {
+    if (one) {
+      heatFlags = [one];
+      heatCap = one === "sex" ? "unk" : one;
+    } else {
+      const allLit = ["activity", ...cells].filter((c) => (c === "activity" ? !quiet && picked.includes("activity") : on.has(c)));
+      if (allLit.length === 1) {
+        heatFlags = [allLit[0]];
+        heatCap = allLit[0] === "sex" ? "unk" : allLit[0];
+      } else if (allLit.length > 1) {
+        const hi = allLit.reduce((a, b) => (rank(b) > rank(a) ? b : a));
+        heatCap = hi === "sex" ? "unk" : hi;
+      } else {
+        heatCap = "none";
+      }
+    }
+  }
   // 尺度也看不在姿勢段的牌（特徵、服裝）：只在熄掉的尺度才會出現的，一起擋。活動只擋活動牌本身，不算進這條。
   const shutCell = (cell) => off.has(cell) || (quiet && cell === "activity");
   const exclude = off.size || quiet ? lex.data.tags.filter((it) => shutCell(shownHeatOfItem(it, teaseSubs))
     || (it.heat?.length && it.heat.every((h) => off.has(h)) && !it.heat.includes("tease"))).map((it) => it.tag) : [];
-  const out = { heat, exclude: [...new Set([...wall, ...exclude])] };
-  const rank = (c) => SHOWN_HEAT_ORDER.indexOf(c);
+  const out = { heat, heatFlags, heatCap, exclude: [...new Set([...wall, ...exclude])] };
   if (level && !pins.some((t) => rank(shownHeatOfItem(lex.byTag.get(t), teaseSubs)) >= rank(level))) {
     const shut = new Set(out.exclude);
     out.need = lex.data.tags.filter((it) => shownHeatOfItem(it, teaseSubs) === level && !shut.has(it.tag)).map((it) => it.tag);

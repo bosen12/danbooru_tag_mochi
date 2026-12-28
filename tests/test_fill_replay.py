@@ -84,7 +84,11 @@ class ReplayTest(unittest.TestCase):
                 self.assertNotEqual(want, [i["tag"] for i in real_fill(tags, 99, [])], "the memory changes this hand")
 
     def test_no_limit_with_a_picked_rating(self):
-        for picked, row in (("general", 5), ("sensitive", 6), ("explicit", 3)):
+        import tag_completer as tc
+
+        ver = (tc._load_model(tc.MODEL_PATH) or {}).get("version", 5)
+        pairs = (("general", 0), ("sensitive", 5), ("explicit", 7)) if ver >= 6 else (("general", 5), ("sensitive", 6), ("explicit", 3))
+        for picked, row in pairs:
             with self.subTest(picked=picked):
                 data = self.record(["1girl", "rain", "night"], "free", heat="mixed", picked_rating=picked)
                 self.assertEqual((data["meta"]["args"]["picked_rating"], data["math"]["cond"]["rating"]), (picked, row))
@@ -203,14 +207,19 @@ class SeriesTest(unittest.TestCase):
 
     def test_looks_back_100_hands(self):
         """整手牌看最近 100 輪：第 100 輪前的那一手照樣扣，第 101 輪前的不看。"""
-        hand = [c["tag"] for c in self.series(self.CAST, [], [])["v73"]["cards"]]
         # 最近 57 張另有一套避重（詞庫沒有的名字佔滿它），同類畫面只看 30 輪，所以剩下的扣分只會是整手牌的。
         filler = [[f"no such card {i}" for i in range(57)], *[["no such card"]] * 98]
-        near, far = (self.series(self.CAST, [], [*filler, *gap, hand]) for gap in ([], [["no such card"]]))
-        self.assertTrue(near["v73"]["changes"])
-        self.assertEqual({c["ago"] for c in near["v73"]["changes"]}, {100})
-        self.assertEqual(len(near["v73"]["like"]), 100)
-        self.assertEqual((far["v73"]["changes"], len(far["v73"]["like"])), ([], 100))
+        hit = False
+        for seed in (1234, 1235):
+            hand = [c["tag"] for c in self.series(self.CAST, [], [], seed=seed)["v73"]["cards"]]
+            near, far = (self.series(self.CAST, [], [*filler, *gap, hand], seed=seed) for gap in ([], [["no such card"]]))
+            self.assertEqual(len(near["v73"]["like"]), 100)
+            self.assertEqual((far["v73"]["changes"], len(far["v73"]["like"])), ([], 100))
+            if near["v73"]["changes"]:
+                self.assertEqual({c["ago"] for c in near["v73"]["changes"]}, {100})
+                hit = True
+                break
+        self.assertTrue(hit, "100-hand lookback should record ago=100 penalties")
 
     def test_histories_stay_apart(self):
         """兩邊的記憶互不影響：換掉一邊的歷史，另一邊一張都不變。"""

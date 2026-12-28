@@ -141,8 +141,10 @@ def cfg(path: str, env: str = "", default=None):
 
 
 WEB = (ROOT / str(cfg("paths.webDir", "WEB_DIR", "web"))).resolve()
-# AI補牌的挑牌規則：預設 V7；config.json 的 smartFill.version（或環境變數 SMART_FILL）填 "v6.5" 就換回 V6.5。
-SMART_FILL_V65 = str(cfg("smartFill.version", "SMART_FILL", "v7")).strip().lower().lstrip("v").startswith("6")
+# AI補牌的挑牌規則：預設 V8（v6 模型用兩段式 min-p 解碼，v5 模型自動沿用 V7）；config.json 的 smartFill.version（或環境變數 SMART_FILL）填 "v7" 可保留舊解碼、填 "v6.5" 換回 V6.5。
+_SMART_FILL_VER = str(cfg("smartFill.version", "SMART_FILL", "v8")).strip().lower().lstrip("v")
+SMART_FILL_V65 = _SMART_FILL_VER.startswith("6")
+SMART_FILL_V7_DECODE = _SMART_FILL_VER.startswith("7")
 _REPLAY_SLOT = threading.BoundedSemaphore(1)
 SHARED = (ROOT / "web").resolve()
 CKPT = str(cfg("comfy.ckpt", "COMFY_CKPT", r"illurtrious\waiIllustriousSDXL_v170.safetensors"))
@@ -6950,6 +6952,22 @@ def replay_memory(raw) -> dict | None:
     return out if ok else None
 
 
+HEAT_FLAG_CHOICES = ("activity", "tease", "flash", "sex")
+HEAT_CAP_CHOICES = ("none", "activity", "tease", "flash", "sex", "unk", "mixed")
+
+
+def _parse_heat_ortho(payload: dict) -> dict:
+    """解析 V8 正交尺度條件（heatFlags / heatCap），未帶或格式不符時回空 dict（向下相容）。"""
+    out = {}
+    raw_f = payload.get("heatFlags")
+    if isinstance(raw_f, list) and len(raw_f) <= 4 and all(isinstance(x, str) and x in HEAT_FLAG_CHOICES for x in raw_f):
+        out["heat_flags"] = raw_f
+    raw_c = payload.get("heatCap")
+    if isinstance(raw_c, str) and raw_c in HEAT_CAP_CHOICES:
+        out["heat_cap"] = raw_c
+    return out
+
+
 def replay_args(payload: dict) -> dict | None:
     """補牌解析（單手、連抽對照、查機率）共用的條件：種子、不抽的牌、分級、尺度、模式、面板設定、
     最近抽過的牌（memory）、真的會放幾張（count；其餘是備用的，不算也不記）。格式不對回 None。"""
@@ -6967,6 +6985,7 @@ def replay_args(payload: dict) -> dict | None:
         args["picked_rating"] = payload["pickedRating"]
         if payload.get("pickedFull") is True:
             args["picked_full"] = True
+    args.update(_parse_heat_ortho(payload))
     if "fill" in payload:
         args["fill"] = replay_fill(payload["fill"])
         if args["fill"] is None:
@@ -8787,6 +8806,9 @@ class Handler(BaseHTTPRequestHandler):
                     v7["picked_rating"] = payload["pickedRating"]
                     if payload.get("pickedFull") is True:
                         v7["picked_full"] = True
+                v7.update(_parse_heat_ortho(payload))
+                if SMART_FILL_V7_DECODE:
+                    v7["v8_decode"] = False
             res = tag_completer.complete_level(
                 tags,
                 payload.get("need") if isinstance(payload.get("need"), list) else None,

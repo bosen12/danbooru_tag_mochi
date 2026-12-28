@@ -52,9 +52,16 @@ _HEAT_TO_ID = {"tease": 0, "flash": 1, "sex": 2, "mixed": 1}
 _EXPLICIT_ONLY_TAGS = frozenset({"breast milk", "paizuri gesture", "ass ripple", "pov crotch", "frontless outfit", "groping"})
 _FOOD_CONTEXT = frozenset({"eating", "cooking", "baking", "holding food", "holding cake", "cafe", "restaurant", "kitchen", "bakery"})
 _RATING_TO_ID = {"general": 0, "safe": 0, "sfw": 0, "sensitive": 1, "questionable": 2, "nsfw": 2, "explicit": 3, "free": 3}
-# 分級「不限制」只放行牌，另外選的分級照樣告訴模型（picked_rating，2026-12-25）。
+# V5（version <= 5）：分級「不限制」只放行牌，另外選的分級照樣告訴模型（picked_rating，2026-12-25）。
 # 色情完整給；全年齡、敏感、情色跟「未知」各一半（_load_model 加在 rating_emb 第 5、6、7 列），完整給的話開放的牌幾乎不會自己補出來。
 _FREE_RATING_TO_ID = {"general": 5, "sensitive": 6, "questionable": 7, "nsfw": 7, "explicit": 3}
+# V6/V8a（version >= 6）：原生訓練的上限分級槽 [0:exact_g, 1:exact_s, 2:exact_q, 3:exact_e, 4:UNK, 5:cap<=s, 6:cap<=q, 7:cap<=e]。
+_V6_CAP_RATING_TO_ID = {"general": 0, "safe": 0, "sfw": 0, "sensitive": 5, "questionable": 6, "nsfw": 6, "explicit": 7}
+_V6_HEAT_FLAG_NAMES = ("activity", "tease", "flash", "sex")
+_V6_HEAT_FLAG_TO_ID = {n: i for i, n in enumerate(_V6_HEAT_FLAG_NAMES)}
+_V6_HEAT_CAP_NAMES = ("none", "activity", "tease", "flash", "UNK")
+_V6_HEAT_CAP_TO_ID = {"none": 0, "activity": 1, "tease": 2, "flash": 3, "sex": 4, "unk": 4, "mixed": 4}
+_V6_RATING_NAMES = ("general", "sensitive", "questionable", "explicit")
 _QUAL_TO_ID = {"low": 0, "normal": 1, "high": 2, "top": 3, "neutral": 4, "auto": 4, "unknown": 4}
 _ERA_TO_ID = {
     "mixed": 0,
@@ -624,7 +631,7 @@ def _load_model(path: Path) -> dict[str, Any] | None:
         tag2idx = {_norm(t): i for i, t in enumerate(tags)}
         emb = (z["emb_q"].astype(np.float32) * z["emb_scale"].astype(np.float32)).copy()
 
-        if version in (2, 3, 4, 5):
+        if version in (2, 3, 4, 5, 6):
             n_layers = int(z["n_layers"])
             heads = int(z["heads"])
             ffn = int(z["ffn"])
@@ -651,7 +658,6 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                 "tags": tags,
                 "tag2idx": tag2idx,
                 "emb": emb,
-                "heat_emb": z["heat_emb"].astype(np.float32),
                 "heads": heads,
                 "ffn": ffn,
                 "layers": layers,
@@ -660,23 +666,38 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                 "out_bias": z["out_bias"].astype(np.float32),
                 "log_prior": z["log_prior"].astype(np.float32),
             }
-            if version in (3, 4, 5):
+            if version >= 6:
+                hf_emb = z["heat_flag_emb"].astype(np.float32)            # (4, D)
+                hc_raw = z["heat_cap_emb"].astype(np.float32)             # (4, D)
+                hc_emb = np.concatenate([hc_raw, np.zeros((1, hc_raw.shape[1]), dtype=np.float32)], axis=0)  # +UNK=0
+                model["heat_flag_emb"] = hf_emb
+                model["heat_cap_emb"] = hc_emb
+                if "tag_shown_heat" in z:
+                    model["tag_shown_heat"] = z["tag_shown_heat"].astype(np.int8)
+                if "rare_fallback_json" in z:
+                    try:
+                        model["rare_fallback"] = json.loads(str(z["rare_fallback_json"]))
+                    except (ValueError, TypeError):
+                        model["rare_fallback"] = {}
+            else:
+                model["heat_emb"] = z["heat_emb"].astype(np.float32)
+            if version in (3, 4, 5, 6):
                 tag_sec = z["tag_sec"].astype(np.int32)
                 sec_indices = [np.nonzero(tag_sec == s)[0] for s in range(6)]
                 model["query_embs"] = z["query_embs"].astype(np.float32)  # (6, D)
-                rating_emb = z["rating_emb"].astype(np.float32)  # (4 or 5, D)
-                if len(rating_emb) == 5:  # 5、6、7：全年齡、敏感、情色各跟「未知」平均，見 _FREE_RATING_TO_ID
+                rating_emb = z["rating_emb"].astype(np.float32)  # V5: (4 or 5, D); V6: (8, D)
+                if version < 6 and len(rating_emb) == 5:  # 5、6、7：全年齡、敏感、情色各跟「未知」平均，見 _FREE_RATING_TO_ID
                     rating_emb = np.concatenate([rating_emb, (rating_emb[:3] + rating_emb[4:5]) / 2])
                 model["rating_emb"] = rating_emb
                 model["sec_emb"] = z["sec_emb"].astype(np.float32)        # (6, D)
                 model["tag_sec"] = tag_sec
                 model["sec_indices"] = sec_indices
                 model["emb_by_sec"] = [emb[idxs].copy() for idxs in sec_indices]
-                if version in (4, 5):
+                if version in (4, 5, 6):
                     model["era_emb"] = z["era_emb"].astype(np.float32)    # (7, D)
-                    model["role_emb"] = z["role_emb"].astype(np.float32)  # (2, D)
+                    model["role_emb"] = z["role_emb"].astype(np.float32)  # (2 or 3, D)
                     if "q_cond_gate" in z:
-                        model["q_cond_gate"] = z["q_cond_gate"].astype(np.float32)  # (6, 3) or (6, 4)
+                        model["q_cond_gate"] = z["q_cond_gate"].astype(np.float32)  # V5: (6, 3/4); V6: (6, 5)
                     if "qual_emb" in z:
                         model["qual_emb"] = z["qual_emb"].astype(np.float32)  # (5, D)
                     if "era_log_prior" in z:
@@ -694,8 +715,13 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                     if "cal_scale_sparse" in z and "cal_scale_dense" in z:
                         model["cal_scale_sparse"] = z["cal_scale_sparse"].astype(np.float32)
                         model["cal_bias_sparse"] = z["cal_bias_sparse"].astype(np.float32)
+                        if "cal_scale_mid" in z and "cal_bias_mid" in z:
+                            model["cal_scale_mid"] = z["cal_scale_mid"].astype(np.float32)
+                            model["cal_bias_mid"] = z["cal_bias_mid"].astype(np.float32)
                         model["cal_scale_dense"] = z["cal_scale_dense"].astype(np.float32)
                         model["cal_bias_dense"] = z["cal_bias_dense"].astype(np.float32)
+                        if "cal_tier_edges" in z:
+                            model["cal_tier_edges"] = z["cal_tier_edges"].astype(np.int32)
             else:
                 model["query_emb"] = z["query_emb"].astype(np.float32)
         else:
@@ -885,13 +911,142 @@ def _forward_v3(m: dict[str, Any], in_idxs: list[int], req_heat: int, req_rating
     return logits
 
 
+def _resolve_v6_heat(
+    heat_l: str,
+    rating_l: str,
+    max_heat_allowed: int,
+    rare_fallback: dict[str, str] | None = None,
+    *,
+    heat_flags: list[str] | tuple[str, ...] | None = None,
+    heat_cap: str | None = None,
+) -> tuple[int, int]:
+    """將 UI／API 的尺度設定對映到 V6/V8a 的正交雙條件 (flag_mask, cap_id)。
+    - flag_mask：4-bit（bit 0=activity, 1=tease, 2=flash, 3=sex）
+    - cap_id：0=cap<=none, 1=cap<=activity, 2=cap<=tease, 3=cap<=flash, 4=UNK（無上限）
+    """
+    rating_cap = 2 if max_heat_allowed == 0 else (3 if max_heat_allowed == 1 else 4)
+    flag_mask = 0
+    cap_id = rating_cap
+
+    if heat_flags is not None or heat_cap is not None:
+        if heat_flags:
+            for fl in heat_flags:
+                bit = _V6_HEAT_FLAG_TO_ID.get(str(fl).lower())
+                if bit is not None:
+                    flag_mask |= 1 << bit
+        if heat_cap is not None:
+            cap_id = min(rating_cap, _V6_HEAT_CAP_TO_ID.get(str(heat_cap).lower(), 4))
+    elif heat_l == "mixed" or (heat_l == "tease" and max_heat_allowed == 0):
+        flag_mask = 0
+        cap_id = rating_cap
+    elif heat_l == "none":
+        flag_mask = 0
+        cap_id = 0
+    elif heat_l in _V6_HEAT_FLAG_TO_ID:
+        bit = _V6_HEAT_FLAG_TO_ID[heat_l]
+        want_cap = bit + 1 if bit < 3 else 4
+        if want_cap <= rating_cap:
+            flag_mask = 1 << bit
+            cap_id = want_cap
+        else:
+            flag_mask = 0
+            cap_id = rating_cap
+
+    # 若分級上限比 flag 還低，清掉超過上限的 flag（例如 general 不可送 flash/sex）
+    if cap_id < 4:
+        flag_mask &= (1 << cap_id) - 1
+
+    # 稀少格安全回退表（MOCHI_SMART_FILL_V8.md §3.2）：若此單格被標為 relax_flag 或 hard_filter，放鬆 flag、保留 cap
+    if rare_fallback and flag_mask and (flag_mask & (flag_mask - 1)) == 0:
+        rid = _RATING_TO_ID.get(rating_l, -1)
+        if 0 <= rid < 4 and rating_l not in ("free", "any", "mixed"):
+            fi = flag_mask.bit_length() - 1
+            fn = _V6_HEAT_FLAG_NAMES[fi]
+            cn = _V6_HEAT_CAP_NAMES[cap_id]
+            fb = rare_fallback.get(f"{_V6_RATING_NAMES[rid]}|flag={fn}|cap<={cn}")
+            if fb in ("relax_flag", "hard_filter"):
+                flag_mask = 0
+    return (flag_mask, cap_id)
+
+
+def _cal_weights_3tier(n_tok: int) -> tuple[float, float, float]:
+    """V6 三檔平滑插值權重 (w_sparse, w_mid, w_dense)：0–3 全走 sparse、9.5 走 mid、18+ 全走 dense。"""
+    n = float(n_tok)
+    if n <= 3.0:
+        return (1.0, 0.0, 0.0)
+    if n <= 9.5:
+        t = (n - 3.0) / 6.5
+        return (1.0 - t, t, 0.0)
+    if n < 18.0:
+        t = (n - 9.5) / 8.5
+        return (0.0, 1.0 - t, t)
+    return (0.0, 0.0, 1.0)
+
+
+def _cal_params(m: dict[str, Any], n_tok: int):
+    if "cal_scale_sparse" not in m or "cal_scale_dense" not in m:
+        return None
+    if "cal_scale_mid" in m:
+        ws, wm, wd = _cal_weights_3tier(n_tok)
+        cs = m["cal_scale_sparse"] * ws + m["cal_scale_mid"] * wm + m["cal_scale_dense"] * wd
+        cb = m["cal_bias_sparse"] * ws + m["cal_bias_mid"] * wm + m["cal_bias_dense"] * wd
+        return cs, cb, wd + 0.5 * wm
+    t_reg = min(1.0, max(0.0, (n_tok - 3.0) / 12.0))
+    cs = m["cal_scale_sparse"] * (1.0 - t_reg) + m["cal_scale_dense"] * t_reg
+    cb = m["cal_bias_sparse"] * (1.0 - t_reg) + m["cal_bias_dense"] * t_reg
+    return cs, cb, t_reg
+
+
+def _apply_cal(logits, m: dict[str, Any], n_tok: int):
+    cal = _cal_params(m, n_tok)
+    if cal is None:
+        return logits
+    cs, cb, _t_reg = cal
+    return logits * cs + cb
+
+
+def _apply_cal_batch(logits, m: dict[str, Any], ntoks):
+    if "cal_scale_sparse" not in m or "cal_scale_dense" not in m:
+        return logits
+    for i, n in enumerate(ntoks):
+        logits[i] = _apply_cal(logits[i], m, int(n))
+    return logits
+
+
 def _v4_queries(
     m: dict[str, Any],
-    req_heat: int,
+    req_heat: int | tuple[int, int],
     req_rating: int,
     req_era: int,
     req_qual: int = 4,
 ):
+    import numpy as np
+
+    if m.get("version", 1) >= 6:
+        if isinstance(req_heat, tuple):
+            flag_mask, cap_id = req_heat
+        else:
+            # 舊呼叫端傳 int（0=tease, 1=flash, 2=sex, 3=UNK）的相容換算
+            flag_mask, cap_id = {0: (1 << 1, 2), 1: (1 << 2, 3), 2: (1 << 3, 4)}.get(int(req_heat), (0, 4))
+        hf_emb = m["heat_flag_emb"]
+        if flag_mask:
+            hf_vec = np.zeros(hf_emb.shape[1], dtype=np.float32)
+            for bi in range(4):
+                if flag_mask & (1 << bi):
+                    hf_vec += hf_emb[bi]
+        else:
+            hf_vec = np.zeros(hf_emb.shape[1], dtype=np.float32)
+        g = m["q_cond_gate"]  # (6, 5): [rating, heat_flag, heat_cap, era, qual]
+        qual_emb = m["qual_emb"]
+        q_id = min(max(0, int(req_qual)), len(qual_emb) - 1)
+        cond = (
+            m["rating_emb"][req_rating][None, :] * g[:, 0:1]
+            + hf_vec[None, :] * g[:, 1:2]
+            + m["heat_cap_emb"][cap_id][None, :] * g[:, 2:3]
+            + m["era_emb"][req_era][None, :] * g[:, 3:4]
+            + qual_emb[q_id][None, :] * g[:, 4:5]
+        )
+        return m["query_embs"] + cond
     g = m.get("q_cond_gate")
     qual_emb = m.get("qual_emb")
     if g is not None:
@@ -975,10 +1130,9 @@ def _forward_v4(
         if len(idxs):
             logits[idxs] += m["emb_by_sec"][s] @ sec_h[s]
 
-    if "cal_scale_sparse" in m and "cal_scale_dense" in m:
-        t_reg = min(1.0, max(0.0, (n_tok - 3.0) / 12.0))
-        cs = m["cal_scale_sparse"] * (1.0 - t_reg) + m["cal_scale_dense"] * t_reg
-        cb = m["cal_bias_sparse"] * (1.0 - t_reg) + m["cal_bias_dense"] * t_reg
+    cal = _cal_params(m, n_tok)
+    if cal is not None:
+        cs, cb, t_reg = cal
         logits = logits * cs + cb
     return logits
 
@@ -1053,9 +1207,14 @@ def _forward_v4_batch(
         logits[:, idxs] += sec_h @ m["emb_by_sec"][s].T
 
     if "cal_scale_sparse" in m and "cal_scale_dense" in m:
-        t_reg = min(1.0, max(0.0, (n_tok - 3.0) / 12.0))
-        cs = m["cal_scale_sparse"] * (1.0 - t_reg) + m["cal_scale_dense"] * t_reg
-        cb = m["cal_bias_sparse"] * (1.0 - t_reg) + m["cal_bias_dense"] * t_reg
+        if "cal_scale_mid" in m:
+            ws, wm, wd = _cal_weights_3tier(n_tok)
+            cs = m["cal_scale_sparse"] * ws + m["cal_scale_mid"] * wm + m["cal_scale_dense"] * wd
+            cb = m["cal_bias_sparse"] * ws + m["cal_bias_mid"] * wm + m["cal_bias_dense"] * wd
+        else:
+            t_reg = min(1.0, max(0.0, (n_tok - 3.0) / 12.0))
+            cs = m["cal_scale_sparse"] * (1.0 - t_reg) + m["cal_scale_dense"] * t_reg
+            cb = m["cal_bias_sparse"] * (1.0 - t_reg) + m["cal_bias_dense"] * t_reg
         logits = logits * cs[None, :] + cb[None, :]
     return logits
 
@@ -1071,6 +1230,20 @@ def status(model_path: Path = MODEL_PATH, darkroom_path: Path = DARKROOM_MODEL_P
         "hasQualityCond": bool(m and m.get("qual_emb") is not None),
         "hasDarkroom": darkroom_path.is_file(),
     }
+
+
+def _v8_min_p(pool_cands: list, step_i: int, temp_mul: float):
+    """V8 兩段式 min-p 校準解碼（S1-Best 勝出參數：前 4 步寬探索、第 5 步起穩收斂）。
+    權重 exp((score - max) / T) 低於 min_p 倍最高權重即截斷，至少留 1 張。"""
+    import numpy as np
+
+    early = step_i < 4
+    temp = (1.0 * temp_mul) if early else (0.65 * min(1.15, temp_mul))
+    sc = np.asarray([r[0] for r in pool_cands], dtype=np.float64)
+    order = np.argsort(-sc, kind="stable")
+    w = np.exp(np.clip((sc[order] - sc[order[0]]) / temp, -20.0, 0.0))
+    top_k = max(1, int((w >= (0.06 if early else 0.18)).sum()))
+    return [pool_cands[int(j)] for j in order], top_k, temp
 
 
 def complete_level(pool_tags: list[str], need: list[str] | None = None, **kw) -> dict[str, Any]:
@@ -1092,16 +1265,18 @@ def complete_level(pool_tags: list[str], need: list[str] | None = None, **kw) ->
     sex = str(kw.get("heat") or "").lower() == "sex"
     # 連抽時性愛也先抽首張再補；整批先補的話，開場兩張幾乎都是同一兩種動作。
     # turns 只看 scene_history：hand_history（V7.3）不影響走哪條路，只在 complete() 裡照常扣分。
+    dark = kw.get("darkroom_path", DARKROOM_MODEL_PATH)
+    path = dark if kw.get("style") == "darkroom" and dark.is_file() else kw.get("model_path", MODEL_PATH)
+    mod_ver = (_load_model(path) or {}).get("version", 1)
+    is_v6 = mod_ver >= 6
     turns = (cfg is not None and str(kw.get("section") or "all").lower() == "all" and kw.get("chain") and kw.get("reroll") and int(kw.get("seed") or 0) > 0
-             and cfg.turn_for(kw.get("rating") or "explicit", kw.get("scene_history")) is not None)
+             and cfg.turn_for(kw.get("rating") or "explicit", kw.get("scene_history"), v8=is_v6) is not None)
     if sex and turns:
         own = {_norm(t) for t in kw.get("focus_tags") or pool_tags or [] if isinstance(t, str)}
         meta = _load_lex_meta(kw.get("lex_path", LEXICON_PATH))
-        turns = not cfg.keep_scene(own, meta["by_tag"], kw.get("rating", "explicit"), kw.get("mode"), kw.get("style"))
+        turns = not cfg.keep_scene(own, meta["by_tag"], kw.get("rating", "explicit"), kw.get("mode"), kw.get("style"), v8=is_v6)
     if sex and turns:
-        dark = kw.get("darkroom_path", DARKROOM_MODEL_PATH)
-        path = dark if kw.get("style") == "darkroom" and dark.is_file() else kw.get("model_path", MODEL_PATH)
-        turns = (_load_model(path) or {}).get("version") in (4, 5)
+        turns = mod_ver >= 4
     if sex and not turns:
         plain = complete(pool_tags, **fill)
         hit = next((i for i, it in enumerate(plain["items"]) if _norm(it["tag"]) in want), None)
@@ -1133,6 +1308,8 @@ def complete(
     pool_tags: list[str],
     *,
     heat: str = "tease",
+    heat_flags: list[str] | tuple[str, ...] | None = None,
+    heat_cap: str | None = None,
     rating: str = "explicit",
     era: str = "mixed",
     quality: str = "neutral",
@@ -1162,6 +1339,7 @@ def complete(
     theme_tags: list[str] | None = None,
     plan: "scene_plan.Config | None" = None,
     plan_log: dict | None = None,
+    v8_decode: bool = True,
     model_path: Path = MODEL_PATH,
     darkroom_path: Path = DARKROOM_MODEL_PATH,
     lex_path: Path = LEXICON_PATH,
@@ -1313,6 +1491,7 @@ def complete(
                             pool_has_garment = True
         excl_set = excl_set | init_lex_pool
 
+    is_v6 = m.get("version", 1) >= 6
     if rating_l in ("free", "any", "mixed"):
         # 自由尺度（不限制分級）：允許全部尺度牌，並改用 UNKNOWN_RATING (4) 交給池中骨架牌自然決定，
         # 避免把「一男一女在咖啡廳」等日常題硬逼成 100% R-18。
@@ -1320,7 +1499,9 @@ def complete(
         req_rating = 4 if (m.get("rating_emb") is not None and m["rating_emb"].shape[0] >= 5) else 3
         if req_rating == 4 and picked_rating:
             pr = str(picked_rating).lower()
-            if picked_full:
+            if is_v6:
+                cand = _RATING_TO_ID.get(pr, 4) if picked_full else _V6_CAP_RATING_TO_ID.get(pr, 4)
+            elif picked_full:
                 cand = _RATING_TO_ID.get(pr, 4)
             elif m["rating_emb"].shape[0] >= 7:
                 cand = _FREE_RATING_TO_ID.get(pr, 4)
@@ -1338,20 +1519,26 @@ def complete(
             max_heat_allowed = 2
 
     heat_l = str(heat or "tease").lower()
-    req_heat = _HEAT_TO_ID.get(heat_l, 0)
-    if heat_l == "mixed":
-        # v4.5/v5 具備獨立 UNKNOWN_HEAT (idx 3) 嵌入：
-        # 在 explicit / sensitive 混合尺度下不再硬轉成 heat=1 (flash)，
-        # 避免送出「rating=explicit + heat=flash（無 sex）」的矛盾條件而狂抽抓胸／亂摸；
-        # 改用 UNKNOWN_HEAT 交給 rating 與池中骨架牌自然決定（max_heat_allowed 護欄仍嚴格生效）。
-        if max_heat_allowed == 0:
-            req_heat = 0
-        elif m["heat_emb"].shape[0] >= 4:
-            req_heat = 3
-        else:
-            req_heat = min(max_heat_allowed, max(max_pool_heat, 2 if max_heat_allowed >= 2 else 1))
+    if is_v6:
+        req_heat: int | tuple[int, int] = _resolve_v6_heat(
+            heat_l, rating_l, max_heat_allowed, m.get("rare_fallback"),
+            heat_flags=heat_flags, heat_cap=heat_cap,
+        )
     else:
-        req_heat = min(max_heat_allowed, req_heat)
+        req_heat = _HEAT_TO_ID.get(heat_l, 0)
+        if heat_l == "mixed":
+            # v4.5/v5 具備獨立 UNKNOWN_HEAT (idx 3) 嵌入：
+            # 在 explicit / sensitive 混合尺度下不再硬轉成 heat=1 (flash)，
+            # 避免送出「rating=explicit + heat=flash（無 sex）」的矛盾條件而狂抽抓胸／亂摸；
+            # 改用 UNKNOWN_HEAT 交給 rating 與池中骨架牌自然決定（max_heat_allowed 護欄仍嚴格生效）。
+            if max_heat_allowed == 0:
+                req_heat = 0
+            elif m["heat_emb"].shape[0] >= 4:
+                req_heat = 3
+            else:
+                req_heat = min(max_heat_allowed, max(max_pool_heat, 2 if max_heat_allowed >= 2 else 1))
+        else:
+            req_heat = min(max_heat_allowed, req_heat)
 
     era_l = str(era or "mixed").lower()
     req_era = _ERA_TO_ID.get(era_l, 0)
@@ -1416,7 +1603,7 @@ def complete(
 
     def _run_logits(cur_idxs: list[int]):
         ver = m.get("version", 1)
-        if ver in (4, 5):
+        if ver >= 4:
             z = _forward_v4_memo(m, cur_idxs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs)
         elif ver == 3:
             z = _forward_v3(m, cur_idxs, req_heat, req_rating)
@@ -1453,7 +1640,7 @@ def complete(
     items = []
     seed_i = int(seed or 0)
     planned = (plan is not None and chain and sec_filter == "all"
-               and m.get("version", 1) in (4, 5) and plan.covers(rating_l))
+               and m.get("version", 1) >= 4 and plan.covers(rating_l, v8=is_v6))
     opening_batch = planned and plan.first and seed_i <= 0 and bool(norm_pool)
     if opening_batch:
         seed_i = scene_plan.stable_seed(norm_pool)
@@ -1463,11 +1650,11 @@ def complete(
         temp_mul *= plan.calm
 
     # 連抽避重（V7.2）：沒有最近幾批的記錄、或不是連抽，就是 None，照 V7.1。
-    turn = (plan.turn_for(rating_l, scene_history)
+    turn = (plan.turn_for(rating_l, scene_history, v8=is_v6)
             if planned and reroll and seed_i > 0 and rng is not None and not opening_batch else None)
     if turn is not None:
         own = {_norm(t) for t in (focus_tags or (norm_pool if theme_tags is None else theme_tags)) if isinstance(t, str)}
-        if plan.keep_scene(own, by_tag, rating_l, mode_l, style):
+        if plan.keep_scene(own, by_tag, rating_l, mode_l, style, v8=is_v6):
             turn = None
     turn_hands = [[_norm(t) for t in b if isinstance(t, str)] for b in scene_history[:scene_plan.SPAN] if isinstance(b, list)] if turn is not None else []
     turn_dark = turn is not None and style == "darkroom" and use_path == darkroom_path
@@ -1481,8 +1668,8 @@ def complete(
         hand_rows = [[t for t in (_norm(x) for x in b if isinstance(x, str)) if t][:scene_plan.HAND_SIZE]
                      for b in hand_history[:scene_plan.HAND_SPAN] if isinstance(b, (list, tuple))]
         hand_rows = [b for b in hand_rows if b]
-        hand_turn = plan.hand_turn_for(rating_l, hand_rows)
-        if hand_turn is not None and plan.keep_scene({_norm(t) for t in hand_pins}, by_tag, rating_l, mode_l, style):
+        hand_turn = plan.hand_turn_for(rating_l, hand_rows, v8=is_v6)
+        if hand_turn is not None and plan.keep_scene({_norm(t) for t in hand_pins}, by_tag, rating_l, mode_l, style, v8=is_v6):
             hand_turn = None
 
     policy = rank_policy = None
@@ -1748,8 +1935,9 @@ def complete(
             return (np.clip(np.log((p_now + 0.01) / (p_starters + 0.01)), -0.8, 1.5), (p_starters >= plan.need_p) & (theme_scores >= 1.2),
                     attention & (p_now < 0.06) & (theme_scores < 0.9))
 
+        use_v8_decode = is_v6 and bool(v8_decode)
         probe_batch = rerank = None
-        review_starts = {4: 0, 10: 4, 18: 10, 26: 18}
+        review_starts = {} if use_v8_decode else {4: 0, 10: 4, 18: 10, 26: 18}
 
         def _plan_keys():
             nonlocal rerank, probe_batch
@@ -1808,6 +1996,7 @@ def complete(
             rerank = scene_plan.Ranking(
                 plan, rating_l, mode_l, heat_l, cap, p_opening is not None,
                 norm_list, by_tag, init_lex_pool, p0, ts, past, evidence, (everyday, lack, p_empty) if lack is not None else None,
+                v8=is_v6,
             )
             if p_opening is not None:  # 引擎先
                 return [], scene_plan.hard_views(norm_list, plan.face, plan.view_cost) if "no humans" not in cur_pool else None, z0, p0, ts
@@ -1848,8 +2037,8 @@ def complete(
         tuned = False
         people = "no humans" not in cur_pool
         if planned:
-            rating_k = scene_plan.rating_key(rating_l)
-            plan = plan.sized(cap, p_opening is not None, rating_l)
+            rating_k = scene_plan.rating_key(rating_l, v8=is_v6)
+            plan = plan.sized(cap, p_opening is not None, rating_l, v8=is_v6)
             if reroll and not reroll_guard:
                 plan = scene_plan.replace(plan, blend=plan.lead_blend.get(rating_k, 1.0))
             elif level_fill and reroll_guard and p_opening is None:
@@ -1974,7 +2163,7 @@ def complete(
                 topic = np.clip(np.log((p_own + 0.001) / (p_empty + 0.001)), 0.0, 1.0)
                 # 同時指定場景和服裝、職業時，兩個主題可能只有其中一個一直得到呼應。
                 # 拿掉單張釘選再比較機率，找出哪幾張候選特別能呼應它。
-                if turn is not None and p_opening is None:
+                if not use_v8_decode and turn is not None and p_opening is None:
                     anchors = [i for i in ids if by_tag.get(_norm(tags_list[i]), {}).get("section") in ("env", "clothing", "pose")]
                     if 2 <= len(anchors) <= 4:
                         for anchor in anchors:
@@ -2320,6 +2509,8 @@ def complete(
                     pool_cands = ranked
                     top_k = min(3, len(pool_cands))
                     temp = 0.28 * min(1.15, temp_mul)
+                if use_v8_decode:
+                    pool_cands, top_k, temp = _v8_min_p(pool_cands, step_i, temp_mul)
                 top_sc = np.asarray([r[0] for r in pool_cands[:top_k]], dtype=np.float64)
                 scaled = (top_sc - top_sc[0]) / temp
                 w_p = np.exp(np.clip(scaled, -20.0, 0.0))
@@ -2340,7 +2531,7 @@ def complete(
         # 3. 每輪最多套用 1 筆最高增益的語意替換，避免根據舊草稿同時換多張造成二次衝突。
         if (
             refine
-            and m.get("version", 1) in (4, 5)
+            and m.get("version", 1) >= 4
             and len(picked_records) >= 5
             and len(cur_idxs) <= _MAX_MODEL_TOKENS
         ):

@@ -4005,6 +4005,8 @@ function replayHandoff() {
     picked: ratingOf({ ...settings, ratingFree: false }),
     pickedFull: !!pref.freeRatingFull,
     heat: heat.heat,
+    heatFlags: heat.heatFlags || [],
+    heatCap: heat.heatCap || "",
     mode: pref.mode,
     skip,
     skipWhy: skip.map((t) => why.get(t)).join(""),
@@ -5134,6 +5136,8 @@ async function drawBatchNow(gen, intent, epoch) {
         body: JSON.stringify({
           tags: fullQueryTags,
           heat: aiHeat.heat,
+          ...(aiHeat.heatFlags ? { heatFlags: aiHeat.heatFlags } : {}),
+          ...(aiHeat.heatCap ? { heatCap: aiHeat.heatCap } : {}),
           need: aiHeat.need,
           rating: aiRatingNow,
           ...(intent.settings.ratingFree ? { pickedRating: ratingOf({ ...intent.settings, ratingFree: false }), ...(aiPrefFreeFull ? { pickedFull: true } : {}) } : {}),
@@ -7717,6 +7721,8 @@ $("pool-ai-fill")?.addEventListener("click", () => {
         body: JSON.stringify({
           tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,
           heat: aiHeat.heat,
+          ...(aiHeat.heatFlags ? { heatFlags: aiHeat.heatFlags } : {}),
+          ...(aiHeat.heatCap ? { heatCap: aiHeat.heatCap } : {}),
           need: aiHeat.need,
           rating: aiRating,
           ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }), ...(freeRatingFull ? { pickedFull: true } : {}) } : {}),
@@ -8098,6 +8104,8 @@ poolType = mountPoolType($("pool-type"), {
       body: JSON.stringify({
         tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,
         heat: aiHeat.heat,
+        ...(aiHeat.heatFlags ? { heatFlags: aiHeat.heatFlags } : {}),
+        ...(aiHeat.heatCap ? { heatCap: aiHeat.heatCap } : {}),
         need: aiHeat.need,
         rating: aiRating,
         ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }), ...(savedFreeFull ? { pickedFull: true } : {}) } : {}),

@@ -65,6 +65,7 @@ class Gpu:
         self.ln_w, self.ln_b, self.bias, self.emb = up(m["out_ln_w"]), up(m["out_ln_b"]), up(m["out_bias"]), up(m["emb"].T)
         self.pick, self.real = up(np.maximum(part, 0)[None, None]), up((part >= 0).astype(np.float32))
         self.cal = [up(m[k]) for k in cal] if "cal_scale_sparse" in m and "cal_scale_dense" in m else None
+        self.cal_mid = (up(m["cal_scale_mid"]), up(m["cal_bias_mid"])) if self.cal and "cal_scale_mid" in m else None
 
     def __call__(self, xs, ntoks):
         torch, F = self.torch, self.torch.nn.functional
@@ -86,9 +87,20 @@ class Gpu:
             h = ln(torch.cat([whole + x[:, 1:6], whole], 1), self.ln_w, self.ln_b)
             z = (h @ self.emb).gather(1, self.pick.expand(many, 1, -1))[:, 0] * self.real + self.bias
             if self.cal:
-                t = torch.from_numpy(np.clip((np.array(ntoks, np.float32) - 3) / 12, 0, 1)[:, None]).to(self.at)
                 sparse, dense, low, high = self.cal
-                z = z * (sparse * (1 - t) + dense * t) + (low * (1 - t) + high * t)
+                if self.cal_mid is not None:
+                    mid_s, mid_b = self.cal_mid
+                    n_arr = np.array(ntoks, np.float32)
+                    ws = np.where(n_arr <= 3.0, 1.0, np.where(n_arr <= 9.5, 1.0 - (n_arr - 3.0) / 6.5, 0.0))
+                    wd = np.where(n_arr >= 18.0, 1.0, np.where(n_arr > 9.5, (n_arr - 9.5) / 8.5, 0.0))
+                    wm = 1.0 - ws - wd
+                    ws_t = torch.from_numpy(ws[:, None]).to(self.at)
+                    wm_t = torch.from_numpy(wm[:, None]).to(self.at)
+                    wd_t = torch.from_numpy(wd[:, None]).to(self.at)
+                    z = z * (sparse * ws_t + mid_s * wm_t + dense * wd_t) + (low * ws_t + mid_b * wm_t + high * wd_t)
+                else:
+                    t = torch.from_numpy(np.clip((np.array(ntoks, np.float32) - 3) / 12, 0, 1)[:, None]).to(self.at)
+                    z = z * (sparse * (1 - t) + dense * t) + (low * (1 - t) + high * t)
             return z.cpu().numpy()
 
 

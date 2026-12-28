@@ -343,8 +343,13 @@ class TestTagCompleter(unittest.TestCase):
         m = tag_completer._load_model(tag_completer.MODEL_PATH)
         rows = m["rating_emb"]
         self.assertEqual(len(rows), 8)
-        for half, full in ((5, 0), (6, 1), (7, 2)):
-            np.testing.assert_allclose(rows[half], (rows[full] + rows[4]) / 2, atol=1e-6)
+        if m["version"] < 6:
+            for half, full in ((5, 0), (6, 1), (7, 2)):
+                np.testing.assert_allclose(rows[half], (rows[full] + rows[4]) / 2, atol=1e-6)
+        else:
+            # V6/V8a：5..7 是原生訓練的上限分級槽（cap<=s/q/e），不再是均值補丁。
+            fake_mean = (rows[:3] + rows[4:5]) / 2
+            self.assertFalse(np.allclose(rows[5:8], fake_mean, atol=1e-3))
         asked = []
         real = tag_completer._v4_queries
 
@@ -363,7 +368,8 @@ class TestTagCompleter(unittest.TestCase):
             plain = fill("free")
             self.assertEqual(plain[1], {4})
             self.assertEqual(fill("free", "nope"), plain)
-            for picked, row in (("general", 5), ("sensitive", 6), ("questionable", 7), ("explicit", 3)):
+            cap_pairs = (("general", 0), ("sensitive", 5), ("questionable", 6), ("explicit", 7)) if m["version"] >= 6 else (("general", 5), ("sensitive", 6), ("questionable", 7), ("explicit", 3))
+            for picked, row in cap_pairs:
                 got, seen = fill("free", picked)
                 self.assertEqual((seen, len(got)), ({row}, 20), picked)
             for picked, row in (("general", 0), ("sensitive", 1), ("questionable", 2), ("explicit", 3)):
@@ -1243,7 +1249,7 @@ class TestSmartFillV7(unittest.TestCase):
                 self.assertFalse(got & bad, (pool, seed, got & bad))
 
     def test_every_rating_and_mode_has_its_own_profile(self):
-        self.assertEqual(set(self.sp.PROFILES), {"general", "sensitive", "explicit", "free"})
+        self.assertEqual(set(self.sp.PROFILES), {"general", "sensitive", "questionable", "explicit", "free"})
         for modes in self.sp.PROFILES.values():
             self.assertEqual(set(modes), {"safe", "balanced", "context"})
 

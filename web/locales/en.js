@@ -3294,6 +3294,8 @@ AI 會先替牌打分數，再從高分的牌裡抽一張。你可以看它實�
 當時記下的|Recorded
 兩邊的末位可能差一點，因為存進網頁的數字四捨五入過。|The last digit may differ because the saved numbers are rounded.
 提問者出發前先帶上條件|Conditions added to each query
+尺度方向|Content focus
+尺度上限|Content cap
 熱門程度|Popularity
 這是模型學到的閘門數值，決定每種條件加進各個提問者的份量。公式見下面「這一步的程式碼」。|These learned gate values set how much of each condition is added to each query. For the formula, press “Show code” at the top right.
 八個角度|Eight angles

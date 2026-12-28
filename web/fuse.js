@@ -5153,6 +5153,8 @@ function wireChrome() {
           body: JSON.stringify({
             tags: ctxTags.length ? [...new Set([...curPins, ...ctxTags])] : curPins,
             heat: aiHeat.heat,
+            ...(aiHeat.heatFlags ? { heatFlags: aiHeat.heatFlags } : {}),
+            ...(aiHeat.heatCap ? { heatCap: aiHeat.heatCap } : {}),
             need: aiHeat.need,
             rating: aiRating,
             ...(settings.ratingFree ? { pickedRating: ratingOf({ ...settings, ratingFree: false }), ...(freeRatingFull ? { pickedFull: true } : {}) } : {}),

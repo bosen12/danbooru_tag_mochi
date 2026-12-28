@@ -67,9 +67,11 @@ LOOK = {t: n for n, ts in {
 }.items() for t in ts.split(",")}
 
 
-def rating_key(rating: str) -> str:
-    """跟 tag_completer 同一套歸類；questionable（情色）max_heat=1 不抽性愛，規劃走 sensitive，模型仍吃 rating_emb[2]。"""
+def rating_key(rating: str, *, v8: bool = False) -> str:
+    """跟 tag_completer 同一套歸類；V5（v8=False）維持 questionable 折回 sensitive，V6/V8（v8=True）獨立成 questionable。"""
     r = str(rating or "explicit").lower()
+    if v8 and r in ("questionable", "nsfw"):
+        return "questionable"
     return {"safe": "general", "sfw": "general", "questionable": "sensitive", "nsfw": "sensitive", "any": "free", "mixed": "free"}.get(r, r if r in ("general", "sensitive", "free") else "explicit")
 
 
@@ -126,6 +128,7 @@ class Config:
     turns: dict = field(default_factory=lambda: {
         "general": Turn(7.0, 13.0, 2.6, frame=0.9, flat=0.55, wide=0.75, concept=0.30, topic=0.35, dark=0.25, share=0.2),
         "sensitive": Turn(6.5, 13.0, 2.6, frame=0.6, flat=0.50, wide=0.65, concept=0.35, topic=0.30, dark=0.30, share=0.25),
+        "questionable": Turn(6.7, 13.5, 2.6, frame=0.45, flat=0.55, wide=0.60, concept=0.37, topic=0.28, dark=0.32, share=0.28),
         "explicit": Turn(7.0, 14.0, 2.6, frame=0.25, flat=0.60, wide=0.55, concept=0.40, topic=0.25, dark=0.35, share=0.3),
         "free": Turn(6.5, 14.0, 2.6, frame=0.45, flat=0.55, wide=0.60, concept=0.35, topic=0.30, dark=0.35, share=0.3),
     })
@@ -133,12 +136,14 @@ class Config:
     turn_dark: dict = field(default_factory=lambda: {
         "general": dict(topic_goal=0.45, topic_push=0.6, topic_ramp=0.02),
         "sensitive": dict(topic_goal=0.45, topic_push=0.7, topic_ramp=0.02),
+        "questionable": dict(topic_goal=0.40, topic_push=0.7, topic_ramp=0.02),
         "explicit": dict(topic_goal=0.35, topic_push=0.7, topic_ramp=0.02),
         "free": dict(topic_goal=0.5, topic_push=0.8, topic_ramp=0.02),
     })
     # 指定地點時，次要細節過度集中的扣分強度、預期出現率倍率。只動排序。
     detail_repeat: dict = field(default_factory=lambda: {
         ("sensitive", False): (7.0, 0.30),
+        ("questionable", False): (6.0, 0.25),
         ("explicit", True): (5.0, 0.20),
         ("free", False): (4.0, 1.00),
     })
@@ -153,7 +158,7 @@ class Config:
     spare: float = 1.8  # 非必要的牌重複時多扣
 
     # 哪些分級用 V7。拿掉某一個，它就回到逐張相同的 V6.5。
-    ratings: tuple = ("general", "sensitive", "explicit", "free")
+    ratings: tuple = ("general", "sensitive", "questionable", "explicit", "free")
     keep_main: float = 0.0  # 色情分級的主動作不算離題：0 照扣，1 完全不扣（也不因「整體感覺像」被扣）
     # 各分級跟全年齡不同的參數；沒列的沿用上面的值。
     by_rating: dict = field(default_factory=lambda: {"explicit": dict(keep_main=1.0), "free": dict(keep_main=1.0)})
@@ -186,27 +191,27 @@ class Config:
     # AI 先只取最前面幾張：每一張都往該分級真實作品的各段比例靠；近三批出過的再多扣。全年齡不用。
     lead_mix: dict = field(default_factory=lambda: {"explicit": 0.8})
     lead_blend: dict = field(default_factory=lambda: {"explicit": 1.6})  # 靠比例補進來的牌，也要跟已選的牌搭
-    lead_repeat: dict = field(default_factory=lambda: {"sensitive": 0.8, "explicit": 0.8, "free": 1.0})
+    lead_repeat: dict = field(default_factory=lambda: {"sensitive": 0.8, "questionable": 0.8, "explicit": 0.8, "free": 1.0})
     lead_relief: float = 0.4  # 貼題的牌重複時，上面那項最多少扣幾成
     # 前兩張抽樣時，近三批出過的牌每出過一次，中選的權重乘一次（分級, 模式）：
     # keep 是一般的倍率；swap 是有一樣貼題的新牌可換時的倍率。候選照舊，權重不會變成 0。
     lead_open: dict = field(default_factory=lambda: {("explicit", "context"): dict(keep=0.6, swap=0.3)})
     lead_open_gap: float = 2.0  # 新牌的分數最多低多少，才算可以換
 
-    def covers(self, rating: str, pool=()) -> bool:
+    def covers(self, rating: str, pool=(), *, v8: bool = False) -> bool:
         """分級開關只控制排序策略。保留 pool 參數以相容原有呼叫。"""
-        return rating_key(rating) in self.ratings
+        return rating_key(rating, v8=v8) in self.ratings
 
-    def turn_for(self, rating: str, history) -> "Turn | None":
+    def turn_for(self, rating: str, history, *, v8: bool = False) -> "Turn | None":
         """這次補牌用哪一份連抽避重；沒有記錄、或這個分級沒開，就是 None（V7.1）。"""
-        return self.turns.get(rating_key(rating)) if any(history or []) and self.covers(rating) else None
+        return self.turns.get(rating_key(rating, v8=v8)) if any(history or []) and self.covers(rating, v8=v8) else None
 
-    def hand_turn_for(self, rating: str, hands) -> "Turn | None":
+    def hand_turn_for(self, rating: str, hands, *, v8: bool = False) -> "Turn | None":
         """避開重複（V7.3）用哪一份；跟 turn_for 分開，畫面記憶是空的也照樣能用。沒有整手牌記憶、或這個分級沒開，就是 None。"""
-        turn = self.turns.get(rating_key(rating)) if any(hands or []) and self.covers(rating) else None
+        turn = self.turns.get(rating_key(rating, v8=v8)) if any(hands or []) and self.covers(rating, v8=v8) else None
         return turn if turn is not None and turn.hand > 0.0 else None
 
-    def keep_scene(self, tags, by_tag, rating, mode, style):
+    def keep_scene(self, tags, by_tag, rating, mode, style, *, v8: bool = False):
         """明確指定場景的複合主題：優先保留 V7.1 的切題排序。"""
         cards = [by_tag[t] for t in tags if t in by_tag]
         if not any(card["group"] == "place" for card in cards):
@@ -214,11 +219,11 @@ class Config:
         if any(card["group"] == "job" for card in cards):
             return True
         # 全年齡的場景探索只用於未指定的畫面。暗房有專門的語境設定時也沿用它。
-        key = rating_key(rating)
+        key = rating_key(rating, v8=v8)
         return key == "general" or (style == "darkroom" and (key, mode) in self.by_level_dark)
 
-    def sized(self, limit: int, engine_first: bool, rating: str = "general") -> "Config":
-        base = replace(self, **self.by_rating.get(rating_key(rating), {}))
+    def sized(self, limit: int, engine_first: bool, rating: str = "general", *, v8: bool = False) -> "Config":
+        base = replace(self, **self.by_rating.get(rating_key(rating, v8=v8), {}))
         cfg = replace(base, **{**base.small, **(base.tiny if limit < 13 else {})}) if limit < base.few else base
         return replace(cfg, **self.engine_first) if engine_first else cfg
 
@@ -286,6 +291,7 @@ REAL_MIX = {"env": 0.18, "pose": 0.17, "clothing": 0.39, "feature": 0.26}
 MIX_BY_RATING = {
     "general": REAL_MIX,
     "sensitive": {"env": 0.12, "pose": 0.17, "clothing": 0.35, "feature": 0.36},
+    "questionable": {"env": 0.09, "pose": 0.20, "clothing": 0.30, "feature": 0.41},
     "explicit": {"env": 0.06, "pose": 0.28, "clothing": 0.21, "feature": 0.45},
     "free": {"env": 0.13, "pose": 0.18, "clothing": 0.33, "feature": 0.36},
 }
@@ -817,6 +823,11 @@ PROFILES = {
         "balanced": Profile(3.0, 1.20, .38, 1.56, 0, True),
         "context": Profile(3.3, 1.16, .41, 1.70, 0, True),
     },
+    "questionable": {
+        "safe": Profile(2.6, 1.22, .32, 1.38, 0, True),
+        "balanced": Profile(2.9, 1.16, .37, 1.50, 0, True),
+        "context": Profile(3.2, 1.10, .40, 1.64, 0, True),
+    },
     "explicit": {
         "safe": Profile(2.4, 1.20, .30, 1.30, 1.45, True),
         "balanced": Profile(2.7, 1.12, .35, 1.42, 1.36, True),
@@ -848,8 +859,8 @@ def _ranking_index(tags, meta) -> dict[str, Any]:
 class Ranking:
     """只加減有限分數。所有狀態只存在這一次補牌，沒有全域換批記憶。"""
 
-    def __init__(self, cfg, rating, mode, heat, size, engine, tags, meta, pool, prior, theme, history, evidence, common=None):
-        key = rating_key(rating)
+    def __init__(self, cfg, rating, mode, heat, size, engine, tags, meta, pool, prior, theme, history, evidence, common=None, *, v8: bool = False):
+        key = rating_key(rating, v8=v8)
         profile = PROFILES[key][mode]
         # 短補牌改用較溫和的排序。語境模式 10 張在重扣時容易偏離主題。
         if key == "general" and mode == "context" and not engine and size < cfg.few:

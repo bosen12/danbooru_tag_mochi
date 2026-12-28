@@ -288,7 +288,7 @@ export function build(R, { english = false, banned = () => false } = {}) {
           "兩邊的末位可能差一點，因為存進網頁的數字四捨五入過。")
         + blk(`${w.length} 個分數換成比重`, "real", `<ul class="f-rows">${w.map((v, i) => `<li${i === t ? " data-win" : ""}><span><button type="button" class="fc"${i < 6 ? "" : ` style="${suit(modelIDs[i - 6] || 0)}"`} data-ui="tok:${i}" aria-pressed="${i === t}">${i < 6 ? "提問者：" : ""}${esc(toks[i])}</button></span>${left(v, mw, i)}<b>${num(L.score[q][i])} → ${pct(v)}</b></li>`).join("")}</ul>`,
           `點名字換一個對照。這裡看的是第 ${l + 1} 遍的角度 ${L.head + 1}。提問者也會互相看。`)
-        + (M.gate ? blk("提問者出發前先帶上條件", "real", `<div class="f-scroll"><table class="f-tab f-gate"><tr><th></th><th>尺度</th><th>分級</th><th>時代</th><th>熱門程度</th></tr>${M.gate.map((g, i) => `<tr><td>${ASK[i]}</td>${g.map((v) => `<td>${num(v, 3)}</td>`).join("")}</tr>`).join("")}</table></div>`, "這是模型學到的閘門數值，決定每種條件加進各個提問者的份量。公式見下面「這一步的程式碼」。") : "");
+        + (M.gate ? blk("提問者出發前先帶上條件", "real", `<div class="f-scroll"><table class="f-tab f-gate"><tr><th></th>${(M.gate[0]?.length === 5 ? ["分級", "尺度方向", "尺度上限", "時代", "熱門程度"] : ["尺度", "分級", "時代", "熱門程度"]).map((h) => `<th>${h}</th>`).join("")}</tr>${M.gate.map((g, i) => `<tr><td>${ASK[i]}</td>${g.map((v) => `<td>${num(v, 3)}</td>`).join("")}</tr>`).join("")}</table></div>`, "這是模型學到的閘門數值，決定每種條件加進各個提問者的份量。公式見下面「這一步的程式碼」。") : "");
     },
   });
   add("heads", "八個角度", {

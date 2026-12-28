@@ -180,7 +180,7 @@ def patch_completer(p: Patch):
     p.tail("att = np.matmul(", "_R.att(q, k, att)", fn)
     p.tail("w /= w.sum(", "_R.soft(w)", fn)
     fn = "def _forward_v4("
-    p.tail("t_reg = min(", "_R.keep_raw(logits)", fn)
+    p.head("logits = logits * cs + cb", "_R.keep_raw(logits)", fn)
     p.head("return logits", "_R.forward(locals())", fn)
     p.head("return logits", "_R.batch(len(seq_idxs_list), n_tok)", "def _forward_v4_batch(")
 
@@ -340,11 +340,17 @@ class Recorder:
                 "score": [[r(x) for x in row] for row in lay["att"][head]],
             })
         gate = m.get("q_cond_gate")
+        rh = L["req_heat"]
+        cond = (
+            {"heat": int(rh[1]), "heatFlags": int(rh[0]), "heatCap": int(rh[1]), "rating": int(L["req_rating"]), "era": int(L["req_era"]), "quality": int(L["req_qual"])}
+            if isinstance(rh, tuple)
+            else {"heat": int(rh), "rating": int(L["req_rating"]), "era": int(L["req_era"]), "quality": int(L["req_qual"])}
+        )
         return {
             "dim": int(m["emb"].shape[1]), "heads": int(m["heads"]), "headDim": int(layers[0]["q"].shape[-1]), "ffn": int(m["ffn"]),
             "cards": cards, "layers": out,
             "gate": None if gate is None else [[r(x) for x in row] for row in gate],
-            "cond": {"heat": int(L["req_heat"]), "rating": int(L["req_rating"]), "era": int(L["req_era"]), "quality": int(L["req_qual"])},
+            "cond": cond,
         }
 
     def dot(self, ps, i: int):
@@ -704,6 +710,10 @@ def main():
         ARGS["picked_rating"] = request["picked_rating"]
         if request.get("picked_full") is True:
             ARGS["picked_full"] = True
+    if "heat_flags" in request:
+        ARGS["heat_flags"] = request["heat_flags"]
+    if "heat_cap" in request:
+        ARGS["heat_cap"] = request["heat_cap"]
     exclude = request.get("exclude", [])
 
     try:

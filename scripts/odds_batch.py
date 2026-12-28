@@ -61,11 +61,7 @@ def forward(m, xs, ntoks):
         if len(idxs):
             head = whole if s == 5 else whole + x[first + s + 1]
             logits[:, idxs] += tc._ln2d(head, m["out_ln_w"], m["out_ln_b"]) @ m["emb_by_sec"][s].T
-    if "cal_scale_sparse" in m and "cal_scale_dense" in m:
-        for i, n in enumerate(ntoks):
-            t = min(1.0, max(0.0, (n - 3.0) / 12.0))
-            logits[i] = (logits[i] * (m["cal_scale_sparse"] * (1.0 - t) + m["cal_scale_dense"] * t)
-                         + (m["cal_bias_sparse"] * (1.0 - t) + m["cal_bias_dense"] * t))
+    logits = tc._apply_cal_batch(logits, m, ntoks)
     return logits
 
 
