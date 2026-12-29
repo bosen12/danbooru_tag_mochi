@@ -279,7 +279,7 @@ class ServerTest(unittest.TestCase):
         request = dict(runs=[{"tags": ["1girl", "rain"], "rounds": 3, "chains": 8, "from": 0, "avoid": True}], rating="general", heat="tease", mode="balanced", seed=7, exclude=[])
         code = """import sys, os; sys.path[:0] = ['scripts', '.']
 import numpy as np, odds_batch, odds_gpu, tag_completer as tc
-left = [40]
+left = [12]
 class Fake:
     name, kind = 'Fake', 'cuda'
     def __init__(self, m): self.m = m
@@ -293,7 +293,8 @@ class Fake:
 odds_gpu.Gpu = Fake
 odds_gpu.main(sys.argv[1])"""
         name = address()
-        proc = subprocess.Popen([sys.executable, "-B", "-c", code, name], cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        fake_env = {**os.environ, "OPENBLAS_NUM_THREADS": "4", "OMP_NUM_THREADS": "4"}
+        proc = subprocess.Popen([sys.executable, "-B", "-c", code, name], cwd=ROOT, env=fake_env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.addCleanup(lambda: (proc.kill(), proc.wait(), proc.stdin.close(), proc.stdout.close()))
         self.assertEqual(json.loads(proc.stdout.readline()), {"name": "Fake", "kind": "cuda"})
         server._ODDS_GPU["card"] = "Fake"

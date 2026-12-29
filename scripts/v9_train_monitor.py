@@ -264,7 +264,7 @@ def make_handler(store: Store):
 
 
 def detect_torch_pythons() -> list[str]:
-    """依序回傳所有存在的候選 Python（專案 .venv -> sibling waifu-score\.venv -> ComfyUI python_embeded），供 bat 逐一測 torch。"""
+    r"""依序回傳所有存在的候選 Python（專案 .venv -> sibling waifu-score\.venv -> ComfyUI python_embeded），供 bat 逐一測 torch。"""
     candidates: list[Path] = [
         ROOT / ".venv" / "Scripts" / "python.exe",
         ROOT.parent / "waifu-score" / ".venv" / "Scripts" / "python.exe",

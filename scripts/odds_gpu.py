@@ -257,10 +257,16 @@ def main(name=None):
         threading.Thread(target=leave, daemon=True).start()
     m = tc._load_model(tc.MODEL_PATH)
     gpu, (xs, ntoks) = Gpu(m), sample(tc, m)
+    import odds_batch as _ob
+    cpu_z = forward(m, xs, ntoks)
+    cpu_h = _ob._LAST_BATCH_H
     g_out = gpu(xs, ntoks)
-    g_z = g_out[:, : len(m["out_bias"])] if g_out.shape[1] > len(m["out_bias"]) else g_out
-    if not close(g_z, forward(m, xs, ntoks)):
+    v_dim = len(m["out_bias"])
+    g_z = g_out[:, :v_dim] if g_out.shape[1] > v_dim else g_out
+    if not close(g_z, cpu_z):
         raise SystemExit("[odds_gpu] scores differ")
+    if g_out.shape[1] > v_dim and cpu_h is not None and not close(g_out[:, v_dim:], cpu_h):
+        raise SystemExit("[odds_gpu] h_global differs")
     listener = Listener(name) if name else None
     print(json.dumps(dict(name=gpu.name, kind=gpu.kind)), flush=True)
     if name:
