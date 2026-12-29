@@ -203,6 +203,7 @@ def patch_completer(p: Patch):
     p.head("adj += rank_policy.adjustment(", "_R.mark('avoid', adj)")
     p.note("# 「彈鋼琴」仍需要", "_R.mark('policy', adj)")
     p.tail("ranked.append((adj, int(idx)", "_R.ranked(adj, int(idx), nt, info)")
+    p.above("if not ranked:", "_R.sync_ranked(ranked)", loop)
     p.tail("w_p /= w_p.sum()", "_R.odds(ranked, pool_cands[:top_k], w_p, temp, bool(opening), rng)")
     p.tail("pick_i = int(rng.choice(", "_R.pick(pick_i)")
 
@@ -505,8 +506,10 @@ class Recorder:
             T["scene"] = -plan.scene * np.where(L["essential"][idx], 0.0, L["used"][idx])
         if L["far"] is not None:
             T["far"] = -plan.away * (L["far"][idx] if lack is None else np.where(L["everyday"][idx], 0.0, L["far"][idx]))
-        if lack is not None:
+        if lack is not None and not (L.get("use_v85_retain") and L["real_step"] < min(6, L.get("eff_cap", L["cap"]))):
             T["plain"] = plan.plain * lack[idx] + plan.theme * np.maximum(0.0, -theme) * (lack[idx] > 0.0)
+        if L.get("v85_damp") is not None:
+            T["plain"] = T["plain"] - L["v85_damp"][idx]
         T["clue"] = self.clue[idx]
         echo = np.array([self.echo.get(int(i), 0.0) for i in idx])
         T["focus"] = rk.bias[idx] - self.clue[idx] - echo
@@ -520,9 +523,15 @@ class Recorder:
             past = past - plan.stale * np.where(L["essential"], 0.0, L["mood"])
         if L["over"] is not None:
             past = past - L["over"]
+        look_pen = None
         if L["look"] is not None:
             need = L["essential"] if L["look_need"] is None else L["look_need"]
-            past = past - np.where(need & ~L["look_acts"], 0.5, 1.0) * L["look"].penalty(L["cur_pool"])
+            look_pen = np.where(need & ~L["look_acts"], 0.5, 1.0) * L["look"].penalty(L["cur_pool"])
+        if L.get("pair_mem") is not None:
+            pm = np.where(L["must"], L["hand_turn"].must, 1.0) * L["pair_mem"].penalty(L["cur_pool"])
+            look_pen = pm if look_pen is None else np.maximum(look_pen, pm)
+        if look_pen is not None:
+            past = past - look_pen
         T["look"] = past[idx] + echo
         if L["hands"] is not None:
             T["hands"] = -L["_held"](L["cur_pool"])[idx]
@@ -581,6 +590,13 @@ class Recorder:
             near = max(((sim.get(t[2], {}).get(nt, 0.0), t[2]) for t in L["picked_records"]), default=None)
         self.kept[i] = {"marks": [r(m[k], 3) for k in ADJ], "adj": r(adj, 4), "why": self._why,
                         "near": [self.tid(near[1]), r(near[0], 3)] if near and near[0] else None}
+
+    def sync_ranked(self, ranked):
+        for adj, i, _info, _nt, _p, _np in ranked:
+            if i in self.kept:
+                self.kept[i]["adj"] = r(adj, 4)
+            else:
+                self.kept[i] = {"marks": [0.0] * len(ADJ), "adj": r(adj, 4), "why": None, "near": None}
 
     def odds(self, ranked, cands, w, temp, opening, rng):
         u, guess = self.peek(rng, w)

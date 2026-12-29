@@ -170,6 +170,71 @@ process.stdout.write(JSON.stringify({ evictions }));
             rep = json.loads(proc.stdout)
             self.assertEqual(rep["evictions"], [], f"V8a JS applyPin evictions: {rep['evictions']}")
 
+    def test_v85_short_hand_and_context_guards(self):
+        """V8.5 Stage A+B: target_count short-hand activates 1-key planning and respects portrait/no-humans guards."""
+        m = tc._load_model(tc.MODEL_PATH)
+        if m is None or int(m.get("version", 0)) < 6:
+            self.skipTest("v6 model not present")
+        # Stage A: target_count=8 with over-fetched limit=12 gets keys=1 (not tiny keys=0)
+        cfg_short = scene_plan.Config().sized(8, False, "explicit", v8=True, short_plan=True)
+        cfg_old = scene_plan.Config().sized(8, False, "explicit", v8=True, short_plan=False)
+        self.assertEqual(cfg_short.keys, 1)
+        self.assertEqual(cfg_old.keys, 0)
+        # Context guards: close-up portrait & no humans must not force forbidden skeleton axes
+        by_tag = tc._load_lex_meta()["by_tag"]
+        dims_close = scene_plan.open_dims({"1girl", "portrait"}, ["1girl", "portrait"], by_tag, short_plan=True)
+        self.assertFalse({"place", "outfit", "act", "pose"} & set(dims_close))
+        dims_nh = scene_plan.open_dims({"no humans"}, ["no humans"], by_tag, short_plan=True)
+        self.assertFalse({"outfit", "act", "pose"} & set(dims_nh))
+        # Short-hand complete works cleanly both with reroll=True and reroll=False
+        for reroll in (False, True):
+            r = tc.complete(
+                ["1girl", "huge breasts"], rating="explicit", heat="mixed", mode="context",
+                limit=14, target_count=10, chain=True, seed=42, reroll=reroll, plan=scene_plan.Config(),
+            )
+            self.assertTrue(r["available"])
+            self.assertEqual(len(r["items"]), 14)
+
+    def test_v85_skeleton_pair_memory(self):
+        """V8.5 Stage C: SkeletonPairMemory penalizes repeated skeleton combos across 60 hands without touching given pins."""
+        m = tc._load_model(tc.MODEL_PATH)
+        if m is None or int(m.get("version", 0)) < 6:
+            self.skipTest("v6 model not present")
+        by_tag = tc._load_lex_meta()["by_tag"]
+        tag2idx = {tc._norm(t): i for i, t in enumerate(m["tags"])}
+        hist = [["1girl", "classroom", "school uniform", "sitting"] for _ in range(3)]
+        pm = scene_plan.SkeletonPairMemory(hist, tag2idx, len(m["tags"]), by_tag, given={"1girl"})
+        self.assertTrue(pm.any)
+        # Empty non-given pool -> zero penalty (no blind single-item ban)
+        self.assertEqual(float(pm.penalty({"1girl"}).max()), 0.0)
+        # Once classroom is placed (passed as set!), previously paired school uniform gets penalized, given pin stays 0
+        pen = pm.penalty({"1girl", "classroom"})
+        self.assertGreater(float(pen[tag2idx["school uniform"]]), 0.0)
+        self.assertLessEqual(float(pen.max()), pm.cap + 1e-6)
+        self.assertEqual(float(pen[tag2idx["1girl"]]), 0.0)
+        # Unpaired outfit (e.g. bikini) gets zero penalty
+        if "bikini" in tag2idx:
+            self.assertEqual(float(pen[tag2idx["bikini"]]), 0.0)
+
+    def test_v85_darkroom_v5_unchanged(self):
+        """V8.5 flags must not alter version <= 5 (darkroom) outputs."""
+        if not tc.DARKROOM_MODEL_PATH.is_file():
+            self.skipTest("darkroom model not present")
+        dm = tc._load_model(tc.DARKROOM_MODEL_PATH)
+        if dm is None or int(dm.get("version", 0)) >= 6:
+            self.skipTest("darkroom model is already v6+")
+        r_on = tc.complete(
+            ["1girl", "large breasts"], rating="explicit", heat="mixed", mode="context", style="darkroom",
+            limit=12, target_count=8, chain=True, seed=7, plan=scene_plan.Config(),
+            hand_history=[["1girl", "bed", "lingerie"]], v85_short=True, v85_retain=True, v85_pair_mem=True,
+        )
+        r_off = tc.complete(
+            ["1girl", "large breasts"], rating="explicit", heat="mixed", mode="context", style="darkroom",
+            limit=12, chain=True, seed=7, plan=scene_plan.Config(),
+            hand_history=[["1girl", "bed", "lingerie"]], v85_short=False, v85_retain=False, v85_pair_mem=False,
+        )
+        self.assertEqual([i["tag"] for i in r_on["items"]], [i["tag"] for i in r_off["items"]])
+
 
 if __name__ == "__main__":
     unittest.main()

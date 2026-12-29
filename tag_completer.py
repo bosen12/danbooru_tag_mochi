@@ -273,19 +273,32 @@ def _tag_static(m: dict[str, Any], by_tag: dict[str, dict[str, Any]]) -> dict[st
     if st is not None and st["by_tag"] is by_tag:
         return st
     import numpy as np
+    import reroll_policy as rp
 
     norm = tuple(_norm(t) for t in m["tags"])
     n = len(norm)
+    filler_set = rp._LOW_INFORMATION | frozenset({
+        "blush", "open mouth", "looking at viewer", "parted lips", "smile",
+        "light smile", "closed mouth", "nose blush", "sweat", "sweatdrop",
+        "collarbone", "cleavage", "bare shoulders",
+    })
 
     def mask(pred):
         out = np.fromiter((pred(by_tag.get(t)) for t in norm), dtype=np.bool_, count=n)
         out.setflags(write=False)
         return out
 
+    filler_mask = np.fromiter((t in filler_set for t in norm), dtype=np.bool_, count=n)
+    filler_mask.setflags(write=False)
+
     st = {
         "by_tag": by_tag,
         "norm": norm,
         "sex_act": mask(lambda i: bool(i) and i["mutex"] == "sex_act"),
+        "skel_setting": mask(lambda i: bool(i) and i["section"] == "env" and i["group"] == "place"),
+        "skel_outfit": mask(lambda i: bool(i) and i["section"] == "clothing" and i["layer"] == "garment" and i["mutex"] in rp._OUTFIT),
+        "skel_action": mask(lambda i: bool(i) and i["section"] == "pose" and (i["mutex"] in rp._ACTION or i["mutex"] in ("body_pose", "sex_act"))),
+        "low_info_filler": filler_mask,
         "sec": {},
     }
     m["_static"] = st
@@ -1289,7 +1302,9 @@ def complete_level(pool_tags: list[str], need: list[str] | None = None, **kw) ->
     if limit == 1:
         return first
     if kw.get("chain"):
-        res = complete([*(pool_tags or []), head["tag"]], **{**fill, "limit": limit - 1, "theme_tags": pool_tags})
+        tc = kw.get("target_count")
+        extra_tc = {"target_count": max(1, int(tc) - 1)} if tc is not None else {}
+        res = complete([*(pool_tags or []), head["tag"]], **{**fill, "limit": limit - 1, "theme_tags": pool_tags, **extra_tc})
         res["items"] = [head, *res["items"]]
     else:
         # 關閉連鎖推理時每張建議各自獨立：其他牌照原本的池算，不能被第一張擋掉或改順序。
@@ -1338,7 +1353,11 @@ def complete(
     theme_tags: list[str] | None = None,
     plan: "scene_plan.Config | None" = None,
     plan_log: dict | None = None,
+    target_count: int | None = None,
     v8_decode: bool = True,
+    v85_short: bool = True,
+    v85_retain: bool = True,
+    v85_pair_mem: bool = True,
     model_path: Path = MODEL_PATH,
     darkroom_path: Path = DARKROOM_MODEL_PATH,
     lex_path: Path = LEXICON_PATH,
@@ -1838,6 +1857,7 @@ def complete(
                           "group": best[1]["group"], "prob": round(best[0], 4), **({"step": 1} if chain else {})})
     elif chain:
         cap = max(1, min(50, int(limit or 12)))
+        eff_cap = max(1, min(cap, int(target_count))) if target_count is not None else cap
         sim_map = _load_high_cos()
         cur_idxs = list(in_idxs)
         cur_pool = set(init_lex_pool)
@@ -2024,20 +2044,23 @@ def complete(
             turn_ = turn if turn is not None else hand_turn
             extra = dict(worn=worn, wide=turn_.wide, worn_weight=turn_.concept) if worn is not None else {}
             keys = scene_plan.plan(
-                cfg=plan, seed=seed_i, mode=mode_l, limit=cap, pool=set(cur_pool), pins=list(rank_policy.focus), idxs=list(cur_idxs),
+                cfg=plan, seed=seed_i, mode=mode_l, limit=eff_cap if use_v85_short else cap, pool=set(cur_pool), pins=list(rank_policy.focus), idxs=list(cur_idxs),
                 state={"pool": set(cur_pool), "excl": set(cur_excl), "imp": set(cur_imp), "garment": cur_has_garment},
                 by_tag=by_tag, tags_list=norm_list, logits=probs_of, valid=valid, apply=apply,
                 score=lambda p: _score_probs(p, _MODE_ALPHA[mode_l]) + rerank.bias - (0.0 if worn is None else worn), p_pool=p0, p_empty=p_empty,
-                history=past, log=plan_log, **extra,
+                history=past, log=plan_log, short_plan=use_v85_short, **extra,
             )
             return keys[0], keys[1], z0, p0, ts
 
-        attention = ease = mood = lack = far = everyday = must = None
+        attention = ease = mood = lack = far = everyday = must = essential = None
         tuned = False
         people = "no humans" not in cur_pool
+        use_v85_short = is_v6 and use_v8_decode and v85_short and (4 <= eff_cap <= 12) and p_opening is None
+        use_v85_retain = is_v6 and use_v8_decode and v85_retain and sec_filter == "all" and (4 <= eff_cap <= 12)
+        use_v85_pair_mem = is_v6 and use_v8_decode and v85_pair_mem
         if planned:
             rating_k = scene_plan.rating_key(rating_l, v8=is_v6)
-            plan = plan.sized(cap, p_opening is not None, rating_l, v8=is_v6)
+            plan = plan.sized(eff_cap if (is_v6 and use_v8_decode and v85_short) else cap, p_opening is not None, rating_l, v8=is_v6, short_plan=use_v85_short)
             if reroll and not reroll_guard:
                 plan = scene_plan.replace(plan, blend=plan.lead_blend.get(rating_k, 1.0))
             elif level_fill and reroll_guard and p_opening is None:
@@ -2099,6 +2122,11 @@ def complete(
             hands = scene_plan.HandMemory(hand_rows, tag2idx, len(tags_list), by_tag, given, hand_turn)
             if not hands.any:
                 hands = None
+        pair_mem = None
+        if use_v85_pair_mem and hands is not None and len(hand_rows) >= 10:
+            pair_mem = scene_plan.SkeletonPairMemory(hand_rows, tag2idx, len(tags_list), by_tag, given)
+            if not pair_mem.any:
+                pair_mem = None
 
         def _held(pool):
             """整手牌記憶的扣分：必備牌只扣幾成。構想、補牌、自檢共用。"""
@@ -2133,6 +2161,9 @@ def complete(
             if look is not None:
                 need = essential if look_need is None else look_need
                 cost = np.where(need & ~look_acts, 0.5, 1.0) * look.penalty(pool)
+            if pair_mem is not None:
+                pm = np.where(must, hand_turn.must, 1.0) * pair_mem.penalty(pool)
+                cost = pm if cost is None else np.maximum(cost, pm)
             if hands is not None:
                 held = _held(pool)
                 cost = held if cost is None else cost + held
@@ -2339,7 +2370,7 @@ def complete(
                             scores = scores + 0.75 * facet
                 if far is not None:
                     scores = scores - plan.away * (far if lack is None else np.where(everyday, 0.0, far))
-                if lack is not None:
+                if lack is not None and not (use_v85_retain and real_step < min(6, eff_cap)):
                     scores = scores + plan.plain * lack + plan.theme * np.maximum(0.0, -theme_scores) * (lack > 0.0)
                 if main_ease is not None:
                     scores = scores + main_ease * (plan.theme * np.maximum(0.0, -theme_scores) + plan.support * np.maximum(0.0, -support))
@@ -2360,6 +2391,31 @@ def complete(
                     if chunk:
                         rerank.observe(probe_batch([[i] for i in chunk]), p_empty)
                 rerank.adjust(scores, probs, real_step)
+            missing_axes: list[str] = []
+            v85_damp = None
+            if use_v85_retain and real_step < min(6, eff_cap):
+                is_close = bool(scene_plan._CLOSE & cur_pool)
+                has_solid_bg = not bg_tags.isdisjoint(cur_pool)
+                is_nude = bool(scene_plan._NUDE_TAGS & cur_pool)
+                has_setting = any(by_tag.get(t, {}).get("section") == "env" and by_tag[t]["group"] == "place" for t in cur_pool)
+                has_outfit = any(
+                    by_tag.get(t, {}).get("section") == "clothing" and by_tag[t]["layer"] == "garment" and by_tag[t]["mutex"] in reroll_policy._OUTFIT
+                    for t in cur_pool
+                )
+                has_action = any(
+                    by_tag.get(t, {}).get("section") == "pose" and (by_tag[t]["mutex"] in reroll_policy._ACTION or by_tag[t]["mutex"] in ("body_pose", "sex_act"))
+                    for t in cur_pool
+                )
+                if not has_setting and not is_close and not has_solid_bg:
+                    missing_axes.append("setting")
+                if not has_outfit and people and not is_close and not is_nude:
+                    missing_axes.append("outfit")
+                if not has_action and people and not is_close:
+                    missing_axes.append("action")
+                if len(missing_axes) >= 2 or (len(missing_axes) >= 1 and real_step < 5):
+                    damp_mask = st["low_info_filler"] if essential is None else (st["low_info_filler"] & ~essential)
+                    v85_damp = np.where(damp_mask, 0.65, 0.0).astype(np.float32)
+                    scores = scores - v85_damp
             scores = np.where(probs >= floor, scores, -1e9)
             if sec_mask is not None:
                 scores = np.where(sec_mask, scores, -1e9)
@@ -2466,6 +2522,71 @@ def complete(
                 ranked.append((adj, int(idx), info, nt, float(probs[idx]), next_pool))
                 if len(ranked) >= 48:
                     break
+
+            if missing_axes:
+                decay_ax = max(0.45, 1.0 - 0.10 * real_step)
+                ax_boost = {"setting": 0.90 * decay_ax, "outfit": 0.60 * decay_ax, "action": 0.55 * decay_ax}
+                ax_floor = {"setting": max(floor, 0.008), "outfit": max(floor, 0.012), "action": max(floor, 0.012)}
+                ax_masks = {"setting": st["skel_setting"], "outfit": st["skel_outfit"], "action": st["skel_action"]}
+                seen_ranked = {r[1] for r in ranked}
+                ax_counts = {ax: 0 for ax in missing_axes}
+                boosted_ranked = []
+                for adj_r, idx_r, info_r, nt_r, prob_r, np_r in ranked:
+                    b_add = 0.0
+                    for ax in missing_axes:
+                        if ax_masks[ax][idx_r]:
+                            ax_counts[ax] += 1
+                            b_add = max(b_add, ax_boost[ax])
+                    boosted_ranked.append((adj_r + b_add, idx_r, info_r, nt_r, prob_r, np_r))
+                ranked = boosted_ranked
+                for ax in missing_axes:
+                    if ax_counts[ax] >= 2:
+                        continue
+                    elig = ax_masks[ax] & (probs >= ax_floor[ax]) & (scores > -1e8)
+                    if theme_scores is not None:
+                        elig = elig & (theme_scores > -0.45)
+                    cand_ax = np.flatnonzero(elig)
+                    if not cand_ax.size:
+                        continue
+                    order_ax = cand_ax[np.argsort(-scores[cand_ax])[:10]]
+                    added_ax = 0
+                    for idx_a in order_ax:
+                        ia = int(idx_a)
+                        if ia in seen_ranked:
+                            continue
+                        info_a, nt_a, next_pool_a = _valid_info(tags_list[ia], cur_pool, cur_excl, cur_imp, cur_has_garment)
+                        if info_a is None or next_pool_a is None:
+                            continue
+                        adj_a = float(scores[ia]) + ax_boost[ax]
+                        cw_a = info_a["words"]
+                        if cw_a:
+                            for pw, prev_sec, prev_is_seed in chain_words:
+                                if cw_a <= pw:
+                                    adj_a -= 1.85
+                                    break
+                                if pw <= cw_a and (not prev_is_seed) and info_a["section"] == prev_sec:
+                                    adj_a -= 0.95
+                                    break
+                        sub_a = info_a["sub"]
+                        if sub_a and sub_a not in _GENERIC_SUBS and chain_sub_cnt[sub_a] > 0:
+                            adj_a -= 0.85 * chain_sub_cnt[sub_a]
+                        cpen_a = chain_cos_pen.get(nt_a)
+                        if cpen_a:
+                            adj_a -= cpen_a
+                        if avoid_set and nt_a in avoid_set:
+                            rep_a = 2.45 if info_a["mutex"] in _MAIN_AVOID_MUTEX else (1.80 if step_i < 2 else (1.05 if step_i < 5 else 0.45))
+                            if rank_policy is not None and step_i >= 2:
+                                rep_a = rank_policy.repeat_penalty(nt_a, info_a, rep_a)
+                            adj_a -= rep_a
+                        if rank_policy is not None:
+                            adj_a += rank_policy.adjustment(nt_a, info_a, step_i, float(theme_scores[ia]) if theme_scores is not None else 0.0)
+                        if soft_policy is not None:
+                            adj_a -= _reroll_penalty(nt_a, info_a, cur_pool, next_pool_a)
+                        ranked.append((adj_a, ia, info_a, nt_a, float(probs[ia]), next_pool_a))
+                        seen_ranked.add(ia)
+                        added_ax += 1
+                        if ax_counts[ax] + added_ax >= 3:
+                            break
 
             if not ranked:
                 break

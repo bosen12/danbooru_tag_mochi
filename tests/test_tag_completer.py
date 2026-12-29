@@ -974,8 +974,9 @@ class TestSmartFillV7(unittest.TestCase):
         self.assertGreater(smiles([], ["fishing rod", "water"]), smiles(["smile"], ["smile", "water"]))
 
     def test_few_cards_do_not_plan_a_picture(self):
-        """只補幾張，或引擎已經抽好牌（引擎先）時不另外構思畫面。"""
-        for extra, limit, planned in (([], 12, 0), ([], 16, 1), (["maid", "long hair"], 30, 0)):
+        """極少張數，或引擎已經抽好牌（引擎先）時不另外構思畫面；V8.5 在 4～12 張短手恢復 1 張骨架構想。"""
+        is_v6 = (tag_completer._load_model(tag_completer.MODEL_PATH) or {}).get("version", 0) >= 6
+        for extra, limit, planned in (([], 3, 0), ([], 12, 1 if is_v6 else 0), ([], 16, 1), (["maid", "long hair"], 30, 0)):
             log = {}
             self.fill(["1girl", "fishing", *extra], limit, focus_tags=["1girl", "fishing"] if extra else None, plan_log=log)
             self.assertEqual(len(log.get("chosen", [])), planned, (extra, limit))

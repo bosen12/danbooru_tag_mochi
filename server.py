@@ -8807,6 +8807,13 @@ class Handler(BaseHTTPRequestHandler):
                     if payload.get("pickedFull") is True:
                         v7["picked_full"] = True
                 v7.update(_parse_heat_ortho(payload))
+                if payload.get("targetCount") is not None:
+                    try:
+                        tc = int(payload["targetCount"])
+                        if 1 <= tc <= 60:
+                            v7["target_count"] = tc
+                    except (TypeError, ValueError):
+                        pass
                 if SMART_FILL_V7_DECODE:
                     v7["v8_decode"] = False
             res = tag_completer.complete_level(

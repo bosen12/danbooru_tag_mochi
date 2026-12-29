@@ -5160,6 +5160,7 @@ async function drawBatchNow(gen, intent, epoch) {
           // 引擎先才送（池子空的也送空的）：伺服器靠它分出哪些是使用者的牌、哪些是引擎抽的。
           ...(aiFillOrder === "engine" ? { focusTags: [...intent.pool] } : {}),
           reroll: true,
+          targetCount: aiFillCount,
           limit: Math.min(50, Math.max(aiFillCount + 4, 12)),
           exclude: [...new Set([...bannedSet, ...aiSkipSet, ...lookBans, ...aiHeat.exclude, ...castExclude(lex, cast, queryTags), ...groupBans])],
         }),
@@ -7740,6 +7741,7 @@ $("pool-ai-fill")?.addEventListener("click", () => {
           sceneHistory,
           ...(Array.isArray(handHistory) ? { handHistory } : {}),
           reroll: Number(seed) > 0,
+          targetCount: limit || 12,
           limit: chain ? Math.min(50, Math.max((limit || 12) + 4, 16)) : Math.min(60, Math.max((limit || 24) + 12, 36)),
           exclude: [...new Set([...bans, ...skipSet, ...aiHeat.exclude, ...castExclude(lex, settings, queryTags)])],
         }),

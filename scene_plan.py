@@ -17,11 +17,13 @@ import reroll_policy as rp
 
 MAX_HAND = 60  # 再多，模型就看不完整手牌，比較沒有意義；沿用 V6.5
 DIMS = ("place", "act", "pose", "view", "air", "prop")
+SHORT_DIMS = ("place", "act", "outfit", "pose", "view", "air", "prop")
 # 一眼看得出來的程度；背景色、髮飾不在裡面。
-WEIGHT = {"place": 1.0, "act": 1.0, "pose": 0.5, "view": 0.6, "air": 0.6, "prop": 0.25}
+WEIGHT = {"place": 1.0, "act": 1.0, "outfit": 0.85, "pose": 0.5, "view": 0.6, "air": 0.6, "prop": 0.25}
 P_MIN = {"safe": 0.035, "balanced": 0.022, "context": 0.014}
 _NOT_A_VIEW = ("out of frame", "cropped", "fake", "focus", "mugshot", "viewfinder", "censoring", "crotch", " only")
 _CLOSE = frozenset({"portrait", "close-up", "head only"})
+_NUDE_TAGS = frozenset({"completely nude", "nude", "topless", "bottomless", "no clothes"})
 _DULL = rp._LOW_INFORMATION | {"nature", "building", "lamp", "shade", "different shadow", "sky focus", "people", "crowd", "official alternate costume"}
 
 
@@ -222,9 +224,12 @@ class Config:
         key = rating_key(rating, v8=v8)
         return key == "general" or (style == "darkroom" and (key, mode) in self.by_level_dark)
 
-    def sized(self, limit: int, engine_first: bool, rating: str = "general", *, v8: bool = False) -> "Config":
+    def sized(self, limit: int, engine_first: bool, rating: str = "general", *, v8: bool = False, short_plan: bool = False) -> "Config":
         base = replace(self, **self.by_rating.get(rating_key(rating, v8=v8), {}))
-        cfg = replace(base, **{**base.small, **(base.tiny if limit < 13 else {})}) if limit < base.few else base
+        if short_plan and 4 <= limit <= 12:
+            cfg = replace(base, **base.small)
+        else:
+            cfg = replace(base, **{**base.small, **(base.tiny if limit < 13 else {})}) if limit < base.few else base
         return replace(cfg, **self.engine_first) if engine_first else cfg
 
 
@@ -244,14 +249,16 @@ class Concept:
     rng: Any = None
 
 
-def dim_of(tag: str, info: dict[str, Any]) -> str | None:
+def dim_of(tag: str, info: dict[str, Any], *, short_plan: bool = False, allow_sex_act: bool = False) -> str | None:
     if tag in _DULL and tag not in _BASIC_POSE:
         return None
     g, mx, sub = info["group"], info["mutex"], info["sub"]
     if g == "place":
         return "place"
-    if mx == "activity":
+    if mx == "activity" or (allow_sex_act and mx == "sex_act"):
         return "act"
+    if short_plan and info["section"] == "clothing" and info["layer"] == "garment" and mx in rp._OUTFIT:
+        return "outfit"
     if mx == "body_pose":
         return "pose"
     if g == "camera":
@@ -263,11 +270,11 @@ def dim_of(tag: str, info: dict[str, Any]) -> str | None:
     return None
 
 
-def picture(tags, by_tag) -> dict[str, set[str]]:
+def picture(tags, by_tag, *, short_plan: bool = False, allow_sex_act: bool = False) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
     for t in tags:
         info = by_tag.get(t)
-        d = dim_of(t, info) if info else None
+        d = dim_of(t, info, short_plan=short_plan, allow_sex_act=allow_sex_act) if info else None
         if d:
             out.setdefault(d, set()).add(t)
     return out
@@ -605,6 +612,134 @@ class HandMemory:
         return out
 
 
+class SkeletonPairMemory:
+    """V8.5 長期核心骨架搭配記憶（60 手）：補齊 LookMemory 在 17～52 輪快速衰減後的空窗。
+    只在這一手已經選了某個骨架元素（地點／主服裝／主動作／畫面族）時，輕度壓低過去常跟它配成同一套的另一個骨架元素；
+    單獨同件衣服換新場景不扣分。不碰髮色、瞳色、人數、角色或使用者釘選（given）。"""
+
+    PAIR_SPAN = 60
+
+    def __init__(
+        self,
+        history,
+        at: dict[str, int],
+        size: int,
+        by_tag: dict[str, dict[str, Any]],
+        given,
+        *,
+        decay: float = 0.985,
+        pair_weight: float = 0.55,
+        cap: float = 1.2,
+    ):
+        self.size = size
+        self.by_tag = by_tag
+        self.given = frozenset(given)
+        self.pair_weight = pair_weight
+        self.cap = cap
+        self.pairs: dict[tuple[str, str], dict[tuple[str, str], float]] = {}
+        seen_keys: set[tuple[str, str]] = set()
+        for age, batch in enumerate(history[: self.PAIR_SPAN]):
+            keys = self._hand_keys(batch)
+            if len(keys) < 2:
+                continue
+            w = decay ** age
+            for i in range(len(keys)):
+                ka = keys[i]
+                for j in range(i + 1, len(keys)):
+                    kb = keys[j]
+                    if ka == kb or (ka[0] == kb[0] and ka[0] == "fam"):
+                        continue
+                    self.pairs.setdefault(ka, {})[kb] = self.pairs.get(ka, {}).get(kb, 0.0) + w
+                    self.pairs.setdefault(kb, {})[ka] = self.pairs.get(kb, {}).get(ka, 0.0) + w
+                    seen_keys.add(ka)
+                    seen_keys.add(kb)
+        self.key_ids: dict[tuple[str, str], np.ndarray] = {}
+        if seen_keys:
+            buckets: dict[tuple[str, str], list[int]] = {k: [] for k in seen_keys}
+            for t, idx in at.items():
+                if t in self.given:
+                    continue
+                info = by_tag.get(t)
+                if not info:
+                    continue
+                k = self._key_of(t, info)
+                if k in buckets:
+                    buckets[k].append(idx)
+            for k, idxs in buckets.items():
+                if idxs:
+                    self.key_ids[k] = np.asarray(sorted(idxs), dtype=np.int64)
+        self.any = bool(self.pairs and self.key_ids)
+        self._zero = np.zeros(self.size, dtype=np.float32)
+        self._zero.setflags(write=False)
+        self._cache_keys: tuple[tuple[str, str], ...] | None = None
+        self._cache_out: np.ndarray | None = None
+
+    @staticmethod
+    def _key_of(tag: str, info: dict[str, Any]) -> tuple[str, str] | None:
+        lk = LOOK.get(tag)
+        if lk:
+            return ("look", lk)
+        sec, grp, mx = info["section"], info["group"], info["mutex"]
+        if sec == "env" and grp == "place":
+            return ("place", tag)
+        if sec == "clothing" and info["layer"] == "garment" and mx in rp._OUTFIT:
+            return ("outfit", tag)
+        if sec == "pose" and mx in ("activity", "sex_act"):
+            return ("act", tag)
+        if sec == "pose":
+            fm = FAMILY.get(tag)
+            if fm:
+                return ("fam", fm)
+        return None
+
+    def _hand_keys(self, tags) -> list[tuple[str, str]]:
+        primary: list[tuple[str, str]] = []
+        secondary: list[tuple[str, str]] = []
+        seen: set[tuple[str, str]] = set()
+        seq = tags[:HAND_SIZE] if isinstance(tags, (list, tuple)) else tags
+        for t in seq:
+            if t in self.given:
+                continue
+            info = self.by_tag.get(t)
+            if not info or rp.is_headcount(t, info):
+                continue
+            k = self._key_of(t, info)
+            if k is None or k in seen:
+                continue
+            seen.add(k)
+            (secondary if k[0] == "fam" else primary).append(k)
+        return (primary + secondary)[:4]
+
+    def penalty(self, pool) -> np.ndarray:
+        if not self.any:
+            return self._zero
+        active = self._hand_keys(pool)
+        if not active:
+            return self._zero
+        cache_k = tuple(sorted(active))
+        if cache_k == self._cache_keys and self._cache_out is not None:
+            return self._cache_out
+        out = np.zeros(self.size, dtype=np.float32)
+        active_set = set(active)
+        for ka in active:
+            mates = self.pairs.get(ka)
+            if not mates:
+                continue
+            for kb, weight in mates.items():
+                if kb in active_set:
+                    continue
+                ids = self.key_ids.get(kb)
+                if ids is None:
+                    continue
+                pen = min(self.cap, self.pair_weight * weight)
+                if pen > 0.0:
+                    out[ids] = np.maximum(out[ids], pen)
+        out.setflags(write=False)
+        self._cache_keys = cache_k
+        self._cache_out = out
+        return out
+
+
 def _tag_index(tags_list, by_tag, kind: str, build: Callable):
     """跟整份牌名表（和詞庫）綁在一起、每次補牌都一樣的索引（V8 S1-D）。
     只認 tag_completer 傳來的同一個 tuple（不會被改）；牌名表或詞庫換了一份就重算，其他型別照舊每次現算。"""
@@ -641,18 +776,21 @@ def theme_is_look(pins, by_tag) -> bool:
     return bool(theme) and all(by_tag[t]["section"] in ("subject", "feature", "clothing") for t in theme)
 
 
-def open_dims(pool: set[str], pins: list[str], by_tag) -> list[str]:
+def open_dims(pool: set[str], pins: list[str], by_tag, *, short_plan: bool = False, allow_sex_act: bool = False) -> list[str]:
     """使用者（或引擎）還沒決定、可以探索的部分。"""
-    have = picture(pool, by_tag)
+    have = picture(pool, by_tag, short_plan=short_plan, allow_sex_act=allow_sex_act)
     theme = [t for t in pins if t in by_tag and not rp.is_headcount(t, by_tag[t])]
-    dims = [d for d in DIMS if d == "prop" or d not in have]
-    # 只指定人物、長相、衣服：他們就是主體，不要替使用者加一個搶戲的活動。
-    if theme and all(by_tag[t]["section"] in ("subject", "feature", "clothing") for t in theme):
+    dim_list = SHORT_DIMS if short_plan else DIMS
+    dims = [d for d in dim_list if d == "prop" or d not in have]
+    # 只指定人物、長相、衣服：他們就是主體，不要替使用者加一個搶戲的活動（短手且允許性愛主動作時保留 act）。
+    if theme and all(by_tag[t]["section"] in ("subject", "feature", "clothing") for t in theme) and not allow_sex_act:
         dims = [d for d in dims if d != "act"]
     if _CLOSE & pool:  # 臉部特寫看不到這些
-        dims = [d for d in dims if d not in ("act", "pose", "place")]
+        dims = [d for d in dims if d not in ("act", "pose", "place", "outfit")]
     if "no humans" in pool:
-        dims = [d for d in dims if d not in ("act", "pose")]
+        dims = [d for d in dims if d not in ("act", "pose", "outfit")]
+    if _NUDE_TAGS & pool:
+        dims = [d for d in dims if d != "outfit"]
     if _POSE_IS_ACTION & pool:
         dims = [d for d in dims if d != "act"]
     if any(by_tag[t]["group"] == "character" for t in pool if t in by_tag):  # 指定了角色：要看得到是誰，鏡頭不替使用者決定
@@ -664,13 +802,14 @@ def open_dims(pool: set[str], pins: list[str], by_tag) -> list[str]:
 
 def plan(*, cfg: Config, seed: int, mode: str, limit: int, pool: set[str], pins: list[str], idxs: list[int], state, by_tag, tags_list,
          logits: Callable, valid: Callable, apply: Callable, score: Callable, p_pool, p_empty, history: list[list[str]],
-         log: dict | None = None, worn=None, wide: float = 1.0, worn_weight: float = 0.0) -> tuple[list[tuple[int, float]], Any]:
-    past = [picture((t for t in b if t in by_tag), by_tag) for b in history[:12]]
+         log: dict | None = None, worn=None, wide: float = 1.0, worn_weight: float = 0.0,
+         short_plan: bool = False, allow_sex_act: bool = False) -> tuple[list[tuple[int, float]], Any]:
+    past = [picture((t for t in b if t in by_tag), by_tag, short_plan=short_plan, allow_sex_act=allow_sex_act) for b in history[:12]]
     people = "no humans" not in pool
     acting = any(by_tag[t]["mutex"] == "activity" for t in pool if t in by_tag)
     # 沒有構思空間時，細節照樣避開最近用過的場景。
     spent = used_scenes(past, tags_list) + (hard_views(tags_list, cfg.legible if acting else cfg.face, cfg.view_cost) * cfg.fill_view if people else 0.0)
-    dims = open_dims(pool, pins, by_tag)
+    dims = open_dims(pool, pins, by_tag, short_plan=short_plan, allow_sex_act=allow_sex_act)
     main = [d for d in dims if d != "prop"]
     if cfg.keys <= 0:
         return [], spent
@@ -710,7 +849,7 @@ def plan(*, cfg: Config, seed: int, mode: str, limit: int, pool: set[str], pins:
             i = int(i)
             if i not in dim_cache:
                 t = tags_list[i]
-                dim_cache[i] = dim_of(t, by_tag[t]) if t in by_tag else None
+                dim_cache[i] = dim_of(t, by_tag[t], short_plan=short_plan, allow_sex_act=allow_sex_act) if t in by_tag else None
             d = dim_cache[i]
             if d not in want or len(out.get(d, ())) >= 10:
                 continue
@@ -756,7 +895,7 @@ def plan(*, cfg: Config, seed: int, mode: str, limit: int, pool: set[str], pins:
             break
         P = logits([idxs + c.idxs for c in live])
         for c, p in zip(live, P):
-            want = {d for d in dims if d not in c.skip and d not in c.dims and d not in picture(c.state["pool"], by_tag) or d == "prop" and d not in c.dims}
+            want = {d for d in dims if d not in c.skip and d not in c.dims and d not in picture(c.state["pool"], by_tag, short_plan=short_plan, allow_sex_act=allow_sex_act) or d == "prop" and d not in c.dims}
             got = rows(p, c.state, want, base_p=p_pool)
             flat = sorted((r for v in got.values() for r in v[:4]), key=lambda r: -r[0])[:8]
             if not flat:
@@ -764,11 +903,15 @@ def plan(*, cfg: Config, seed: int, mode: str, limit: int, pool: set[str], pins:
             _s, i, t, row = draw(c.rng, flat, cfg.temp * 0.6)
             c.idxs.append(i); c.tags.append(t); c.dims[dim_cache[i]] = t; c.state = apply(c.state, row)
     # 整套比較：每張關鍵牌在「其他關鍵牌都在」的時候，模型還支不支持它。
+    # 單 key 構想拿掉自己就是原起手 idxs，直接重用 p_pool 省去重複前向（V8.5）。
     seqs, where = [], []
-    for ci, c in enumerate(concepts):
-        for k in range(len(c.idxs)):
-            seqs.append(idxs + c.idxs[:k] + c.idxs[k + 1:]); where.append((ci, k))
     loo: dict[tuple[int, int], float] = {}
+    for ci, c in enumerate(concepts):
+        if len(c.idxs) == 1:
+            loo[ci, 0] = float(p_pool[c.idxs[0]])
+        else:
+            for k in range(len(c.idxs)):
+                seqs.append(idxs + c.idxs[:k] + c.idxs[k + 1:]); where.append((ci, k))
     for n in {len(s) for s in seqs}:
         sel = [j for j, s in enumerate(seqs) if len(s) == n]
         for j, p in zip(sel, logits([seqs[j] for j in sel])):
@@ -778,7 +921,7 @@ def plan(*, cfg: Config, seed: int, mode: str, limit: int, pool: set[str], pins:
         ps = [loo[ci, k] for k in range(len(c.idxs))]
         c.theme = float(np.mean([np.clip(lift[i], -1.5, 2.0) for i in c.idxs]))
         c.joint = float(min(math.log((a + 0.004) / (float(p_pool[i]) + 0.004)) for a, i in zip(ps, c.idxs)))
-        pic = picture(c.state["pool"], by_tag)
+        pic = picture(c.state["pool"], by_tag, short_plan=short_plan, allow_sex_act=allow_sex_act)
         c.fresh = min((distance(pic, q, free, by_tag) + 0.05 * age for age, q in enumerate(past)), default=1.5)
         c.score = 0.5 * c.theme + 0.6 * min(c.joint, 0.6) + 0.12 * float(np.mean([math.log(a + 0.004) for a in ps])) + 0.12 * len(c.idxs)
         if cfg.memory:
