@@ -278,8 +278,7 @@ class ServerTest(unittest.TestCase):
         """真的補牌、真的小幫手程式，只有「顯示卡」是 CPU 假扮的，算到一半斷線：一手不缺、不重複，每一手跟平常一模一樣。"""
         request = dict(runs=[{"tags": ["1girl", "rain"], "rounds": 3, "chains": 8, "from": 0, "avoid": True}], rating="general", heat="tease", mode="balanced", seed=7, exclude=[])
         code = """import sys, os; sys.path[:0] = ['scripts', '.']
-import numpy as np, odds_gpu, tag_completer as tc
-from odds_batch import forward
+import numpy as np, odds_batch, odds_gpu, tag_completer as tc
 left = [40]
 class Fake:
     name, kind = 'Fake', 'cuda'
@@ -287,7 +286,10 @@ class Fake:
     def __call__(self, xs, ntoks):
         left[0] -= 1
         if left[0] < 0: os._exit(9)
-        return forward(self.m, xs, ntoks)
+        z = odds_batch.forward(self.m, xs, ntoks)
+        if 'rank_wg' in self.m and odds_batch._LAST_BATCH_H is not None:
+            return np.concatenate([z, odds_batch._LAST_BATCH_H], axis=1)
+        return z
 odds_gpu.Gpu = Fake
 odds_gpu.main(sys.argv[1])"""
         name = address()

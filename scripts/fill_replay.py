@@ -496,6 +496,8 @@ class Recorder:
         T = dict.fromkeys(TERMS, zero)
         T["prob"] = np.log(np.clip(p, 1e-7, 1.0))
         T["rare"] = -(L["alpha"] * p / (p + 0.015)) * L["lp_for_score"][idx]
+        if L.get("_rd") is not None:
+            T["rare"] = T["rare"] + L["_rd"][idx]
         T["support"] = plan.support * L["support"][idx]
         T["theme"] = plan.theme * theme
         T["stray"] = -plan.guard * L["stray"][idx].astype(np.float32)

@@ -42,6 +42,7 @@ TAG_LINKS_PATH = ROOT / "web" / "tag_links.json"
 
 _LOCK = threading.Lock()
 _FWD_LOCK = threading.Lock()
+_THREAD_STATE = threading.local()
 _MODELS: dict[str, dict[str, Any]] = {}
 _LEX_CACHE: dict[str, Any] = {"path": None, "mtime": None, "data": None}
 _SIM_CACHE: dict[str, Any] = {"path": None, "mtime": None, "data": None}
@@ -644,7 +645,7 @@ def _load_model(path: Path) -> dict[str, Any] | None:
         tag2idx = {_norm(t): i for i, t in enumerate(tags)}
         emb = (z["emb_q"].astype(np.float32) * z["emb_scale"].astype(np.float32)).copy()
 
-        if version in (2, 3, 4, 5, 6):
+        if version >= 2:
             n_layers = int(z["n_layers"])
             heads = int(z["heads"])
             ffn = int(z["ffn"])
@@ -705,7 +706,7 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                         model["rare_fallback"] = {}
             else:
                 model["heat_emb"] = z["heat_emb"].astype(np.float32)
-            if version in (3, 4, 5, 6):
+            if version >= 3:
                 tag_sec = z["tag_sec"].astype(np.int32)
                 sec_indices = [np.nonzero(tag_sec == s)[0] for s in range(6)]
                 model["query_embs"] = z["query_embs"].astype(np.float32)  # (6, D)
@@ -717,7 +718,7 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                 model["tag_sec"] = tag_sec
                 model["sec_indices"] = sec_indices
                 model["emb_by_sec"] = [emb[idxs].copy() for idxs in sec_indices]
-                if version in (4, 5, 6):
+                if version >= 4:
                     model["era_emb"] = z["era_emb"].astype(np.float32)    # (7, D)
                     model["role_emb"] = z["role_emb"].astype(np.float32)  # (2 or 3, D)
                     if "q_cond_gate" in z:
@@ -746,6 +747,23 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                         model["cal_bias_dense"] = z["cal_bias_dense"].astype(np.float32)
                         if "cal_tier_edges" in z:
                             model["cal_tier_edges"] = z["cal_tier_edges"].astype(np.int32)
+                    if version >= 7:
+                        if "cal_cont_mode" in z and "cal_cont_wa" in z and "cal_cont_wb" in z and "cal_tag_group" in z:
+                            model["cal_cont_mode"] = str(z["cal_cont_mode"].item() if getattr(z["cal_cont_mode"], "ndim", 0) == 0 else z["cal_cont_mode"])
+                            model["cal_cont_wa"] = z["cal_cont_wa"].astype(np.float32)
+                            model["cal_cont_wb"] = z["cal_cont_wb"].astype(np.float32)
+                            model["cal_tag_group"] = z["cal_tag_group"].astype(np.int32)
+                        if "rank_wg" in z and "rank_bg" in z and "rank_wv" in z:
+                            model["rank_wg"] = z["rank_wg"].astype(np.float32)
+                            model["rank_bg"] = z["rank_bg"].astype(np.float32)
+                            model["rank_wv"] = z["rank_wv"].astype(np.float32)
+                            model["rank_c"] = float(z["rank_c"]) if "rank_c" in z else 0.6
+                            model["_rank_ev"] = (emb @ model["rank_wv"]).astype(np.float32)
+                        if "pair_wu" in z and "pair_wv" in z and "pair_wg" in z and "pair_bg" in z:
+                            model["pair_wu"] = z["pair_wu"].astype(np.float32)
+                            model["pair_wv"] = z["pair_wv"].astype(np.float32)
+                            model["pair_wg"] = z["pair_wg"].astype(np.float32)
+                            model["pair_bg"] = z["pair_bg"].astype(np.float32)
             else:
                 model["query_emb"] = z["query_emb"].astype(np.float32)
         else:
@@ -970,6 +988,7 @@ def _forward_v3(m: dict[str, Any], in_idxs: list[int], req_heat: int, req_rating
     for s in range(5):
         sec_h[s] = _ln(q_global + x[s + 1], m["out_ln_w"], m["out_ln_b"])
     sec_h[5] = _ln(q_global, m["out_ln_w"], m["out_ln_b"])
+    _THREAD_STATE.last_h = sec_h[5]
 
     logits = m["out_bias"].copy()
     for s in range(6):
@@ -1184,6 +1203,7 @@ def _forward_v4(
     for s in range(5):
         sec_h[s] = _ln(q_global + x[s + 1], m["out_ln_w"], m["out_ln_b"])
     sec_h[5] = _ln(q_global, m["out_ln_w"], m["out_ln_b"])
+    _THREAD_STATE.last_h = sec_h[5]
 
     logits = m["out_bias"].copy()
     for s in range(6):
@@ -1218,18 +1238,95 @@ def _forward_v4_memo(
         memo = m.get("_fwd_memo")
         if memo is None or m.get("_fwd_memo_fn") is not fwd:
             memo = m["_fwd_memo"] = {}
+            m["_fwd_h_memo"] = {}
             m["_fwd_memo_fn"] = fwd
+        h_memo = m.setdefault("_fwd_h_memo", {})
         hit = memo.pop(key, None)
         if hit is not None:
             memo[key] = hit  # 移到最新
+            if key in h_memo:
+                h_memo[key] = h_memo.pop(key)
             return hit
+    _THREAD_STATE.last_h = None
     z = fwd(m, in_idxs, req_heat, req_rating, req_era, n_anchors, req_qual, oov_idxs)
+    h_last = getattr(_THREAD_STATE, "last_h", None)
     z.setflags(write=False)
+    if h_last is not None:
+        h_last = h_last.copy()
+        h_last.setflags(write=False)
     with _FWD_LOCK:
         memo[key] = z
+        if h_last is not None:
+            h_memo[key] = h_last
         while len(memo) > _FWD_MEMO_SIZE:
-            memo.pop(next(iter(memo)))
+            old_k = next(iter(memo))
+            memo.pop(old_k, None)
+            h_memo.pop(old_k, None)
     return z
+
+
+def _v9_cont_cal_row(z, m: dict[str, Any], cur_idxs: list[int], n_anchors: int, oov_idxs: list[int] | None):
+    """V9.0 零神經參數連續殘差校準（疊在 C0 之上，W=0 時與 V8a 逐位元相同）。
+    三邊一致契約：計數照截斷上限（詞庫 <=80、OOV <=min(8, 80-n_lex)），M_0 用 C0 後未壓制 logits 扣掉輸入詞以 float64 累加。
+    """
+    mode = m.get("cal_cont_mode")
+    if mode not in ("c1", "c2"):
+        return z
+    wa = m.get("cal_cont_wa")
+    wb = m.get("cal_cont_wb")
+    grp = m.get("cal_tag_group")
+    if wa is None or wb is None or grp is None:
+        return z
+    import numpy as np
+
+    n_lex = min(len(cur_idxs), _MAX_MODEL_TOKENS)
+    n_anc = min(max(0, int(n_anchors)), n_lex)
+    n_draft = n_lex - n_anc
+    n_oov = min(_MAX_OOV_FED, max(0, _MAX_MODEL_TOKENS - n_lex), len(oov_idxs or ()))
+    if mode == "c2" and wa.shape[1] >= 5:
+        zf = np.asarray(z, dtype=np.float32)
+        p0 = 1.0 / (1.0 + np.exp(-np.clip(zf, -20.0, 20.0)))
+        m0 = float(p0.sum(dtype=np.float64))
+        if n_lex:
+            seen_u = {int(i) for i in cur_idxs[:n_lex] if 0 <= int(i) < len(p0)}
+            if seen_u:
+                m0 -= float(p0[list(seen_u)].sum(dtype=np.float64))
+        s = np.array([1.0, math.log1p(n_anc), math.log1p(n_draft), math.log1p(n_oov), math.log1p(max(0.0, m0))], dtype=np.float32)
+    else:
+        s = np.array([1.0, math.log1p(n_anc), math.log1p(n_draft), math.log1p(n_oov)], dtype=np.float32)
+    scale_g = np.exp(np.clip(wa[:, : len(s)] @ s, -0.6, 0.6)).astype(np.float32)
+    bias_g = (wb[:, : len(s)] @ s).astype(np.float32)
+    return z * scale_g[grp] + bias_g[grp]
+
+
+def _v9_rank_delta(m: dict[str, Any], h_norm, cand_idxs=None, scale: float = 1.0):
+    """V9.1 Salience Rank Residual（僅供 scores 空間使用，絕不改寫 probs/logits）。"""
+    import numpy as np
+
+    wg = m.get("rank_wg")
+    if wg is None or h_norm is None or scale == 0.0:
+        return None
+    g = np.tanh(h_norm @ wg + m["rank_bg"])
+    inv_sr = 1.0 / math.sqrt(float(g.shape[0]))
+    if cand_idxs is not None:
+        v = m["emb"][cand_idxs] @ m["rank_wv"]
+    else:
+        ev = m.get("_rank_ev")
+        v = ev if ev is not None else (m["emb"] @ m["rank_wv"])
+    return (float(m.get("rank_c", 0.6)) * float(scale)) * np.tanh((v @ g) * inv_sr).astype(np.float32)
+
+
+def _v9_pair_delta(m: dict[str, Any], h_norm, i_idx: int, cand_idxs):
+    """V9.2 有向 Rank-32 Pair Compatibility 位移預測（僅用於 raw logits 空間近似）。"""
+    import numpy as np
+
+    wg = m.get("pair_wg")
+    if wg is None or h_norm is None:
+        return None
+    g = np.tanh(h_norm @ wg + m["pair_bg"])
+    u_i = m["emb"][i_idx] @ m["pair_wu"]
+    v_j = m["emb"][cand_idxs] @ m["pair_wv"]
+    return (3.0 * np.tanh((v_j @ (u_i * g)) / (3.0 * math.sqrt(float(g.shape[0]))))).astype(np.float32)
 
 
 def _forward_v4_batch(
@@ -1407,6 +1504,9 @@ def complete(
     v85_short: bool = True,
     v85_retain: bool = True,
     v85_pair_mem: bool = True,
+    v9_cont_cal: bool = True,
+    v9_rank: bool = True,
+    v9_rank_scale: float = 1.0,
     model_path: Path = MODEL_PATH,
     darkroom_path: Path = DARKROOM_MODEL_PATH,
     lex_path: Path = LEXICON_PATH,
@@ -1672,6 +1772,8 @@ def complete(
         ver = m.get("version", 1)
         if ver >= 4:
             z = _forward_v4_memo(m, cur_idxs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs)
+            if v9_cont_cal and ver >= 7:
+                z = _v9_cont_cal_row(z, m, cur_idxs, n_anchors_init, oov_idxs)
         elif ver == 3:
             z = _forward_v3(m, cur_idxs, req_heat, req_rating)
         elif ver == 2:
@@ -2060,7 +2162,12 @@ def complete(
                         miss_keys.append(k)
                         miss_seqs.append(seq)
                 if miss_seqs:
-                    z_ = _calibrate_asl(_forward_v4_batch(m, miss_seqs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs))
+                    z_raw = _forward_v4_batch(m, miss_seqs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs)
+                    if v9_cont_cal and m.get("version", 1) >= 7 and m.get("cal_cont_mode") in ("c1", "c2"):
+                        z_raw = z_raw.copy()
+                        for bi, sq in enumerate(miss_seqs):
+                            z_raw[bi] = _v9_cont_cal_row(z_raw[bi], m, sq, n_anchors_init, oov_idxs)
+                    z_ = _calibrate_asl(z_raw)
                     if suppressed_mask is not None:
                         z_[:, suppressed_mask] = -1e9
                     p_ = 1.0 / (1.0 + np.exp(-np.clip(z_, -20.0, 20.0)))
@@ -2422,6 +2529,12 @@ def complete(
             if tuned:
                 alpha *= plan.rare
             scores = _score_probs(probs, alpha)
+            if v9_rank and m.get("version", 1) >= 7 and m.get("rank_wg") is not None and v9_rank_scale != 0.0:
+                _h_key = (tuple(cur_idxs), req_heat, req_rating, req_era, n_anchors_init, req_qual, tuple(oov_idxs or ()))
+                _h_cur = (m.get("_fwd_h_memo") or {}).get(_h_key)
+                _rd = _v9_rank_delta(m, _h_cur, None, scale=v9_rank_scale)
+                if _rd is not None:
+                    scores = scores + _rd
             if focus_bonus is not None:
                 scores += (0.85 if step_i < 3 else 0.40) * focus_bonus
             if tuned:
@@ -2747,6 +2860,10 @@ def complete(
             z_batch = _forward_v4_batch(
                 m, loo_seqs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs
             )
+            if v9_cont_cal and m.get("version", 1) >= 7 and m.get("cal_cont_mode") in ("c1", "c2"):
+                z_batch = z_batch.copy()
+                for bi, sq in enumerate(loo_seqs):
+                    z_batch[bi] = _v9_cont_cal_row(z_batch[bi], m, sq, n_anchors_init, oov_idxs)
             if suppressed_mask is not None:
                 z_batch[:, suppressed_mask] = -1e9
             if z_anchor is not None:
@@ -2881,6 +2998,12 @@ def complete(
         probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -20.0, 20.0)))
         alpha = 0.05 if (not in_idxs and not oov_idxs) else _MODE_ALPHA[mode_l]
         scores = _score_probs(probs, alpha)
+        if v9_rank and m.get("version", 1) >= 7 and m.get("rank_wg") is not None and v9_rank_scale != 0.0:
+            _h_key = (tuple(in_idxs), req_heat, req_rating, req_era, n_anchors_init, req_qual, tuple(oov_idxs or ()))
+            _h_cur = (m.get("_fwd_h_memo") or {}).get(_h_key)
+            _rd = _v9_rank_delta(m, _h_cur, None, scale=v9_rank_scale)
+            if _rd is not None:
+                scores = scores + _rd
         scores = np.where(probs >= floor, scores, -1e9)
         if sec_mask is not None:
             scores = np.where(sec_mask, scores, -1e9)

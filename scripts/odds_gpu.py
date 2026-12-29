@@ -66,6 +66,7 @@ class Gpu:
         self.pick, self.real = up(np.maximum(part, 0)[None, None]), up((part >= 0).astype(np.float32))
         self.cal = [up(m[k]) for k in cal] if "cal_scale_sparse" in m and "cal_scale_dense" in m else None
         self.cal_mid = (up(m["cal_scale_mid"]), up(m["cal_bias_mid"])) if self.cal and "cal_scale_mid" in m else None
+        self.emit_h = "rank_wg" in m
 
     def __call__(self, xs, ntoks):
         torch, F = self.torch, self.torch.nn.functional
@@ -101,6 +102,8 @@ class Gpu:
                 else:
                     t = torch.from_numpy(np.clip((np.array(ntoks, np.float32) - 3) / 12, 0, 1)[:, None]).to(self.at)
                     z = z * (sparse * (1 - t) + dense * t) + (low * (1 - t) + high * t)
+            if self.emit_h:
+                return torch.cat([z, h[:, 5, :]], dim=1).cpu().numpy()
             return z.cpu().numpy()
 
 
@@ -200,11 +203,19 @@ class Scorer:
             return self._slow(m, xs, ntoks)
         start = time.perf_counter()
         try:
-            got = ask(self.conn, xs, ntoks)
+            raw_got = ask(self.conn, xs, ntoks)
         except Exception:
             self._drop()
             return self._slow(m, xs, ntoks)
         took = time.perf_counter() - start
+        h_got = None
+        got = raw_got
+        if m is not None and "out_bias" in m and "emb" in m:
+            v_dim = len(m["out_bias"])
+            d_dim = m["emb"].shape[1]
+            if raw_got.shape[1] == v_dim + d_dim:
+                got = raw_got[:, :v_dim]
+                h_got = raw_got[:, v_dim:]
         if not self.checked:
             want = self._slow(m, xs, ntoks)
             if close(got, want):
@@ -219,6 +230,9 @@ class Scorer:
             if seen[0] / seen[1] > self.spent[0] / self.spent[1]:
                 self._drop()
             self.recent = [0.0, 0, 0]
+        if h_got is not None:
+            import odds_batch as _ob
+            _ob._LAST_BATCH_H = h_got
         return got
 
 
@@ -243,7 +257,9 @@ def main(name=None):
         threading.Thread(target=leave, daemon=True).start()
     m = tc._load_model(tc.MODEL_PATH)
     gpu, (xs, ntoks) = Gpu(m), sample(tc, m)
-    if not close(gpu(xs, ntoks), forward(m, xs, ntoks)):
+    g_out = gpu(xs, ntoks)
+    g_z = g_out[:, : len(m["out_bias"])] if g_out.shape[1] > len(m["out_bias"]) else g_out
+    if not close(g_z, forward(m, xs, ntoks)):
         raise SystemExit("[odds_gpu] scores differ")
     listener = Listener(name) if name else None
     print(json.dumps(dict(name=gpu.name, kind=gpu.kind)), flush=True)

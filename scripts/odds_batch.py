@@ -18,10 +18,12 @@ import tag_completer as tc
 
 WIDTH = 16   # 一個行程同時補幾手
 MEMORY = 64  # 記住最近幾筆分數：起手牌、空手每手都會問一次
+_LAST_BATCH_H = None  # 最近一次 forward() 產出的 h_global（供 V9 Rank Head 與單筆前向同源）
 
 
 def forward(m, xs, ntoks):
     """很多條長短不同的牌列一次打分。整疊一起過權重，注意力只在自己那一條裡算。算式跟 tag_completer 的一樣。"""
+    global _LAST_BATCH_H
     heads, ffn, dim = m["heads"], m["ffn"], xs[0].shape[1]
     size = dim // heads
     scale = 1.0 / math.sqrt(size)
@@ -56,12 +58,14 @@ def forward(m, xs, ntoks):
 
     first = at[:-1]
     whole = x[first]
+    h_global = tc._ln2d(whole, m["out_ln_w"], m["out_ln_b"])
     logits = np.broadcast_to(m["out_bias"][None, :], (len(xs), len(m["out_bias"]))).copy()
     for s, idxs in enumerate(m["sec_indices"]):
         if len(idxs):
-            head = whole if s == 5 else whole + x[first + s + 1]
-            logits[:, idxs] += tc._ln2d(head, m["out_ln_w"], m["out_ln_b"]) @ m["emb_by_sec"][s].T
+            sec_h = h_global if s == 5 else tc._ln2d(whole + x[first + s + 1], m["out_ln_w"], m["out_ln_b"])
+            logits[:, idxs] += sec_h @ m["emb_by_sec"][s].T
     logits = tc._apply_cal_batch(logits, m, ntoks)
+    _LAST_BATCH_H = h_global
     return logits
 
 
@@ -70,7 +74,7 @@ class _Hand:
 
     def __init__(self, work):
         self.work, self.go = work, threading.Semaphore(0)
-        self.need, self.got, self.model, self.done, self.error = [], [], None, False, None
+        self.need, self.got, self.got_h, self.model, self.done, self.error = [], [], [], None, False, None
 
 
 class Batch:
@@ -78,12 +82,19 @@ class Batch:
         self.width, self.memory = width, memory
         self.forward = forward  # 有顯示卡時 replay_odds.py 換成 odds_gpu.Scorer
         self.seen: OrderedDict = OrderedDict()
+        self.seen_h: OrderedDict = OrderedDict()
         self.back = threading.Semaphore(0)
         self.now: _Hand | None = None
         self.ready = True  # False：先只補一手，等 open() 才放其他手進來
 
     def install(self):
-        tc._forward_v4 = lambda m, ids, *a: self._ask(m, [ids], *a)[0]
+        def _single(m, ids, *a):
+            res = self._ask(m, [ids], *a)
+            me = self.now
+            tc._THREAD_STATE.last_h = me.got_h[0] if (me is not None and me.got_h) else None
+            return res[0]
+
+        tc._forward_v4 = _single
         tc._forward_v4_batch = self._ask
         return self
 
@@ -117,12 +128,16 @@ class Batch:
         self.back.release()
 
     def _score(self, live):
+        global _LAST_BATCH_H
         want = {key: hand.model for hand in live for key in hand.need}
-        have = {}
+        have, have_h = {}, {}
         for key in want:
             if key in self.seen:
                 have[key] = self.seen[key]
+                have_h[key] = self.seen_h.get(key)
                 self.seen.move_to_end(key)
+                if key in self.seen_h:
+                    self.seen_h.move_to_end(key)
         todo = [key for key in want if key not in have]
         for model in {id(want[key]): want[key] for key in todo}.values():
             keys = [key for key in todo if want[key] is model]
@@ -131,12 +146,21 @@ class Batch:
                 parts, n = tc._v4_tokens_matrix(model, list(ids), anchors, list(oov))
                 rows.append(np.concatenate([tc._v4_queries(model, heat, rating, era, qual), *parts]))
                 counts.append(n)
-            for key, row in zip(keys, self.forward(model, rows, counts)):
+            _LAST_BATCH_H = None
+            out_rows = self.forward(model, rows, counts)
+            h_rows = _LAST_BATCH_H
+            for idx_k, (key, row) in enumerate(zip(keys, out_rows)):
                 have[key] = self.seen[key] = row.copy()
+                if h_rows is not None and idx_k < len(h_rows):
+                    have_h[key] = self.seen_h[key] = h_rows[idx_k].copy()
+                else:
+                    have_h[key] = None
         while len(self.seen) > self.memory:
-            self.seen.popitem(last=False)
+            old_k, _ = self.seen.popitem(last=False)
+            self.seen_h.pop(old_k, None)
         for hand in live:
             hand.got = [have[key] for key in hand.need]
+            hand.got_h = [have_h.get(key) for key in hand.need]
 
     def run(self, works):
         """把每件工作（一條 chain）都做完。照順序放進來，一步多放一手，完成的時間才會錯開。"""

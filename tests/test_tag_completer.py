@@ -1150,7 +1150,7 @@ class TestSmartFillV7(unittest.TestCase):
 
     def test_ai_first_repeats_are_only_less_likely(self):
         """色情語境的 AI 先：近三批的牌前兩張少出現，但沒有被擋掉；其他情境逐張相同。"""
-        hand = ["1girl", "mature female", "library"]
+        hand = ["1girl", "mature female", "classroom"]
 
         def draw(on, history, seed, **kw):
             plan = self.sp.Config()

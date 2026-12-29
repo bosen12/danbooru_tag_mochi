@@ -85,7 +85,7 @@ class V8aModelInferenceTest(unittest.TestCase):
     def test_model_contract_and_no_mean_hack(self):
         m = self.m
         self.assertIsNotNone(m)
-        self.assertEqual(m["version"], 6)
+        self.assertGreaterEqual(m["version"], 6)
         self.assertEqual(m["rating_emb"].shape, (8, 512))
         self.assertEqual(m["heat_flag_emb"].shape, (4, 512))
         self.assertEqual(m["heat_cap_emb"].shape, (5, 512))
@@ -133,7 +133,7 @@ class V8aModelInferenceTest(unittest.TestCase):
                 kw["picked_full"] = pf
             r1 = tc.complete(pool, **kw)
             r2 = tc.complete(pool, **kw)
-            self.assertEqual(r1["version"], 6)
+            self.assertGreaterEqual(r1["version"], 6)
             t1 = [it["tag"] for it in r1["items"]]
             t2 = [it["tag"] for it in r2["items"]]
             self.assertEqual(t1, t2, f"Non-deterministic V6 output for {rating}/{heat}")
