@@ -235,6 +235,48 @@ process.stdout.write(JSON.stringify({ evictions }));
         )
         self.assertEqual([i["tag"] for i in r_on["items"]], [i["tag"] for i in r_off["items"]])
 
+    def test_v86_query_only_and_planner_cache(self):
+        """V8.6-A (E1+E2): Layer-4 Query-only matches full Layer-4 (<1e-4) and Planner reuses duplicate LOO forwards."""
+        m = self.m
+        rng = np.random.default_rng(123)
+        for n_in in (0, 3, 20, 40):
+            ids = rng.choice(len(m["tags"]), size=n_in, replace=False).tolist() if n_in else []
+            q = tc._v4_queries(m, (0, 4), 0, 0, 4)
+            parts, _ = tc._v4_tokens_matrix(m, ids, min(3, n_in), None)
+            x = np.concatenate([q, *parts], axis=0) if parts else q
+            out_q = tc._run_transformer_layers(x, m, n_out=6)
+            out_f = tc._run_transformer_layers(x, m, n_out=0)[:6]
+            self.assertEqual(out_q.shape, (6, x.shape[1]))
+            self.assertTrue(np.allclose(out_q, out_f, atol=1e-4))
+            xb = np.stack([x, x], axis=0)
+            bq = tc._run_transformer_layers_batch(xb, m, n_out=6)
+            bf = tc._run_transformer_layers_batch(xb, m, n_out=0)[:, :6, :]
+            self.assertEqual(bq.shape, (2, 6, x.shape[1]))
+            self.assertTrue(np.allclose(bq, bf, atol=1e-4))
+
+        # E2: verify Planner LOO no longer re-evaluates identical (idxs + [A]) sequences
+        seen_seqs: list[tuple[int, ...]] = []
+        orig_fb = tc._forward_v4_batch
+
+        def spy_fb(mod, seqs, *a, **kw):
+            for s in seqs:
+                seen_seqs.append(tuple(s))
+            return orig_fb(mod, seqs, *a, **kw)
+
+        tc._forward_v4_batch = spy_fb
+        try:
+            res = tc.complete(
+                ["1girl", "huge breasts", "1boy"], rating="explicit", heat="mixed", mode="balanced",
+                limit=20, chain=True, reroll=True, seed=2026, plan=scene_plan.Config(), model_path=V8A_MODEL,
+            )
+        finally:
+            tc._forward_v4_batch = orig_fb
+        self.assertEqual(len(res["items"]), 20)
+        # No sequence of length == len(in_idxs) + 1 (Planner step-1 / LOO) should be evaluated twice!
+        plan_len = 4
+        plan_seqs = [s for s in seen_seqs if len(s) == plan_len]
+        self.assertEqual(len(plan_seqs), len(set(plan_seqs)), f"Duplicate Planner seqs evaluated: {plan_seqs}")
+
 
 if __name__ == "__main__":
     unittest.main()

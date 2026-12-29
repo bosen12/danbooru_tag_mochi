@@ -679,6 +679,11 @@ def _load_model(path: Path) -> dict[str, Any] | None:
                 "out_bias": z["out_bias"].astype(np.float32),
                 "log_prior": z["log_prior"].astype(np.float32),
             }
+            if layers:
+                _last_qkv = layers[-1][2]
+                _d = _last_qkv.shape[0]
+                model["last_q_wT"] = _last_qkv[:, :_d]
+                model["last_kv_wT"] = _last_qkv[:, _d:]
             if version >= 6:
                 hf_emb = z["heat_flag_emb"].astype(np.float32)            # (4, D)
                 hc_raw = z["heat_cap_emb"].astype(np.float32)             # (4, D)
@@ -812,7 +817,7 @@ def _gelu(x):
     return 0.5 * x * (1.0 + np.tanh(0.7978845608028654 * (x + 0.044715 * x * x * x)))
 
 
-def _run_transformer_layers(x, m: dict[str, Any]):
+def _run_transformer_layers(x, m: dict[str, Any], n_out: int = 0):
     import numpy as np
 
     S, D = x.shape
@@ -820,13 +825,35 @@ def _run_transformer_layers(x, m: dict[str, Any]):
     HD = D // H
     inv_sqrt_hd = 1.0 / math.sqrt(HD)
     ffn = m["ffn"]
+    layers = m["layers"]
+    last_i = len(layers) - 1
 
-    for ln1_w, ln1_b, qkv_wT, proj_wT, ln2_w, ln2_b, w12_wT, w3_wT in m["layers"]:
+    for li, (ln1_w, ln1_b, qkv_wT, proj_wT, ln2_w, ln2_b, w12_wT, w3_wT) in enumerate(layers):
         h = _ln2d(x, ln1_w, ln1_b)
-        qkv = (h @ qkv_wT).reshape(S, 3, H, HD)
-        q = qkv[:, 0].transpose(1, 0, 2)
-        k = qkv[:, 1].transpose(1, 0, 2)
-        v = qkv[:, 2].transpose(1, 0, 2)
+        if li == last_i and 0 < n_out < S:
+            lq, lkv = m.get("last_q_wT"), m.get("last_kv_wT")
+            if lq is not None and lkv is not None and (isinstance(qkv_wT, np.ndarray) or not isinstance(lq, np.ndarray)):
+                q = (h[:n_out] @ lq).reshape(n_out, H, HD).transpose(1, 0, 2)
+                kv = (h @ lkv).reshape(S, 2, H, HD)
+                k = kv[:, 0].transpose(1, 0, 2)
+                v = kv[:, 1].transpose(1, 0, 2)
+            elif isinstance(qkv_wT, np.ndarray):
+                q = (h[:n_out] @ qkv_wT[:, :D]).reshape(n_out, H, HD).transpose(1, 0, 2)
+                kv = (h @ qkv_wT[:, D:]).reshape(S, 2, H, HD)
+                k = kv[:, 0].transpose(1, 0, 2)
+                v = kv[:, 1].transpose(1, 0, 2)
+            else:
+                qkv = (h @ qkv_wT).reshape(S, 3, H, HD)
+                q = qkv[:n_out, 0].transpose(1, 0, 2)
+                k = qkv[:, 1].transpose(1, 0, 2)
+                v = qkv[:, 2].transpose(1, 0, 2)
+            x = x[:n_out]
+            S = n_out
+        else:
+            qkv = (h @ qkv_wT).reshape(S, 3, H, HD)
+            q = qkv[:, 0].transpose(1, 0, 2)
+            k = qkv[:, 1].transpose(1, 0, 2)
+            v = qkv[:, 2].transpose(1, 0, 2)
         att = np.matmul(q, k.transpose(0, 2, 1)) * inv_sqrt_hd
         att -= att.max(axis=-1, keepdims=True)
         w = np.exp(att)
@@ -848,7 +875,7 @@ def _run_transformer_layers(x, m: dict[str, Any]):
     return x
 
 
-def _run_transformer_layers_batch(x, m: dict[str, Any]):
+def _run_transformer_layers_batch(x, m: dict[str, Any], n_out: int = 0):
     """批次版 Transformer 前向（x shape = (B, S, D)），供單批次留一法草稿自檢使用。"""
     import numpy as np
 
@@ -857,13 +884,35 @@ def _run_transformer_layers_batch(x, m: dict[str, Any]):
     HD = D // H
     inv_sqrt_hd = 1.0 / math.sqrt(HD)
     ffn = m["ffn"]
+    layers = m["layers"]
+    last_i = len(layers) - 1
 
-    for ln1_w, ln1_b, qkv_wT, proj_wT, ln2_w, ln2_b, w12_wT, w3_wT in m["layers"]:
+    for li, (ln1_w, ln1_b, qkv_wT, proj_wT, ln2_w, ln2_b, w12_wT, w3_wT) in enumerate(layers):
         h = _ln2d(x, ln1_w, ln1_b)
-        qkv = (h.reshape(B * S, D) @ qkv_wT).reshape(B, S, 3, H, HD)
-        q = qkv[:, :, 0].transpose(0, 2, 1, 3)
-        k = qkv[:, :, 1].transpose(0, 2, 1, 3)
-        v = qkv[:, :, 2].transpose(0, 2, 1, 3)
+        if li == last_i and 0 < n_out < S:
+            lq, lkv = m.get("last_q_wT"), m.get("last_kv_wT")
+            if lq is not None and lkv is not None and (isinstance(qkv_wT, np.ndarray) or not isinstance(lq, np.ndarray)):
+                q = (h[:, :n_out, :].reshape(B * n_out, D) @ lq).reshape(B, n_out, H, HD).transpose(0, 2, 1, 3)
+                kv = (h.reshape(B * S, D) @ lkv).reshape(B, S, 2, H, HD)
+                k = kv[:, :, 0].transpose(0, 2, 1, 3)
+                v = kv[:, :, 1].transpose(0, 2, 1, 3)
+            elif isinstance(qkv_wT, np.ndarray):
+                q = (h[:, :n_out, :].reshape(B * n_out, D) @ qkv_wT[:, :D]).reshape(B, n_out, H, HD).transpose(0, 2, 1, 3)
+                kv = (h.reshape(B * S, D) @ qkv_wT[:, D:]).reshape(B, S, 2, H, HD)
+                k = kv[:, :, 0].transpose(0, 2, 1, 3)
+                v = kv[:, :, 1].transpose(0, 2, 1, 3)
+            else:
+                qkv = (h.reshape(B * S, D) @ qkv_wT).reshape(B, S, 3, H, HD)
+                q = qkv[:, :n_out, 0].transpose(0, 2, 1, 3)
+                k = qkv[:, :, 1].transpose(0, 2, 1, 3)
+                v = qkv[:, :, 2].transpose(0, 2, 1, 3)
+            x = x[:, :n_out, :]
+            S = n_out
+        else:
+            qkv = (h.reshape(B * S, D) @ qkv_wT).reshape(B, S, 3, H, HD)
+            q = qkv[:, :, 0].transpose(0, 2, 1, 3)
+            k = qkv[:, :, 1].transpose(0, 2, 1, 3)
+            v = qkv[:, :, 2].transpose(0, 2, 1, 3)
         att = np.matmul(q, k.transpose(0, 1, 3, 2)) * inv_sqrt_hd
         att -= att.max(axis=-1, keepdims=True)
         w = np.exp(att)
@@ -893,7 +942,7 @@ def _forward_v2(m: dict[str, Any], in_idxs: list[int], req_heat: int):
         x = np.concatenate([cls, m["emb"][in_idxs[:80]]], axis=0)
     else:
         x = cls
-    x = _run_transformer_layers(x, m)
+    x = _run_transformer_layers(x, m, n_out=1)
     cls_out = _ln(x[0], m["out_ln_w"], m["out_ln_b"])
     return m["emb"] @ cls_out + m["out_bias"]
 
@@ -913,7 +962,7 @@ def _forward_v3(m: dict[str, Any], in_idxs: list[int], req_heat: int, req_rating
         x = np.concatenate([queries, tok_e], axis=0)
     else:
         x = queries
-    x = _run_transformer_layers(x, m)
+    x = _run_transformer_layers(x, m, n_out=6)
 
     q_global = x[0]
     # 花色 0..4 各自加上 q_global 形成專屬輸出向量；花色 5 (quality) 用 q_global
@@ -1128,7 +1177,7 @@ def _forward_v4(
     queries = _v4_queries(m, req_heat, req_rating, req_era, req_qual)
     parts, n_tok = _v4_tokens_matrix(m, in_idxs, n_anchors, oov_idxs)
     x = np.concatenate([queries, *parts], axis=0) if parts else queries
-    x = _run_transformer_layers(x, m)
+    x = _run_transformer_layers(x, m, n_out=6)
 
     q_global = x[0]
     sec_h = np.empty((6, q_global.shape[0]), dtype=np.float32)
@@ -1204,7 +1253,7 @@ def _forward_v4_batch(
         parts, n_tok = _v4_tokens_matrix(m, seq, n_anchors, oov_idxs)
         rows.append(np.concatenate([queries, *parts], axis=0) if parts else queries)
     x = np.stack(rows, axis=0)  # (B, S, D)
-    x = _run_transformer_layers_batch(x, m)
+    x = _run_transformer_layers_batch(x, m, n_out=6)
 
     q_global = x[:, 0, :]  # (B, D)
     D = q_global.shape[1]
@@ -1994,11 +2043,30 @@ def complete(
                         imp_.update(ai_["implies"])
                 return {"pool": nxt_, "excl": st["excl"] | added_, "imp": imp_, "garment": garment_}
 
+            batch_prob_cache: dict[tuple[int, ...], Any] = {}
+
             def probs_of(seqs):
-                z_ = _calibrate_asl(_forward_v4_batch(m, seqs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs))
-                if suppressed_mask is not None:
-                    z_[:, suppressed_mask] = -1e9
-                return 1.0 / (1.0 + np.exp(-np.clip(z_, -20.0, 20.0)))
+                if not seqs:
+                    return np.empty((0, len(tags_list)), dtype=np.float32)
+                miss_seqs: list[list[int]] = []
+                miss_keys: list[tuple[int, ...]] = []
+                seen_miss: set[tuple[int, ...]] = set()
+                keys = []
+                for seq in seqs:
+                    k = tuple(seq)
+                    keys.append(k)
+                    if k not in batch_prob_cache and k not in seen_miss:
+                        seen_miss.add(k)
+                        miss_keys.append(k)
+                        miss_seqs.append(seq)
+                if miss_seqs:
+                    z_ = _calibrate_asl(_forward_v4_batch(m, miss_seqs, req_heat, req_rating, req_era, n_anchors_init, req_qual, oov_idxs))
+                    if suppressed_mask is not None:
+                        z_[:, suppressed_mask] = -1e9
+                    p_ = 1.0 / (1.0 + np.exp(-np.clip(z_, -20.0, 20.0)))
+                    for k, row in zip(miss_keys, p_):
+                        batch_prob_cache[k] = row
+                return np.stack([batch_prob_cache[k] for k in keys], axis=0)
 
             # 以獨立起手線索看搭配。沿用相同模型，不使用評分資料。
             probe_batch = probs_of
