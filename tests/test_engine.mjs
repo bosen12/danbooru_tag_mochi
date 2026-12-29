@@ -9655,6 +9655,15 @@ function indoorOutdoorClash(have) {
   // 專案主 2026-12-25：「我關附帶，AI 補牌上面還是會寫附帶」。關著時兩張都是自己放的，成品上不標附帶。
   const srcOf = (set) => drawOne(lex, set, new Set(["sundress", "dress"]), new Set(), mulberry32(3), 3, { trace: true }).trace.kept.find((k) => k.tag === "dress")?.source;
   eq("附帶開／關：兩張都在池子裡時，洋裝的來源是附帶／自己放的", [srcOf(on), srcOf(off)], ["implies", "pin"]);
+  // 專案主 2026-12-29：關附帶時，引擎自己抽到的牌也不應輸出附帶牌，且 trace 開關結果一致、不破壞防衝突。
+  let engImplies = 0;
+  for (let i = 1; i <= 30; i++) {
+    const dt = drawOne(lex, { ...off, rating: i % 2 ? "explicit" : "general" }, new Set(["1girl"]), new Set(), mulberry32(i), i, { trace: true });
+    const df = drawOne(lex, { ...off, rating: i % 2 ? "explicit" : "general" }, new Set(["1girl"]), new Set(), mulberry32(i), i, { trace: false });
+    if (dt.positive !== df.positive) engImplies += 100;
+    engImplies += (dt.trace?.kept || []).filter((k) => k.source === "implies" || k.source === "bind").length;
+  }
+  eq("附帶關：引擎抽牌也不會輸出附帶牌", engImplies, 0);
   eq("互斥開：放黑髮，紅髮下來", [...applyPin(lex, new Set(["red hair"]), new Set(), "black hair").pinned], ["black hair"]);
   eq("互斥關：兩張都留", [...applyPin(lex, new Set(["red hair"]), new Set(), "black hair", { keepMutex: true }).pinned].sort(), ["black hair", "red hair"]);
   const both = tagsOf(drawOne(lex, on, new Set(["red hair", "black hair"]), new Set(), mulberry32(5), 5));

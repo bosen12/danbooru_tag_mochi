@@ -485,4 +485,17 @@ for (const rating of ['general', 'sensitive', 'explicit']) {
   const indoor = ['wall lamp', 'screen light', 'fluorescent lamp', 'lampshade'];
   for (const place of ['park', 'beach', 'forest']) assert.equal(many(['1girl', place], { rating: 'general' }, 60).filter(t => indoor.some(x => t.includes(x))).length, 0, `${place}: no indoor lamps`);
 }
+// 2026-12-29: pinCompanions=false suppresses engine-drawn companion (implies/bind) cards too, without breaking conflict rules.
+{
+  const base = { ...defaultSettings(data), pinCompanions: false };
+  for (const rating of ['general', 'explicit']) {
+    for (let i = 1; i <= 20; i++) {
+      const dt = drawOne(lex, { ...base, rating }, new Set(['1girl']), new Set(), mulberry32(i), i, { trace: true });
+      const df = drawOne(lex, { ...base, rating }, new Set(['1girl']), new Set(), mulberry32(i), i, { trace: false });
+      assert.equal(dt.positive, df.positive, `pinCompanions=false trace parity (${rating}#${i})`);
+      assert.deepEqual((dt.trace?.kept || []).filter(k => k.source === 'implies' || k.source === 'bind'), [], `pinCompanions=false emits no engine companions (${rating}#${i})`);
+      assert.deepEqual(dt.conflicts, [], `pinCompanions=false keeps conflict rules intact (${rating}#${i})`);
+    }
+  }
+}
 console.log(`Release engine invariants: ${draws} draws across three ratings passed`);

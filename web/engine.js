@@ -5418,7 +5418,7 @@ function drawNoHumans(lex, settings, pinned, userBanned, rand, seed, opts) {
   const clothing = (sec.clothing || []).filter(inPool);
   const solid = env.some((t) => lex.byTag.get(t)?.mutex === "background");
   const pinnedScenery = inPool("scenery") && (sec.env || []).includes("scenery");
-  const autoScenery = !pinnedScenery && !solid && !userBanned.has("scenery") &&
+  const autoScenery = settings.pinCompanions !== false && !pinnedScenery && !solid && !userBanned.has("scenery") &&
     !NEVER_DRAW.has("scenery") && !ratingBlocked(lex.byTag.get("scenery"), ratingOf(inner));
   const subject = [NO_HUMANS];
   if (pinnedScenery || autoScenery) subject.push("scenery");
@@ -5842,7 +5842,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
     const it = lex.byTag.get(t);
     return it && groupGate.get(it.section)?.tags.has(t) ? SOURCES.group : commitMeta.source;
   };
-  const commit = tracer.enabled
+  const dropEngineCompanions = settings.pinCompanions === false;
+  const engineCompanions = dropEngineCompanions ? new Set() : null;
+  const commit = tracer.enabled || dropEngineCompanions
     ? (tag) => {
         const before = new Set(used);
         const ok = innerCommit(tag);
@@ -5851,26 +5853,31 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
             if (before.has(t)) continue;
             if (t === tag) {
               const src = sourceOf(t);
-              tagSources.set(t, src);
-              tracer.keep({ tag: t, source: src, stage: commitMeta.stage, parent: commitMeta.parent });
+              if (tagSources) tagSources.set(t, src);
+              if (tracer.enabled) tracer.keep({ tag: t, source: src, stage: commitMeta.stage, parent: commitMeta.parent });
+              if (engineCompanions && (src === SOURCES.implies || src === SOURCES.bind)) engineCompanions.add(t);
             } else {
               const item = lex.byTag.get(tag);
               const bound = !!(item && (item.bind || []).includes(t));
               const src = bound ? SOURCES.bind : SOURCES.implies;
-              tagSources.set(t, src);
-              tracer.keep({ tag: t, source: src, stage: commitMeta.stage, parent: tag });
+              if (tagSources) tagSources.set(t, src);
+              if (tracer.enabled) tracer.keep({ tag: t, source: src, stage: commitMeta.stage, parent: tag });
+              if (engineCompanions) engineCompanions.add(t);
             }
           }
           for (const t of before) {
             if (used.has(t)) continue;
-            tracer.reject({
-              tag: t,
-              source: tagSources.get(t) || SOURCES.random,
-              stage: commitMeta.stage,
-              reason: REASONS.replaced,
-              related: [tag],
-            });
-            tagSources.delete(t);
+            if (tracer.enabled) {
+              tracer.reject({
+                tag: t,
+                source: tagSources.get(t) || SOURCES.random,
+                stage: commitMeta.stage,
+                reason: REASONS.replaced,
+                related: [tag],
+              });
+            }
+            if (tagSources) tagSources.delete(t);
+            if (engineCompanions) engineCompanions.delete(t);
           }
         }
         return ok;
@@ -10021,6 +10028,14 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       groupReleaseExhausted = false;
       if (used.size === before) break;
       kept = finishPass();
+    }
+  }
+
+  // 2026-12-29：關掉「附帶」時，引擎抽牌過程照常展開附帶做防衝突／室內外／服裝檢查，
+  // 只在最後輸出前拿掉引擎自己帶出來的附帶牌（使用者釘的、卡司、組合牌不動）。
+  if (engineCompanions && engineCompanions.size) {
+    for (const t of engineCompanions) {
+      if (!pinned.has(t) && !presetOwned.has(t) && !cast.includes(t)) kept.delete(t);
     }
   }
 
