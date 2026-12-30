@@ -61,11 +61,11 @@ LEX_PATH = ROOT / "web" / "lexicon.json"
 MODE_ALPHAS = (0.08, 0.24, 0.38)
 EMPTY_ALPHA = 0.05
 
-# 低資訊裝飾碎詞（對齊 v8_eval.FROZEN_PASSIVE_EXCLUDE，Salience 權重 0.80）
+# 低資訊裝飾碎詞（對齊 v8_eval.FROZEN_PASSIVE_EXCLUDE，再補高頻泛動詞；Salience 權重 0.65）
 SALIENCE_FILLER = frozenset({
     "1girl", "2girls", "3girls", "multiple girls", "1boy", "2boys", "multiple boys", "solo", "solo focus",
-    "looking at viewer", "looking back", "looking away", "looking to the side",
-    "smile", "open mouth", "closed mouth", "blush", "parted lips", "grin", "light smile",
+    "looking at viewer", "looking back", "looking away", "looking to the side", "looking down", "looking up",
+    "smile", "open mouth", "closed mouth", "blush", "parted lips", "grin", "light smile", "closed eyes", "one eye closed",
     "simple background", "white background", "grey background", "black background", "gradient background",
     "upper body", "portrait", "cowboy shot", "full body", "from side", "from behind",
     "long hair", "short hair", "medium hair", "very long hair", "bangs", "blunt bangs",
@@ -73,7 +73,13 @@ SALIENCE_FILLER = frozenset({
     "blue eyes", "red eyes", "green eyes", "brown eyes", "yellow eyes", "purple eyes",
     "breasts", "large breasts", "medium breasts", "small breasts", "huge breasts",
     "cleavage", "thighhighs", "bare shoulders", "collarbone", "navel", "midriff", "barefoot",
-    "standing", "sitting", "outdoors", "indoors",
+    "standing", "sitting", "outdoors", "indoors", "holding",
+})
+
+# 非視覺元資訊／畫質詞與邊框詞（Stage 2A 排除在工作區外，絕不佔用排序頭容量）
+NON_VISUAL_BORDER_TAGS = frozenset({
+    "white border", "black border", "grey border", "outside border", "border", "letterboxed",
+    "pillarboxed", "borderless panels", "faux traditional media", "out-of-frame censoring",
 })
 
 
@@ -123,35 +129,40 @@ class V9LiveLog(v8.LiveLog):
 
 
 def build_salience_weights(mochi_tags: list[str], lex_by_tag: dict[str, dict[str, Any]], raw_prior: np.ndarray) -> np.ndarray:
-    """Train-only Salience 權重（對齊三方共識 v1.1，不用無上限 IDF）：
-    - Place / Outfit(garment) / main Action (sex_act, activity): 1.30
-    - main Pose / Camera / Angle / flash / tease: 1.15
-    - high-freq low-info filler: 0.80
-    - general content: 1.00
+    """Train-only Salience 權重（V9.2b 乾淨版，排除畫質/邊框汙染，不用無上限 IDF）：
+    - quality/boost（highres/absurdres…）與邊框詞：0.00（完全排除出 Stage 2A 監督工作區）
+    - Place / 具體服裝（prior < 0.15）/ 主動作（sex_act, activity, grp=sex）：1.40
+    - 次要核心視覺（光影/天氣/鏡頭/動作，排除高頻泛詞）：1.15
+    - 低資訊裝飾碎詞：0.65；其餘超高頻泛詞（prior >= 0.15）：0.85
+    - 一般視覺內容：1.00
     """
     V = len(mochi_tags)
     w = np.ones(V, dtype=np.float32)
     for i, t in enumerate(mochi_tags):
         nt = tc._norm(t)
-        if nt in SALIENCE_FILLER:
-            w[i] = 0.80
-            continue
         it = lex_by_tag.get(t) or lex_by_tag.get(nt)
+        sec = (it.get("section") or "") if it else ""
+        grp = (it.get("group") or "") if it else ""
+        mtx = (it.get("mutex") or "") if it else ""
+        layer = (it.get("layer") or "normal") if it else "normal"
+        if (sec == "quality" and grp == "boost") or nt in NON_VISUAL_BORDER_TAGS:
+            w[i] = 0.0
+            continue
+        if nt in SALIENCE_FILLER:
+            w[i] = 0.65
+            continue
         if not it:
             continue
-        sec = it.get("section") or ""
-        grp = it.get("group") or ""
-        mtx = it.get("mutex") or ""
-        layer = it.get("layer") or "normal"
-        if (
-            (sec == "env" and grp == "place")
-            or (sec == "clothing" and (layer == "garment" or mtx in ("onepiece", "top", "bottom", "swimsuit", "costume", "uniform", "dress")))
-            or (sec == "pose" and mtx in ("sex_act", "activity"))
+        is_sex_main = sec == "pose" and (mtx in ("sex_act", "activity") or grp == "sex")
+        is_garment = sec == "clothing" and (layer == "garment" or mtx in ("onepiece", "top", "bottom", "swimsuit", "costume", "uniform", "dress"))
+        if (sec == "env" and grp == "place") or is_sex_main or (is_garment and raw_prior[i] < 0.15):
+            w[i] = 1.40
+        elif (
+            (sec == "env" and grp in ("light", "weather", "sky", "time", "effect", "furniture"))
+            or (sec == "pose" and raw_prior[i] < 0.12 and (grp in ("camera", "angle", "flash", "tease", "action") or mtx in ("clothes_action", "body_pose", "camera")))
         ):
-            w[i] = 1.30
-        elif sec == "pose" and (grp in ("camera", "angle", "flash", "tease", "action") or mtx in ("clothes_action", "body_pose", "camera")):
             w[i] = 1.15
-        elif raw_prior[i] >= 0.12 and sec in ("feature", "subject"):
+        elif raw_prior[i] >= 0.15:
             w[i] = 0.85
     return w
 
@@ -958,12 +969,14 @@ def train_stage2a_salience_rank(
             else:
                 lp_row_t = bounded_lp_t[None, :]
             base_scores = torch.log(probs.clamp(1e-7, 1.0)) - (alpha_t[:, None] * r_gate) * lp_row_t
-            base_masked = base_scores.masked_fill(obs_m_t, -1e9)
-            # 候選工作區：Top-128 ∪ 該圖剩餘 GT（最多取 K_work = 160）
+            # 排除畫質元詞（highres/absurdres）與邊框詞（sal_w == 0），避免吃掉排序頭容量
+            valid_vocab_m = (sal_w_t > 0.0)[None, :]
+            base_masked = base_scores.masked_fill(obs_m_t | (~valid_vocab_m), -1e9)
+            # 候選工作區：Top-128 ∪ 該圖剩餘有效視覺 GT（最多取 K_work = 160）
             top_idx = torch.topk(base_masked, k=K_cand, dim=1).indices  # (B, 128)
             work_mask = torch.zeros((bs, V), dtype=torch.bool, device=device)
             work_mask.scatter_(1, top_idx, True)
-            work_mask = (work_mask | gt_m_t) & (~obs_m_t)
+            work_mask = (work_mask | gt_m_t) & (~obs_m_t) & valid_vocab_m
             # 固定寬度打包（把 work_mask 內依 base_masked 排前 K_pack=160）
             K_pack = 160
             pack_scores = torch.where(work_mask, base_masked, torch.full_like(base_masked, -1e9))
@@ -971,10 +984,11 @@ def train_stage2a_salience_rank(
             cand_valid = torch.gather(work_mask, 1, cand_idx)
             cand_base = torch.gather(base_scores, 1, cand_idx)
             cand_gt = torch.gather(gt_m_t, 1, cand_idx)
-            cand_p = torch.gather(probs, 1, cand_idx)
-            # 溫和機率加權 Salience 目標（p^0.25）：讓真實高把握骨架詞（1.30×0.15^0.25≈0.81）高於高頻裝飾詞（0.80×0.80^0.25≈0.76），
-            # 同時避免極低機率雜詞（p=0.01）搶走 Top-20 召回率，兼顧骨架提升與 Recall@20！
-            cand_sw = sal_w_t[cand_idx] * cand_gt.float() * cand_p.clamp(min=0.01).pow(0.25)
+            # 保留先驗排序的 Salience 目標（q_i ∝ gt_i * sal_w_i * softmax(cand_base)_i）：
+            # 嚴格保留 base_scores 的 -alpha*log_prior 稀有度平衡（絕不讓 solo/highres/shirt 反推銷 prior 罰分），
+            # 純粹壓低 Top-128 假正例並將真實骨架視覺詞往上提！
+            base_prob = F.softmax(cand_base.masked_fill(~cand_valid, -1e9), dim=1)
+            cand_sw = sal_w_t[cand_idx] * cand_gt.float() * base_prob
             row_has_gt = cand_sw.sum(dim=1) > 0
 
         E_cand = E_vocab[cand_idx]  # (B, K_pack, D)

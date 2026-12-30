@@ -247,12 +247,15 @@ class TestV9TrainingHelpersAndMonitor(unittest.TestCase):
         lex_raw = json.loads(LEX_PATH.read_text(encoding="utf-8"))
         lex_by_tag = {it["tag"]: it for it in lex_raw["tags"]}
         lex_by_tag.update({tc._norm(it["tag"]): it for it in lex_raw["tags"]})
-        tags = ["1girl", "smile", "school uniform", "classroom", "looking at viewer"]
-        raw_prior = np.array([0.8, 0.4, 0.05, 0.02, 0.5], dtype=np.float32)
+        tags = ["1girl", "smile", "school uniform", "classroom", "looking at viewer", "highres", "white border", "sex"]
+        raw_prior = np.array([0.8, 0.4, 0.05, 0.02, 0.5, 0.85, 0.08, 0.06], dtype=np.float32)
         w = v9.build_salience_weights(tags, lex_by_tag, raw_prior)
-        self.assertAlmostEqual(float(w[0]), 0.80, places=5)  # 1girl filler
-        self.assertAlmostEqual(float(w[1]), 0.80, places=5)  # smile filler
-        self.assertAlmostEqual(float(w[3]), 1.30, places=5)  # classroom place
+        self.assertAlmostEqual(float(w[0]), 0.65, places=5)  # 1girl filler
+        self.assertAlmostEqual(float(w[1]), 0.65, places=5)  # smile filler
+        self.assertAlmostEqual(float(w[3]), 1.40, places=5)  # classroom place
+        self.assertAlmostEqual(float(w[5]), 0.0, places=5)   # highres quality boost excluded
+        self.assertAlmostEqual(float(w[6]), 0.0, places=5)   # white border excluded
+        self.assertAlmostEqual(float(w[7]), 1.40, places=5)  # sex main action
 
         self.assertEqual(v9.classify_replay_draft(["1girl", "smile", "rain"], ["smile", "rain"], lex_by_tag), "compatible")
         self.assertEqual(v9.classify_replay_draft(["1girl"], ["smile", "rain"], lex_by_tag), "noisy")

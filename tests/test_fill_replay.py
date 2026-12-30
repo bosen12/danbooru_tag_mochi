@@ -183,7 +183,7 @@ class SeriesTest(unittest.TestCase):
 
     def test_rounds(self):
         """各帶自己的歷史連抽，兩邊都要跟正式程式直接補的一樣。第五輪時歷史有 76 張，用得到 57 張的避重上限。"""
-        for tags, rating, heat, rounds in ((self.CAST, "general", "tease", 6), ([*self.CAST, "library"], "sensitive", "flash", 5)):
+        for tags, rating, heat, rounds in ((self.CAST, "general", "tease", 6), ([*self.CAST, "library"], "sensitive", "flash", 6)):
             off, on, rows, apart = [], [], [], False
             for n in range(rounds):
                 opts = dict(rating=rating, heat=heat, seed=1234 + n)
