@@ -1244,8 +1244,10 @@ def _forward_v4_memo(
         hit = memo.pop(key, None)
         if hit is not None:
             memo[key] = hit  # 移到最新
-            if key in h_memo:
-                h_memo[key] = h_memo.pop(key)
+            h_hit = h_memo.pop(key, None)
+            if h_hit is not None:
+                h_memo[key] = h_hit
+            _THREAD_STATE.last_h = h_hit
             return hit
     _THREAD_STATE.last_h = None
     z = fwd(m, in_idxs, req_heat, req_rating, req_era, n_anchors, req_qual, oov_idxs)
@@ -1507,6 +1509,7 @@ def complete(
     v9_cont_cal: bool = True,
     v9_rank: bool = True,
     v9_rank_scale: float = 1.0,
+    v9_rank_full: bool = True,
     model_path: Path = MODEL_PATH,
     darkroom_path: Path = DARKROOM_MODEL_PATH,
     lex_path: Path = LEXICON_PATH,
@@ -1775,10 +1778,13 @@ def complete(
             if v9_cont_cal and ver >= 7:
                 z = _v9_cont_cal_row(z, m, cur_idxs, n_anchors_init, oov_idxs)
         elif ver == 3:
+            _THREAD_STATE.last_h = None
             z = _forward_v3(m, cur_idxs, req_heat, req_rating)
         elif ver == 2:
+            _THREAD_STATE.last_h = None
             z = _forward_v2(m, cur_idxs, req_heat)
         else:
+            _THREAD_STATE.last_h = None
             if cur_idxs:
                 x = m["emb"][cur_idxs].sum(axis=0) / math.sqrt(len(cur_idxs)) + m["heat_emb"][req_heat]
             else:
@@ -2112,6 +2118,7 @@ def complete(
         def _plan_keys():
             nonlocal rerank, probe_batch
             z0 = _run_logits(cur_idxs)
+            h0 = getattr(_THREAD_STATE, "last_h", None)
             p0 = 1.0 / (1.0 + np.exp(-np.clip(z0, -20.0, 20.0)))
             ts = np.clip(np.log((p0 + 0.015) / (p_empty + 0.015)), -1.5, 2.0)
             nonlocal attention, ease, mood, lack, everyday, must
@@ -2218,11 +2225,16 @@ def complete(
                 worn = held if worn is None else worn + held
             turn_ = turn if turn is not None else hand_turn
             extra = dict(worn=worn, wide=turn_.wide, worn_weight=turn_.concept) if worn is not None else {}
+            _rd_plan = (
+                _v9_rank_delta(m, h0, None, scale=v9_rank_scale)
+                if (v9_rank and v9_rank_full and m.get("version", 1) >= 7 and m.get("rank_wg") is not None and v9_rank_scale != 0.0)
+                else None
+            )
             keys = scene_plan.plan(
                 cfg=plan, seed=seed_i, mode=mode_l, limit=eff_cap if use_v85_short else cap, pool=set(cur_pool), pins=list(rank_policy.focus), idxs=list(cur_idxs),
                 state={"pool": set(cur_pool), "excl": set(cur_excl), "imp": set(cur_imp), "garment": cur_has_garment},
                 by_tag=by_tag, tags_list=norm_list, logits=probs_of, valid=valid, apply=apply,
-                score=lambda p: _score_probs(p, _MODE_ALPHA[mode_l]) + rerank.bias - (0.0 if worn is None else worn), p_pool=p0, p_empty=p_empty,
+                score=lambda p: _score_probs(p, _MODE_ALPHA[mode_l]) + rerank.bias + (0.0 if _rd_plan is None else _rd_plan) - (0.0 if worn is None else worn), p_pool=p0, p_empty=p_empty,
                 history=past, log=plan_log, short_plan=use_v85_short, **extra,
             )
             return keys[0], keys[1], z0, p0, ts
@@ -2492,6 +2504,7 @@ def complete(
             if mood is not None:
                 mood = mood * (1.0 - main_ease)
 
+        _h_last_chain = None
         for real_step in range(cap):
             # 構想的關鍵牌先放；接著第一張補主題（step 0 的規則），其餘照原本的步數。
             step_i = real_step
@@ -2503,6 +2516,8 @@ def complete(
                 _place(p_idx, info, nt, prob_val, next_pool, real_step)
                 continue
             logits_cur = _run_logits(cur_idxs)
+            _h_cur = getattr(_THREAD_STATE, "last_h", None)
+            _h_last_chain = _h_cur
             if balance:
                 sec_goal = _sec_goal(logits_cur)
             if forced:
@@ -2530,8 +2545,6 @@ def complete(
                 alpha *= plan.rare
             scores = _score_probs(probs, alpha)
             if v9_rank and m.get("version", 1) >= 7 and m.get("rank_wg") is not None and v9_rank_scale != 0.0:
-                _h_key = (tuple(cur_idxs), req_heat, req_rating, req_era, n_anchors_init, req_qual, tuple(oov_idxs or ()))
-                _h_cur = (m.get("_fwd_h_memo") or {}).get(_h_key)
                 _rd = _v9_rank_delta(m, _h_cur, None, scale=v9_rank_scale)
                 if _rd is not None:
                     scores = scores + _rd
@@ -2870,6 +2883,11 @@ def complete(
                 z_batch = z_anchor[None, :] + draft_beta * (z_batch - z_anchor[None, :])
             p_batch = 1.0 / (1.0 + np.exp(-np.clip(z_batch, -20.0, 20.0)))
             alpha_ref = _MODE_ALPHA[mode_l]
+            _rd_ref = (
+                _v9_rank_delta(m, _h_last_chain, None, scale=v9_rank_scale)
+                if (v9_rank and v9_rank_full and m.get("version", 1) >= 7 and m.get("rank_wg") is not None and v9_rank_scale != 0.0)
+                else None
+            )
 
             best_swap = None  # (gain, pos, new_idx, new_info, new_nt, new_p)
             for bi, pos in enumerate(suspect_order):
@@ -2922,6 +2940,8 @@ def complete(
 
                 pb = p_batch[bi]
                 sc_b = _score_probs(pb, alpha_ref)
+                if _rd_ref is not None:
+                    sc_b = sc_b + _rd_ref
                 min_rep_p = max(floor, 0.10, p_loo * (3.0 if is_gen_dup else 6.0))
                 sc_b = np.where(pb >= min_rep_p, sc_b, -1e9)
                 if sec_mask is not None:
@@ -2995,12 +3015,11 @@ def complete(
                 }
     else:
         logits = _run_logits(in_idxs)
+        _h_cur = getattr(_THREAD_STATE, "last_h", None)
         probs = 1.0 / (1.0 + np.exp(-np.clip(logits, -20.0, 20.0)))
         alpha = 0.05 if (not in_idxs and not oov_idxs) else _MODE_ALPHA[mode_l]
         scores = _score_probs(probs, alpha)
         if v9_rank and m.get("version", 1) >= 7 and m.get("rank_wg") is not None and v9_rank_scale != 0.0:
-            _h_key = (tuple(in_idxs), req_heat, req_rating, req_era, n_anchors_init, req_qual, tuple(oov_idxs or ()))
-            _h_cur = (m.get("_fwd_h_memo") or {}).get(_h_key)
             _rd = _v9_rank_delta(m, _h_cur, None, scale=v9_rank_scale)
             if _rd is not None:
                 scores = scores + _rd

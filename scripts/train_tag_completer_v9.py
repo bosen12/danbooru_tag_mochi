@@ -2041,9 +2041,17 @@ def main(argv=None):
         if "rank" in test_eval:
             tr = test_eval["rank"]
             gates["test_skel_lift"] = {
-                "pass": (tr["skel_top10_after"] >= tr["skel_top10_before"]) and (tr["recall20_after"] >= tr["recall20_before"] - 0.005),
-                "val": f"Test 骨架 {100*tr['skel_top10_before']:.1f}%→{100*tr['skel_top10_after']:.1f}% | R@20 {100*tr['recall20_before']:.1f}%→{100*tr['recall20_after']:.1f}%",
-                "target": "Test 骨架提升且 R@20 降幅 ≤ 0.5%",
+                "pass": (
+                    (tr["skel_top10_after"] >= tr["skel_top10_before"])
+                    and (tr["recall10_after"] >= tr["recall10_before"] - 0.003)
+                    and (tr["recall20_after"] >= tr["recall20_before"] - 0.005)
+                ),
+                "val": (
+                    f"Test 骨架 {100*tr['skel_top10_before']:.1f}%→{100*tr['skel_top10_after']:.1f}% | "
+                    f"R@10 {100*tr['recall10_before']:.1f}%→{100*tr['recall10_after']:.1f}% | "
+                    f"R@20 {100*tr['recall20_before']:.1f}%→{100*tr['recall20_after']:.1f}%"
+                ),
+                "target": "Test 骨架提升且 R@10 降幅 ≤ 0.3%、R@20 降幅 ≤ 0.5%",
             }
         if "pair" in test_eval:
             tp = test_eval["pair"]

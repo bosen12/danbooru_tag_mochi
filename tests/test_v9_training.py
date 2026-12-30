@@ -196,10 +196,23 @@ class TestV9InferenceAndCalibration(unittest.TestCase):
                 [(x["tag"], x["prob"]) for x in r_on_2["items"]],
                 "memo 命中時 Rank Head 結果必須與首次一致",
             )
-            r_ch_1 = tc.complete(["1girl", "rain"], limit=8, chain=True, seed=7, rating="general", model_path=v7p, v9_rank=True)
-            r_ch_2 = tc.complete(["1girl", "rain"], limit=8, chain=True, seed=7, rating="general", model_path=v7p, v9_rank=True)
+            r_ch_1 = tc.complete(["1girl", "rain"], limit=8, chain=True, seed=7, rating="general", model_path=v7p, v9_rank=True, v9_rank_full=True)
+            r_ch_2 = tc.complete(["1girl", "rain"], limit=8, chain=True, seed=7, rating="general", model_path=v7p, v9_rank=True, v9_rank_full=True)
+            r_ch_off_full = tc.complete(["1girl", "rain"], limit=8, chain=True, seed=7, rating="general", model_path=v7p, v9_rank=True, v9_rank_full=False)
             self.assertGreater(len(r_ch_1["items"]), 0)
             self.assertEqual([(x["tag"], x["prob"]) for x in r_ch_1["items"]], [(x["tag"], x["prob"]) for x in r_ch_2["items"]])
+            self.assertGreater(len(r_ch_off_full["items"]), 0)
+            # 確認 _forward_v4_memo 命中快取時也會寫入 _THREAD_STATE.last_h
+            m_v7 = tc._load_model(v7p)
+            tc._THREAD_STATE.last_h = None
+            tc._forward_v4_memo(m_v7, [m_v7["tag2idx"]["1girl"]], (0, 2), 0, 0, 1, 4, [])
+            h_first = getattr(tc._THREAD_STATE, "last_h", None)
+            self.assertIsNotNone(h_first)
+            tc._THREAD_STATE.last_h = None
+            tc._forward_v4_memo(m_v7, [m_v7["tag2idx"]["1girl"]], (0, 2), 0, 0, 1, 4, [])
+            h_hit = getattr(tc._THREAD_STATE, "last_h", None)
+            self.assertIsNotNone(h_hit)
+            self.assertTrue(np.array_equal(h_first, h_hit), "_forward_v4_memo 命中快取時也必須還原 _THREAD_STATE.last_h")
 
     def test_v9_export_roundtrip_strips_stale_keys_and_protects_web_npz(self):
         with tempfile.TemporaryDirectory() as td:
