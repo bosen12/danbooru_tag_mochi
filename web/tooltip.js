@@ -70,7 +70,7 @@ function place(host) {
 }
 
 function showNow(info) {
-  if (!info.host.isConnected) return;
+  if (document.hidden || !info.host.isConnected) return;
   if (suppressed && suppressed.host !== info.host) restoreTitle();
   if (info.fromTitle && info.host.hasAttribute("title")) {
     suppressed = { host: info.host, title: info.host.getAttribute("title") };
@@ -142,4 +142,14 @@ export function initTooltips() {
   document.addEventListener("keydown", hide, true);
   window.addEventListener("scroll", hide, true);
   window.addEventListener("blur", hide);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hide();
+  });
+  document.addEventListener(
+    "pointermove",
+    () => {
+      if (target && !target.isConnected) hide();
+    },
+    { passive: true }
+  );
 }

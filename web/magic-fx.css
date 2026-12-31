@@ -22,7 +22,7 @@
 /* ==========================================================================
  * 1. Progressive Blur — 字盒／捲動容器的漸層墨霧邊緣（純 CSS 分層 backdrop-filter）
  * ========================================================================== */
-.mfx-pblur-host {
+:where(.mfx-pblur-host) {
   position: relative;
 }
 
@@ -35,7 +35,7 @@
   z-index: 6;
   opacity: 0;
   transition: opacity var(--dur-short, 220ms) var(--ease-out, ease-out);
-  contain: layout style paint;
+  contain: layout style;
 }
 
 .mfx-pblur--top {
@@ -135,10 +135,15 @@ html[data-scrolling] .mfx-pblur > i {
   height: 184px;
   border-radius: 50%;
   pointer-events: none;
-  z-index: 950;
+  z-index: 180;
   opacity: 0;
-  transform: translate3d(-9999px, -9999px, 0) scale(0.84);
-  transition: opacity 150ms var(--ease-out, ease-out), transform 150ms var(--ease-out, ease-out);
+  visibility: hidden;
+  translate: var(--mfx-lx, 0px) var(--mfx-ly, 0px);
+  scale: 0.86;
+  transition:
+    opacity 140ms var(--ease-out, ease-out),
+    scale 140ms var(--ease-out, ease-out),
+    visibility 0s linear 140ms;
   background-color: var(--color-paper);
   background-repeat: no-repeat;
   border: 1.5px solid color-mix(in oklch, var(--color-ink) 36%, var(--color-rule));
@@ -147,11 +152,17 @@ html[data-scrolling] .mfx-pblur > i {
     0 18px 40px -8px var(--color-shade),
     inset 0 1px 0 color-mix(in oklch, var(--color-shine) 65%, transparent);
   overflow: hidden;
-  will-change: transform, opacity;
+  will-change: translate, scale, opacity;
 }
 
 .mfx-lens[data-open="true"] {
   opacity: 1;
+  visibility: visible;
+  scale: 1;
+  transition:
+    opacity 140ms var(--ease-out, ease-out),
+    scale 140ms var(--ease-out, ease-out),
+    visibility 0s;
 }
 
 /* 中心微十字準星（極淡朱色，對焦細節不擋畫面） */
@@ -211,7 +222,14 @@ html[data-scrolling] .mfx-pblur > i {
 }
 
 /* 驗圖鏡常開模式時，成品圖游標改成輕巧十字放大提示 */
-html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-waiting), .album-frame img, .album-big img) {
+html[data-mfx-lens="on"] :is(
+  .wall .shot-frame img:not(.shot-under):not(.is-waiting),
+  .album-frame img,
+  .album-big img,
+  .pv-sheet img:not(.pv-under):not(.is-waiting),
+  .trial-face img,
+  .line-list img
+) {
   cursor: crosshair;
 }
 
@@ -227,8 +245,7 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
   }
 }
 
-/* (a) AI 補牌推理中（.aif-pop[data-loading="true"] 與連線時的 #pool-well.mfx-ai-busy） */
-.aif-pop[data-loading="true"],
+/* (a) AI 補牌推理中（.aif-pop 本身為 position: fixed，絕不覆寫其 position）與生圖中 */
 .pool-well.mfx-ai-busy,
 .pool-well[data-over="true"],
 .shot[data-status="running"] > .shot-frame {
@@ -238,10 +255,10 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
 .aif-pop[data-loading="true"]::after,
 .pool-well.mfx-ai-busy::after,
 .pool-well[data-over="true"]::after,
-.shot[data-status="running"] > .shot-frame::after {
+.shot[data-status="running"] > .shot-frame:not(.is-dealt)::after {
   content: "";
   position: absolute;
-  inset: -1px;
+  inset: 0;
   border-radius: inherit;
   padding: 1.5px;
   pointer-events: none;
@@ -269,7 +286,7 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
 }
 
 /* 朱紅 → 銅金（ComfyUI 生圖顯影中） */
-.shot[data-status="running"] > .shot-frame::after {
+.shot[data-status="running"] > .shot-frame:not(.is-dealt)::after {
   animation-duration: 3.1s;
   background: conic-gradient(
     from var(--mfx-angle),
@@ -283,14 +300,18 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
 }
 
 /* ==========================================================================
- * 4. Dock — 偏好卡牌托盤磁吸微放大（只動 .fav-card，絕不覆蓋 .fav-slot 的扇形位移）
+ * 4. Dock — 偏好卡牌托盤磁吸微放大（使用獨立 translate/scale，與 card-tilt 3D transform 共存）
  * ========================================================================== */
 @media (hover: hover) and (pointer: fine) {
   .fav-fan[data-mfx-dock="on"] .fav-slot > .fav-card {
     transform-origin: 50% 100%;
-    transform: translateY(var(--mfx-dock-y, 0px)) scale(var(--mfx-dock-s, 1));
-    transition: transform 170ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow var(--dur-micro, 120ms) var(--ease-out, ease-out);
-    will-change: transform;
+    translate: 0 var(--mfx-dock-y, 0px);
+    scale: var(--mfx-dock-s, 1);
+    transition:
+      translate 170ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+      scale 170ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
+      transform var(--dur-micro, 120ms) var(--ease-out, ease-out),
+      box-shadow var(--dur-micro, 120ms) var(--ease-out, ease-out);
   }
   .fav-fan[data-mfx-dock="on"] .fav-slot[data-mfx-dock-hi="true"] {
     z-index: 30;
@@ -325,7 +346,6 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
 
 .mfx-beam-pulse {
   fill: none;
-  stroke: url(#mfx-beam-grad);
   stroke-width: 2.2;
   stroke-linecap: round;
   stroke-dasharray: 26 96;
@@ -375,7 +395,7 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
 /* ==========================================================================
  * 6. Magic Card — 容器 1px 游標聚光邊框（低調收斂，深淺主題各自校準）
  * ========================================================================== */
-.mfx-magic-card {
+:where(.mfx-magic-card) {
   position: relative;
 }
 
@@ -444,16 +464,18 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
   animation: mfx-text-shine 2.2s linear infinite;
 }
 
-/* 朱色主按鈕：合成池從空 → 有牌時只掃過一次低調暖金光（絕不常駐瞎閃） */
+/* 朱色主按鈕：合成池從空 → 有牌時只掃過一次低調暖金光（用 ::before 避免覆寫 .btn::after 點擊墨暈） */
 .btn-primary.mfx-shimmer-once {
   position: relative;
   overflow: hidden;
 }
 
-.btn-primary.mfx-shimmer-once::after {
+.btn-primary.mfx-shimmer-once::before {
   content: "";
   position: absolute;
   inset: 0;
+  z-index: 1;
+  opacity: 1;
   pointer-events: none;
   background: linear-gradient(
     108deg,
@@ -513,6 +535,8 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
 /* 朱砂毛筆劃記（arch.html / tutorial.html / about.html 重點字） */
 .mfx-ink-mark {
   position: relative;
+  isolation: isolate;
+  z-index: 0;
   display: inline;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -545,6 +569,229 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
 }
 
 /* ==========================================================================
+ * 9. Copy Morph — 複製按鈕原地 ✓ 墨綠形變回饋（零寬度推擠、不破壞主按鈕對比）
+ * ========================================================================== */
+@keyframes mfx-copy-pop {
+  0% {
+    scale: 0.96;
+  }
+  52% {
+    scale: 1.03;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes mfx-check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.45) rotate(-18deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+:where(.mfx-copied) {
+  position: relative;
+}
+
+.mfx-copied {
+  border-color: color-mix(in oklch, var(--color-good) 76%, var(--color-rule)) !important;
+  box-shadow: 0 0 0 1px color-mix(in oklch, var(--color-good) 36%, transparent);
+  animation: mfx-copy-pop 340ms var(--ease-settle, cubic-bezier(0.2, 0.9, 0.3, 1.2)) both;
+}
+
+.mfx-copied:not(.btn-primary) {
+  color: var(--color-good) !important;
+  background: color-mix(in oklch, var(--color-good) 12%, var(--color-paper-2)) !important;
+}
+
+.mfx-copied::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 3;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    var(--color-good)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.4l3 3L12.6 5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 10px 10px no-repeat;
+  box-shadow: 0 0 0 1.5px var(--color-paper), 0 2px 6px var(--color-shade);
+  animation: mfx-check-in 260ms var(--ease-settle, cubic-bezier(0.2, 0.9, 0.3, 1.2)) both;
+}
+
+/* ==========================================================================
+ * 10. Paper / Inkstone Grain — 黑硯石與宣紙極細靜態微噪點（不蓋大圖與彈窗，零混色耗電）
+ * ========================================================================== */
+.mfx-grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 18;
+  opacity: 0.022;
+  background-repeat: repeat;
+  background-size: 160px 160px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="light"] .mfx-grain {
+  opacity: 0.028;
+}
+
+html:is([data-overlay], [data-scrolling]) .mfx-grain,
+body.film-page .mfx-grain {
+  display: none;
+}
+
+/* ==========================================================================
+ * 11. Magnetic Pull — 桌機核心圓鈕與浮動主鈕克制磁吸微偏移（使用 translate，不干擾 transform）
+ * ========================================================================== */
+@media (hover: hover) and (pointer: fine) {
+  .mfx-magnetic {
+    translate: var(--mfx-mag-x, 0px) var(--mfx-mag-y, 0px);
+    transition: translate 220ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+  .mfx-magnetic[data-mfx-pull="true"] {
+    transition: translate 90ms linear;
+  }
+}
+
+/* ==========================================================================
+ * 12. Scroll-Progress Ring Back-to-Top — 環形進度「回頂端」微圓鈕
+ * ========================================================================== */
+.mfx-top-btn {
+  position: fixed;
+  right: calc(var(--space-md, 1rem) + env(safe-area-inset-right));
+  bottom: calc(var(--space-md, 1rem) + env(safe-area-inset-bottom));
+  z-index: 24;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklch, var(--color-rule) 82%, transparent);
+  background: color-mix(in oklch, var(--color-paper-2) 86%, transparent);
+  color: var(--color-ink);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 24px -8px var(--color-shade), inset 0 1px 0 var(--color-shine);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px) scale(0.9);
+  transition:
+    opacity var(--dur-short, 220ms) var(--ease-out, ease-out),
+    transform var(--dur-short, 220ms) var(--ease-out, ease-out),
+    border-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    background-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
+    translate 220ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+/* 有廢字簍（墨池）或浮動付印鈕（疊印台）的房間，自動疊在它上方，絕不互蓋 */
+.mfx-top-btn[data-stack="above-corner"] {
+  right: calc(var(--space-md, 1rem) + 15px + env(safe-area-inset-right));
+  bottom: calc(var(--space-md, 1rem) + 86px + env(safe-area-inset-bottom));
+}
+
+.mfx-top-btn[data-show="true"] {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.mfx-top-btn:hover {
+  border-color: color-mix(in oklch, var(--color-accent) 60%, var(--color-rule));
+  background: color-mix(in oklch, var(--color-paper-3) 92%, transparent);
+}
+
+.mfx-top-btn:active {
+  transform: scale(0.94);
+}
+
+.mfx-top-btn svg {
+  width: 42px;
+  height: 42px;
+  display: block;
+}
+
+.mfx-top-track {
+  fill: none;
+  stroke: color-mix(in oklch, var(--color-rule) 55%, transparent);
+  stroke-width: 1.8;
+}
+
+.mfx-top-ring {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 21px 21px;
+  transition: stroke-dashoffset 80ms linear;
+}
+
+.mfx-top-arrow {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform var(--dur-micro, 120ms) var(--ease-out, ease-out);
+}
+
+.mfx-top-btn:hover .mfx-top-arrow {
+  transform: translateY(-2px);
+}
+
+/* AI 助手側欄打開時跟著讓位 */
+@media (min-width: 75rem) {
+  html[data-ai-panel="open"] .mfx-top-btn {
+    right: calc(var(--ai-w, 0px) + var(--space-md, 1rem) + var(--space-sm, 0.75rem));
+  }
+  html[data-ai-panel="open"] .mfx-top-btn[data-stack="above-corner"] {
+    right: calc(var(--ai-w, 0px) + var(--space-md, 1rem) + var(--space-sm, 0.75rem) + 15px);
+  }
+}
+
+/* 捲動中卸載毛玻璃，與全站 data-scrolling 優化一致 */
+html[data-scrolling] .mfx-top-btn {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: color-mix(in oklch, var(--color-paper-2) 96%, transparent);
+}
+
+/* 廢字簍面板或彈窗打開時先隱身避讓 */
+.trash[data-open="true"] ~ .mfx-top-btn,
+html[data-overlay] .mfx-top-btn {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+@media (max-width: 640px) {
+  .mfx-top-btn {
+    width: 38px;
+    height: 38px;
+    bottom: max(calc(var(--fav-h, 0px) + 10px), calc(var(--space-md, 1rem) + env(safe-area-inset-bottom)));
+  }
+  .mfx-top-btn[data-stack="above-corner"] {
+    right: calc(var(--space-md, 1rem) + 13px + env(safe-area-inset-right));
+    bottom: max(calc(var(--fav-h, 0px) + 10px), calc(var(--space-md, 1rem) + 78px + env(safe-area-inset-bottom)));
+  }
+  .mfx-top-btn svg {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* ==========================================================================
  * 無障礙與省電模式：嚴格遵守 prefers-reduced-motion 與墨池 data-motion
  * ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
@@ -557,8 +804,10 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
   .aif-pop[data-loading="true"] .rf-note,
   .aif-pop[data-loading="true"] .aif-head b,
   .shot[data-status="running"] .shot-empty > p,
-  .btn-primary.mfx-shimmer-once::after,
-  .mfx-blur-in {
+  .btn-primary.mfx-shimmer-once::before,
+  .mfx-blur-in,
+  .mfx-copied,
+  .mfx-copied::before {
     animation: none !important;
   }
   .aif-pop[data-loading="true"] .rf-note,
@@ -577,30 +826,61 @@ html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-wait
     transition: none;
   }
   .fav-fan .fav-slot > .fav-card {
-    transform: none !important;
+    translate: none !important;
+    scale: none !important;
+    transition: none !important;
+  }
+  .mfx-magnetic {
+    translate: none !important;
+    transition: none !important;
+  }
+  .mfx-top-btn,
+  .mfx-top-arrow,
+  .mfx-top-ring {
     transition: none !important;
   }
 }
 
-html[data-motion="off"] .aif-pop[data-loading="true"]::after,
-html[data-motion="minimal"] .aif-pop[data-loading="true"]::after,
-html[data-motion="off"] .pool-well.mfx-ai-busy::after,
-html[data-motion="minimal"] .pool-well.mfx-ai-busy::after,
-html[data-motion="off"] .shot[data-status="running"] > .shot-frame::after,
-html[data-motion="minimal"] .shot[data-status="running"] > .shot-frame::after,
-html[data-motion="off"] .mfx-beam-pulse,
-html[data-motion="minimal"] .mfx-beam-pulse,
-html[data-motion="off"] .arch-page .map-lines path,
-html[data-motion="minimal"] .arch-page .map-lines path,
-html[data-motion="off"] .btn-primary.mfx-shimmer-once::after,
-html[data-motion="minimal"] .btn-primary.mfx-shimmer-once::after,
-html[data-motion="off"] .mfx-blur-in,
-html[data-motion="minimal"] .mfx-blur-in {
+html:is([data-motion="off"], [data-motion="minimal"]) :is(
+  .aif-pop[data-loading="true"]::after,
+  .pool-well.mfx-ai-busy::after,
+  .pool-well[data-over="true"]::after,
+  .shot[data-status="running"] > .shot-frame::after,
+  .mfx-beam-pulse,
+  .arch-page .map-lines path,
+  .btn-primary.mfx-shimmer-once::before,
+  .mfx-blur-in,
+  .mfx-copied,
+  .mfx-copied::before
+) {
   animation: none !important;
 }
 
-html[data-motion="off"] .mfx-ink-mark::after,
-html[data-motion="minimal"] .mfx-ink-mark::after {
+html:is([data-motion="off"], [data-motion="minimal"]) :is(
+  .aif-pop[data-loading="true"] .rf-note,
+  .aif-pop[data-loading="true"] .aif-head b,
+  .shot[data-status="running"] .shot-empty > p
+) {
+  -webkit-text-fill-color: currentColor;
+  color: var(--color-ink-2);
+  background-image: none;
+}
+
+html:is([data-motion="off"], [data-motion="minimal"]) .shot-frame.is-developing img:not(.shot-under) {
+  animation: none !important;
+  filter: none !important;
+}
+
+html:is([data-motion="off"], [data-motion="minimal"]) .mfx-ink-mark::after {
   clip-path: inset(0 0 0 0);
   transition: none;
+}
+
+html:is([data-motion="off"], [data-motion="minimal"]) .fav-fan .fav-slot > .fav-card {
+  translate: none !important;
+  scale: none !important;
+}
+
+html:is([data-motion="off"], [data-motion="minimal"]) .mfx-magnetic {
+  translate: none !important;
 }

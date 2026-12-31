@@ -6955,7 +6955,6 @@ html[data-scrolling] .done-pill {
   backdrop-filter: blur(10px);
   color: var(--color-ink);
   font: inherit;
-  transition: background-color var(--dur-short) var(--ease-out), backdrop-filter var(--dur-short) var(--ease-out);
   box-shadow: var(--shadow-lift), 0 0 0 4px var(--color-pool-soft);
   cursor: pointer;
   translate: -50% 0;
@@ -6963,7 +6962,9 @@ html[data-scrolling] .done-pill {
   pointer-events: none;
   transition:
     opacity var(--dur-short) var(--ease-exit),
-    translate var(--dur-short) var(--ease-exit);
+    translate var(--dur-short) var(--ease-exit),
+    background-color var(--dur-short) var(--ease-out),
+    backdrop-filter var(--dur-short) var(--ease-out);
 }
 /* 電腦上托盤開著：放進托盤的標題列裡（那一排中間是說明字）。再往上就壓到抽牌列的開關。 */
 @media (min-width: 64rem) {

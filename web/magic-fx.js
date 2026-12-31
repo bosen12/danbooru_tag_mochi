@@ -61,7 +61,12 @@ function initProgressiveBlur() {
       if (!raf) raf = requestAnimationFrame(sync);
     };
     el.addEventListener("scroll", schedule, { passive: true });
-    if (typeof ResizeObserver === "function") new ResizeObserver(schedule).observe(el);
+    if (typeof ResizeObserver === "function") {
+      const ro = new ResizeObserver(schedule);
+      ro.observe(el);
+      const inner = el.querySelector("#lib-grid, .case-grid");
+      if (inner) ro.observe(inner);
+    }
     new MutationObserver(schedule).observe(el, { childList: true });
     schedule();
   }
@@ -71,11 +76,17 @@ function initProgressiveBlur() {
  * 2. Lens（成品牆與作品冊隨手放大鏡）
  * ========================================================================== */
 const LENS_IMG_SEL =
-  ".wall .shot-frame img:not(.shot-under):not(.is-waiting), .album-frame img, .album-big img, .fuse-wall .shot-frame img:not(.shot-under)";
+  ".wall .shot-frame img:not(.shot-under):not(.is-waiting), .album-frame img, .album-big img, .pv-sheet img:not(.pv-under):not(.is-waiting), .trial-face img, .line-list img";
 
 function initLens() {
   if (!FINE.matches) return;
-  const hasWall = Boolean(document.getElementById("wall") || document.getElementById("album-grid") || document.querySelector(".album-big"));
+  const hasWall = Boolean(
+    document.getElementById("wall") ||
+      document.getElementById("album-grid") ||
+      document.querySelector(".album-big") ||
+      document.getElementById("line") ||
+      document.querySelector(".pv-sheet")
+  );
   if (!hasWall) return;
 
   const LENS_KEY = "mochi.mfx.lens.v1";
@@ -147,12 +158,16 @@ function initLens() {
   const hide = () => {
     activeImg = null;
     lens.dataset.open = "false";
-    lens.style.transform = "translate3d(-9999px, -9999px, 0) scale(0.84)";
   };
 
   const paint = () => {
     raf = 0;
-    if (!activeImg || !activeImg.isConnected || (!pinned && !altHeld)) {
+    if (
+      !activeImg ||
+      !activeImg.isConnected ||
+      (!pinned && !altHeld) ||
+      document.documentElement.hasAttribute("data-overlay")
+    ) {
       hide();
       return;
     }
@@ -178,10 +193,11 @@ function initLens() {
     lens.style.backgroundSize = `${bgW.toFixed(1)}px ${bgH.toFixed(1)}px`;
     lens.style.backgroundPosition = `${bgX.toFixed(1)}px ${bgY.toFixed(1)}px`;
 
-    // 貼近游標但保證不跑出視窗邊界
+    // 貼近游標但保證不跑出視窗邊界（獨立 translate，0ms 緊跟不延遲）
     const lx = Math.min(window.innerWidth - size - 8, Math.max(8, mx - half));
     const ly = Math.min(window.innerHeight - size - 8, Math.max(8, my - half));
-    lens.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) scale(1)`;
+    lens.style.setProperty("--mfx-lx", `${lx.toFixed(1)}px`);
+    lens.style.setProperty("--mfx-ly", `${ly.toFixed(1)}px`);
     lens.dataset.open = "true";
     badge.textContent = `${zoom.toFixed(1)}×`;
   };
@@ -230,6 +246,14 @@ function initLens() {
     hide();
   });
 
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      if (activeImg) hide();
+    },
+    { capture: true, passive: true }
+  );
+
   window.addEventListener("scroll", () => {
     if (activeImg) hide();
   }, { passive: true, capture: true });
@@ -254,11 +278,30 @@ function initLens() {
 function initAiBeamSync() {
   const poolWell = document.getElementById("pool-well");
   if (!poolWell) return;
+  let raf = 0;
   const sync = () => {
+    raf = 0;
     const busy = Boolean(document.querySelector('.aif-pop[data-loading="true"]'));
     poolWell.classList.toggle("mfx-ai-busy", busy);
   };
-  new MutationObserver(sync).observe(document.body, {
+  const schedule = () => {
+    if (!raf) raf = requestAnimationFrame(sync);
+  };
+  const hasAif = (nodes) => {
+    for (const n of nodes) {
+      if (n instanceof Element && (n.classList.contains("aif-pop") || n.querySelector(".aif-pop"))) return true;
+    }
+    return false;
+  };
+  new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === "attributes") {
+        if (r.target instanceof Element && r.target.classList.contains("aif-pop")) return schedule();
+      } else if (hasAif(r.addedNodes) || hasAif(r.removedNodes)) {
+        return schedule();
+      }
+    }
+  }).observe(document.body, {
     subtree: true,
     childList: true,
     attributes: true,
@@ -344,11 +387,24 @@ function initFavDock() {
     });
   };
 
+  let scanRaf = 0;
   const scan = () => {
+    scanRaf = 0;
     for (const f of document.querySelectorAll(".fav-fan")) bindFan(f);
   };
+  const scheduleScan = () => {
+    if (!scanRaf) scanRaf = requestAnimationFrame(scan);
+  };
   scan();
-  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver((records) => {
+    for (const r of records) {
+      for (const n of r.addedNodes) {
+        if (n instanceof Element && (n.classList.contains("fav-fan") || n.querySelector(".fav-fan"))) {
+          return scheduleScan();
+        }
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
 }
 
 /* ==========================================================================
@@ -362,19 +418,16 @@ function initPoolBeams() {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("class", "mfx-beam-svg");
   svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML =
-    '<defs><linearGradient id="mfx-beam-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="0">' +
-    '<stop offset="0%" stop-color="var(--color-pool)" stop-opacity="0.15"/>' +
-    '<stop offset="55%" stop-color="var(--color-pool)" stop-opacity="0.95"/>' +
-    '<stop offset="100%" stop-color="var(--color-accent-text)" stop-opacity="0.85"/>' +
-    "</linearGradient></defs><g></g>";
-  const group = svg.querySelector("g");
+  const defs = document.createElementNS(SVG_NS, "defs");
+  const group = document.createElementNS(SVG_NS, "g");
+  svg.append(defs, group);
 
   let activeDst = null;
   let activeSrcs = [];
 
   const clear = () => {
     svg.dataset.on = "false";
+    defs.textContent = "";
     group.textContent = "";
     if (activeDst) activeDst.classList.remove("mfx-beam-dst");
     for (const s of activeSrcs) s.classList.remove("mfx-beam-src");
@@ -415,15 +468,28 @@ function initPoolBeams() {
     activeSrcs = picked.map((p) => p.slot);
     for (const s of activeSrcs) s.classList.add("mfx-beam-src");
 
-    const grad = svg.querySelector("#mfx-beam-grad");
-    if (grad && picked.length) {
-      grad.setAttribute("x1", picked[0].sx.toFixed(1));
-      grad.setAttribute("y1", picked[0].sy.toFixed(1));
-      grad.setAttribute("x2", dx.toFixed(1));
-      grad.setAttribute("y2", dy.toFixed(1));
-    }
+    picked.forEach((p, idx) => {
+      const gradId = `mfx-beam-grad-${idx}`;
+      const lg = document.createElementNS(SVG_NS, "linearGradient");
+      lg.setAttribute("id", gradId);
+      lg.setAttribute("gradientUnits", "userSpaceOnUse");
+      lg.setAttribute("x1", p.sx.toFixed(1));
+      lg.setAttribute("y1", p.sy.toFixed(1));
+      lg.setAttribute("x2", dx.toFixed(1));
+      lg.setAttribute("y2", dy.toFixed(1));
+      for (const [offset, color, opacity] of [
+        ["0%", "var(--color-pool)", "0.15"],
+        ["55%", "var(--color-pool)", "0.95"],
+        ["100%", "var(--color-accent-text)", "0.85"],
+      ]) {
+        const stop = document.createElementNS(SVG_NS, "stop");
+        stop.setAttribute("offset", offset);
+        stop.setAttribute("stop-color", color);
+        stop.setAttribute("stop-opacity", opacity);
+        lg.append(stop);
+      }
+      defs.append(lg);
 
-    for (const p of picked) {
       const mx = (p.sx + dx) / 2;
       const arch = Math.min(48, Math.max(18, Math.abs(dx - p.sx) * 0.18));
       const cy = Math.min(p.sy, dy) - arch;
@@ -436,6 +502,7 @@ function initPoolBeams() {
       const pulse = document.createElementNS(SVG_NS, "path");
       pulse.setAttribute("class", "mfx-beam-pulse");
       pulse.setAttribute("d", d);
+      pulse.setAttribute("stroke", `url(#${gradId})`);
 
       const dot = document.createElementNS(SVG_NS, "circle");
       dot.setAttribute("class", "mfx-beam-dot");
@@ -444,7 +511,7 @@ function initPoolBeams() {
       dot.setAttribute("r", "2.6");
 
       group.append(track, pulse, dot);
-    }
+    });
     svg.dataset.on = "true";
   };
 
@@ -474,7 +541,7 @@ function initPoolBeams() {
  * 6. Magic Card — 容器 1px 游標聚光邊框（全域事件委派）
  * ========================================================================== */
 const MAGIC_CARD_SEL =
-  ".deck-item, .lora-card, .model-card, .aif-pop, .album-tile, .book-card, .arch-page .boot-steps > li, .arch-page .ch .note";
+  ".deck-item, .lora-card, .model-card, .album-tile, .book-card, .arch-page .boot-steps > li, .arch-page .ch .note";
 
 function initMagicCards() {
   if (!FINE.matches) return;
@@ -598,6 +665,183 @@ function initInkMarksAndBlurFade() {
 }
 
 /* ==========================================================================
+ * 9. Copy Morph — 監聽 copy-text.js 的 mochi:copied 事件，給按鈕原地 ✓ 形變回饋
+ * ========================================================================== */
+function initCopyMorph() {
+  let lastBtn = null;
+  let lastAt = 0;
+
+  const markTarget = (node) => {
+    const btn = node instanceof Element ? node.closest("button") : null;
+    if (btn) {
+      lastBtn = btn;
+      lastAt = performance.now();
+    }
+  };
+
+  document.addEventListener("pointerdown", (e) => markTarget(e.target), { capture: true, passive: true });
+  document.addEventListener("click", (e) => markTarget(e.target), { capture: true, passive: true });
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key === "Enter" || e.key === " ") markTarget(document.activeElement);
+    },
+    { capture: true, passive: true }
+  );
+
+  const timers = new WeakMap();
+  window.addEventListener("mochi:copied", () => {
+    const btn =
+      lastBtn && lastBtn.isConnected && performance.now() - lastAt < 1200
+        ? lastBtn
+        : document.activeElement instanceof Element
+          ? document.activeElement.closest("button")
+          : null;
+    if (!btn || !btn.isConnected) return;
+    clearTimeout(timers.get(btn));
+    btn.classList.remove("mfx-copied");
+    void btn.offsetWidth;
+    btn.classList.add("mfx-copied");
+    timers.set(
+      btn,
+      setTimeout(() => {
+        btn.classList.remove("mfx-copied");
+      }, 1600)
+    );
+  });
+}
+
+/* ==========================================================================
+ * 10. Paper / Inkstone Grain — 掛上極細靜態黑硯石／宣紙材質層
+ * ========================================================================== */
+function initPaperGrain() {
+  if (document.querySelector(".mfx-grain")) return;
+  const g = document.createElement("div");
+  g.className = "mfx-grain";
+  g.setAttribute("aria-hidden", "true");
+  document.body.append(g);
+}
+
+/* ==========================================================================
+ * 11. Magnetic Pull — 核心圓鈕與浮動主鈕克制磁吸微偏移（3～4.5px）
+ * ========================================================================== */
+const MAGNETIC_SEL = "#trash, .print-float, #mfx-top-btn, .go-float .btn-primary";
+
+function initMagneticButtons() {
+  if (!FINE.matches) return;
+  let cur = null;
+  let px = 0;
+  let py = 0;
+  let raf = 0;
+
+  const release = (el) => {
+    if (!el) return;
+    delete el.dataset.mfxPull;
+    el.style.removeProperty("--mfx-mag-x");
+    el.style.removeProperty("--mfx-mag-y");
+  };
+
+  const paint = () => {
+    raf = 0;
+    if (!cur || !cur.isConnected || isLightOrReduced() || document.body.dataset.dragging === "true") {
+      release(cur);
+      return;
+    }
+    const r = cur.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const dx = (px - (r.left + r.width / 2)) / (r.width / 2);
+    const dy = (py - (r.top + r.height / 2)) / (r.height / 2);
+    const maxPx = cur.id === "trash" || cur.id === "mfx-top-btn" ? 4.5 : 3;
+    const mx = Math.max(-maxPx, Math.min(maxPx, dx * maxPx));
+    const my = Math.max(-maxPx, Math.min(maxPx, dy * maxPx));
+    cur.style.setProperty("--mfx-mag-x", `${mx.toFixed(2)}px`);
+    cur.style.setProperty("--mfx-mag-y", `${my.toFixed(2)}px`);
+    cur.dataset.mfxPull = "true";
+  };
+
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.pointerType !== "mouse" || isLightOrReduced() || document.body.dataset.dragging === "true") return;
+      const hit = e.target instanceof Element ? e.target.closest(MAGNETIC_SEL) : null;
+      if (hit !== cur) {
+        release(cur);
+        cur = hit;
+        if (cur) cur.classList.add("mfx-magnetic");
+      }
+      if (!cur) return;
+      px = e.clientX;
+      py = e.clientY;
+      if (!raf) raf = requestAnimationFrame(paint);
+    },
+    { passive: true }
+  );
+
+  document.addEventListener("pointerleave", () => {
+    release(cur);
+    cur = null;
+  });
+  document.addEventListener("pointerdown", () => release(cur), { capture: true, passive: true });
+}
+
+/* ==========================================================================
+ * 12. Scroll-Progress Ring Back-to-Top — 環形進度「回頂端」微圓鈕
+ * ========================================================================== */
+function initScrollTopRing() {
+  // 教學影片／介紹影片這類全螢幕播放器不掛回頂端鈕
+  if (document.body.classList.contains("film-page") || document.body.classList.contains("tutorial-page")) return;
+  if (document.getElementById("mfx-top-btn")) return;
+
+  const R = 18;
+  const CIRC = 2 * Math.PI * R;
+  const btn = document.createElement("button");
+  btn.id = "mfx-top-btn";
+  btn.type = "button";
+  btn.className = "mfx-top-btn mfx-magnetic";
+  const label = t("回到頂端");
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
+  btn.dataset.show = "false";
+  if (document.getElementById("trash") || document.querySelector(".print-float")) {
+    btn.dataset.stack = "above-corner";
+  }
+  btn.innerHTML =
+    `<svg viewBox="0 0 42 42" aria-hidden="true">` +
+    `<circle class="mfx-top-track" cx="21" cy="21" r="${R}"/>` +
+    `<circle class="mfx-top-ring" cx="21" cy="21" r="${R}" stroke-dasharray="${CIRC.toFixed(2)}" stroke-dashoffset="${CIRC.toFixed(2)}"/>` +
+    `<path class="mfx-top-arrow" d="M16 23l5-5 5 5"/>` +
+    `</svg>`;
+  const ring = btn.querySelector(".mfx-top-ring");
+
+  btn.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: isReduced() ? "auto" : "smooth" });
+  });
+  document.body.append(btn);
+
+  let raf = 0;
+  const sync = () => {
+    raf = 0;
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const y = window.scrollY || document.documentElement.scrollTop || 0;
+    const show = maxScroll > window.innerHeight * 0.8 && y > Math.max(420, window.innerHeight * 0.9);
+    btn.dataset.show = show ? "true" : "false";
+    if (show && ring && maxScroll > 0) {
+      const p = Math.min(1, Math.max(0, y / maxScroll));
+      ring.style.strokeDashoffset = (CIRC * (1 - p)).toFixed(2);
+    }
+  };
+  const schedule = () => {
+    if (!raf) raf = requestAnimationFrame(sync);
+  };
+  window.addEventListener("scroll", schedule, { passive: true });
+  window.addEventListener("resize", schedule, { passive: true });
+  if (typeof ResizeObserver === "function" && document.body) {
+    new ResizeObserver(schedule).observe(document.body);
+  }
+  schedule();
+}
+
+/* ==========================================================================
  * 統一初始化（等 DOM 就緒即可，不阻塞主線程開機）
  * ========================================================================== */
 function boot() {
@@ -609,6 +853,10 @@ function boot() {
   initMagicCards();
   initPrimaryShimmerOnce();
   initInkMarksAndBlurFade();
+  initCopyMorph();
+  initPaperGrain();
+  initMagneticButtons();
+  initScrollTopRing();
 }
 
 if (document.readyState === "loading") {

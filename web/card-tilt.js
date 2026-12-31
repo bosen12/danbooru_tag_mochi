@@ -13,7 +13,12 @@ const MAX_DEG = 7;
 // 按住中：同時只會有一個指標按著，所有區塊共用一個，window 上的 pointerup 也只掛一次。
 // 以前每一塊各掛一個、抓著那一塊不放：每開一次成品詳情就多一個，整個彈窗一直留在記憶體裡。
 let pressed = false;
-if (typeof addEventListener === "function") addEventListener("pointerup", () => (pressed = false), { passive: true });
+if (typeof addEventListener === "function") {
+  const releasePress = () => (pressed = false);
+  addEventListener("pointerup", releasePress, { passive: true });
+  addEventListener("pointercancel", releasePress, { passive: true });
+  addEventListener("blur", releasePress, { passive: true });
+}
 
 export function attachTilt(root, selector = ".card[data-tag]") {
   if (!root || !FINE.matches || root.dataset.tilt === "on") return;
