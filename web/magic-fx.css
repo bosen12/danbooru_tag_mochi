@@ -1,0 +1,606 @@
+/* ==========================================================================
+ * 墨池微互動與景深光影層（magic-fx.css）
+ * 將 Magic UI 的 8 種互動語彙轉譯為「冷墨 × 宣紙 × 朱印 × 墨青水光」美學：
+ *   1. Progressive Blur     字盒／捲動區上下墨霧漸層模糊
+ *   2. Lens                 成品牆／作品冊隨手放大鏡
+ *   3. Border Beam          AI 補牌中、生圖中、拖放進池的事件型流動邊框光束
+ *   4. Dock                 偏好卡牌托盤的磁吸距離微放大
+ *   5. Animated Beam        AI 補牌「自選錨點 → 補牌」水光弧線與原理頁流光
+ *   6. Magic Card           牌組／設定／作品卡的 1px 游標聚光邊框
+ *   7. Shiny Text / Shimmer 狀態字柔和掃光 ＋ 主按鈕單次啟動暖金微光
+ *   8. Blur Fade / Ink Mark 暗房柔焦顯影 ＋ 教學／原理頁朱砂筆觸劃記
+ *
+ * 全程吃 tokens.css 變數、同時適配深色冷墨與淺色宣紙，並嚴格遵守 reduced-motion 與 data-motion。
+ * ========================================================================== */
+
+@property --mfx-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/* ==========================================================================
+ * 1. Progressive Blur — 字盒／捲動容器的漸層墨霧邊緣（純 CSS 分層 backdrop-filter）
+ * ========================================================================== */
+.mfx-pblur-host {
+  position: relative;
+}
+
+.mfx-pblur {
+  position: sticky;
+  left: 0;
+  right: 0;
+  height: 28px;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity var(--dur-short, 220ms) var(--ease-out, ease-out);
+  contain: layout style paint;
+}
+
+.mfx-pblur--top {
+  top: 0;
+  margin-bottom: -28px;
+}
+
+.mfx-pblur--bottom {
+  bottom: 0;
+  margin-top: -28px;
+}
+
+/* 窄螢幕非抽屜狀態 .lib-scroll 為 display:contents，不顯示漸層條以免附著到外層 */
+@media (max-width: 63.99rem) {
+  body:not([data-picker="open"]) .library .lib-scroll > .mfx-pblur {
+    display: none;
+  }
+}
+
+.mfx-pblur[data-on="true"] {
+  opacity: 1;
+}
+
+.mfx-pblur > i,
+.mfx-pblur::before,
+.mfx-pblur::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mfx-pblur::before,
+.mfx-pblur::after {
+  content: "";
+}
+
+/* 4 層輕量階梯模糊（避免 8 層 64px 吃爆 GPU），最外緣加一道宣紙／墨黑柔霧 */
+.mfx-pblur--top::before {
+  -webkit-backdrop-filter: blur(0.6px);
+  backdrop-filter: blur(0.6px);
+  -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 35%, transparent 65%);
+  mask-image: linear-gradient(to top, transparent 0%, #000 35%, transparent 65%);
+}
+.mfx-pblur--top > i:nth-child(1) {
+  -webkit-backdrop-filter: blur(1.8px);
+  backdrop-filter: blur(1.8px);
+  -webkit-mask-image: linear-gradient(to top, transparent 25%, #000 60%, transparent 90%);
+  mask-image: linear-gradient(to top, transparent 25%, #000 60%, transparent 90%);
+}
+.mfx-pblur--top > i:nth-child(2) {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  -webkit-mask-image: linear-gradient(to top, transparent 55%, #000 88%, #000 100%);
+  mask-image: linear-gradient(to top, transparent 55%, #000 88%, #000 100%);
+}
+.mfx-pblur--top::after {
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--color-paper) 88%, transparent) 0%, transparent 100%);
+}
+
+.mfx-pblur--bottom::before {
+  -webkit-backdrop-filter: blur(0.6px);
+  backdrop-filter: blur(0.6px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 35%, transparent 65%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 35%, transparent 65%);
+}
+.mfx-pblur--bottom > i:nth-child(1) {
+  -webkit-backdrop-filter: blur(1.8px);
+  backdrop-filter: blur(1.8px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 25%, #000 60%, transparent 90%);
+  mask-image: linear-gradient(to bottom, transparent 25%, #000 60%, transparent 90%);
+}
+.mfx-pblur--bottom > i:nth-child(2) {
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 55%, #000 88%, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 55%, #000 88%, #000 100%);
+}
+.mfx-pblur--bottom::after {
+  background: linear-gradient(to top, color-mix(in oklch, var(--color-paper) 88%, transparent) 0%, transparent 100%);
+}
+
+/* 捲動中瀏覽器卸載 backdrop-filter 保護（對齊 card.css html[data-scrolling]） */
+html[data-scrolling] .mfx-pblur::before,
+html[data-scrolling] .mfx-pblur > i {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ==========================================================================
+ * 2. Lens — 成品牆／作品冊隨手放大鏡
+ * ========================================================================== */
+.mfx-lens {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 184px;
+  height: 184px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 950;
+  opacity: 0;
+  transform: translate3d(-9999px, -9999px, 0) scale(0.84);
+  transition: opacity 150ms var(--ease-out, ease-out), transform 150ms var(--ease-out, ease-out);
+  background-color: var(--color-paper);
+  background-repeat: no-repeat;
+  border: 1.5px solid color-mix(in oklch, var(--color-ink) 36%, var(--color-rule));
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--color-paper) 85%, transparent),
+    0 18px 40px -8px var(--color-shade),
+    inset 0 1px 0 color-mix(in oklch, var(--color-shine) 65%, transparent);
+  overflow: hidden;
+  will-change: transform, opacity;
+}
+
+.mfx-lens[data-open="true"] {
+  opacity: 1;
+}
+
+/* 中心微十字準星（極淡朱色，對焦細節不擋畫面） */
+.mfx-lens::before,
+.mfx-lens::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  background: color-mix(in oklch, var(--color-accent) 48%, transparent);
+  pointer-events: none;
+}
+.mfx-lens::before {
+  width: 14px;
+  height: 1px;
+}
+.mfx-lens::after {
+  width: 1px;
+  height: 14px;
+}
+
+.mfx-lens-badge {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-ink);
+  background: color-mix(in oklch, var(--color-paper) 80%, transparent);
+  border: 1px solid color-mix(in oklch, var(--color-rule) 70%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-variant-numeric: tabular-nums;
+}
+
+.mfx-lens-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mfx-lens-btn[aria-pressed="true"] {
+  border-color: color-mix(in oklch, var(--color-pool) 72%, var(--color-rule));
+  background: color-mix(in oklch, var(--color-pool) 16%, var(--color-paper-2));
+  color: var(--color-ink);
+}
+
+.mfx-lens-btn svg {
+  flex: none;
+  opacity: 0.82;
+}
+
+/* 驗圖鏡常開模式時，成品圖游標改成輕巧十字放大提示 */
+html[data-mfx-lens="on"] :is(.wall .shot-frame img:not(.shot-under):not(.is-waiting), .album-frame img, .album-big img) {
+  cursor: crosshair;
+}
+
+/* ==========================================================================
+ * 3. Border Beam / Shine Border — 事件型流動光束邊框（只在運算中／拖放時亮起）
+ * ========================================================================== */
+@keyframes mfx-beam-spin {
+  from {
+    --mfx-angle: 0deg;
+  }
+  to {
+    --mfx-angle: 360deg;
+  }
+}
+
+/* (a) AI 補牌推理中（.aif-pop[data-loading="true"] 與連線時的 #pool-well.mfx-ai-busy） */
+.aif-pop[data-loading="true"],
+.pool-well.mfx-ai-busy,
+.pool-well[data-over="true"],
+.shot[data-status="running"] > .shot-frame {
+  position: relative;
+}
+
+.aif-pop[data-loading="true"]::after,
+.pool-well.mfx-ai-busy::after,
+.pool-well[data-over="true"]::after,
+.shot[data-status="running"] > .shot-frame::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 4;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: mfx-beam-spin 2.6s linear infinite;
+}
+
+/* 墨青水光（AI 補牌思考 / 拖牌進合成池） */
+.aif-pop[data-loading="true"]::after,
+.pool-well.mfx-ai-busy::after,
+.pool-well[data-over="true"]::after {
+  background: conic-gradient(
+    from var(--mfx-angle),
+    transparent 0deg,
+    transparent 235deg,
+    color-mix(in oklch, var(--color-pool) 40%, transparent) 280deg,
+    var(--color-pool) 325deg,
+    color-mix(in oklch, var(--color-ink) 80%, var(--color-pool)) 348deg,
+    transparent 360deg
+  );
+}
+
+/* 朱紅 → 銅金（ComfyUI 生圖顯影中） */
+.shot[data-status="running"] > .shot-frame::after {
+  animation-duration: 3.1s;
+  background: conic-gradient(
+    from var(--mfx-angle),
+    transparent 0deg,
+    transparent 220deg,
+    color-mix(in oklch, var(--color-accent) 45%, transparent) 275deg,
+    var(--color-accent) 322deg,
+    var(--suit-custom, oklch(76% 0.11 55)) 348deg,
+    transparent 360deg
+  );
+}
+
+/* ==========================================================================
+ * 4. Dock — 偏好卡牌托盤磁吸微放大（只動 .fav-card，絕不覆蓋 .fav-slot 的扇形位移）
+ * ========================================================================== */
+@media (hover: hover) and (pointer: fine) {
+  .fav-fan[data-mfx-dock="on"] .fav-slot > .fav-card {
+    transform-origin: 50% 100%;
+    transform: translateY(var(--mfx-dock-y, 0px)) scale(var(--mfx-dock-s, 1));
+    transition: transform 170ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)), box-shadow var(--dur-micro, 120ms) var(--ease-out, ease-out);
+    will-change: transform;
+  }
+  .fav-fan[data-mfx-dock="on"] .fav-slot[data-mfx-dock-hi="true"] {
+    z-index: 30;
+  }
+}
+
+/* ==========================================================================
+ * 5. Animated Beam — AI 補牌「自選錨點 → AI 補牌」水光弧線 ＋ 原理頁流光
+ * ========================================================================== */
+.mfx-beam-svg {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 60;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity var(--dur-short, 220ms) var(--ease-out, ease-out);
+}
+
+.mfx-beam-svg[data-on="true"] {
+  opacity: 1;
+}
+
+.mfx-beam-track {
+  fill: none;
+  stroke: color-mix(in oklch, var(--color-pool) 28%, transparent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.mfx-beam-pulse {
+  fill: none;
+  stroke: url(#mfx-beam-grad);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 26 96;
+  animation: mfx-beam-flow 1.35s linear infinite;
+}
+
+.mfx-beam-dot {
+  fill: var(--color-pool);
+  opacity: 0.85;
+}
+
+@keyframes mfx-beam-flow {
+  from {
+    stroke-dashoffset: 122;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* 被關聯到的自選錨點牌：溫柔亮起墨青水光框，呼應 AI 推理來源 */
+.pool-slot.mfx-beam-src > .card {
+  box-shadow:
+    0 0 0 2px color-mix(in oklch, var(--color-pool) 78%, transparent),
+    0 10px 22px -10px color-mix(in oklch, var(--color-pool) 55%, transparent),
+    var(--shadow-card);
+  transition: box-shadow var(--dur-short, 220ms) var(--ease-out, ease-out);
+}
+
+.pool-slot.is-ai-fill.mfx-beam-dst > .card {
+  box-shadow:
+    0 0 0 2px color-mix(in oklch, var(--color-accent-text) 70%, var(--color-pool)),
+    var(--shadow-lift);
+}
+
+/* 原理頁 arch.html 既有流程線加流光動感 */
+.arch-page .map-lines path {
+  stroke-dasharray: 8 6;
+  animation: mfx-arch-dash 18s linear infinite;
+}
+@keyframes mfx-arch-dash {
+  to {
+    stroke-dashoffset: -280;
+  }
+}
+
+/* ==========================================================================
+ * 6. Magic Card — 容器 1px 游標聚光邊框（低調收斂，深淺主題各自校準）
+ * ========================================================================== */
+.mfx-magic-card {
+  position: relative;
+}
+
+.mfx-magic-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity var(--dur-short, 220ms) var(--ease-out, ease-out);
+  background: radial-gradient(
+    220px circle at var(--mfx-mx, -200px) var(--mfx-my, -200px),
+    color-mix(in oklch, var(--color-ink) 30%, var(--color-pool) 45%),
+    color-mix(in oklch, var(--color-pool) 18%, transparent) 42%,
+    transparent 74%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+}
+
+:root[data-theme="light"] .mfx-magic-card::before {
+  background: radial-gradient(
+    220px circle at var(--mfx-mx, -200px) var(--mfx-my, -200px),
+    color-mix(in oklch, var(--color-accent) 42%, transparent),
+    color-mix(in oklch, var(--color-pool) 20%, transparent) 45%,
+    transparent 76%
+  );
+}
+
+.mfx-magic-card[data-mfx-lit="true"]::before {
+  opacity: 1;
+}
+
+/* ==========================================================================
+ * 7. Animated Shiny Text ＋ 單次 Shimmer Button
+ * ========================================================================== */
+@keyframes mfx-text-shine {
+  0% {
+    background-position: 180% 50%;
+  }
+  100% {
+    background-position: -80% 50%;
+  }
+}
+
+.aif-pop[data-loading="true"] .rf-note,
+.aif-pop[data-loading="true"] .aif-head b,
+.shot[data-status="running"] .shot-empty > p {
+  background-image: linear-gradient(
+    110deg,
+    var(--color-muted) 25%,
+    var(--color-ink) 48%,
+    var(--color-pool) 54%,
+    var(--color-muted) 75%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: mfx-text-shine 2.2s linear infinite;
+}
+
+/* 朱色主按鈕：合成池從空 → 有牌時只掃過一次低調暖金光（絕不常駐瞎閃） */
+.btn-primary.mfx-shimmer-once {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary.mfx-shimmer-once::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    108deg,
+    transparent 24%,
+    color-mix(in oklch, var(--color-accent-ink) 44%, var(--suit-custom, oklch(76% 0.11 55))) 50%,
+    transparent 76%
+  );
+  transform: translateX(-125%);
+  animation: mfx-btn-shimmer 820ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) 1 forwards;
+}
+
+@keyframes mfx-btn-shimmer {
+  to {
+    transform: translateX(130%);
+  }
+}
+
+/* ==========================================================================
+ * 8. Blur Fade（暗房柔焦顯影） ＋ Text Highlighter（朱砂筆觸劃記）
+ * ========================================================================== */
+@keyframes mfx-blur-develop {
+  0% {
+    clip-path: inset(0 0 100% 0);
+    filter: blur(8px) saturate(0.75) brightness(0.92);
+  }
+  55% {
+    filter: blur(2.5px) saturate(0.92) brightness(0.98);
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    filter: blur(0) saturate(1) brightness(1);
+  }
+}
+
+/* 升級成品牆顯影動畫：暗房相紙由上往下同時由柔焦轉清晰 */
+.shot-frame.is-developing img:not(.shot-under) {
+  animation: mfx-blur-develop var(--dur-develop, 1200ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+@keyframes mfx-blur-fade-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+  }
+}
+
+.mfx-blur-in {
+  animation: mfx-blur-fade-in var(--dur-medium, 320ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+/* 朱砂毛筆劃記（arch.html / tutorial.html / about.html 重點字） */
+.mfx-ink-mark {
+  position: relative;
+  display: inline;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  padding-bottom: 0.08em;
+}
+
+.mfx-ink-mark::after {
+  content: "";
+  position: absolute;
+  left: -0.06em;
+  right: -0.08em;
+  bottom: 0.02em;
+  height: 0.24em;
+  border-radius: 999px 40% 999px 60% / 65% 80% 45% 75%;
+  background: linear-gradient(
+    92deg,
+    color-mix(in oklch, var(--color-accent) 72%, transparent) 0%,
+    color-mix(in oklch, var(--color-accent) 46%, var(--suit-custom, oklch(76% 0.11 55))) 70%,
+    color-mix(in oklch, var(--color-accent) 22%, transparent) 100%
+  );
+  transform-origin: left center;
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 680ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) 120ms;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.mfx-ink-mark[data-mfx-drawn="true"]::after {
+  clip-path: inset(0 0 0 0);
+}
+
+/* ==========================================================================
+ * 無障礙與省電模式：嚴格遵守 prefers-reduced-motion 與墨池 data-motion
+ * ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .aif-pop[data-loading="true"]::after,
+  .pool-well.mfx-ai-busy::after,
+  .pool-well[data-over="true"]::after,
+  .shot[data-status="running"] > .shot-frame::after,
+  .mfx-beam-pulse,
+  .arch-page .map-lines path,
+  .aif-pop[data-loading="true"] .rf-note,
+  .aif-pop[data-loading="true"] .aif-head b,
+  .shot[data-status="running"] .shot-empty > p,
+  .btn-primary.mfx-shimmer-once::after,
+  .mfx-blur-in {
+    animation: none !important;
+  }
+  .aif-pop[data-loading="true"] .rf-note,
+  .aif-pop[data-loading="true"] .aif-head b,
+  .shot[data-status="running"] .shot-empty > p {
+    -webkit-text-fill-color: currentColor;
+    color: var(--color-ink-2);
+    background-image: none;
+  }
+  .shot-frame.is-developing img:not(.shot-under) {
+    animation: none !important;
+    filter: none !important;
+  }
+  .mfx-ink-mark::after {
+    clip-path: inset(0 0 0 0);
+    transition: none;
+  }
+  .fav-fan .fav-slot > .fav-card {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+html[data-motion="off"] .aif-pop[data-loading="true"]::after,
+html[data-motion="minimal"] .aif-pop[data-loading="true"]::after,
+html[data-motion="off"] .pool-well.mfx-ai-busy::after,
+html[data-motion="minimal"] .pool-well.mfx-ai-busy::after,
+html[data-motion="off"] .shot[data-status="running"] > .shot-frame::after,
+html[data-motion="minimal"] .shot[data-status="running"] > .shot-frame::after,
+html[data-motion="off"] .mfx-beam-pulse,
+html[data-motion="minimal"] .mfx-beam-pulse,
+html[data-motion="off"] .arch-page .map-lines path,
+html[data-motion="minimal"] .arch-page .map-lines path,
+html[data-motion="off"] .btn-primary.mfx-shimmer-once::after,
+html[data-motion="minimal"] .btn-primary.mfx-shimmer-once::after,
+html[data-motion="off"] .mfx-blur-in,
+html[data-motion="minimal"] .mfx-blur-in {
+  animation: none !important;
+}
+
+html[data-motion="off"] .mfx-ink-mark::after,
+html[data-motion="minimal"] .mfx-ink-mark::after {
+  clip-path: inset(0 0 0 0);
+  transition: none;
+}
