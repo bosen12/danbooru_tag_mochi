@@ -47,7 +47,9 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 // 底色的亮度（0～1）：淺色要亮、深色要暗。
 const paperLightness = () => {
-  const c = getComputedStyle(document.body).backgroundColor;
+  // 紙色畫在 body 或 html 上（特效層要透出來的頁，body 是透明的）。
+  const own = getComputedStyle(document.body).backgroundColor;
+  const c = own === 'rgba(0, 0, 0, 0)' ? getComputedStyle(document.documentElement).backgroundColor : own;
   const ctx = document.createElement('canvas').getContext('2d');
   ctx.fillStyle = c;
   ctx.fillRect(0, 0, 1, 1);
