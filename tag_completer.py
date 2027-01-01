@@ -549,12 +549,8 @@ def _sim_apply_pin(
     # 這張牌不限時代（絕大多數）時跟誰都相容，_era_compatible 一律 True，不用逐張比（V8 S1-D：補一手牌會比幾十萬次）。
     tag_info = by_tag.get(tag)
     if not era_mix and tag_info and tag_info["era_specific"] is not None:
-        ea = tag_info["era_specific"]
         for other in list(next_pin):
-            if other == tag:
-                continue
-            oi = by_tag.get(other)
-            if oi is not None and oi["era_specific"] is not None and oi["era_specific"] != ea:
+            if other != tag and not _era_compatible(by_tag, tag, other):
                 next_pin.discard(other)
 
     next_pin.add(tag)

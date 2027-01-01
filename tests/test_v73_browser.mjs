@@ -255,7 +255,13 @@ async function visit(p, path = "/v73.html") {
       await p.waitForTimeout(1500);
       continue;
     }
-    return ready(p);
+    // Windows 本機連線也可能在載入模組時才中斷。只重試網路載入錯誤，語法與測試失敗照常拋出。
+    try {
+      return await ready(p);
+    } catch (err) {
+      if (i >= 3 || !String(err).includes("Failed to fetch dynamically imported module")) throw err;
+      await p.waitForTimeout(350);
+    }
   }
 }
 async function reload(p) {

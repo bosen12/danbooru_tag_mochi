@@ -264,6 +264,22 @@ class TestTagCompleter(unittest.TestCase):
         for it in r_nude["items"]:
             self.assertNotIn(it["tag"].lower(), garments, f"Should not add garment onto explicit nude pool: {it['tag']}")
 
+    def test_partly_shared_era_is_compatible(self):
+        """時代只要有一個共同的就相容（跟 engine.js 一樣），不必整份清單相同；完全沒有共同的才擠掉。"""
+        meta = tag_completer._load_lex_meta()
+        era = {t: i["era_specific"] for t, i in meta["by_tag"].items() if i["era_specific"] and not i["is_person"]}
+        tags = sorted(era)[:400]
+        shared = apart = 0
+        for a in tags[::8]:
+            for b in tags:
+                if era[a] == era[b]:
+                    continue
+                kept = b in tag_completer._sim_apply_pin(meta, {b}, a, keep_mutex=True, companions=False)
+                self.assertEqual(kept, not era[a].isdisjoint(era[b]), (a, sorted(era[a]), b, sorted(era[b])))
+                shared, apart = shared + kept, apart + (not kept)
+        self.assertGreater(shared, 0)
+        self.assertGreater(apart, 0)
+
     def test_v5_action_retention_and_parent_dedup(self):
         # 1) Concrete object+action pairs must survive chain dedup (no collapse to bare "holding")
         r_umb = tag_completer.complete(["rain", "night", "umbrella"], rating="general", mode="balanced", limit=12, chain=True)
