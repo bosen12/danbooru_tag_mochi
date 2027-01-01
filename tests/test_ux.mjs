@@ -107,6 +107,7 @@ assert.deepEqual(S.recipeOf({ width: 832, height: 1216 }), { width: 832, height:
 assert.equal(S.recipeOf({ width: 832 }), null, 'half a size is no size');
 assert.equal(S.recipeOf({ era: 'Bad Era!', seed: -1, ckpt: 3, loras: 'x' }), null, 'nothing usable means no recipe');
 assert.equal(S.recipeOf(null), null);
+assert.deepEqual(S.recipeOf({ seed: 1, positive: ' 1girl, sfw, general ' }), { seed: 1, positive: '1girl, sfw, general' }, 'the recorded prompt travels with the recipe');
 // 詞庫沒有的字也跟著配方走；品質字、分級字（各家底模的寫法）、LoRA 觸發詞重印時會自己加，不帶。
 assert.deepEqual(S.recipeOf({ seed: 1, extra: [' moon gate ', 3, ''] }), { seed: 1, extra: ['moon gate'] });
 {

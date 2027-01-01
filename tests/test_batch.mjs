@@ -670,6 +670,30 @@ test("reprinting an image adds nothing: AI fill and section counts sit out that 
   assert.equal(h.sent.length, 1, "the first reprint is sent even though the original is still on the wall");
 });
 
+test("reprinting sends the recorded prompt word for word, until you change something", async () => {
+  const text = readFileSync(existsSync(new URL("../web6/app.js", import.meta.url)) ? new URL("../web6/app.js", import.meta.url) : new URL("../web/app.js", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const from = text.indexOf("/** 合成池現在的牌（照順序）和份量");
+  const ctx = vm.createContext({
+    pool: new Set(["kimono", "nude"]), weights: new Map([["kimono", 1.2]]), settings: { rating: "explicit" }, RATINGS: ["general", "sensitive", "questionable", "explicit"],
+    ratingOf: (s) => (s.ratingFree ? "explicit" : s.rating), lib: { byTag: new Map([["kimono", { item: "ok" }], ["nude", { item: "hot" }]]) },
+    ratingBlocked: (item, r) => item === "hot" && r !== "explicit", parseWeighted: (x) => ({ tag: x.trim().replace(/^\((.+):[\d.]+\)$/, "$1") }), normTag: (x) => x.trim().toLowerCase(),
+  });
+  vm.runInContext(text.slice(from, text.indexOf("\n/**\n * 照這張再印（作品冊", from)) + "\nglobalThis.exact = exactOf; globalThis.asIs = poolAsIs;", ctx);
+  const line = "1girl, (kimono:1.2), nude, nsfw, explicit, masterpiece";
+  const recipe = { exact: line, pool: ctx.asIs() };
+  assert.equal(ctx.exact(recipe), line, "untouched: word for word");
+  ctx.settings.rating = "general";
+  assert.equal(ctx.exact(recipe), "", "a lower content level follows today's rules");
+  ctx.settings.ratingFree = true;
+  assert.equal(ctx.exact(recipe), line, "No limit allows every word");
+  ctx.weights.set("kimono", 1.4);
+  assert.equal(ctx.exact(recipe), "", "a changed weight is used");
+  ctx.weights.set("kimono", 1.2);
+  ctx.pool = new Set(["nude", "kimono"]);
+  assert.equal(ctx.exact(recipe), "", "a changed order is used");
+  assert.equal(ctx.exact({ key: "" }), "", "old notes have no prompt");
+});
+
 test("waiting for ComfyUI is not reported as printing", () => {
   const h = harness(); h.wireControls();
   Object.assign(h.ctx.generator, { busy: true, pending: 3 });

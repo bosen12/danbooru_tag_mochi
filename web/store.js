@@ -224,6 +224,7 @@ export let handoffContext = [];
  *   era：抽到的時代（"mixed"＝混合）；seed：送 ComfyUI 的那顆；ckpt：底模；loras：[{ file, folder, strength, trigger }]
  *   width、height：原圖的尺寸（Hires 之前；墨池有這個尺寸就換過去）
  *   extra：那張裡詞庫沒有的字（custom-cards.js 的 outsideWords），墨池放進自由詞
+ *   positive：那張記錄的提示詞，牌、份量都沒動就一字不差送出（app.js 的 exactOf）
  */
 export function recipeOf(src) {
   if (!src || typeof src !== "object") return null;
@@ -252,6 +253,7 @@ export function recipeOf(src) {
     const extra = src.extra.filter((x) => typeof x === "string" && x.trim()).slice(0, 200).map((x) => x.trim().slice(0, 300));
     if (extra.length) out.extra = extra;
   }
+  if (typeof src.positive === "string" && src.positive.trim() && src.positive.length <= 12000) out.positive = src.positive.trim();
   return Object.keys(out).length ? out : null;
 }
 
@@ -393,6 +395,8 @@ function serShot(s) {
     ckpt: s.ckpt,
     workflowId: s.workflowId,
     sampling: s.sampling || {},
+    // 照這張再印的：提示詞一字不差送出，伺服器也不改寫（排著的換頁回來接著印、同種子重印都要記得）。
+    ...(s.keepPrompt ? { keepPrompt: true } : {}),
     // 姿勢參考（pose.js）：這張用的那一份，重印照舊。
     pose: s.pose || null,
     // 自製牌的詞庫外字（app.js 的 makeShot）：「換掉這張重抽」照這張當時的接回去。
@@ -432,7 +436,7 @@ function serShot(s) {
   };
 }
 
-const SHOT_FIELDS = ["promptId", "seed", "positive", "mine", "drawn", "missing", "era", "heat", "shownHeat", "width", "height", "rating", "loras", "ckpt", "workflowId", "sampling", "pose", "image", "albumId", "weights", "swap", "baseImage", "hires", "face", "at"];
+const SHOT_FIELDS = ["promptId", "seed", "positive", "mine", "drawn", "missing", "era", "heat", "shownHeat", "width", "height", "rating", "loras", "ckpt", "workflowId", "sampling", "pose", "image", "albumId", "weights", "keepPrompt", "swap", "baseImage", "hires", "face", "at"];
 /**
  * 別的分頁改過的那一份（存檔的樣子）套回記憶體裡的成品：套完 serShot(s) 跟它一樣，
  * 下次存檔才不會被當成「這邊改過」又把舊的寫回去。

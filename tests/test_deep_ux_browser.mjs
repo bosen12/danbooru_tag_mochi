@@ -146,12 +146,22 @@ try {
     assert.deepEqual(made[0], work.positive.split(', '), 'reprint has exactly the original words, in order');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mochi.ui.v1')).autoAiFill), true, 'the AI fill switch is untouched');
     assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mochi.settings.v1')).counts.env), 3, 'the per-section counts are untouched');
+    // 送去印的那一份也一字不差，而且叫伺服器不要改寫。
+    const sent = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/gen');
+    await page.locator('#go-bar .btn-primary').first().click();
+    const body = (await sent).postDataJSON();
+    assert.equal(body.positive, work.positive, 'the request carries the original prompt');
+    assert.equal(body.keepPrompt, true, 'the server is told not to rewrite it');
+    await page.waitForFunction(() => window.mochi.shots.length === 2);
     // 收起便條：恢復平常的抽法。
     await page.locator('.recipe-note-x').click();
     await page.locator('#recipe-note').waitFor({ state: 'detached' });
     await drawOnly.click();
-    await page.waitForFunction(() => window.mochi.shots.length === 3);
-    assert.ok((await words())[0].length > made[0].length, 'closing the note draws as usual again');
+    await page.waitForFunction(() => window.mochi.shots.length === 4);
+    const usual = (await words())[0];
+    assert.ok(usual.length > made[0].length, 'closing the note draws as usual again');
+    assert.ok(!usual.includes('sfw') && usual.indexOf('general') < usual.indexOf('masterpiece') - 1, 'a normal draw uses the current rating style');
+    assert.equal(await page.evaluate(() => !!window.mochi.shots[0].keepPrompt), false, 'a normal draw lets the server write the rating');
     // 原本打的自由詞按「復原」拿得回來，便條跟著收。
     await page.goto(origin + '/album.html');
     await page.evaluate(() => sessionStorage.setItem('mochi.poolFreeTerms.v1', JSON.stringify(['old leftover words'])));

@@ -4309,7 +4309,7 @@ def prepare_workflow(payload: dict):
         ckpt_name = resolve_ckpt(payload.get("ckpt"))
         rating_arg = _rating_arg(payload.get("rating"), bool(payload.get("sfw")))
         fmt = prompt_formats.format_of(ckpt_name, model_format_overrides(), lookup_base_model(ckpt_name))
-        positive = prompt_formats.convert_positive(positive, fmt, rating_arg)
+        positive = prompt_formats.positive_for(positive, fmt, rating_arg, keep=payload.get("keepPrompt") is True)
         payload["positive"] = positive
         meta["positive"] = positive
         wf = build_workflow(

@@ -245,6 +245,14 @@ export function outsideWords(positive, { lib, loras = [] }) {
   return [...out.values()];
 }
 
+/** 照這張再印：那張記錄的提示詞，只拿掉不能用的字（伺服器看到會整張不收）。其他一字不動。 */
+export function usablePrompt(positive) {
+  const text = String(positive || "").trim();
+  const parts = text.split(",");
+  const ok = parts.filter((x) => !isBannedWord(x));
+  return ok.length === parts.length ? text : ok.map((x) => x.trim()).filter(Boolean).join(", ");
+}
+
 /* ---------------- 貼提示詞：拆成詞庫的牌和詞庫外的字 ---------------- */
 
 /**

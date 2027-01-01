@@ -2757,6 +2757,16 @@ ok(
     _weighted == "score_9, score_8_up, score_7_up, score_6_up, source_anime, rating_explicit, 1girl",
     _weighted,
 )
+# 照這張再印（keepPrompt）：同一家的寫法一字不動（舊的分級放尾巴、有 sfw 的也照當時的），別家的照樣轉。
+_old = "1girl, red hair, kimono, sfw, general, masterpiece, best quality, amazing quality"
+ok("reprint: old illustrious prompt is sent word for word", _pf.positive_for(_old, _pf.ILLUSTRIOUS, "general", keep=True) == _old)
+ok("reprint: weights and escapes stay", _pf.positive_for(_w := r"1girl, (kimono:1.2), saber \(fate\), nsfw, explicit, ink, masterpiece, best quality, amazing quality", _pf.ILLUSTRIOUS, "sensitive", keep=True) == _w)
+ok("reprint: a normal draw is still rewritten", _pf.positive_for(_old, _pf.ILLUSTRIOUS, "general") == "1girl, general, red hair, kimono, masterpiece, best quality, amazing quality")
+ok("reprint: pony and anima keep their own prompts", all(_pf.positive_for(t, f, "general", keep=True) == t for t, f in ((_pony, _pf.PONY), (_anima_pos, _pf.ANIMA))))
+ok("reprint: another family's model still converts", _pf.positive_for(_pony, _pf.ILLUSTRIOUS, "general", keep=True) == "1girl, general, masterpiece, best quality, amazing quality"
+   and _pf.positive_for(_anima_pos, _pf.ILLUSTRIOUS, "general", keep=True) == "1girl, general, masterpiece, best quality, amazing quality"
+   and _pf.positive_for(_old, _pf.PONY, "general", keep=True).startswith("score_9, "))
+ok("reprint: a prompt with no quality words gets them", _pf.positive_for("1girl, smile", _pf.ILLUSTRIOUS, "general", keep=True) == "1girl, general, smile, masterpiece, best quality, amazing quality")
 ok("format_of: unet is anima", _pf.format_of(r"unet:anima\anima-base-v1.0.safetensors") == "anima")
 ok("format_of: filename pony", _pf.format_of(r"SDXL\ponyDiffusionV6XL.safetensors") == "pony")
 ok("format_of: other is illustrious", _pf.format_of(r"illurtrious\wai.safetensors") == "illustrious")

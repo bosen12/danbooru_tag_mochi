@@ -240,6 +240,27 @@ def convert_positive(positive: str, fmt: str, rating) -> str:
     return ", ".join(body[:pos] + ILLUSTRIOUS_RATING[r] + body[pos:] + ILLUSTRIOUS_QUALITY)
 
 
+def written_as(positive: str) -> str | None:
+    """這串提示詞是照哪一家的寫法寫的。看不出來（沒有品質字、分級字）回 None。"""
+    tags = [_bare(t) for t in split_tags(positive)]
+    if any(_SCORE.match(t) or t.startswith(("rating_", "source_")) for t in tags):
+        return PONY
+    if not any(t in _META for t in tags):
+        return None
+    # Anima 的品質字放最前面，而且沒有 amazing quality。
+    if tags[0] in _META and "amazing quality" not in tags:
+        return ANIMA
+    return ILLUSTRIOUS
+
+
+def positive_for(positive: str, fmt: str, rating, keep: bool = False) -> str:
+    """送出的正面詞。keep（照這張再印）：本來就是這個格式的寫法就一字不動 —— 分級字的位置、舊的 sfw 都照當時的；
+    別家的寫法（拿 Pony 印的圖改用 Illustrious 底模）還是要轉。"""
+    if keep and written_as(positive) == fmt:
+        return positive
+    return convert_positive(positive, fmt, rating)
+
+
 def negative_for(fmt: str, rating, base: str) -> str:
     """這個格式的負面詞：不額外補分級負面字，只加各家本身的畫質／來源負面詞。"""
     if fmt == PONY:

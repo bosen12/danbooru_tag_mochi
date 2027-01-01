@@ -25,6 +25,7 @@ import {
   aiEraOf,
   aiHeatOf,
   insertTriggerAfterCast,
+  parseWeighted,
   randomSeed,
   ERAS,
   ERA_LABELS,
@@ -49,7 +50,7 @@ import { zoomFromThumb } from "./zoom.js";
 import { attachPanZoom } from "./pan-zoom.js";
 import { updateSafelight, clearSafelight } from "./safelight.js";
 import { favChars, withFavChars, paintFavChar, paintFavChars, favCharsButton, openFavChars, favZone, dropToFav, flyToFav, heartIcon, favOnlyChip, paintFavOnlyChip, favOnlyCount, favOnlyEmpty, favOnlyReason } from "./fav-chars.js";
-import { ratingBlocked, ratingOf, RATING_LABEL } from "./rules/rating.js";
+import { ratingBlocked, ratingOf, RATINGS, RATING_LABEL } from "./rules/rating.js";
 import { mountRatingFree } from "./rating-free.js";
 import { whenPrinter, settingsToWrite, onOtherTab, mergeOtherTabSettings } from "./tab-sync.js";
 import { createLibWindow } from "./lib-window.js";
@@ -98,7 +99,7 @@ import { pingLoop } from "./ping.js";
 import { genSeed, mountSeedControl, onSeedChange, seedUseButton, useSeed } from "./seed-control.js";
 import { attachPeek, hidePeek } from "./card-peek.js";
 import { attachTilt } from "./card-tilt.js";
-import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, isCustomTag, customOf, customTag, customList, extraText, handOffCustom, isBannedWord, normTag, startFromPrompt, fillText, RATING_NAME } from "./custom-cards.js";
+import { loadCustom, addCustomToLib, withCustomArt, onCustomChange, setCharacterBan, isCustomTag, customOf, customTag, customList, extraText, handOffCustom, isBannedWord, normTag, startFromPrompt, fillText, usablePrompt, RATING_NAME } from "./custom-cards.js";
 // 牌庫裡現在放的是哪一份自製牌清單（onCustomChanged 用來判斷有沒有換）。
 let customShown = null;
 import { askCommunityAfterFirstImage } from "./community.js";
@@ -2521,6 +2522,23 @@ function dropSeen(text, seen) {
   }).join(", ");
 }
 
+/** 合成池現在的牌（照順序）和份量：跟帶過來時一樣，才照那張的提示詞原樣送。 */
+const poolAsIs = () => JSON.stringify([[...pool], [...weights].sort()]);
+const RATING_WORD = { sensitive: 1, questionable: 2, nsfw: 2, "rating questionable": 2, explicit: 3, "rating explicit": 3 };
+/**
+ * 照這張再印：那張記錄的提示詞一字不差送出（分級字的位置、舊的 sfw 都照當時的；平常抽牌照現在的寫法）。
+ * 回空字串＝照現在的規則重組：牌的順序、份量動過，或分級調低了、那張的字現在不能出。
+ */
+function exactOf(recipe) {
+  if (!recipe?.exact || recipe.pool !== poolAsIs()) return "";
+  const rating = ratingOf(settings);
+  const fits = recipe.exact.split(",").every((x) => {
+    const card = lib.byTag.get(parseWeighted(x).tag);
+    return (RATING_WORD[normTag(x)] || 0) <= RATINGS.indexOf(rating) && !(card && ratingBlocked(card.item, rating));
+  });
+  return fits ? recipe.exact : "";
+}
+
 /**
  * 照這張再印（作品冊、日誌）：合成池最上面一張小便條，說這張的時代、種子已經照那張；
  * 那張的底模、LoRA 跟現在選的不一樣就問「換成這組模型」——換模型要重新載入、很慢，不自己換。
@@ -2531,7 +2549,7 @@ function greetRecipe() {
   const r = handoffRecipe;
   handoffRecipe = null;
   if (!r) return;
-  recipeLive = { key: recipeKey(), sent: false, close: () => dismiss() };
+  recipeLive = { key: recipeKey(), sent: false, exact: usablePrompt(r.positive), pool: poolAsIs(), close: () => dismiss() };
   renderPinPreview();
   const barred = (r.extra || []).filter((x) => isBannedWord(x));
   const comma = english ? ", " : "、";
@@ -3699,6 +3717,8 @@ const generator = createGenerator({
     workflowId: shot.workflowId,
     // 日誌記著這張的時代（作品冊日誌的「照這張再印」帶回墨池用）；伺服器出圖不看它。
     era: shot.era,
+    // 照這張再印：伺服器也不要改寫品質字、分級字（prompt_formats.py 的 positive_for）。
+    ...(shot.keepPrompt ? { keepPrompt: true } : {}),
     // 工作流面板裡改過的 steps／CFG（沒改就不送，伺服器用預設）。
     ...(shot.sampling || {}),
     // 姿勢參考（pose.js）：這張抽的時候選的那一份。
@@ -4971,6 +4991,9 @@ function drawBatch(gen, { auto = false, n = null } = {}) {
   const seen = recipe ? new Set([...pool].map(normTag)) : null;
   const trigger = recipe ? dropSeen(currentTriggerText(), seen) : currentTriggerText();
   const extras = recipe ? dropSeen(poolExtras(), seen) : poolExtras();
+  // 那張的提示詞原樣送；現在選的 LoRA 有它沒寫到的觸發詞才補上（換了別的 LoRA 印）。
+  const original = recipe ? exactOf(recipe) : "";
+  const exact = original && insertTriggerAfterCast(original, dropSeen(currentTriggerText(), new Set(original.split(",").map(normTag))));
   // 原本整輪同步完成，途中設定不會被改。讓出畫面後仍用點下去那刻的同一份意圖。
   const intent = {
     auto,
@@ -4993,6 +5016,7 @@ function drawBatch(gen, { auto = false, n = null } = {}) {
       // 照這張再印也照池子的順序：帶過來的就是那張原本的先後，順序不同畫出來也會不一樣。
       pinOrder: orderedPins || recipe ? [...pool] : null,
       weights: Object.fromEntries(weights),
+      exact,
     },
   };
   // 只這一輪的張數（AI 助手「這次只抽 3 張」）：畫面上的「一次」不動。
@@ -5538,7 +5562,7 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null, by
     prompt = prompt.split(",").map(s => movable.delete(s.trim()) ? ordered[i++] : s.trim()).join(", ");
     mine.sort((a, b) => ordered.indexOf(a) - ordered.indexOf(b));
   }
-  const positive = insertTriggerAfterCast(weightPositive(prompt, snapshot?.weights), trigger);
+  const positive = snapshot?.exact || insertTriggerAfterCast(weightPositive(prompt, snapshot?.weights), trigger);
   return {
     id: "s" + shotSeq++,
     seed,
@@ -5563,6 +5587,7 @@ function makeShot(drawn, seed, poolAtDraw, snapshot = null, groupInfo = null, by
     sampling: snapshot?.sampling ?? currentSampling(),
     pose: snapshot ? snapshot.pose ?? null : currentPose(),
     ...(snapshot?.extra ? { extra: snapshot.extra } : {}),
+    ...(snapshot?.exact ? { keepPrompt: true } : {}),
     status: "drawn",
     note: "",
     image: null,
