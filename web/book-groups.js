@@ -16,7 +16,7 @@
  *   shelf.clear()   回到全部（換花色時；回傳 false＝有一筆沒存到、還在這組）；shelf.openFromHash(hash)
  */
 import { el, toast, undoToast, friendlyError } from "./ui.js";
-import { cue, reducedMotion, DUR, CURVE, css, swapIn, enter, seat, refuse, heightChange, ghostOut } from "./motion.js";
+import { cue, reducedMotion, DUR, CURVE, css, swapIn, enter, seat, refuse, heightChange, flipBy, dropAnimated, ghostOut } from "./motion.js";
 import { loadGroups, cachedGroups, onGroupsChange, saveGroup, deleteGroup, GROUP_SECTIONS, CHARACTER_SECTION, groupsFailed, applyChange, keepChange, changeKept, dropChange, onGroupsLost } from "./card-groups.js";
 import { keepTrying } from "./synced-list.js";
 import { SECTION_ZH, SECTION_SUIT } from "./group-picks.js";
@@ -191,7 +191,13 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
   }
 
   const leavesOf = (g) => g.tags.slice(0, 3).join("\n");
-  const tileTitle = (g) => g.tags.map(zhOf).join("、") || "空的群組";
+  // 只列前幾張：群組可以放幾百張，以前全列出來，提示框跟畫面一樣高（243 張 845px，2027-01-01）。
+  const TITLE_MAX = 12;
+  const tileTitle = (g) => {
+    if (!g.tags.length) return "空的群組";
+    const names = g.tags.slice(0, TITLE_MAX).map((t) => (english ? t.replaceAll("_", " ") : zhOf(t))).join(english ? ", " : "、");
+    return g.tags.length > TITLE_MAX ? `${names} ${tr(`等 ${g.tags.length} ${unitOf(g)}`)}` : names;
+  };
 
   function tile(g) {
     const on = g.id === activeId;
@@ -220,6 +226,33 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
    * 上方那排會白一下（2026-11-22 專案主：群組加牌上方還是會閃）。
    */
   let shelfSig = "";
+  // 架上有哪幾組、照什麼順序：變了（新增、刪除、別台改的）其他格才要滑過去，只是換選中的那組不演。
+  let shelfOrder = null;
+  let slideUntil = 0;
+  const SHELF_ITEMS = ".bs-tile, .bs-new, .bs-lane-label, .bs-chip";
+  const shelfKey = (n) => n.dataset.id || n.dataset.at;
+
+  /** 放不下、要橫捲的那幾排：捲得過去的那一頭淡出（groups.css 讀 data-more），看得出後面還有。放得下的不裁切。 */
+  const SCROLL_ROWS = ".bs-lane-row, .bs-compact";
+  function syncEdges() {
+    if (!edgeWatch) return;
+    const rows = [...shelf.querySelectorAll(SCROLL_ROWS)].map((row) => [row, row.scrollWidth - row.clientWidth, row.scrollLeft]);
+    for (const [row, max, left] of rows) {
+      row.dataset.scroll = max > 2 ? "true" : "false";
+      row.dataset.more = max > 2 ? [left > 2 && "left", left < max - 2 && "right"].filter(Boolean).join(" ") : "";
+    }
+  }
+  let edgeWidth = 0;
+  const edgeWatch = shelf && typeof ResizeObserver === "function"
+    ? new ResizeObserver(() => {
+        if (edgeWidth === shelf.clientWidth) return;
+        edgeWidth = shelf.clientWidth;
+        syncEdges();
+      })
+    : null;
+  edgeWatch?.observe(shelf);
+  if (edgeWatch) shelf.addEventListener("scroll", syncEdges, { capture: true, passive: true });
+
   function patchShelf(all) {
     for (const g of all) {
       const t = shelf.querySelector(`.bs-tile[data-id="${CSS.escape(g.id)}"]`);
@@ -261,8 +294,11 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     const sig = JSON.stringify([folded, activeId, english, unread, all.map((g) => [g.id, g.section, g.name])]);
     if (!animate && sig === shelfSig && !shelf.hidden && shelf.childElementCount) return patchShelf(all), paintShelfSave();
     shelfSig = sig;
-    // 只有人按了展開／收起才長高矮。讀清單、別的分頁改群組，不要每次都演。
-    const grow = animate ? heightChange(shelf) : null;
+    // 人按了展開／收起、或架上多一組少一組才演：高度慢慢變，其他格滑到新位置。讀清單、換選中的那組不演。
+    const order = BOOK_SECTIONS.map((s) => all.filter((g) => g.section === s).map((g) => g.id).join()).join("|");
+    const moved = !animate && shelfOrder !== null && order !== shelfOrder && !shelf.hidden && !reducedMotion() && !("booting" in document.documentElement.dataset);
+    shelfOrder = order;
+    const grow = animate || moved ? heightChange(shelf) : null;
     if (unread) {
       shelf.dataset.emptyLine = "true";
       shelf.dataset.folded = "true";
@@ -304,14 +340,14 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       return el(
         "div",
         { class: "bs-lane", dataset: { suit: SECTION_SUIT[section] } },
-        el("span", { class: "bs-lane-label" }, SECTION_ZH[section]),
+        el("span", { class: "bs-lane-label", dataset: { at: "label:" + section } }, SECTION_ZH[section]),
         el(
           "div",
           { class: "bs-lane-row" },
           ...mine.map(tile),
           el(
             "button",
-            { class: "bs-new pressable", type: "button", "aria-label": `新增${SECTION_ZH[section]}群組`, title: `新增${SECTION_ZH[section]}群組`, onclick: (e) => create(section, e.currentTarget) },
+            { class: "bs-new pressable", type: "button", dataset: { at: "new:" + section }, "aria-label": `新增${SECTION_ZH[section]}群組`, title: `新增${SECTION_ZH[section]}群組`, onclick: (e) => create(section, e.currentTarget) },
             el("span", { "aria-hidden": "true" }, "＋")
           )
         )
@@ -344,24 +380,42 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     const compact = el(
       "div",
       { class: "bs-compact" },
-      ...all.map((g) =>
+      // 跟攤開時同一個順序（照段落），不是建立的先後。
+      ...BOOK_SECTIONS.flatMap((s) => all.filter((g) => g.section === s)).map((g) =>
         el(
           "button",
-          { class: "bs-chip pressable", type: "button", dataset: { suit: SECTION_SUIT[g.section] }, "aria-pressed": g.id === activeId ? "true" : "false", onclick: (e) => pick(g.id === activeId ? "" : g.id, e.currentTarget) },
+          { class: "bs-chip pressable", type: "button", dataset: { suit: SECTION_SUIT[g.section], id: g.id }, "aria-pressed": g.id === activeId ? "true" : "false", onclick: (e) => pick(g.id === activeId ? "" : g.id, e.currentTarget) },
           el("span", { dataset: { noI18n: "" } }, g.name)
         )
       )
     );
-    shelf.replaceChildren(
+    // 整個重做時橫捲到哪裡要留著，不然點了後面那組就彈回開頭。
+    const rowAt = (row) => row.closest(".bs-lane")?.dataset.suit || "compact";
+    const scrolled = edgeWatch ? new Map([...shelf.querySelectorAll(SCROLL_ROWS)].map((row) => [rowAt(row), row.scrollLeft])) : null;
+    const gone = moved ? ghostOut(shelf, ".bs-tile, .bs-chip", { key: shelfKey, onlyGone: true }) : null;
+    const build = () => shelf.replaceChildren(
       ...[
         el("div", { class: "bs-title" }, el("b", {}, "群組"), " ", el("span", { class: "bs-sub" }, all.length ? `${all.length} 組` : ""), " ", fold),
         folded ? null : intro,
         folded ? (all.length ? compact : null) : el("div", { class: "bs-lanes" }, lanes),
       ].filter(Boolean)
     );
+    const fill = () => {
+      build();
+      shelf.dataset.folded = folded ? "true" : "false";
+      shelf.hidden = false;
+      syncEdges();
+      if (!scrolled) return;
+      for (const row of shelf.querySelectorAll(SCROLL_ROWS)) row.scrollLeft = scrolled.get(rowAt(row)) || 0;
+      syncEdges();
+    };
+    // 建好一組會連畫兩次（清單變了、接著選中它）：第二次還在滑的，從滑到一半的位置接著滑。
+    const now = Date.now();
+    if (moved) slideUntil = now + DUR.medium;
+    if (now < slideUntil && !animate && !reducedMotion()) flipBy(shelf, SHELF_ITEMS, shelfKey, fill);
+    else fill();
+    gone?.done();
     paintShelfSave();
-    shelf.dataset.folded = folded ? "true" : "false";
-    shelf.hidden = false;
     if (animate && !folded && !reducedMotion()) shelf.querySelector(".bs-lanes")?.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
     if (animate && folded && !reducedMotion()) shelf.querySelector(".bs-compact")?.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, delay: DUR.micro, easing: css(CURVE.out), fill: "backwards" });
     leaving?.done();
@@ -383,11 +437,10 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     if (!head) return;
     const g = active();
     if (!g) {
-      // 不看這組了：標頭淡出（殘影），不是整塊一格不見（2026-11-21）。
-      const ghost = !head.hidden ? ghostOut(head.parentElement, ":scope > #book-shelf-head") : null;
+      // 不看這組了：標頭收矮、淡出，底下的花色列和牌跟著滑上來；以前一格不見，整片跳 185px（2027-01-01）。
+      if (!head.hidden && !reducedMotion()) foldHeadAway();
       head.hidden = true;
       head.replaceChildren();
-      ghost?.done();
       float.hidden = true;
       document.documentElement.removeAttribute("data-book-group");
       head._key = "";
@@ -490,10 +543,60 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
     if (head._key === key && !head.hidden && patchHead(parts)) return;
     head._key = key;
     for (const p of parts) signPart(p);
+    // 標頭出現、換一組、進出加牌：高度慢慢變，底下的花色列和牌被它推著走，不是一格跳過去。
+    const opening = head.hidden;
+    const grow = opening ? null : heightChange(head);
     head.replaceChildren(...parts);
     head.hidden = false;
     head.dataset.suit = SECTION_SUIT[g.section];
+    grow?.done();
+    if (opening && !reducedMotion() && !("booting" in document.documentElement.dataset)) {
+      headShell?.();
+      slideHead(head, true);
+    }
     swapIn(head, g.id + (editing ? ":e" : ""), { firstToo: true });
+  }
+
+  /**
+   * 標頭攤開（open）、收掉：在版面裡長高、收矮，下面的東西自然跟著走。外層格線的間隔由下一排的負上緣抵掉
+   * （標頭自己的負留白抵不掉：格線的列高最小是 0），不然一開始或最後會跳 12px。
+   */
+  function slideHead(node, open) {
+    const cs = getComputedStyle(node);
+    const gap = parseFloat(getComputedStyle(node.parentElement).rowGap) || 0;
+    let next = node.nextElementSibling;
+    while (next && !next.offsetHeight) next = next.nextElementSibling;
+    const full = { height: node.offsetHeight + "px", paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, marginTop: cs.marginTop, marginBottom: cs.marginBottom, borderTopWidth: cs.borderTopWidth, borderBottomWidth: cs.borderBottomWidth, opacity: 1, overflow: "hidden" };
+    const none = { height: "0px", paddingTop: "0px", paddingBottom: "0px", marginTop: "0px", marginBottom: "0px", borderTopWidth: "0px", borderBottomWidth: "0px", opacity: 0, overflow: "hidden" };
+    const timing = { duration: DUR.medium, easing: css(CURVE.out), fill: open ? "none" : "forwards" };
+    const shut = { marginTop: `${-gap}px` };
+    const rest = { marginTop: "0px" };
+    // 下一排的抵銷演完就放掉（收掉時跟殼同一刻拿掉，版面不變）。
+    const pull = next?.animate(open ? [shut, rest] : [rest, shut], timing);
+    const a = node.animate(open ? [none, full] : [full, none], timing);
+    return { a, release: () => pull?.cancel() };
+  }
+
+  /** 收掉標頭：內容搬進一塊佔位子的殼，在版面裡從原本的高度收到 0（下面的東西自然跟著走），演完拿掉。 */
+  let headShell = null;
+  function foldHeadAway() {
+    const shell = el("div", { class: "book-shelf-head", "aria-hidden": "true", dataset: { suit: head.dataset.suit || "" } });
+    shell.inert = true;
+    shell.append(...head.childNodes);
+    head.after(shell);
+    const { a, release } = slideHead(shell, false);
+    let done = false;
+    const end = () => {
+      if (done) return;
+      done = true;
+      release();
+      dropAnimated(shell);
+    };
+    a.onfinish = a.oncancel = end;
+    setTimeout(end, DUR.medium + 200);
+    // 收到一半又打開：新的標頭從頭長，舊殼先讓開，兩塊不要同時佔高度。
+    headShell?.();
+    headShell = end;
   }
 
   // 每一塊記下剛做出來（還沒翻譯）時的樣子：英文版畫面上是翻過的字，拿這個比才知道內容有沒有變。
@@ -735,6 +838,9 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
       editing = true;
       changed();
       const t = shelf?.querySelector(`.bs-tile[data-id="${CSS.escape(g.id)}"]`);
+      // 那一段已經長到要橫捲：捲到剛建的這一組。
+      const row = t?.closest(".bs-lane-row");
+      if (row) row.scrollLeft = row.scrollWidth;
       if (t) enter(t);
       head?.querySelector(".bsh-name")?.select();
       revealHead();
@@ -760,6 +866,8 @@ export function mountBookGroups({ lib, assets, onChange, toMochi, visible, data 
           const back = await saveGroup({ ...before, restore: true });
           activeId = back.id;
           changed();
+          const t = shelf?.querySelector(`.bs-tile[data-id="${CSS.escape(back.id)}"]`);
+          if (t) enter(t);
         });
       },
       (err) => toast(errorText(err))

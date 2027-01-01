@@ -899,7 +899,7 @@ export function createLog(ctx) {
     }, className: "btn btn-small" }) : null;
     const body = el(
       "div",
-      { class: "album-detail" },
+      { class: "album-detail", style: e.width && e.height ? `--ratio: ${e.width / e.height}` : "" },
       full
         ? el("a", { class: "album-big", href, target: "_blank", rel: "noopener", dataset: { orig: "" }, style: e.width && e.height ? `aspect-ratio: ${e.width} / ${e.height}` : "" }, el("img", { src: full, alt: "", onerror: swapToFav }))
         : el("span", { class: "album-big album-noimg" }, e.ok ? "原圖不在了（ComfyUI 那邊刪掉了）" : "這張沒印成"),

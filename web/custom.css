@@ -104,12 +104,19 @@
   display: none;
 }
 
+/* 花色籤、分類籤、牌格在墨池字盒裡自己留左右邊；這裡外框已經留好了，不再縮一次，左緣跟搜尋框對齊。 */
+.cce .cce-suits,
+.cce .cce-groups,
+.cce .cce-grid {
+  padding: 0;
+}
+
 /* 牌格：外面那層捲（捲到底補下一批），牌跟字盒一樣大小。 */
 .cce-grid-box {
   height: min(62vh, 40rem);
   overflow: auto;
   scrollbar-gutter: stable;
-  padding: var(--space-2xs);
+  padding: var(--space-xs);
   border-radius: var(--radius-sm);
   background: var(--color-paper-2);
   overscroll-behavior: contain;

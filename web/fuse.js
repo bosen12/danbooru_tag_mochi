@@ -3743,6 +3743,7 @@ function paintGo(go, label, letter) {
   go.dataset.wide = label === "付印" ? "true" : "false";
 }
 
+const phoneFloat = matchMedia("(max-width: 30rem)");
 function syncPrintFloat() {
   const float = $("print-float");
   if (!float) return;
@@ -3755,7 +3756,10 @@ function syncPrintFloat() {
   const label = float.querySelector(".pf-label");
   // 浮動鈕左邊已經有一枚字母章，字只抄動詞，不要再寫一次字母。
   const verb = go.querySelector(":scope > .pb-go-verb");
-  const face = verb ? verb.textContent : go.textContent;
+  const full = verb ? verb.textContent : go.textContent;
+  // 英文的「Generating · 25%」在手機上會壓到中間的偏好卡牌（疊 13px）：只留 %，整句在 aria-label。
+  const pctOnly = english && phoneFloat.matches ? full.match(/\d+%/) : null;
+  const face = pctOnly ? pctOnly[0] : full;
   if (label.textContent !== face) label.textContent = face;
   float.disabled = go.disabled;
   float.dataset.busy = go.dataset.busy || "false";
@@ -3873,7 +3877,7 @@ function renderPrintBar() {
     t.missing.length ? el("p", { class: "pb-warn" }, `這張沒收到：${t.missing.map(zh).join("、")}`) : null,
     // 不限制開著、尺度超過右邊選的分級：付印前說一聲（rating-free.js）。
     // 滑鼠移到選項上（和收起來的選單上）跳出那個尺寸的比例、適合畫什麼（sizes.js 的 sizeTip）。
-    el("label", { class: "pb-size" }, "尺寸", el("select", { class: "select", "aria-label": "尺寸", title: sizeTip(SIZES.find(s => s.id === sizeId)), onchange: (e) => {
+    el("label", { class: "pb-size" }, el("span", { class: "pb-size-label" }, "尺寸"), el("select", { class: "select", "aria-label": "尺寸", title: sizeTip(SIZES.find(s => s.id === sizeId)), onchange: (e) => {
       const hadFocus = document.activeElement === e.currentTarget;
       const size = SIZES.find(s => s.id === e.currentTarget.value);
       setSettings({ width: size.w, height: size.h });
@@ -3924,15 +3928,20 @@ function renderPrintBar() {
       ? el("p", { class: "pb-hint", dataset: { fresh: wasOffline ? "0" : "1" } }, linkNow === "net" ? "連不到主機（網路斷了？）。可以繼續疊版、挑試印，接上了再付印。" : "印刷機（ComfyUI）沒開。可以繼續疊版、挑試印，開了再付印。")
       : null,
     p && p.status === "failed" ? el("p", { class: "pb-hint", dataset: { kind: "err" } }, p.note || "印壞了") : null,
-    el("p", { class: "pb-links" },
-      el("button", { class: "link-btn pressable", type: "button", onclick: showPos }, "看提示詞"),
-      bed.pins.length ? el("a", { class: "link-btn pressable", href: "./", onclick: sendToPool }, transferLabel("pool")) : null
-    ),
+    // 兩個連結和「更多設定與操作」包在一起：電腦版排同一排，右欄矮的時候試印才露得出來（fuse.css 的 .pb-foot）。
     el(
-      "details",
-      { class: "pb-more" },
-      el("summary", { class: "pressable" }, "更多設定與操作"),
-      seedNode || (seedNode = mountSeedControl(null, { compact: true }))
+      "div",
+      { class: "pb-foot" },
+      el("p", { class: "pb-links" },
+        el("button", { class: "link-btn pressable", type: "button", onclick: showPos }, "看提示詞"),
+        bed.pins.length ? el("a", { class: "link-btn pressable", href: "./", onclick: sendToPool }, transferLabel("pool")) : null
+      ),
+      el(
+        "details",
+        { class: "pb-more" },
+        el("summary", { class: "pressable" }, "更多設定與操作"),
+        seedNode || (seedNode = mountSeedControl(null, { compact: true }))
+      )
     )
   );
   if (redraw) bar.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: DUR.short, easing: css(CURVE.out) });
@@ -4443,9 +4452,22 @@ function renderCaseGroups(inSuit) {
         : chip(r.items[0].g, r.items[0].short, r.items[0].seal, r.items[0].zh)
     ),
   ];
+  // 找牌的時候籤列收成一排（左右捲）：「服裝」「場景」的籤有四百多 px，手機上第一張結果掉到畫面外。
+  const slim = !!caseQuery.trim();
+  const slimmed = slim && box.dataset.slim === undefined;
+  if (slim) box.dataset.slim = "";
+  else delete box.dataset.slim;
   box.replaceChildren(...(caseTab === "chara" ? [genderChips(caseGender, pickGender), favOnlyChip(caseFav, caseFavCount(), pickFav), seriesRun(all)] : all));
-  swapIn(box, caseTab);
-  rowMove.done();
+  if (slimmed) {
+    // 選中的那顆可能在右邊畫面外：收成一排時捲到看得見。
+    const on = box.querySelector('[aria-pressed="true"]:not([data-gender])');
+    const r = on?.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (r?.width && r.right > b.right - 32) box.scrollLeft += r.left - b.left - 32;
+  }
+  swapIn(box, caseTab + (slim ? "|找" : ""));
+  // 清掉搜尋要捲回原本的位置：那一下整片換位置，牌格不另外滑。
+  if (!caseRestore) rowMove.done();
   // 籤列捲走後的「航海王」清除鈕：按下去跟點「全部」一樣，焦點落到「全部」上。
   caseNow(caseGroup ? runs.flatMap((r) => r.items).find((i) => i.g === caseGroup) : null, () => {
     all[0].click();
@@ -4463,6 +4485,23 @@ function caseBackToTop(all = false) {
   if (!box || box.scrollHeight <= box.clientHeight + 1) return;
   const top = all ? 0 : $("case-grid").getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
   if (box.scrollTop > top) box.scrollTop = top;
+}
+
+/**
+ * 找牌框的字變了（打字、Enter、Esc、按 × 清掉都走這裡）。
+ * 開始找的時候記住捲到哪，清掉就回到那裡；中途換了花色、小分類就不算數，從頭看。
+ */
+let caseBefore = null;
+let caseRestore = 0;
+function setCaseQuery(text) {
+  const had = !!caseQuery.trim();
+  const has = !!text.trim();
+  if (has && !had) caseBefore = { tab: caseTab, group: caseGroup, top: $("case-scroll").scrollTop };
+  caseQuery = text;
+  if (has) caseBackToTop(true);
+  else if (had && caseBefore?.tab === caseTab && caseBefore.group === caseGroup) caseRestore = caseBefore.top;
+  renderCase();
+  caseRestore = 0;
 }
 
 // 上一次畫字盒時的分級：調低時不做殘影（擋掉的牌要立刻看不到）。
@@ -4573,6 +4612,12 @@ function renderCase() {
   }
   caseEmptyShown = "";
   moreCase();
+  if (caseRestore) {
+    // 清掉搜尋：補到夠長再捲回原本的位置。要在量動畫之前做，不然牌會照最上面的位置滑。
+    const box = $("case-scroll");
+    while (caseShown < caseList.length && box.scrollHeight - box.clientHeight < caseRestore) moreCase();
+    box.scrollTop = caseRestore;
+  }
   caseReuse = null;
   markEnterTarget();
   // 共用卡冊的可中斷重排。先集中量測，再寫動畫，不對離屏牌排計時器。
@@ -4709,8 +4754,7 @@ function caseSearchKeys(e) {
   e.preventDefault();
   if (caseQuery !== q.value) {
     clearTimeout(caseSearchTimer);
-    caseQuery = q.value;
-    renderCase();
+    setCaseQuery(q.value);
   }
   const grid = $("case-grid");
   const first = grid.querySelector(".card[data-tag]");
@@ -5087,6 +5131,7 @@ function fitTray() {
   const side = document.querySelector(".side");
   const left = side && !narrowFuse.matches ? side.getBoundingClientRect().left : 0;
   const room = left > 400 ? Math.round(left - 20) : null;
+  clearPill(room ? Math.round(left / 2) : 0);
   if (room === trayRoom) return;
   trayRoom = room;
   if (room) {
@@ -5096,7 +5141,21 @@ function fitTray() {
   hand?.fit();
 }
 
+/** 收起來的偏好卡牌停在卡池底下那行圖例上面：圖例從它右邊開始排，字才不會被蓋掉（fuse.css 的 .pool-legend）。
+ *  托盤打開時照樣留著：開關托盤圖例不重排，卡池不會跟著高低跳。 */
+let pillWidth = 168;
+function clearPill(center) {
+  const pill = document.querySelector(".fav-hand");
+  const root = document.documentElement;
+  const plate = document.querySelector(".plate");
+  if (!center || !pill || pill.hidden || !plate) return root.style.removeProperty("--pill-clear");
+  if (pill.dataset.open === "false" && pill.offsetWidth) pillWidth = pill.offsetWidth;
+  const clear = Math.round(center + pillWidth / 2 + 12 - plate.getBoundingClientRect().left);
+  root.style.setProperty("--pill-clear", Math.max(0, clear) + "px");
+}
+
 function syncHand() {
+  fitTray(); // 托盤剛建好、收起、張數多一位數：膠囊的寬跟著變
   if (!hand) return;
   const btn = $("hand-btn");
   btn.setAttribute("aria-pressed", hand.open ? "true" : "false");
@@ -5325,9 +5384,7 @@ function wireChrome() {
   q.addEventListener("input", () => {
     clearTimeout(caseSearchTimer);
     caseSearchTimer = setTimeout(() => {
-      caseQuery = q.value;
-      caseBackToTop();
-      renderCase();
+      setCaseQuery(q.value);
     }, 120);
   });
   q.addEventListener("keydown", caseSearchKeys);
@@ -5335,22 +5392,23 @@ function wireChrome() {
   q.addEventListener("blur", markEnterTarget);
   q.title = "Enter 放上第一張，↓ 走進字盒";
   $("case-grid").addEventListener("keydown", caseKeys);
-  // 晾紙繩只會橫著捲：滑鼠滾輪上下滾也讓它左右走（滑鼠大多只有直向滾輪）。捲到頭就把滾輪還給頁面。
+  // 晾紙繩、找牌時收成一排的籤只會橫著捲：滑鼠滾輪上下滾也讓它左右走（滑鼠大多只有直向滾輪）。捲到頭就把滾輪還給頁面。
   const line = $("line-list");
-  line.addEventListener(
-    "wheel",
-    (e) => {
-      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
-      const max = line.scrollWidth - line.clientWidth;
-      if (max <= 0) return;
-      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      const next = Math.max(0, Math.min(max, line.scrollLeft + dy));
-      if (next === line.scrollLeft) return;
-      e.preventDefault();
-      line.scrollLeft = next;
-    },
-    { passive: false }
-  );
+  for (const row of [line, $("case-groups")])
+    row.addEventListener(
+      "wheel",
+      (e) => {
+        if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+        const max = row.scrollWidth - row.clientWidth;
+        if (max <= 0) return;
+        const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+        const next = Math.max(0, Math.min(max, row.scrollLeft + dy));
+        if (next === row.scrollLeft) return;
+        e.preventDefault();
+        row.scrollLeft = next;
+      },
+      { passive: false }
+    );
   line.addEventListener("pointerover", (e) => {
     if (e.pointerType !== "mouse") return;
     const n = e.target.closest ? e.target.closest(".print") : null;
@@ -5416,9 +5474,8 @@ function onKey(e) {
       e.preventDefault();
       if (!t.value) return t.blur();
       clearTimeout(caseSearchTimer);
-      caseQuery = t.value = "";
-      caseBackToTop();
-      renderCase();
+      t.value = "";
+      setCaseQuery("");
     }
     return;
   }

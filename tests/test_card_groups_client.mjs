@@ -525,5 +525,21 @@ const inGroup = (server) => [...server.group().tags].sort().join("");
   assert.equal(ctx.api.customFailed(), false);
   assert.equal(asked, 2);
 }
+if (W === "web6") {
+  // 卡冊開「含禁用」：禁用角色接在牌庫最後面，又從「動漫」排起。同一家族要收成一串，籤的順序不變；其他花色只併相鄰的。
+  const { groupChips } = await import("../web6/sub-groups.js");
+  const card = (suit, group) => ({ suit, group, groupZh: group });
+  const shape = (suit, names) => groupChips(names.map((n) => card(suit, n))).map((r) => `${r.fam}:${r.items.map((i) => i.g).join()}`);
+  assert.deepEqual(shape("chara", ["動漫・甲", "動漫・乙", "遊戲・丙", "動漫・丁", "遊戲・戊"]), ["動漫:動漫・甲,動漫・乙,動漫・丁", "遊戲:遊戲・丙,遊戲・戊"]);
+  assert.deepEqual(shape("look", ["皮膚・甲", "皮膚・乙", "臉・丙", "皮膚・丁"]), ["皮膚:皮膚・甲,皮膚・乙", "null:臉・丙", "null:皮膚・丁"]);
+  // 群組的提示只列前 12 張：幾百張全列出來，提示框跟畫面一樣高。
+  const box = new Node("section");
+  const many = Array.from({ length: 243 }, (_, i) => `t${i}`);
+  store = [{ id: "g-many", name: "很多", section: "feature", tags: many, updatedAt: 1 }];
+  context.document.getElementById = (id) => (id === "book-shelf" ? box : head);
+  context.mount({ lib: { cards: [], byTag: new Map() }, assets: { art: () => null }, visible: () => true, onChange() {}, toMochi() {} });
+  assert.equal(box.querySelector(".bs-tile").title, `${many.slice(0, 12).join("、")} 等 243 張`);
+  console.log("all ok: character families merge, group tip length");
+}
 console.log("all ok: kept changes survive leaving, 409, two tabs, deleted groups, full storage; failed loads retry");
 process.exit(0);

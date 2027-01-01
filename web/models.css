@@ -392,6 +392,8 @@ body .lg-rail .lm-manager-link {
 body .lg-modal .lm-list.lg-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(9.75rem, 1fr));
+  /* 列高照內容：載入時那排空卡框（overflow: hidden、只有長寬比）不寫死的話，捲動框會把列壓扁，卡框上下疊成一長條。 */
+  grid-auto-rows: max-content;
   align-content: start;
   gap: var(--space-lg) var(--space-md);
   padding: var(--space-2xs) var(--space-2xs) var(--space-2xl);
@@ -888,7 +890,11 @@ body .lg-wf .wf-sampling {
   background: oklch(13.5% 0.011 250 / 0.45);
 }
 body .lg-wf .wf-samp-row + .wf-samp-row {
-  border-top: 1px solid oklch(27% 0.014 250 / 0.6);
+  border-top: 1px solid var(--color-rule-2);
+}
+/* 英文的「Detailed Hires」比 5.5em 長，會疊到步數那格上。 */
+html[lang="en"] body .lg-wf .wf-samp-row {
+  grid-template-columns: 7.5rem repeat(3, minmax(0, 1fr));
 }
 body .lg-wf .wf-samp-label {
   font-family: var(--font-heading);
@@ -1190,6 +1196,8 @@ body .lora-tarot-face .ph {
   }
   body .lg-wf .lg-rail .lg-hint {
     display: block;
+    /* 讓開右上角黏著的關閉鈕。 */
+    padding-right: 3rem;
   }
   body .lg-wf .wf-main {
     order: 0;

@@ -447,17 +447,18 @@ export function openPoseEditor({ size, draft = null, initial = null, underlay = 
     sel = null;
     draw();
   });
-  const rigidBtn = el("button", { class: "chip-toggle pressable", type: "button", "aria-pressed": "true", title: "開：拖的點繞著上一節轉，手腳不會被拉長縮短。關（或拖的時候按住 Shift）：整段平移，可以拉長縮短" }, "長度不變");
+  // 開關跟旁邊的工具鈕同一個樣子，只用底色、框色分開著（.btn[aria-pressed]）。
+  const rigidBtn = el("button", { class: "btn btn-small pressable", type: "button", "aria-pressed": "true", title: "開：拖的點繞著上一節轉，手腳不會被拉長縮短。關（或拖的時候按住 Shift）：整段平移，可以拉長縮短" }, "長度不變");
   rigidBtn.addEventListener("click", () => {
     rigid = !rigid;
     rigidBtn.setAttribute("aria-pressed", rigid ? "true" : "false");
   });
-  const linkBtn = el("button", { class: "chip-toggle pressable", type: "button", "aria-pressed": "true", title: "開：拖手肘時前臂和手跟著動。關：只動那一點" }, "連動");
+  const linkBtn = el("button", { class: "btn btn-small pressable", type: "button", "aria-pressed": "true", title: "開：拖手肘時前臂和手跟著動。關：只動那一點" }, "連動");
   linkBtn.addEventListener("click", () => {
     linked = !linked;
     linkBtn.setAttribute("aria-pressed", linked ? "true" : "false");
   });
-  const underBtn = under ? el("button", { class: "chip-toggle pressable", type: "button", "aria-pressed": "true", title: "參考圖淡淡墊在底下對照（送出去的骨架不會有它）" }, "底圖") : null;
+  const underBtn = under ? el("button", { class: "btn btn-small pressable", type: "button", "aria-pressed": "true", title: "參考圖淡淡墊在底下對照（送出去的骨架不會有它）" }, "底圖") : null;
   underBtn?.addEventListener("click", () => {
     showUnder = !showUnder;
     underBtn.setAttribute("aria-pressed", showUnder ? "true" : "false");

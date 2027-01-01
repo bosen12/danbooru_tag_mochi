@@ -207,9 +207,13 @@
 
 /* ---------- 一張作品的詳情 ---------- */
 
+/* 圖的高度照彈窗露得出來的那一段（88dvh 扣掉標題列、按鈕列），圖底不會被按鈕列蓋住；
+ * 圖那一欄的寬度再照長寬比算（--ratio 由 album.js、album-log.js 寫；沒寫的，例如 web7、
+ * 沒記尺寸的作品，照舊占一半多），直圖兩邊不空，多的寬給右邊的資料。 */
 .album-detail {
+  --big-h: calc(min(88dvh, 52rem) - 10.25rem);
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(16rem, 1fr);
+  grid-template-columns: minmax(0, min(54%, calc(var(--big-h) * var(--ratio, 9)))) minmax(16rem, 1fr);
   gap: var(--space-lg);
   align-items: start;
 }
@@ -217,7 +221,7 @@
 .album-big {
   display: block;
   overflow: hidden;
-  max-height: 72dvh;
+  max-height: var(--big-h);
   border-radius: var(--radius-sm);
   background: var(--color-paper-2);
   cursor: zoom-in;
@@ -297,7 +301,7 @@ a.album-chip {
   }
 }
 a.album-chip:focus-visible {
-  outline: 2px solid var(--color-pool);
+  outline: 2px solid var(--color-focus);
   outline-offset: 1px;
 }
 @media (pointer: coarse) {
@@ -316,6 +320,20 @@ a.album-chip:focus-visible {
   color: var(--color-muted);
   font-size: var(--text-sm);
   cursor: pointer;
+}
+
+/* 先照「再按一次」那句的寬度留位（看不見的 ::before；::after 是按鈕的墨暈），按下去整排鈕不會挪開。 */
+.album-del {
+  display: inline-grid;
+  row-gap: 0;
+  align-content: center;
+  justify-items: center;
+}
+.album-del::before {
+  content: attr(data-arm);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .album-del[data-armed="true"] {
@@ -337,10 +355,17 @@ a.album-chip:focus-visible {
     gap: 6px;
   }
   .album-detail {
+    --big-h: 60dvh;
     grid-template-columns: minmax(0, 1fr);
   }
+  /* 直圖高度先到頂、寬度縮起來：放中間，不要靠左空一邊。 */
   .album-big {
-    max-height: 60dvh;
+    justify-self: center;
+    width: min(100%, calc(var(--big-h) * var(--ratio, 9)));
+  }
+  /* 收在「⋯」選單裡是一列一列的，字跟上面幾列一樣靠左。 */
+  .foot-more-menu > .album-del {
+    justify-items: start;
   }
 }
 
@@ -621,6 +646,7 @@ a.album-chip:focus-visible {
 .model-fact b {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .model-fact[data-tone="good"] b {
   color: var(--color-good);
@@ -682,6 +708,10 @@ a.album-chip:focus-visible {
   font: inherit;
   text-align: center;
   cursor: pointer;
+}
+/* 直圖、橫圖框的高度不一樣：圖靠底、說明在下面同一行，整排的字才對得齊。 */
+.album-similar-row {
+  align-items: end;
 }
 .album-similar-item .album-frame {
   max-height: 120px;

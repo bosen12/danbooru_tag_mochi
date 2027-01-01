@@ -528,7 +528,7 @@ async function boot() {
   }
   sizeCards($("lib-grid"));
   // 觸控裝置沒有實體鍵盤：搜尋框不提「按 /」（手機上只會把提示擠到看不完）。
-  if (matchMedia("(hover: none)").matches) $("lib-q").placeholder = $("lib-q").placeholder.replace(/（按[^）]*）/, "");
+  if (matchMedia("(hover: none)").matches) $("lib-q").placeholder = $("lib-q").placeholder.replace(/\s*[（(](?:按|press)[^）)]*[）)]/, "");
   document.addEventListener("keydown", onKey);
   settleMotion();
   rememberBootSize();
@@ -3059,16 +3059,21 @@ function renderPool(fresh) {
   const off = allTags.filter((t) => ratingBlocked(lib.byTag.get(t).item, r)).length;
   const on = allTags.length - off;
   settleText($("pool-count"), on && off ? `${on} 張會一定進圖・${off} 張這一級不會用` : on ? `${on} 張會一定進圖` : off ? `${off} 張這一級不會用` : "");
-  shownInPlace($("pool-clear"), tags.length || freeTerms.length);
+  // 手機的「清空」收起來不佔位（佔位會多出一整排空白）：那一排出現、收掉時標題區慢慢長高。
+  const clearOn = !!(tags.length || freeTerms.length);
+  const growHead = $("pool-clear").classList.contains("is-off") === clearOn && !("booting" in document.documentElement.dataset) ? heightChange(countRow.parentElement) : null;
+  shownInPlace($("pool-clear"), clearOn);
   shownInPlace($("pool-to-fuse"), tags.length);
   syncAiFillClearBtn(allTags.length);
   for (const [n, r] of rowWas) {
-    if (n.id === "pool-count") continue;
+    if (n.id === "pool-count" || !r.width) continue; // 本來沒排出來的：沒有「原位」可滑
     const a = n.getBoundingClientRect();
+    if (!a.width) continue;
     const dx = r.left - a.left;
     const dy = r.top - a.top;
     if (Math.abs(dx) > 1 || Math.abs(dy) > 1) n.animate([{ translate: `${dx}px ${dy}px` }, { translate: "0 0" }], { duration: DUR.medium, easing: css(CURVE.out) });
   }
+  growHead?.done();
   if (!tags.length) {
     starterPick = refreshStarters(starterPick, starterAllowed);
     const starters = starterPick;

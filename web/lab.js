@@ -21,14 +21,16 @@ function row(host) {
   const input = el("input", { type: "checkbox", role: "switch" });
   input.checked = !!host.enabled();
   input.addEventListener("change", () => host.set(input.checked));
-  return [
+  return el(
+    "div",
+    { class: "saver-row" },
     el("label", { class: "switch lab-switch", dataset: { lab: host.key || "assistant" } }, input, host.label || "AI 助手（聊天室）"),
-    el("p", { class: "lab-help" }, host.help || "打開後頂欄多一顆朱色印章（墨池助手），可以用一句話交代助手查牌、配牌、改規則、抽一輪。關掉就跟原本一模一樣，還沒執行的助手操作都會取消。"),
-  ];
+    el("p", { class: "saver-help" }, host.help || "打開後頂欄多一顆朱色印章（墨池助手），可以用一句話交代助手查牌、配牌、改規則、抽一輪。關掉就跟原本一模一樣，還沒執行的助手操作都會取消。")
+  );
 }
 
 /** 設定視窗裡的「實驗功能」一區；這一頁沒有實驗功能就回 null。 */
 export function labSection() {
   if (!hosts.length) return null;
-  return el("section", { class: "lab-section" }, el("h3", {}, "實驗功能"), ...hosts.flatMap(row));
+  return el("section", { class: "lab-section" }, el("h3", {}, "實驗功能"), ...hosts.map(row));
 }

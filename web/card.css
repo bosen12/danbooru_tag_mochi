@@ -100,7 +100,7 @@
   height: 1.45em;
   border-radius: 50%;
   background: var(--suit);
-  color: var(--color-stock-ink);
+  color: var(--suit-ink);
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 0.95em;
@@ -811,6 +811,10 @@ body[data-dragging="true"] .fav-hand[data-open="false"][data-over="true"] {
 }
 
 /* 標頭右邊的小按鈕（牌組、貼上）：比「＋ 挑牌」淡一階。 */
+.fav-tools {
+  display: contents;
+}
+
 .fav-tool {
   flex: none;
   padding: 4px 10px;
@@ -1303,6 +1307,11 @@ body[data-dragging="true"] .fav-hand[data-open="false"][data-over="true"] {
   height: calc(var(--fav-card-w, 84px) * 1.4625 + 22px);
 }
 
+/* 底下那 22px 是給弧的兩端往下沉的；平平一排不沉，只留影子的位置（以前牌底下空一大截）。 */
+.fav-hand[data-scroll="true"] .fav-fan {
+  height: calc(var(--fav-card-w, 84px) * 1.4625 + 8px);
+}
+
 .fav-slot {
   position: absolute;
   left: 50%;
@@ -1432,7 +1441,8 @@ body {
 /* 挑牌模式：字盒整欄描一圈；已經在手牌裡的蓋一個「手」。 */
 body[data-hand-edit="true"] :is(#case-grid, #lib-grid) {
   outline: 2px dashed color-mix(in oklch, var(--color-accent) 60%, transparent);
-  outline-offset: 4px;
+  /* 畫在牌格自己的留白裡：往外畫會被捲動框裁掉，只剩右邊一條。 */
+  outline-offset: -2px;
   border-radius: 8px;
 }
 
@@ -1524,12 +1534,19 @@ body[data-hand-edit="true"] :is(#case-grid, #lib-grid) .card[data-in-hand="true"
   .fav-gnote {
     display: none;
   }
-  /* 一行放不下時，「牌組」「貼上」一起到第二行靠左，不要一顆留上面、一顆掉下來。 */
-  .fav-tool {
-    order: 1;
+  /* 第一組的名字就在標頭那一行打：窄一點，旁邊的鈕不會被擠到下一行、整個托盤長高。 */
+  .fav-groups[data-empty="true"] .fav-gnew {
+    width: 5.5em;
   }
-  .fav-tool + .fav-tool {
+  /* 一行放不下時，「牌組」「貼上」一起到第二行靠左，不要一顆留上面、一顆掉下來。 */
+  .fav-tools {
+    display: flex;
+    gap: 2px;
+    order: 1;
     margin-right: auto;
+  }
+  .fav-hand[data-open="false"]:not(.is-collapsing) .fav-tools {
+    display: none;
   }
 }
 

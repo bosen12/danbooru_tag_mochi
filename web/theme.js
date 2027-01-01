@@ -149,9 +149,11 @@
     };
     // 工具列、語言、英文翻譯都是後來才放齊的：載完、字型好了再量一次；視窗大小變了也重量。
     const refit = () => fit(host, label);
+    watchTools(refit);
     let timer = 0;
     addEventListener("resize", () => {
       clearTimeout(timer);
+      if (desk.matches) refit(); // 電腦版當格就排好：等 150ms 的話，拉視窗時頂欄先折成兩排再收回來
       // 換寬度時頂欄的工具列也在重排（佔位的空白跟著縮放）：量兩次，第二次是排好之後。
       timer = setTimeout(() => (refit(), (timer = setTimeout(refit, 700))), 150);
     });
@@ -162,6 +164,55 @@
     const mo = new MutationObserver(() => place() && (mo.disconnect(), refit()));
     mo.observe(host, { childList: true });
     setTimeout(() => mo.disconnect(), 8000);
+  }
+
+  const desk = matchMedia("(min-width: 1120px)");
+
+  /** 工具列多一顆、少一顆（顯存、助手、進度徽章晚幾秒才來）或底模換了名字：在畫出來之前重排（MutationObserver）。
+   *  顯存的數字、徽章的 % 一直在跳，它們的寬度固定（styles.css），不用跟著量。fit() 自己搬動明暗鈕時不算。 */
+  function watchTools(refit) {
+    const tools = document.getElementById("mast-tools");
+    if (!tools) return;
+    const ours = (n) => n.id === "theme-select" || n.classList?.contains("mast-spacer");
+    const counts = (r) => {
+      const n = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+      if (!n || ours(n)) return false;
+      if (r.type === "attributes") return n.parentElement === tools;
+      if (n === tools) return ![...r.addedNodes, ...r.removedNodes].every(ours);
+      return !!n.closest(".gen-pick-label, #lora-pick-btn");
+    };
+    new MutationObserver((records) => desk.matches && records.some(counts) && refit()).observe(tools, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["hidden", "data-ok", "data-warm"],
+    });
+    // 收起來的要等淡出演完才真的讓出位子：寬度一變再量一次，名字才放得回來。
+    // 下一格才量（在通知裡直接改寬度，瀏覽器會報 ResizeObserver loop）；量完記下寬度，自己改出來的那次不再量。
+    let seen = 0;
+    let frame = 0;
+    const width = () => Math.round(tools.getBoundingClientRect().width);
+    new ResizeObserver(() => {
+      if (!desk.matches || frame || width() === seen) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        refit();
+        seen = width();
+      });
+    }).observe(tools);
+  }
+
+  /** 電腦版頂欄排成一排要多寬（每一顆加上間距）；不看現在折了沒有。 */
+  function oneRow(mast, host) {
+    const px = (v) => parseFloat(v) || 0;
+    const row = (box) => {
+      const list = [...box.children].map((n) => n.getBoundingClientRect().width).filter(Boolean);
+      return list.reduce((a, b) => a + b, 0) + px(getComputedStyle(box).columnGap) * Math.max(0, list.length - 1);
+    };
+    const cs = getComputedStyle(mast);
+    const controls = mast.querySelector(".mast-controls");
+    return row(host) + row(controls) + px(cs.columnGap) + px(cs.paddingLeft) + px(cs.paddingRight) + 1 <= mast.clientWidth;
   }
 
   /** 頂欄第一排在手機和幾個中間寬度剛好擠滿，多一顆就把語言地球擠到下一行。照順序試，第一個放得下的就用：
@@ -192,6 +243,18 @@
         if (host.lastElementChild !== label) host.append(label);
       } else if (label.nextElementSibling !== lang) host.insertBefore(label, lang);
     };
+    // 電腦版：放不下就先收名字（data-tight 1 底模、2 LoRA 和徽章的 %、3 內距、4 顯存數字；styles.css），明暗鈕留在原位。
+    delete mast.dataset.tight;
+    if (desk.matches && mast.querySelector(".mast-controls")) {
+      for (const tight of ["", "1", "2", "3", "4"]) {
+        if (tight) mast.dataset.tight = tight;
+        if (tight === "") at("beside");
+        if (!oneRow(mast, host)) continue;
+        label.dataset.slot = "beside";
+        if (focused && document.activeElement !== label) label.focus();
+        return;
+      }
+    }
     at("none");
     const base = height();
     const baseScroll = scrolling();

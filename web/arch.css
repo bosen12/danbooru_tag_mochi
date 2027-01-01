@@ -313,6 +313,11 @@ a.btn {
   animation-delay: calc(0.6s + var(--i) * 110ms);
 }
 
+/* 淺色：花色直接當字色只有 4:1，往墨色帶一點。 */
+html[data-theme="light"] .hero-tag {
+  color: color-mix(in oklch, var(--suit, var(--color-muted)) 80%, var(--color-ink));
+}
+
 .hero-tag::after {
   content: ",";
   color: var(--color-muted);
@@ -695,6 +700,9 @@ a.btn {
   font-size: 12px;
   font-style: normal;
 }
+html[data-theme="light"] .suit[data-suit] .suit-glyph {
+  color: var(--suit-ink);
+}
 
 .suit small {
   color: var(--color-muted);
@@ -1052,6 +1060,9 @@ a.btn {
 .imply-arrow {
   color: var(--color-pool);
   font-size: var(--text-lg);
+}
+html[data-theme="light"] .imply-arrow {
+  color: var(--color-pool-2);
 }
 
 .imply-dep {
@@ -1534,8 +1545,14 @@ a.btn {
 }
 
 @media (max-width: 560px) {
+  /* 外觀、語言兩顆留在第一排右邊（跟別頁一樣），房間連結自己一排；以前兩顆掉到第二排最左邊。 */
   .arch-rooms {
+    order: 3;
+    flex-basis: 100%;
     margin-left: 0;
+  }
+  .arch-top-title {
+    margin-right: auto;
   }
 
   .room-items,

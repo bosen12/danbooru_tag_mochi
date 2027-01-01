@@ -244,6 +244,9 @@ function attachDates(lib, dates) {
 }
 
 const countOf = (tag) => usage.counts[tag] || 0;
+// 這台第一次開、伺服器的使用次數還沒回來：這時的 0 是「還不知道」，不能寫成「沒用過」「還沒有使用紀錄」。
+let usagePending = false;
+const USE_WAIT = "讀取使用次數…";
 const lastOf = (tag) => usage.last[tag] || 0;
 // 數字格式器建一次重用：toLocaleString 每次都建一個，開頁時手機（降速 4 倍）光這個 32ms。
 const numFmt = new Intl.NumberFormat(dateLocale);
@@ -304,7 +307,7 @@ async function boot() {
     if (u) {
       usage = u;
       first = Promise.resolve(null); // 已經是正本了，下面不用再問一次
-    }
+    } else usagePending = true;
   }
 
   // 這台沒記過書架的樣子（第一次開）：等群組回來再一起畫；伺服器慢就不等了，照舊晚一步補上。
@@ -551,6 +554,12 @@ function renderSummary({ count = false } = {}) {
     clearInterval(box._tick);
     box.replaceChildren(el("span", {}, "讀不到伺服器上的使用次數：伺服器沒開，或連不到主機"));
     sumShown = { used: -1, total: -1 };
+    return;
+  }
+  if (usagePending && !total) {
+    clearInterval(box._tick);
+    box.replaceChildren(el("span", {}, USE_WAIT));
+    sumShown = { used: 0, total: 0 };
     return;
   }
   const nU = el("b", { class: "book-sum-n" });
@@ -1622,13 +1631,13 @@ function paintCell(cell, card, rank) {
     cell.dataset.face = "date";
     n.textContent = card.added || "—";
     unit.textContent = card.added ? "加入" : "沒有日期";
-    when.textContent = c ? `${fmt(c)} 次` : "未使用";
+    when.textContent = c ? `${fmt(c)} 次` : usagePending ? "" : "未使用";
   } else {
     delete cell.dataset.war;
     delete cell.dataset.warZero;
     delete cell.dataset.face;
     n.textContent = c ? fmt(c) : "—";
-    unit.textContent = !c ? "未使用" : english && c === 1 ? "use" : "次";
+    unit.textContent = !c && !usagePending ? "未使用" : english && c === 1 ? "use" : "次";
     when.textContent = card.added || "";
   }
   const old = cell.querySelector(".book-rank");
@@ -2312,7 +2321,7 @@ function render({ animate = true, shuffle = false, deal = false, resetSearch = f
   const any = Object.values(usage.counts).some((n) => n > 0);
   grid.dataset.any = any ? "true" : "false";
   // 戰績排序看的是日誌，不是使用次數：「還沒有使用紀錄」的引導不出現（沒資料時格子裡自己會說）。
-  $("book-hint").hidden = any || isWar() || !!ui.query;
+  $("book-hint").hidden = any || usagePending || isWar() || !!ui.query;
   // 搜尋會改變提示列與工具列高度，分頁視窗要按最終位置從第一排開始。
   if (resetSearch) backToTop({ find: !!ui.query });
   layoutWindow(true);
@@ -2450,17 +2459,19 @@ function emptyNote() {
   return el(
     "div",
     { class: "book-empty" },
-    el("b", {}, ui.usedOnly && !any ? (usage.unreachable ? "讀不到使用紀錄" : "還沒有使用紀錄") : "沒有符合的牌"),
+    el("b", {}, ui.usedOnly && !any ? usagePending ? USE_WAIT : (usage.unreachable ? "讀不到使用紀錄" : "還沒有使用紀錄") : "沒有符合的牌"),
     el(
       "span",
       {},
       ui.usedOnly && !any
-        ? usage.unreachable
+        ? usagePending
+          ? "伺服器還沒回，讀到就會自己出現。"
+          : usage.unreachable
           ? "伺服器沒開，或連不到主機。紀錄都還在伺服器上，連上之後就會出來。"
           : "去墨池抽幾張、或在疊印台付印一張，用到的牌就會記在這裡。"
         : q ? "試試其他關鍵字" : "在目前篩選條件下找不到這張牌"
     ),
-    ui.usedOnly && !any ? el("a", { class: "btn btn-small", href: "./" }, "去墨池") : null
+    ui.usedOnly && !any && !usagePending ? el("a", { class: "btn btn-small", href: "./" }, "去墨池") : null
   );
 }
 
@@ -2734,6 +2745,49 @@ function ago(ms) {
 }
 
 // into：同一個詳情視窗換成這張（從相關的牌點進來、或麵包屑回去）；trail：這個視窗之前看過的牌（舊→新）。
+/** 詳情裡跟使用次數有關的那幾格。次數晚到、或別台剛用了這張牌，照這份原地換掉（refreshDetailUse）。 */
+function useFacts(card) {
+  const c = countOf(card.tag);
+  const mine = usage.mine[card.tag] || 0;
+  const wait = usagePending && !c;
+  const pool = lib.cards.filter(drawable);
+  const top = c && sumShown.total ? Math.max(...pool.map((x) => countOf(x.tag)), 1) : 0;
+  return {
+    c,
+    share: top ? Math.min(1, c / top) : 0,
+    say: wait ? USE_WAIT : !c ? "還沒進過任何一張圖" : english && c === 1 ? "image used this card" : "張圖用過它",
+    rank: wait ? "—" : c ? `全部第 ${fmt(rankIn(card, pool))} 名・${CARD_SUIT_INFO[card.suit].zh}第 ${fmt(rankIn(card, pool.filter((x) => x.suit === card.suit)))} 名` : "還沒上榜",
+    mine: wait ? "—" : `${mine} 次`,
+    auto: wait ? "—" : `${Math.max(0, c - mine)} 次`,
+    last: wait ? "—" : ago(usage.last[card.tag] || 0),
+  };
+}
+
+/** 詳情開著時次數變了：只換有變的那幾格，視窗不重畫、不重播進場。 */
+function refreshDetailUse() {
+  for (const box of document.querySelectorAll(".book-big[data-use-of]")) {
+    const card = lib.byTag.get(box.dataset.useOf);
+    if (!card) continue;
+    const f = useFacts(card);
+    for (const node of box.parentElement.querySelectorAll("[data-use]")) {
+      const text = f[node.dataset.use];
+      if (text == null || node.textContent === t(text)) continue;
+      node.textContent = text;
+      swapIn(node, `use:${text}`, { firstToo: true });
+    }
+    const was = Number(box.dataset.n) || 0;
+    if (was === f.c) continue;
+    box.dataset.n = f.c;
+    box.style.setProperty("--share", f.share);
+    const big = box.querySelector(".book-big-n");
+    if (f.c && !was) countUp(big, f.c);
+    else (big.textContent = f.c ? fmt(f.c) : "—"), cue(big);
+    const bar = box.querySelector(".book-bar-fill");
+    if (f.c && !bar) box.append(el("i", { class: "book-bar-fill", "aria-hidden": "true" }));
+    else if (!f.c) bar?.remove();
+  }
+}
+
 function openCard(card, srcNode, { into = null, trail = [] } = {}) {
   if (card.custom) return openCustomCard(card, srcNode);
   // 牌飛進詳情：先趁來源還在畫面上量好（同一個視窗換牌時，被點的小牌會跟著舊內容拿掉）。
@@ -2748,11 +2802,8 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
   };
   // 翻開一張牌：跟墨池開詳情同一個聲音。
   sfx.tap?.();
-  const c = countOf(card.tag);
-  const mine = usage.mine[card.tag] || 0;
-  const pool = lib.cards.filter(drawable);
-  const all = rankIn(card, pool);
-  const inSuit = rankIn(card, pool.filter((x) => x.suit === card.suit));
+  const use = useFacts(card);
+  const c = use.c;
   const art = card.banned ? null : assets.art(card.tag);
   const detailImg = art ? el("img", { src: art, alt: card.zh }) : null;
   const big = el("b", { class: "book-big-n" }, c ? "0" : "—");
@@ -2760,13 +2811,13 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
     "dl",
     { class: "book-stats" },
     el("dt", {}, "名次"),
-    el("dd", {}, c ? `全部第 ${fmt(all)} 名・${CARD_SUIT_INFO[card.suit].zh}第 ${fmt(inSuit)} 名` : "還沒上榜"),
+    el("dd", { dataset: { use: "rank" } }, use.rank),
     el("dt", {}, "你親手放"),
-    el("dd", {}, `${mine} 次`),
+    el("dd", { dataset: { use: "mine" } }, use.mine),
     el("dt", {}, "引擎補的"),
-    el("dd", {}, `${Math.max(0, c - mine)} 次`),
+    el("dd", { dataset: { use: "auto" } }, use.auto),
     el("dt", {}, "最近一次"),
-    el("dd", {}, ago(usage.last[card.tag] || 0)),
+    el("dd", { dataset: { use: "last" } }, use.last),
     el("dt", {}, "加入"),
     // 標著牌名：加入日晚到（網址 #card= 直接開詳情時還沒讀到）就補上，不留著「沒有日期」。
     el("dd", { dataset: { addedOf: card.tag } }, card.added ? dayOf(card.added) : "沒有日期"),
@@ -2775,7 +2826,6 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
     el("dt", {}, "戰績"),
     el("dd", { class: "book-war", dataset: { warOf: card.tag } }, warText(card.tag))
   );
-  const share = c && sumShown.total ? Math.min(1, c / Math.max(...pool.map((x) => countOf(x.tag)), 1)) : 0;
   const works = worksOf(card);
   const sheet = show(
     card.zh,
@@ -2798,9 +2848,9 @@ function openCard(card, srcNode, { into = null, trail = [] } = {}) {
         ),
         el(
           "div",
-          { class: "book-big", style: `--share: ${share}` },
+          { class: "book-big", style: `--share: ${use.share}`, dataset: { useOf: card.tag, n: String(c) } },
           big,
-          el("span", {}, !c ? "還沒進過任何一張圖" : english && c === 1 ? "image used this card" : "張圖用過它"),
+          el("span", { dataset: { use: "say" } }, use.say),
           // 跟用最多的那張比的長條：一眼看出它算常用還是冷門。
           c ? el("i", { class: "book-bar-fill", "aria-hidden": "true" }) : null
         ),
@@ -3795,22 +3845,28 @@ function sameUsage(a, b) {
  * 平常：數字原地跳一下，排序不自己動，給一顆「重新排序」。
  */
 function applyUsage(next, { quiet = false } = {}) {
+  // 第一次的答案到了（讀到、或確定讀不到）：這時才知道是不是真的沒有紀錄。
+  const waited = usagePending && !!(next?.synced || next?.unreachable);
+  if (waited) usagePending = false;
   if (!next || sameUsage(usage, next)) {
     // 數字一樣、但連線狀態變了（讀不到 ⇄ 讀到）：摘要那行要換。
     const flip = next && !!next.unreachable !== !!usage?.unreachable;
     if (next) usage = next;
-    if (flip) renderSummary();
+    if (flip || waited) renderSummary();
+    if (waited) render({ animate: false }), refreshDetailUse();
     return;
   }
-  if (quiet) {
+  if (quiet || waited) {
     usage = next;
     renderSummary();
     renderSuits();
     render();
+    refreshDetailUse();
     renderAch({ announceNew: !!war });
     return;
   }
   bumpTo(next);
+  refreshDetailUse();
   renderAch({ announceNew: !!war });
 }
 

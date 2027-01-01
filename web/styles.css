@@ -567,7 +567,7 @@ body #wf-pick-btn.has {
 
 /* 中文也照英文版的做法收底模：1680 以下只留疊層圖示（全名在滑鼠提示）。以前 1300～1500 留 4.5em，
  * 只看得到檔名頭五六個字（「wailllu…」），認不出是哪個，卻讓疊印台在 1366、1440、1536 擠成兩排。 */
-@media (max-width: 1439px) {
+@media (max-width: 1463px) {
   html:not([lang="en"]) .mast-tools #ckpt-pick-btn .gen-pick-label {
     position: absolute;
     width: 1px;
@@ -581,10 +581,9 @@ body #wf-pick-btn.has {
     padding-inline: var(--space-xs);
   }
 }
-/* 別的房間在印、頂欄多一顆進度徽章時，1440～1519 差約 60px（2026-12-16 加了顯存小鈕）：這時底模也只留圖示，
- * 印完徽章收掉、名字就回來。1439 以下差 10～30px：工具之間的空隙 8 → 6px，燈號的位置收一點。 */
-@media (min-width: 1440px) and (max-width: 1519px) {
-  html:not([lang="en"]) .mast-tools:has(> .gen-badge:not([hidden])) #ckpt-pick-btn .gen-pick-label {
+/* 疊印台多一顆「規則」、墨池開了助手多一顆「助手」，都多 44px：名字再晚一點才放。 */
+@media (max-width: 1511px) {
+  html:not([lang="en"]) .mast-tools:has(> :is(#rules-btn, #ai-chat-btn)) #ckpt-pick-btn .gen-pick-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -592,9 +591,46 @@ body #wf-pick-btn.has {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  html:not([lang="en"]) .mast-tools:has(> .gen-badge:not([hidden])) #ckpt-pick-btn {
+  html:not([lang="en"]) .mast-tools:has(> :is(#rules-btn, #ai-chat-btn)) #ckpt-pick-btn {
     min-width: 36px;
     padding-inline: var(--space-xs);
+  }
+}
+/* 上面是平常就放不下的寬度。臨時多出來的（別的房間在印的進度徽章、另裝的工具）由 theme.js 的 fit() 量過才收：
+ * 1 收底模名，2 再收 LoRA 名和徽章的 %，3 再收分頁和分級的內距，4 最後才收顯存數字。多的那顆走了就放回來。 */
+@media (min-width: 1120px) {
+  /* 數字位數會變的兩顆先留最寬的位子（10.2 GB、100%）：旁邊的鈕不會跟著挪，也不必每跳一次就重量。 */
+  .mast .vram-chip-num {
+    min-width: 7ch;
+  }
+  .mast .gen-badge-text {
+    min-width: 2.6em;
+  }
+  :root .mast[data-tight] #ckpt-pick-btn .gen-pick-label,
+  :root .mast:is([data-tight="2"], [data-tight="3"], [data-tight="4"]) :is(#lora-pick-btn:has(img, svg) .gen-pick-label, .gen-badge-text),
+  :root .mast[data-tight="4"] .vram-chip-num {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-width: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  :root .mast[data-tight] #ckpt-pick-btn,
+  :root .mast:is([data-tight="2"], [data-tight="3"], [data-tight="4"]) #lora-pick-btn:has(img, svg) {
+    min-width: 36px;
+    padding-inline: 6px;
+  }
+  :root .mast:is([data-tight="2"], [data-tight="3"], [data-tight="4"]) .gen-badge {
+    min-width: 30px;
+    padding-inline: 6px;
+  }
+  :root .mast[data-tight="4"] .vram-chip {
+    width: 26px;
+  }
+  :root .mast:is([data-tight="3"], [data-tight="4"]) :is(.page-switch a, .segmented button) {
+    padding-inline: 4px;
   }
 }
 @media (min-width: 1120px) and (max-width: 1439px) {
@@ -943,36 +979,28 @@ body #wf-pick-btn.has {
   display: none;
 }
 
-/* 「設定」視窗：聲音、螢幕保護、實驗功能三區 */
-.settings-section {
-  padding-bottom: var(--space-sm);
-  border-bottom: 1px solid var(--color-rule-2);
-}
-.settings-section h3,
-.settings-h3 {
-  margin: 0 0 var(--space-xs);
-  font-size: var(--text-sm);
-  color: var(--color-ink-2);
-}
-.settings-h3 {
-  margin-top: var(--space-sm);
-}
-/* 「實驗功能」一區（lab.js） */
-.lab-section {
-  margin-top: var(--space-sm);
-  padding-top: var(--space-sm);
+/* 「設定」視窗：一區一個 section，中間一條線。整個視窗只有一套間距，不要各區自己加：
+ *   區和區之間（線的上下）、項目和項目之間 md；標題到第一項、名稱到控制項、控制項到說明 xs；說明字一律 .saver-help。 */
+.saver-settings > section + section {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
   border-top: 1px solid var(--color-rule-2);
 }
-.lab-section h3 {
-  margin: 0 0 var(--space-xs);
+.saver-settings > section > * + * {
+  margin-top: var(--space-md);
+}
+.saver-settings > section > h3 {
+  margin: 0;
   font-size: var(--text-sm);
   color: var(--color-ink-2);
 }
-.lab-help {
-  margin: var(--space-2xs) 0 0;
-  font-size: var(--text-xs);
-  color: var(--color-muted);
-  line-height: 1.6;
+.saver-settings > section > h3 + * {
+  margin-top: var(--space-xs);
+}
+/* inline-flex 排在行框裡，底下會多出 5px 的行距。 */
+.saver-settings > section > .switch {
+  display: flex;
+  width: fit-content;
 }
 
 /* 頂欄燈號寫「內建」時點開的面板（engine-lab.js）：引擎偵測到的顯示卡、借用的 Python */
@@ -1321,7 +1349,7 @@ body #wf-pick-btn.has {
   height: 1.4em;
   border-radius: 50%;
   background: var(--suit);
-  color: var(--color-stock-ink);
+  color: var(--suit-ink);
   font-family: var(--font-display);
 }
 
@@ -1762,6 +1790,18 @@ body #wf-pick-btn.has {
   opacity: 0;
   visibility: hidden;
   transition: opacity var(--dur-micro) var(--ease-out), visibility 0s var(--dur-micro);
+}
+
+/* 手機按鈕會換行：「清空」收著還佔位的話，空池底下多一整排空白。高度怎麼長由 app.js renderPool 演。 */
+@media (max-width: 40rem) {
+  #pool-clear.is-off {
+    display: none;
+  }
+  @starting-style {
+    #pool-clear {
+      opacity: 0;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3958,7 +3998,10 @@ html[data-go-float] .wall-busy {
   .shot-meta > .shot-era {
     display: none;
   }
-  /* 畫的時候：牌·N 讓位，步數一行、速度和剩多久一行。 */
+}
+/* 畫的時候：牌·N 讓位，步數一行、速度和剩多久一行。
+ * 300：預設排法一欄 250～290（1280、1536、1920 寬），三樣擠一行百分比會被切成「4…」。 */
+@container shot (max-width: 300px) {
   .shot-meta:has(> .shot-rate) {
     flex-wrap: wrap;
     row-gap: 0;
@@ -3970,7 +4013,7 @@ html[data-go-float] .wall-busy {
     flex-basis: 100%;
   }
 }
-.shot[data-status="running"] > .shot-meta > :is(code, .shot-era) {
+.shot:is([data-status="queued"], [data-status="running"]) > .shot-meta > :is(code, .shot-era) {
   display: none;
 }
 .shot-meta > .status,
@@ -3979,11 +4022,13 @@ html[data-go-float] .wall-busy {
   font-variant-numeric: tabular-nums;
 }
 .shot-meta > .shot-rate {
-  color: rgba(241, 234, 217, 0.72);
+  color: rgba(241, 234, 217, 0.86);
   font-size: var(--text-2xs);
 }
 /* 畫到幾成：大大的百分比（照 obscura）。 */
 .shot-meta > .status[data-pct="true"] {
+  flex: none;
+  overflow: visible;
   font-size: var(--text-lg);
   font-weight: 700;
   line-height: 1;
@@ -4079,34 +4124,49 @@ html[data-go-float] .wall-busy {
   overflow: visible;
   white-space: normal;
 }
-/* 窄的那幾張（手機兩欄、每排 5、6 張）還沒有圖的（排著、等網路、印壞、取消）：畫框裡攤著一手牌、底下寫狀態，
- * 下緣那一行疊上去會把字和「連不到主機…」蓋掉（2026-11-18 截圖審查）。跟只抽牌一樣排到畫框下面。 */
+/* 還沒有圖的（排著、等網路、剛開始畫、印壞、取消）：底下是紙色的畫框，不是圖。下緣那一行跟著紙走（墨字、墊一層紙色），
+ * 疊在圖上才用淺字深底。以前一律墊黑漸暗，亮色主題像一塊污漬，還把「等前面的印完」蓋掉。
+ * 一直疊在畫框裡、不排到下面：第一張預覽進來那一刻高度不變，下面幾張不會往上跳（手機以前 216→186）。 */
+.shot[data-bare="true"]:not([data-status="drawn"]) > .shot-meta {
+  /* 漸暗的長度固定：句子換成兩三行時，每一行都落在實的紙色上，不會跟牌疊在一起。 */
+  background: linear-gradient(transparent, var(--color-paper-3) var(--space-lg));
+  color: var(--color-muted);
+}
+.shot[data-bare="true"]:not([data-status="drawn"]) > .shot-meta :is(.status, .shot-rate, code) {
+  color: var(--color-ink-2);
+}
+/* 印壞、取消的：那一行不墊紙色，不然蓋住「重試這張」的下半截（位子已經留好，字壓不到）。 */
+.shot[data-bare="true"]:is([data-status="failed"], [data-status="cancelled"], [data-status="stopped"]) > .shot-meta {
+  background: none;
+}
+/* 等著的那句話寫完整：長的換行，不切成「連不到主機，網路…」。 */
+.shot:is([data-status="queued"], [data-status="running"]) > .shot-meta > .status:not([data-pct="true"]) {
+  overflow: visible;
+  white-space: normal;
+}
+/* 攤著一手牌的：同一句已經寫在下緣那一行，畫框裡不再寫一次；牌往上讓出那一行。 */
+.shot[data-bare="true"]:not([data-status="drawn"]) .shot-empty:has(> .hand) {
+  padding-bottom: 40px;
+}
+.shot[data-bare="true"]:not([data-status="drawn"]) .shot-empty > .hand ~ p {
+  display: none;
+}
 @container shot (max-width: 250px) {
-  .shot[data-bare="true"] > .shot-meta {
-    position: static;
-    grid-area: 2 / 1;
-    max-height: none;
-    margin-top: var(--space-2xs);
-    padding: 0 var(--space-2xs);
+  .shot:is([data-status="queued"], [data-status="running"]) > .shot-meta {
     flex-wrap: wrap;
-    background: none;
-    color: var(--color-muted);
-    opacity: 1;
-    translate: none;
+    row-gap: 2px;
   }
-  .shot[data-bare="true"] > .shot-meta > * {
-    overflow: visible;
-    white-space: normal;
+  /* 橫圖在窄欄很矮（186 寬只有 126 高）：牌縮一號，不壓到底下那一行。 */
+  .shot[data-bare="true"]:not([data-status="drawn"]) .shot-empty > .hand {
+    height: 92px;
+    margin-bottom: 0;
   }
-  .shot[data-bare="true"] > .shot-meta .status {
-    color: var(--color-ink-2);
+  .shot[data-bare="true"]:not([data-status="drawn"]) .hand-card {
+    --w: 54px;
   }
-  .shot[data-bare="true"] > .shot-meta .status[data-kind="err"] {
-    color: var(--color-accent-text);
-  }
-  /* 攤著一手牌的（排著、等網路、還沒開始畫）：畫框矮，那手牌會壓住底下的字；同一句已經寫在畫框下面了。 */
-  .shot[data-bare="true"]:not([data-status="drawn"]) .shot-empty:has(> .hand) > p {
-    display: none;
+  /* 印壞、取消的：「重試這張」底下留一行給 牌·N（框裝不下會自己長高）。 */
+  .shot:is([data-status="failed"], [data-status="cancelled"], [data-status="stopped"])[data-bare="true"] .shot-empty {
+    padding-bottom: 44px;
   }
 }
 
@@ -4359,6 +4419,11 @@ html[data-go-float] .wall-busy {
   .shot > .shot-meta {
     padding: var(--space-lg) var(--space-xs) var(--space-xs);
     background: linear-gradient(transparent, rgba(6, 7, 10, 0.62));
+  }
+  /* 在印的有兩行字（百分比、速度），預覽常是一片亮的：墊高、墊深一點，第一行才不會落在最淡的那段。 */
+  .shot[data-status="running"] > .shot-meta {
+    padding-top: var(--space-xl);
+    background: linear-gradient(transparent, rgba(6, 7, 10, 0.62) 45%, rgba(6, 7, 10, 0.86));
   }
 }
 
@@ -4739,15 +4804,16 @@ html[data-go-float] .wall-busy {
 /* 面板開著：字盒整欄描一圈紅色虛線，牌的游標是「丟掉」；已經封鎖的點一下是撿回來。 */
 body[data-trash-edit="true"] #lib-grid {
   outline: 2px dashed color-mix(in oklch, var(--color-accent) 70%, transparent);
-  outline-offset: 4px;
+  /* 畫在牌格自己的留白裡：往外畫會被捲動框裁掉，只剩右邊一條。 */
+  outline-offset: -2px;
   border-radius: 8px;
   animation: trash-edit-in var(--dur-long) var(--ease-out);
 }
 
-/* 面板打開那一下：虛線框從外面收進來，看得出「現在點字盒是丟牌」。 */
+/* 面板打開那一下：虛線框從牌上撐開到邊，看得出「現在點字盒是丟牌」。 */
 @keyframes trash-edit-in {
   from {
-    outline-offset: 14px;
+    outline-offset: -12px;
     outline-color: transparent;
   }
 }
@@ -5736,7 +5802,7 @@ body[data-dragging="true"] .library[data-over="true"] {
 /* AI補牌「跳過選取模式」：字盒亮起虛線框，連點牌即可大量加入或取消跳過清單 */
 body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) {
   outline: 2px dashed color-mix(in oklch, var(--color-accent) 72%, transparent);
-  outline-offset: 4px;
+  outline-offset: -2px;
   border-radius: 8px;
   animation: trash-edit-in var(--dur-long) var(--ease-out);
 }
@@ -6388,6 +6454,7 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
 .sd-meta {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin: 0;
 }
@@ -6651,13 +6718,21 @@ html[data-scrolling] .sd-nav {
 /* 有彈窗開著：提示改到畫面上方。彈窗的按鈕列在底部，提示浮在那裡會蓋住主要的鈕
  * （卡冊打開一張牌時跳「成就牆開張」，剛好壓在「帶去墨池合成池」上）。.toast.toast 是為了蓋過上面抽牌列那條。
  * 以前 ui.js 照按鈕列量位置、把 bottom 寫在元素上往上抬：彈窗還在進場時量的不準，跟這條一起用又會把提示上下拉長，拿掉了。
- * <html data-overlay> 是 ui.js 標的（body 底下有 .overlay）；不寫成 body 帶 :has（裡面放 > .overlay），原因同上面的 html[data-go-float]。 */
-html[data-overlay] .toast.toast {
+ * data-at 是 ui.js 在提示跳出來時寫的，掛著的時候不換：照 <html data-overlay> 走的話，彈窗一收提示就從頂端跳到底部。 */
+.toast.toast[data-at="top"] {
   top: calc(var(--space-md) + env(safe-area-inset-top));
   bottom: auto;
   transform: translateY(-8px);
 }
-html[data-overlay] .toast.toast[data-show="true"] {
+/* 手機的彈窗貼著畫面底、標題在最上面：改浮在它的按鈕列上緣（--toast-foot 是按鈕列的高，ui.js 的 placeToast）。 */
+@media (max-width: 40rem) {
+  .toast.toast[data-at="top"] {
+    top: auto;
+    bottom: calc(var(--toast-foot, 0px) + var(--space-sm));
+    transform: translateY(8px);
+  }
+}
+.toast.toast[data-at="top"][data-show="true"] {
   transform: none;
 }
 
@@ -6691,6 +6766,12 @@ html[data-overlay] .toast.toast[data-show="true"] {
   border-radius: 3px;
   font: 600 0.72em/1.4 var(--font-mono, ui-monospace, monospace);
   opacity: 0.7;
+}
+/* 觸控的裝置沒有鍵盤可以按。 */
+@media not ((hover: hover) and (pointer: fine)) {
+  .toast-action kbd {
+    display: none;
+  }
 }
 
 /* 還能反悔多久：一條線從右往左收（滑鼠停在提示上就停住）。 */
@@ -6949,7 +7030,8 @@ html[data-scrolling] .done-pill {
   left: 50%;
   /* 偏好卡牌的托盤（--fav-h）在底下：膠囊浮在它上面，不蓋住牌。 */
   bottom: calc(max(var(--fav-h, 0px), var(--space-lg)) + env(safe-area-inset-bottom));
-  z-index: 96;
+  /* 壓在彈窗（60）底下：點了是捲到牆上那張，開著詳情、姿勢編輯器時浮在上面只會擋住內容。 */
+  z-index: 59;
   display: inline-flex;
   align-items: center;
   gap: var(--space-sm);
@@ -7733,6 +7815,10 @@ html[data-vt="back"] .vt-sweep {
 :is(.shot-hires, .shot-face)[data-busy="true"] {
   color: var(--color-muted);
 }
+/* 牆上那排壓在圖上：淡掉的字也是淺色的。 */
+.shot-actions :is(.shot-hires, .shot-face)[data-busy="true"] {
+  color: rgba(241, 234, 217, 0.62);
+}
 
 /* 修過臉：字旁一個小勾（疊印台付印列的修臉鈕也是）。 */
 .face-mark {
@@ -7847,7 +7933,8 @@ html[data-vt="back"] .vt-sweep {
   align-items: center;
   gap: var(--space-xs);
   padding: var(--space-lg) var(--space-sm) var(--space-xs);
-  background: linear-gradient(transparent, var(--color-scrim));
+  /* 壓在圖上的字不跟主題走：兩個主題都是淺字深底（亮色主題以前是深字壓在半透明的灰上，看不見）。 */
+  background: linear-gradient(transparent, rgba(6, 7, 10, 0.6) 40%, rgba(6, 7, 10, 0.88));
   pointer-events: auto;
 }
 
@@ -7858,29 +7945,30 @@ html[data-vt="back"] .vt-sweep {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-xs);
-  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  color: #f1ead9;
 }
 
 .hires-veil[data-status="failed"] .hv-text {
   white-space: normal;
-  color: var(--color-warn);
+  color: #ffc9a8;
 }
 
 .hv-act {
   flex: none;
   min-height: 28px;
   padding: 0 var(--space-sm);
-  border: 1px solid var(--color-rule);
+  border: 1px solid rgba(241, 234, 217, 0.3);
   border-radius: var(--radius-xs);
-  background: var(--color-paper-2);
-  color: var(--color-ink);
+  background: rgba(12, 14, 18, 0.72);
+  color: #f1ead9;
   font-size: var(--text-xs);
   cursor: pointer;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .hv-act:hover {
-    border-color: var(--color-ink-2);
+    border-color: rgba(241, 234, 217, 0.7);
   }
 }
 
@@ -8576,6 +8664,13 @@ html {
   .trash-panel::after {
     right: calc(var(--space-md) + 26px - var(--space-sm) - 7px);
   }
+  /* 簍子留在浮動列裡、沒有跟著托盤往上讓：面板只要站到托盤（標籤）上面就好，不要再多墊一個簍子的高度，
+   * 不然小尖角離簍子一大截。矮畫面不讓（上面那條）。 */
+  @media (min-height: 481px) {
+    .go-float[data-show="true"]:not([inert]):not([hidden]) ~ .trash-panel {
+      translate: 0 min(0px, calc(var(--space-md) + 52px + var(--space-sm) + env(safe-area-inset-bottom) - var(--fav-h, 0px)));
+    }
+  }
   .go-float {
     left: var(--space-md);
     right: calc(var(--space-md) + 52px + var(--space-xs));
@@ -9208,6 +9303,10 @@ html[data-booting] :is(#lib-grid, #case-grid, #book-grid):empty::before {
 .decks {
   display: grid;
   gap: var(--space-md);
+}
+/* 跟底下的標題、按鈕對齊同一條左邊；上下距離由 .decks 的 gap 給。 */
+.decks > .workspace-purpose {
+  padding: 0;
 }
 .deck-save-lead,
 .deck-note {
@@ -10772,7 +10871,7 @@ html[data-warm-stage] :is(.ping-pct, .warm-pct) {
  * 頁名、區塊標題、彈窗標題、空白時的大字、付印鈕：Chiron Sung HK（跟內文的 Chiron Hei HK 同一家族、同一套港台字形），
  * 排字、付印這種印刷的事，大字看得出鉛字味。說明、按鈕、牌名這些小字照舊黑體：明體的細橫線在深色底的小字會淡掉。
  * 英文版照舊 IBM Plex Sans（locale.css）。 */
-html:not([lang="en"]) :is(.wordmark, .panel-head h2, #wall-title, #pool-title, #plate-title, #case-title, #book-title, #album-title, .trials-title, .sheet h2[id^="sheet-"], .pool-start-lead, .pool-empty > b, .wall-empty h3, .tour-title, .pb-go) {
+html:not([lang="en"]) :is(.wordmark, .panel-head h2, #wall-title, #pool-title, #plate-title, #case-title, #book-title, #album-title, #parse-title, .trials-title, .sheet h2[id^="sheet-"], .pool-start-lead, .pool-empty > b, .wall-empty h3, .tour-title, .pb-go) {
   font-family: var(--font-heading);
 }
 
@@ -10946,20 +11045,13 @@ html:not([lang="en"]) :is(.wordmark, .panel-head h2, #wall-title, #pool-title, #
   pointer-events: none;
 }
 
-.saver-settings {
-  display: grid;
-  gap: var(--space-md);
-}
-
-.saver-lead {
-  margin: 0;
-  color: var(--color-ink-2);
-  line-height: 1.7;
-}
-
 .saver-row {
   display: grid;
+  justify-items: start;
   gap: var(--space-xs);
+}
+.saver-row > .motion-picker {
+  justify-self: stretch;
 }
 
 .saver-label {
@@ -11314,13 +11406,23 @@ a.btn {
 }
 
 /* 從舊版搬資料（data-import.js）：設定裡一區、一個五步的視窗 */
-.di-section { margin-top: var(--space-sm); padding-top: var(--space-sm); border-top: 1px solid var(--color-rule-2); border-bottom: 0; }
 .di { display: grid; gap: var(--space-sm); }
 .di-lead, .di-note, .di-from { margin: 0; color: var(--color-ink-2); font-size: var(--text-sm); line-height: 1.6; }
 .di-note { color: var(--color-muted); font-size: var(--text-xs); }
-.di-note code, .di-from code { display: block; margin-top: 2px; font-size: var(--text-xs); word-break: break-all; color: var(--color-ink); }
+.di-note code, .di-from code { display: block; margin-top: 2px; font-family: var(--font-mono); font-size: var(--text-xs); word-break: break-all; color: var(--color-ink); }
 .di-label { display: grid; gap: 6px; font-size: var(--text-sm); color: var(--color-ink-2); }
-.di-path { width: 100%; font-family: var(--font-mono); }
+/* 跟解析設定的輸入框同一個樣子：以前沒寫底色和邊框，露出瀏覽器預設的灰框。 */
+.di-path {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-sm);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
 .di-error { margin: 0; color: var(--color-warn); font-size: var(--text-sm); }
 .di-list { display: grid; gap: 4px; }
 .di-row {
@@ -11336,7 +11438,7 @@ a.btn {
 }
 .di-row[data-on="true"] { border-color: color-mix(in oklch, var(--color-accent) 45%, var(--color-rule)); background: color-mix(in oklch, var(--color-accent) 7%, transparent); }
 .di-row[data-off="true"] { opacity: 0.5; cursor: default; }
-.di-check { margin-top: 3px; }
+.di-check { margin-top: 3px; accent-color: var(--color-accent); }
 .di-row-main { display: grid; gap: 2px; min-width: 0; }
 .di-row-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 600; color: var(--color-ink); font-size: var(--text-sm); }
 .di-row-sum { color: var(--color-muted); font-size: var(--text-xs); line-height: 1.5; }
@@ -11810,6 +11912,25 @@ a.btn {
     html[lang="en"] .mast .desk-trigger { padding-inline: 3px 1px; font-size: .8125rem; font-weight: 600; }
   }
   .mast-links { gap: 5px; }
+  /* 卡冊、作品冊、解析池的「社群」沒有選單，是一顆鈕：字級、高度、滑過的底色跟旁邊的「學習」一樣（墨池、疊印台本來就是一對）。 */
+  .mast-links > .community-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: .25rem 8px;
+    border-radius: var(--radius-sm);
+    color: var(--color-ink-2);
+    font-family: var(--font-display);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .mast-links > .community-btn::before { content: none; }
+  .mast-links > .community-btn:hover { background: var(--color-paper-4); color: var(--color-ink); }
+  html[lang="en"] .mast-links > .community-btn { padding-inline: 4px; font-size: .8125rem; }
+  @media (max-width: 80rem) {
+    html[lang="en"] .mast-links > .community-btn { font-weight: 600; }
+  }
   .rating-free[aria-checked="true"] { background: var(--color-pool-soft); outline: 1px solid var(--color-pool); }
   #wf-pick-btn { margin-right: .35rem; }
   #pool-well[data-density="airy"]:has(.pool-slot) {
@@ -11864,7 +11985,8 @@ a.btn {
   color: var(--color-ink-2);
   font-size: var(--text-xs);
 }
-.settings-sheet .motion-picker { display: flex; margin-top: var(--space-sm); font-size: inherit; }
+.settings-sheet .motion-picker { display: flex; font-size: var(--text-sm); font-weight: 700; color: inherit; }
+.settings-sheet .motion-picker select { font-weight: 400; }
 .motion-picker select {
   color: var(--color-ink);
   background: var(--color-paper-2);
@@ -12044,6 +12166,13 @@ html:is([data-motion="off"], [data-motion="minimal"]) *::after {
   .mochi-tip {
     transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
   }
+}
+/* 提示再長也只露八行：列一串牌名的（影子、群組）不會長到蓋掉半個畫面。 */
+.mochi-tip > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 8;
+  overflow: hidden;
 }
 .mochi-tip kbd {
   flex: none;
@@ -12229,6 +12358,8 @@ html:is([data-motion="off"], [data-motion="minimal"]) *::after {
 
 /* ---------- 資訊卡點擊即複製（album.js Seed 等）與綠光擴散回饋 ---------- */
 .fact-copy {
+  /* 滑過才有框：左邊的框和內距往外推，數字才跟上下幾行對齊。 */
+  margin-inline-start: calc(-1px - var(--space-2xs));
   padding: 0 var(--space-2xs);
   border: 1px solid transparent;
   border-radius: var(--radius-xs);
@@ -12309,6 +12440,10 @@ html:is([data-motion="light"], [data-motion="minimal"], [data-motion="off"]) .mo
   font-size: var(--text-xs);
   line-height: 1.25;
 }
+/* 外距跟 .pool-well 一樣：換模式時左右對齊標題和規則，下面也不黏著規則那一排。 */
+.pool-type {
+  margin: var(--space-sm) var(--space-md);
+}
 .pool-type[hidden] {
   display: none;
 }
@@ -12369,6 +12504,13 @@ html:is([data-motion="light"], [data-motion="minimal"], [data-motion="off"]) .mo
 }
 .pt-copy-btn {
   flex: none;
+  margin-inline-start: auto;
+}
+/* 觸控沒有方向鍵、Tab：不列鍵盤提示。 */
+@media (hover: none) {
+  .pt-hint {
+    display: none;
+  }
 }
 .pt-surface {
   position: relative;

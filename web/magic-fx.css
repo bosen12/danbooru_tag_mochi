@@ -3,8 +3,7 @@
  * 將 Magic UI 的 8 種互動語彙轉譯為「冷墨 × 宣紙 × 朱印 × 墨青水光」美學：
  *   1. Progressive Blur     字盒／捲動區上下墨霧漸層模糊
  *   2. Lens                 成品牆／作品冊隨手放大鏡
- *   3. Border Beam          AI 補牌中、生圖中、拖放進池的事件型流動邊框光束
- *   4. Dock                 偏好卡牌托盤的磁吸距離微放大
+ *   3. Border Beam          AI 補牌中、拖放進池的事件型流動邊框光束
  *   5. Animated Beam        AI 補牌「自選錨點 → 補牌」水光弧線與原理頁流光
  *   6. Magic Card           牌組／設定／作品卡的 1px 游標聚光邊框
  *   7. Shiny Text / Shimmer 狀態字柔和掃光 ＋ 主按鈕單次啟動暖金微光
@@ -26,11 +25,14 @@
   position: relative;
 }
 
+/* 條本身不佔高度，霧由裡面四層往內長 28px：以前靠 28px 高配 -28px 邊距抵銷，
+   疊印台的捲動區是 flex，條被壓成 0、邊距還在，第一排牌就被拉上去切掉。 */
 .mfx-pblur {
   position: sticky;
   left: 0;
   right: 0;
-  height: 28px;
+  flex: none;
+  height: 0;
   pointer-events: none;
   z-index: 6;
   opacity: 0;
@@ -38,14 +40,15 @@
   contain: layout style;
 }
 
+/* flex 的捲動區每個孩子之間有間距，多這兩條就多兩道：補回去（沒有間距的地方是 0）。 */
 .mfx-pblur--top {
   top: 0;
-  margin-bottom: -28px;
+  margin-bottom: calc(-1 * var(--mfx-gap, 0px));
 }
 
 .mfx-pblur--bottom {
   bottom: 0;
-  margin-top: -28px;
+  margin-top: calc(-1 * var(--mfx-gap, 0px));
 }
 
 /* 窄螢幕非抽屜狀態 .lib-scroll 為 display:contents，不顯示漸層條以免附著到外層 */
@@ -53,6 +56,16 @@
   body:not([data-picker="open"]) .library .lib-scroll > .mfx-pblur {
     display: none;
   }
+}
+
+@media (max-width: 68.74rem) {
+  body:not([data-picker="open"]) .case .case-scroll > .mfx-pblur {
+    display: none;
+  }
+}
+
+.case-scroll > .mfx-pblur {
+  --mfx-gap: var(--space-xs);
 }
 
 .mfx-pblur[data-on="true"] {
@@ -63,8 +76,22 @@
 .mfx-pblur::before,
 .mfx-pblur::after {
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  height: 28px;
   pointer-events: none;
+}
+
+.mfx-pblur--top > i,
+.mfx-pblur--top::before,
+.mfx-pblur--top::after {
+  top: 0;
+}
+
+.mfx-pblur--bottom > i,
+.mfx-pblur--bottom::before,
+.mfx-pblur--bottom::after {
+  bottom: 0;
 }
 
 .mfx-pblur::before,
@@ -226,9 +253,7 @@ html[data-mfx-lens="on"] :is(
   .wall .shot-frame img:not(.shot-under):not(.is-waiting),
   .album-frame img,
   .album-big img,
-  .pv-sheet img:not(.pv-under):not(.is-waiting),
-  .trial-face img,
-  .line-list img
+  .pv-sheet img:not(.pv-under):not(.is-waiting)
 ) {
   cursor: crosshair;
 }
@@ -245,17 +270,16 @@ html[data-mfx-lens="on"] :is(
   }
 }
 
-/* (a) AI 補牌推理中（.aif-pop 本身為 position: fixed，絕不覆寫其 position）與生圖中 */
+/* (a) AI 補牌推理中（.aif-pop 本身為 position: fixed，絕不覆寫其 position）。
+   生圖中的畫框不掛：那裡的邊框就是進度（shot-ring.js），再繞一道同色的光，38% 會看成六成多。 */
 .pool-well.mfx-ai-busy,
-.pool-well[data-over="true"],
-.shot[data-status="running"] > .shot-frame {
+.pool-well[data-over="true"] {
   position: relative;
 }
 
 .aif-pop[data-loading="true"]::after,
 .pool-well.mfx-ai-busy::after,
-.pool-well[data-over="true"]::after,
-.shot[data-status="running"] > .shot-frame:not(.is-dealt)::after {
+.pool-well[data-over="true"]::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -283,39 +307,6 @@ html[data-mfx-lens="on"] :is(
     color-mix(in oklch, var(--color-ink) 80%, var(--color-pool)) 348deg,
     transparent 360deg
   );
-}
-
-/* 朱紅 → 銅金（ComfyUI 生圖顯影中） */
-.shot[data-status="running"] > .shot-frame:not(.is-dealt)::after {
-  animation-duration: 3.1s;
-  background: conic-gradient(
-    from var(--mfx-angle),
-    transparent 0deg,
-    transparent 220deg,
-    color-mix(in oklch, var(--color-accent) 45%, transparent) 275deg,
-    var(--color-accent) 322deg,
-    var(--suit-custom, oklch(76% 0.11 55)) 348deg,
-    transparent 360deg
-  );
-}
-
-/* ==========================================================================
- * 4. Dock — 偏好卡牌托盤磁吸微放大（使用獨立 translate/scale，與 card-tilt 3D transform 共存）
- * ========================================================================== */
-@media (hover: hover) and (pointer: fine) {
-  .fav-fan[data-mfx-dock="on"] .fav-slot > .fav-card {
-    transform-origin: 50% 100%;
-    translate: 0 var(--mfx-dock-y, 0px);
-    scale: var(--mfx-dock-s, 1);
-    transition:
-      translate 170ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
-      scale 170ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)),
-      transform var(--dur-micro, 120ms) var(--ease-out, ease-out),
-      box-shadow var(--dur-micro, 120ms) var(--ease-out, ease-out);
-  }
-  .fav-fan[data-mfx-dock="on"] .fav-slot[data-mfx-dock-hi="true"] {
-    z-index: 30;
-  }
 }
 
 /* ==========================================================================
@@ -515,57 +506,30 @@ html[data-mfx-lens="on"] :is(
   animation: mfx-blur-develop var(--dur-develop, 1200ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
-@keyframes mfx-blur-fade-in {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: none;
-  }
-}
-
-.mfx-blur-in {
-  animation: mfx-blur-fade-in var(--dur-medium, 320ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both;
-}
-
 /* 朱砂毛筆劃記（arch.html / tutorial.html / about.html 重點字） */
+/* 畫在字的背景裡，不用絕對定位的 ::after：標題換行時，絕對定位只認得第一行的框，
+   紅筆會縮成一小塊飄在空白處。背景會跟著字走，每一行各劃一筆（box-decoration-break）。 */
 .mfx-ink-mark {
-  position: relative;
-  isolation: isolate;
-  z-index: 0;
   display: inline;
-  box-decoration-break: clone;
+  /* 中文的詞不從中間斷開（「抽出／來的」）；英文照常在空白處換行。 */
+  word-break: keep-all;
   -webkit-box-decoration-break: clone;
-  padding-bottom: 0.08em;
-}
-
-.mfx-ink-mark::after {
-  content: "";
-  position: absolute;
-  left: -0.06em;
-  right: -0.08em;
-  bottom: 0.02em;
-  height: 0.24em;
-  border-radius: 999px 40% 999px 60% / 65% 80% 45% 75%;
+  box-decoration-break: clone;
+  padding: 0 0.08em 0.08em 0.06em;
+  margin: 0 -0.08em 0 -0.06em;
   background: linear-gradient(
-    92deg,
-    color-mix(in oklch, var(--color-accent) 72%, transparent) 0%,
-    color-mix(in oklch, var(--color-accent) 46%, var(--suit-custom, oklch(76% 0.11 55))) 70%,
-    color-mix(in oklch, var(--color-accent) 22%, transparent) 100%
-  );
-  transform-origin: left center;
-  clip-path: inset(0 100% 0 0);
-  transition: clip-path 680ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) 120ms;
-  pointer-events: none;
-  z-index: -1;
+      92deg,
+      transparent 0%,
+      color-mix(in oklch, var(--color-accent) 72%, transparent) 3%,
+      color-mix(in oklch, var(--color-accent) 46%, var(--suit-custom, oklch(76% 0.11 55))) 70%,
+      transparent 100%
+    )
+    0 calc(100% - 0.04em) / 0% 0.2em no-repeat;
+  transition: background-size 680ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) 120ms;
 }
 
-.mfx-ink-mark[data-mfx-drawn="true"]::after {
-  clip-path: inset(0 0 0 0);
+.mfx-ink-mark[data-mfx-drawn="true"] {
+  background-size: 100% 0.2em;
 }
 
 /* ==========================================================================
@@ -674,7 +638,8 @@ body.film-page .mfx-grain {
 .mfx-top-btn {
   position: fixed;
   right: calc(var(--space-md, 1rem) + env(safe-area-inset-right));
-  bottom: calc(var(--space-md, 1rem) + env(safe-area-inset-bottom));
+  /* --mfx-lift：底部有黏著的列（解析池的「加入合成池」）時疊到它上面，magic-fx.js 量好寫進來。 */
+  bottom: max(var(--mfx-lift, 0px), calc(var(--space-md, 1rem) + env(safe-area-inset-bottom)));
   z-index: 24;
   width: 42px;
   height: 42px;
@@ -690,10 +655,13 @@ body.film-page .mfx-grain {
   place-items: center;
   cursor: pointer;
   opacity: 0;
+  /* 看不見時連 Tab 都不停在這；淡出演完才藏。 */
+  visibility: hidden;
   pointer-events: none;
   transform: translateY(10px) scale(0.9);
   transition:
     opacity var(--dur-short, 220ms) var(--ease-out, ease-out),
+    visibility 0s linear var(--dur-short, 220ms),
     transform var(--dur-short, 220ms) var(--ease-out, ease-out),
     border-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
     background-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
@@ -708,6 +676,8 @@ body.film-page .mfx-grain {
 
 .mfx-top-btn[data-show="true"] {
   opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
   pointer-events: auto;
   transform: translateY(0) scale(1);
 }
@@ -784,7 +754,7 @@ html[data-overlay] .mfx-top-btn {
   .mfx-top-btn {
     width: 38px;
     height: 38px;
-    bottom: max(calc(var(--fav-h, 0px) + 10px), calc(var(--space-md, 1rem) + env(safe-area-inset-bottom)));
+    bottom: max(var(--mfx-lift, 0px), calc(var(--fav-h, 0px) + 10px), calc(var(--space-md, 1rem) + env(safe-area-inset-bottom)));
   }
   .mfx-top-btn[data-stack="above-corner"] {
     right: calc(var(--space-md, 1rem) + 13px + env(safe-area-inset-right));
@@ -803,14 +773,12 @@ html[data-overlay] .mfx-top-btn {
   .aif-pop[data-loading="true"]::after,
   .pool-well.mfx-ai-busy::after,
   .pool-well[data-over="true"]::after,
-  .shot[data-status="running"] > .shot-frame::after,
   .mfx-beam-pulse,
   .arch-page .map-lines path,
   .aif-pop[data-loading="true"] .rf-note,
   .aif-pop[data-loading="true"] .aif-head b,
   .shot[data-status="running"] .shot-empty > p,
   .btn-primary.mfx-shimmer-once::before,
-  .mfx-blur-in,
   .mfx-copied,
   .mfx-copied::before {
     animation: none !important;
@@ -826,14 +794,9 @@ html[data-overlay] .mfx-top-btn {
     animation: none !important;
     filter: none !important;
   }
-  .mfx-ink-mark::after {
-    clip-path: inset(0 0 0 0);
+  .mfx-ink-mark {
+    background-size: 100% 0.2em;
     transition: none;
-  }
-  .fav-fan .fav-slot > .fav-card {
-    translate: none !important;
-    scale: none !important;
-    transition: none !important;
   }
   .mfx-magnetic {
     translate: none !important;
@@ -850,11 +813,9 @@ html:is([data-motion="off"], [data-motion="minimal"]) :is(
   .aif-pop[data-loading="true"]::after,
   .pool-well.mfx-ai-busy::after,
   .pool-well[data-over="true"]::after,
-  .shot[data-status="running"] > .shot-frame::after,
   .mfx-beam-pulse,
   .arch-page .map-lines path,
   .btn-primary.mfx-shimmer-once::before,
-  .mfx-blur-in,
   .mfx-copied,
   .mfx-copied::before
 ) {
@@ -876,14 +837,9 @@ html:is([data-motion="off"], [data-motion="minimal"]) .shot-frame.is-developing 
   filter: none !important;
 }
 
-html:is([data-motion="off"], [data-motion="minimal"]) .mfx-ink-mark::after {
-  clip-path: inset(0 0 0 0);
+html:is([data-motion="off"], [data-motion="minimal"]) .mfx-ink-mark {
+  background-size: 100% 0.2em;
   transition: none;
-}
-
-html:is([data-motion="off"], [data-motion="minimal"]) .fav-fan .fav-slot > .fav-card {
-  translate: none !important;
-  scale: none !important;
 }
 
 html:is([data-motion="off"], [data-motion="minimal"]) .mfx-magnetic {

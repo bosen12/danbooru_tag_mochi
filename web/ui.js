@@ -474,13 +474,46 @@ function wireToast(t) {
   t.addEventListener("focusout", () => setTimeout(release, 0));
 }
 
+/** 有彈窗開著（正在關的不算）：提示放上面，不蓋彈窗底部的按鈕。 */
+const toastPlace = () => (document.querySelector('body > .overlay:not([data-closing="true"])') ? "top" : "bottom");
 /**
- * 有彈窗開著（body 底下有 .overlay，openSheet 接上去、關掉 170ms 後拿掉）：<html data-overlay>，提示改到畫面上方（styles.css）。
+ * 寫上位置。手機的彈窗從底下拉上來、標題就在頂端，提示放上面會蓋住標題：手機版（styles.css）改浮在彈窗按鈕列的上緣。
+ * 記的是按鈕列多高（offsetHeight，不受進場動畫影響），不是它現在的位置。
+ */
+function placeToast(t, at) {
+  if (at === "top") {
+    const foot = [...document.querySelectorAll('body > .overlay:not([data-closing="true"]) .sheet-foot')].at(-1);
+    t.style.setProperty("--toast-foot", (foot?.offsetHeight || 0) + "px");
+  }
+  t.dataset.at = at;
+}
+
+/**
+ * 提示放哪裡在跳出來的那一刻決定，掛著的時候彈窗關了也留在原位（以前照 <html data-overlay> 走：刪掉作品、詳情一收，
+ * 「復原」從頂端一格跳到底部）。反過來，提示還在底下、彈窗才打開：會壓到它的按鈕列，原地淡掉再從上面浮出來。
+ */
+function liftToast() {
+  const t = document.getElementById("toast");
+  if (t?.dataset.show !== "true" || t.dataset.at === "top" || toastPlace() !== "top") return;
+  if (reducedMotion()) return placeToast(t, "top");
+  const out = trackMotion(t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.micro, easing: css(CURVE.exit) }));
+  out.onfinish = () => {
+    if (t.dataset.show !== "true") return;
+    placeToast(t, "top");
+    trackMotion(t.animate([{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, easing: css(CURVE.out) }));
+  };
+}
+
+/**
+ * 有彈窗開著（body 底下有 .overlay，openSheet 接上去、關掉 170ms 後拿掉）：<html data-overlay>（magic-fx.css 用）。
  * 以前 CSS 直接寫 body:has(> .overlay)：body 當 :has 的主體，頁面上任何地方插入、拿掉一個元素，瀏覽器都把所有 :has 規則
  * 牽涉到的元素重算一次樣式（卡冊捲動每接上、拿掉一排就 150 個）。只看 body 自己的子元素，第一次跳提示時才開始看。
  */
 function watchOverlays() {
-  const sync = () => document.documentElement.toggleAttribute("data-overlay", !!document.querySelector("body > .overlay"));
+  const sync = () => {
+    document.documentElement.toggleAttribute("data-overlay", !!document.querySelector("body > .overlay"));
+    liftToast();
+  };
   sync();
   new MutationObserver(sync).observe(document.body, { childList: true });
 }
@@ -544,6 +577,7 @@ export function toast(text, { action = null, ms = action ? 5200 : 2600, later = 
   t.inert = false;
   t.dataset.action = action ? "true" : "false";
   t.dataset.paused = "false";
+  placeToast(t, toastPlace());
   t.dataset.show = "true";
   if (replacing && !reducedMotion()) {
     trackMotion(t.animate([{ scale: 0.96, opacity: 0.4 }, { scale: 1, opacity: 1 }], { duration: DUR.short, easing: css(CURVE.out) }));

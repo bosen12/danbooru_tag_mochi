@@ -486,6 +486,27 @@ body.fuse {
   display: none;
 }
 
+/* 找牌時（fuse.js 的 renderCaseGroups）：收成一排左右捲，結果直接接在下面。右緣淡掉＝後面還有。 */
+.case-groups[data-slim] {
+  flex: none;
+  flex-wrap: nowrap;
+  padding-right: 24px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+
+.case-groups[data-slim]::-webkit-scrollbar {
+  display: none;
+}
+
+.case-groups[data-slim] .chip-run {
+  flex: none;
+  flex-wrap: nowrap;
+  max-width: none;
+}
+
 /* 籤列捲走後的「航海王」清除鈕：疊印台字盒的欄位自己有間距，貼齊左邊。 */
 .case-group-now > .group-chip {
   left: 0;
@@ -520,7 +541,7 @@ body.fuse {
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 0.7rem;
-  color: var(--color-stock-ink);
+  color: var(--suit-ink);
 }
 
 .case-tab[data-suit]:not([data-suit=""]) {
@@ -533,6 +554,24 @@ body.fuse {
   width: 1.35rem;
   height: 1.35rem;
   font-size: 0.8rem;
+}
+
+/* 三欄並排時字盒只有 283px 寬（1280～1440）：花色章先讓一點，九顆排同一排，不要最後一顆「風」自己掉一行。 */
+@media (min-width: 68.75rem) {
+  .case-tabs {
+    align-items: center;
+  }
+  .case-tab {
+    padding-inline: 0.35rem;
+  }
+  .case-tab[data-suit]:not([data-suit=""]) {
+    flex: 1 1 24px;
+    min-width: 0;
+    max-width: 29px;
+    min-height: 0;
+    padding: 0;
+    aspect-ratio: 1;
+  }
 }
 
 .case-tab[data-suit="cast"] .tab-dot { background: var(--suit-cast); }
@@ -711,7 +750,8 @@ body.fuse {
 }
 
 .plate > .plate-head { grid-row: 1; }
-.plate > .workspace-purpose { grid-row: 2; }
+/* 左緣跟「卡池」標題同一條線（墨池共用的內距窄 8px）。 */
+.plate > .workspace-purpose { grid-row: 2; padding-inline: var(--space-lg); }
 .plate > .mobile-proofs { grid-row: 3; }
 .plate > .plate-scroll { grid-row: 4; }
 .plate > .pool-legend { grid-row: 5; }
@@ -730,6 +770,7 @@ body.fuse {
   font-size: var(--text-xs);
   color: var(--color-muted);
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* HTML 裡是空的，fuse.js 畫版時才填字（還沒有牌／試印 A：…）。手機上它自己一行：空的時候 0 高，
  * 一填字「卡池」底下整頁往下跳 19px。先留一行的高度。 */
@@ -1452,6 +1493,8 @@ body.fuse {
   gap: 0.25rem var(--space-md);
   margin: 0;
   padding: 0.35rem var(--space-lg);
+  /* 三欄並排時讓開停在這行左邊的「偏好卡牌」（fuse.js 的 clearPill）。 */
+  padding-left: max(var(--space-lg), var(--pill-clear, 0px));
   border-top: 1px solid var(--press-line);
   font-size: var(--text-2xs);
   color: var(--color-muted);
@@ -1650,12 +1693,59 @@ body.fuse {
   /* 成品吃掉右欄剩下的高度：試印和付印排完，剩多少就印多大；太矮時保底，右欄改用捲的。 */
   .preview {
     flex: 1 0 auto;
-    min-height: 16rem;
+    /* 保底跟著視窗高度連續縮：以前固定 16rem，筆電（1280×720、1366×768）印完四張試印整排被付印蓋住。 */
+    min-height: clamp(10rem, calc(46.7svh - 10.25rem), 16rem);
     container-type: size;
     align-content: center;
   }
-  .pv-frame {
-    width: min(calc(100cqw - 2.4rem), calc((100cqh - 3.9rem) * var(--arn, 1)));
+  /* 圖以外的高度（上下留白＋裁切線＋說明行）跟著成品區的高度連續收：矮螢幕剩 33px，高的照原本 78px。
+   * 以前固定要 87px，1280×720 的成品區 172px 高、圖只拿到 85px。說明行佔 1.25rem，剩下的分給上、中間。 */
+  .preview:not([data-empty="true"]) {
+    row-gap: 0;
+    padding-block: 4px;
+  }
+  .preview:not([data-empty="true"]) > * {
+    --pv-rest: clamp(2.06rem, calc(53.6cqh - 3.4rem), 4.875rem);
+    --pv-air: calc(var(--pv-rest) - 1.25rem);
+  }
+  .preview:not([data-empty="true"]) .pv-frame {
+    width: min(calc(100cqw - 2.4rem), calc((100cqh - var(--pv-rest)) * var(--arn, 1)));
+    margin: calc(var(--pv-air) * 0.29) 0 calc(var(--pv-air) * 0.22);
+  }
+  .preview:not([data-empty="true"]) .pv-cap {
+    line-height: 1.25rem;
+  }
+  /* 矮螢幕的紙面小（直圖只有 74px 寬）：紙上的字照紙寬縮；印壞了只留「印壞了」，原因寫在付印鈕下面。 */
+  @container (max-height: 12.75rem) {
+    .preview:not([data-empty="true"]) .pv-blank {
+      gap: 2px;
+      padding: 4px;
+    }
+    .preview:not([data-empty="true"]) .pv-letter {
+      font-size: 2.4rem;
+    }
+    .preview:not([data-empty="true"]) .pv-state {
+      font-size: min(var(--text-md), max(0.7rem, calc((100cqh - var(--pv-rest)) * var(--arn, 1) * 0.15)));
+      line-height: 1.3;
+    }
+    .preview:not([data-empty="true"]) :is(.pv-sheet[data-state="failed"] .pv-hint, .pv-sheet[data-state="failed"] .pv-letter, .pv-blank:has(.pv-hint) .pv-letter) {
+      display: none;
+    }
+    .preview:not([data-empty="true"]) .pv-hint {
+      font-size: var(--text-2xs);
+      line-height: 1.3;
+    }
+  }
+  /* 裁切線一起縮短；下面那兩條直的正對著說明行，矮的時候收到沒有，不劃到字。 */
+  .preview:not([data-empty="true"]) .crop {
+    scale: clamp(0.5, calc(0.5 + (100cqh - 10.2rem) / 10.5rem), 1);
+  }
+  .crop.tl { transform-origin: 100% 100%; }
+  .crop.tr { transform-origin: 0 100%; }
+  .crop.bl { transform-origin: 100% 0; }
+  .crop.br { transform-origin: 0 0; }
+  .preview:not([data-empty="true"]) :is(.crop.bl, .crop.br)::after {
+    height: clamp(0px, calc(var(--pv-rest) * 0.285 - 0.59rem), 0.8rem);
   }
   .preview[data-empty="true"] {
     flex: 0 0 auto;
@@ -1973,6 +2063,7 @@ body.fuse {
   margin: 0;
   font-size: var(--text-2xs);
   color: var(--color-muted);
+  text-wrap: balance;
 }
 
 .quiet-btn {
@@ -2249,6 +2340,60 @@ body.fuse {
     z-index: 2;
     box-shadow: 0 -10px 18px -12px var(--color-shade);
   }
+  /* 付印這一塊省兩排高，讓給試印：尺寸坐在「試印 A」那一行的右邊（跟 .pb-top 同一格），
+   * 「看提示詞」和「更多設定與操作」同一排，展開的內容照樣佔滿整寬。 */
+  .pb-top,
+  .pb-size {
+    grid-area: 1 / 1;
+  }
+  .pb-size {
+    justify-self: end;
+    align-self: start;
+  }
+  .pb-size .select {
+    min-height: 28px;
+    margin-top: -4px;
+  }
+  .pb-size-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .pb-foot > * {
+    grid-area: 1 / 1;
+  }
+  .pb-foot > .pb-links {
+    z-index: 1;
+    place-self: start;
+    align-items: center;
+    min-height: 32px;
+    padding-top: var(--space-2xs);
+    box-sizing: content-box;
+  }
+  .pb-foot .pb-more summary {
+    margin-inline-start: auto;
+  }
+  /* 試印格跟著視窗高度連續收放：高的螢幕照原本的大小。 */
+  .trial {
+    min-height: clamp(3.75rem, 8.3svh, 4.65rem);
+    padding-block: clamp(2px, 0.55svh, 5px);
+  }
+  .trial-face {
+    min-height: 0;
+  }
+  .trial-body {
+    gap: clamp(1px, 0.45svh, 4px);
+  }
+  .trial-summary {
+    line-height: clamp(1.3em, 2.2svh, 1.45em);
+  }
+  .trial-pick {
+    width: clamp(1.1rem, 2.35svh, 1.3rem);
+    height: clamp(1.1rem, 2.35svh, 1.3rem);
+  }
 }
 
 .pb-top {
@@ -2325,8 +2470,12 @@ body.fuse {
  * 以前是漸層色標 calc(var(--p) * 100%)，配 background-size 的轉場 —— 色標位置不能插值，
  * 那條轉場從來沒生效，進度一格一格跳。改成跟預覽底下、試印卡上的進度條同一套：
  * 一層 scaleX(var(--p))，交給合成器，每格之間滑過去。 */
-.pb-go[data-busy="true"] {
+/* 進度中按鈕是停用的，但字是要看的：暗色主題「停用變淡」那條（styles.css）比較強，要寫到贏過它，
+ * 不然「印製中 31%」一直是 65% 的灰字。 */
+:root .print-bar .pb-go[data-busy="true"]:disabled {
   opacity: 1;
+}
+.pb-go[data-busy="true"] {
   cursor: progress;
   color: var(--color-ink);
   background: color-mix(in oklch, var(--color-accent) 16%, var(--color-paper-2));
@@ -2384,6 +2533,11 @@ body.fuse {
   }
 }
 
+.pb-foot {
+  display: grid;
+  gap: var(--space-xs);
+}
+
 .pb-links {
   display: flex;
   flex-wrap: wrap;
@@ -2435,12 +2589,20 @@ body.fuse {
   animation: clash var(--dur-long) var(--ease-out);
 }
 
+/* 一組一組排：鍵跟它的說明不拆開，兩組之間看得出分隔。 */
 .keys-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0.8em;
   margin: 0;
   padding: 0 var(--space-md) var(--space-sm);
   font-size: var(--text-2xs);
   color: var(--color-muted);
   opacity: 0.65;
+}
+
+.keys-hint > span {
+  white-space: nowrap;
 }
 
 .keys-hint kbd {
@@ -2840,7 +3002,7 @@ body.fuse {
   display: grid;
   place-items: center;
   background: var(--suit);
-  color: var(--color-stock-ink);
+  color: var(--suit-ink);
   font-family: var(--font-display);
   font-size: 0.8rem;
 }
@@ -3031,6 +3193,16 @@ body.fuse {
 .pv-frame .hires-veil:not([data-status="failed"]) .hv-act {
   display: none;
 }
+/* 矮螢幕的成品只有八十幾 px 寬：「繪製 10/20」折成兩行，不切成「繪製 10/…」。 */
+.pv-frame .hv-bar {
+  padding-inline: var(--space-2xs);
+}
+.pv-frame .hv-text {
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.3;
+}
 
 /* ---------- 手機：付印那排捲走時，右下角的付印鈕 ----------
  * 左下是「卡池」、右下是付印：在字盒挑完牌，拇指直接按，不必捲回中段。
@@ -3183,10 +3355,16 @@ body.fuse {
     padding-inline: 14px;
   }
   .registers {
-    padding-inline: 4px;
+    padding-inline: 14px 4px;
   }
-  /* 標題列跟下面的說明、試印同一條線（14px）。以前「卡池」標題貼在螢幕邊、說明縮進 12px，一欄兩條邊線。
-   * 牌格照舊貼邊（4px），牌才夠大。右邊四顆按鈕佔掉約 285px：右邊留白收回 6px、欄距收一點，
+  .register::before {
+    inset-inline: -14px -4px;
+  }
+  .plate > .workspace-purpose {
+    padding-inline: 14px;
+  }
+  /* 標題列、說明、卡池的花色字、試印都同一條線（14px）。以前「卡池」標題貼在螢幕邊、說明縮進 12px，一欄兩條邊線。
+   * 牌格右邊照舊貼邊（4px），牌才夠大。右邊四顆按鈕佔掉約 285px：右邊留白收回 6px、欄距收一點，
    * 「卡池」兩個字才不會被擠成直排。 */
   .plate-head {
     padding-inline: 14px 6px;

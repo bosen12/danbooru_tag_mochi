@@ -151,8 +151,17 @@ function toast(msg, isError) {
   _toastT = setTimeout(() => t.classList.remove("show"), 2600);
 }
 
+/** 清單讀不到的原因（讀到了就清掉）。寫在面板中間一直看得到，不是 2.6 秒就消失的提示。 */
+let LORA_ERR = "";
+function loraFailed(why) {
+  LORA_ERR = why;
+  // 面板開著：原因寫在清單那裡（loadFailed），不用再跳一次同樣的話。
+  if (!$("lora-modal")?.classList.contains("open")) toast("LoRA：" + why, true);
+}
+
 async function fetchGenLoras() {
   if (GEN_LORAS) return GEN_LORAS;
+  LORA_ERR = "";
   try {
     const got = await fetch("/api/loras").then((r) => r.json());
     if (!got.error) GEN_LORAS = got.items || [];
@@ -160,12 +169,59 @@ async function fetchGenLoras() {
     syncManagerLinks();
     // 伺服器會講為什麼是空的（沒設定 paths.loraRoot、資料夾不存在、改問 ComfyUI
     // 也失敗…）。不轉述的話使用者只看到一個空面板，沒有線索。
-    if (got.error) toast("LoRA：" + got.error, true);
+    if (got.error) loraFailed(got.error);
     else if (got.note) toast("LoRA：" + got.note);
-  } catch (e) {
-    toast("LoRA 清單載入失敗：" + e.message, true);
+  } catch {
+    loraFailed("連不到伺服器");
   }
   return GEN_LORAS || [];
+}
+
+/** 清單整個是空的（不是篩掉、也不是搜不到）：講原因，給兩顆真的能按的鈕：指定資料夾、再讀一次。 */
+function loadFailed(box, kind, why) {
+  const lora = kind === "lora";
+  box.textContent = why;
+  const acts = document.createElement("div");
+  acts.className = "lora-empty-acts";
+  const mk = (label, fn) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ghost lora-more-btn";
+    b.textContent = label;
+    b.addEventListener("click", () => fn(b));
+    acts.append(b);
+    return b;
+  };
+  const host = $(lora ? "lm-path" : "ckpt-path");
+  // 手機版沒有偏好路徑那一格（資料夾在電腦上選），就不放按了沒反應的鈕。
+  if (host?.getClientRects().length) {
+    mk("指定資料夾", () => {
+      if (host.dataset.open !== "true") host.querySelector(".lm-path-btn")?.click();
+      const input = host.querySelector(".lm-path-input");
+      input?.scrollIntoView({ block: "nearest" });
+      input?.focus();
+    });
+  }
+  mk("再試一次", async (b) => {
+    b.disabled = true;
+    b.textContent = "讀取中…";
+    if (lora) {
+      GEN_LORAS = null;
+      await fetchGenLoras();
+      renderLmTools();
+      renderLmCats();
+      renderLmSubcats();
+      renderLmList($("lm-search").value, true);
+    } else {
+      GEN_CKPTS = null;
+      await fetchCkpts();
+      renderCkptList($("ckpt-search")?.value, true);
+      renderCkptCurrent();
+    }
+    // 還是讀不到：整塊重畫過，焦點留在新的那顆上，可以接著再按。
+    $(lora ? "lm-list" : "ckpt-list")?.querySelector(".lora-empty-acts button:last-child")?.focus();
+  });
+  box.append(acts);
 }
 
 function loraPreviewUrl(l) {
@@ -641,6 +697,10 @@ function renderLmList(filter, resetPage, deal = resetPage) {
       all.textContent = "看全部 LoRA";
       all.addEventListener("click", () => $("lm-tools")?.querySelector('[data-base="all"]')?.click());
       empty.append(document.createElement("br"), all);
+    } else if (!(GEN_LORAS || []).length) {
+      loadFailed(empty, "lora", !LORA_ERR ? "這裡還沒有 LoRA。" : /沒設定偏好路徑/.test(LORA_ERR) ? "ComfyUI 沒開，也還沒指定 LoRA 放在哪個資料夾。" : LORA_ERR);
+      // 伺服器的原話（含 ComfyUI 的錯誤）留在 title，要查的人看得到。
+      if (LORA_ERR) empty.title = LORA_ERR;
     } else empty.textContent = "找不到 LoRA";
     box.appendChild(empty);
     box.dataset.result = "empty";
@@ -2398,12 +2458,13 @@ function renderCkptList(filter, deal = false) {
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "lora-empty";
-    empty.textContent =
-      GEN_CKPTS && GEN_CKPTS.length
-        ? "找不到底模"
-        : GEN_CKPT_SOURCE === "comfy"
-          ? "ComfyUI 沒有回報 checkpoint"
-          : "這個資料夾沒有 checkpoint。連上 ComfyUI 後會改問它要清單。";
+    if (GEN_CKPTS && GEN_CKPTS.length) empty.textContent = "找不到底模";
+    else
+      loadFailed(
+        empty,
+        "ckpt",
+        GEN_CKPTS === null ? "連不到伺服器" : GEN_CKPT_SOURCE === "comfy" ? "ComfyUI 沒有回報 checkpoint" : "這個資料夾沒有 checkpoint。連上 ComfyUI 後會改問它要清單。"
+      );
     box.appendChild(empty);
     box.dataset.result = "empty";
     return;

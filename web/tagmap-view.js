@@ -15,7 +15,7 @@
  * 只讀：不打生圖的 API，抽一次判斷「一起釘會不會寫出」是在瀏覽器裡用引擎算的。
  */
 import { mutexSiblings, applyPin, drawOne, defaultSettings, sanitizeSettings, mulberry32, HEATS } from "./engine.js";
-import { cardNode, setCardFlag } from "./cards.js";
+import { cardNode, setCardFlag, ERA_ZH } from "./cards.js";
 import { el, holdOverlay, isTopOverlay } from "./ui.js";
 import { lockScroll, unlockScroll } from "./scroll-lock.js";
 import { reducedMotion, dropAnimated } from "./motion.js";
@@ -355,6 +355,8 @@ export async function openTagMap(opts) {
   return view;
 }
 
+const HEAT_ZH = { tease: "誘惑", flash: "走光", sex: "性愛" };
+
 class TagMapView {
   constructor(opts) {
     this.o = opts;
@@ -656,14 +658,12 @@ class TagMapView {
   centerCard() {
     const tag = this.center;
     const card = this.card(tag);
-    const it = this.lex.byTag.get(tag);
     const box = el(
       "div",
       { class: "tmv-center-card" },
       card ? cardNode(card, this.o.assets, { tagName: "div", flag: this.o.flag?.(card) || null }) : null,
       el("strong", { dataset: { noI18n: "" } }, this.nameOf(tag)),
-      english ? null : el("span", { class: "tmv-en" }, tag),
-      it?.blocks?.length ? el("span", { class: "tmv-blocks" }, `保留格 ${it.blocks.join("、")}`) : null
+      english ? null : el("span", { class: "tmv-en" }, tag)
     );
     return box;
   }
@@ -806,10 +806,11 @@ class TagMapView {
     };
     if (it) {
       row("區塊", data.groupZh?.[it.group] || it.group);
-      row("互斥格", it._mx || [it.mutex].filter(Boolean));
-      row("保留格", it.blocks);
-      row("時代", it.era);
-      row("尺度", it.heat);
+      // 互斥格、保留格是內部代號（hair_length…），大半沒有中文名：跟誰互斥圖上已經畫了，這裡不寫。
+      row("時代", [it.era].flat().filter(Boolean).map((e) => ERA_ZH[e] || e));
+      // 三種尺度都能用的牌佔九成，寫出來沒有用；有限制的才寫。
+      const heat = [it.heat].flat().filter((h) => HEAT_ZH[h]);
+      if (heat.length < 3) row("尺度", heat.map((h) => HEAT_ZH[h]));
     }
     const n = this.centerPosts;
     row("Danbooru", n >= 0 ? `${n.toLocaleString()} 張圖` : "資料集對不上");
@@ -819,10 +820,10 @@ class TagMapView {
       : null;
     this.info.replaceChildren(
       el("h3", { dataset: { noI18n: "" } }, this.nameOf(tag)),
-      english ? null : el("p", { class: "tmv-en" }, tag),
+      english ? "" : el("p", { class: "tmv-en" }, tag), // 不能給 null：replaceChildren 會印成「null」
       el("dl", { class: "tmv-facts" }, rows),
-      this.effectLine(tag),
-      add
+      this.effectLine(tag) || "",
+      add || ""
     );
   }
 

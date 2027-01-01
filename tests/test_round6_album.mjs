@@ -340,6 +340,40 @@ test("11 重新讀完 id 沒變：詳情用新資料，刪除照 id 拿掉", asy
   assert.deepEqual([back.id, back.name, back.restore], ["w-1", "New Name", true]);
 });
 
+test("12 詳情：沒放大時滾輪照樣捲視窗；刪除鈕按成確認不變寬；彈窗收掉時提示留在原位", async (page) => {
+  await page.setViewportSize({ width: 1280, height: 560 });
+  state.works = [work("w-1", "One", "general"), work("w-2", "Two", "general")];
+  await gotoAlbum(page, "/album.html");
+  await page.locator('.album-tile[data-id="w-1"]').click();
+  await page.locator(".album-big img").waitFor();
+  await page.waitForTimeout(700);
+  const scrolled = () => page.evaluate(() => Math.max(...[...document.querySelectorAll(".overlay, .overlay *")].map((n) => n.scrollTop)));
+  const room = await page.evaluate(() => Math.max(...[...document.querySelectorAll(".overlay, .overlay *")].filter((n) => /auto|scroll/.test(getComputedStyle(n).overflowY)).map((n) => n.scrollHeight - n.clientHeight)));
+  assert.ok(room > 4, `這個高度下詳情要捲得動才測得到（${room}）`);
+  await page.locator(".album-big").hover();
+  await page.mouse.wheel(0, 120);
+  await page.waitForTimeout(400);
+  assert.ok((await scrolled()) > 0, "滑鼠停在圖上，滾輪要捲得動視窗");
+  const del = page.locator(".album-del");
+  const before = (await del.boundingBox()).width;
+  await del.click();
+  assert.ok(Math.abs((await del.boundingBox()).width - before) < 0.6, "按成確認時寬度不變");
+  await del.click();
+  await page.locator('.toast[data-show="true"]').waitFor();
+  const tops = await page.evaluate(async () => {
+    const t = document.querySelector('.toast[data-show="true"]');
+    await new Promise((r) => setTimeout(r, 400)); // 進場的滑入先走完
+    const seen = [];
+    for (let i = 0; i < 12; i++) {
+      seen.push(Math.round(t.getBoundingClientRect().top));
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    return [document.querySelectorAll("body > .overlay").length, Math.max(...seen) - Math.min(...seen)];
+  });
+  assert.equal(tops[0], 0, "彈窗已經收掉");
+  assert.ok(tops[1] <= 2, `提示不能跟著彈窗換位置（移了 ${tops[1]}px）`);
+});
+
 test("10 從日誌補收藏帶時代，關掉詳情那一列立刻有星號", async (page) => {
   state.entries = [entry("g1", new Date().toISOString(), { era: "edo", image: "/api/image?filename=edo.png&type=output" })];
   await gotoAlbum(page, "/album.html?tab=log");

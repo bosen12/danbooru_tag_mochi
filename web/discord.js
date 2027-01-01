@@ -254,6 +254,8 @@ function say(text, kind) {
   if (!el) return;
   el.textContent = text || "";
   el.dataset.kind = kind || "";
+  // 存檔那排黏在面板底下（墨池）：在上面按了存，結果寫在更下面，捲過去才看得到。
+  if (text) el.scrollIntoView({ block: "nearest" });
 }
 
 function isOpen() {

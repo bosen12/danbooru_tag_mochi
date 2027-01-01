@@ -428,13 +428,25 @@ function openSettings() {
       "div",
       { class: "saver-settings settings-sheet" },
       soundSection(),
-      el("label", { class: "motion-picker" }, "動效強度", level),
-      el("p", { class: "saver-help" }, "輕量會減少同時飛行的牌。開啟系統的減少動態時，會優先遵守系統設定。"),
-      el("h3", { class: "settings-h3" }, "螢幕保護"),
-      el("p", { class: "saver-lead" }, "閒置一陣子就飛進一條無盡的牌河，你最近生成的圖晾在中間，剛印好的會飛到眼前顯影。按 Enter 或空白鍵（或點一下）回來；滑鼠不小心動到不會關掉。"),
-      row("閒置多久出現", IDLE, "idle"),
-      row("放哪些牌和圖", SCOPE, "scope", "跟頂端分級：頂端選到哪一級，那一級以下的牌和圖都會出現。"),
-      row("要模糊的圖", BLUR, "blur", "生成的圖和牌的插畫都算；模糊的只看得到顏色，牌名照樣看得到。"),
+      el(
+        "section",
+        { class: "settings-section" },
+        el(
+          "div",
+          { class: "saver-row" },
+          el("label", { class: "motion-picker" }, "動效強度", level),
+          el("p", { class: "saver-help" }, "輕量會減少同時飛行的牌。開啟系統的減少動態時，會優先遵守系統設定。")
+        )
+      ),
+      el(
+        "section",
+        { class: "settings-section" },
+        el("h3", {}, "螢幕保護"),
+        el("p", { class: "saver-help" }, "閒置一陣子就飛進一條無盡的牌河，你最近生成的圖晾在中間，剛印好的會飛到眼前顯影。按 Enter 或空白鍵（或點一下）回來；滑鼠不小心動到不會關掉。"),
+        row("閒置多久出現", IDLE, "idle"),
+        row("放哪些牌和圖", SCOPE, "scope", "跟頂端分級：頂端選到哪一級，那一級以下的牌和圖都會出現。"),
+        row("要模糊的圖", BLUR, "blur", "生成的圖和牌的插畫都算；模糊的只看得到顏色，牌名照樣看得到。")
+      ),
       // 實驗功能的開關（lab.js）：只有掛了實驗功能的房間（墨池主頁）才有這一區
       labSection(),
       // 從舊版搬資料（data-import.js）：先關掉這個視窗再開搬資料的視窗，不疊兩層。

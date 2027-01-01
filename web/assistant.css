@@ -232,6 +232,12 @@
   font-size: var(--text-lg);
   letter-spacing: 0.04em;
 }
+/* 英文「Ink Pool assistant」在這個寬度會折成兩行，標題列跟著變高。 */
+html[lang="en"] .ai-title h2 {
+  font-size: var(--text-md);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
 .ai-seal {
   display: grid;
   place-items: center;
@@ -287,12 +293,22 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 24px;
+  height: 24px;
+  overflow: hidden;
   font-size: var(--text-xs);
   color: var(--color-ink-2);
+  transition: height var(--dur-short) var(--ease-out), margin-top var(--dur-short) var(--ease-out);
 }
+/* 沒在做事就收起來：以前留著 24px，標題底下像少畫了一行。開始做才長出來（-2px 抵掉格子的列距）。 */
 .ai-state[data-kind="idle"] {
+  height: 0;
+  margin-top: -2px;
   visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-state {
+    transition: none;
+  }
 }
 .ai-state-dot {
   width: 8px;
@@ -871,21 +887,26 @@
 .ai-setup {
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  /* 跟「設定」視窗同一套：標題到內容 xs、段和段之間 md、說明字 text-xs。 */
+  gap: var(--space-xs);
   min-width: 0;
   max-width: 100%;
 }
 .ai-setup-intro {
   margin: 0;
+  font-size: var(--text-sm);
   line-height: 1.6;
 }
 .ai-setup-intro small {
+  font-size: var(--text-xs);
   color: var(--color-muted);
 }
-.ai-h3 {
+.ai-h3,
+.ai-setup > .ai-remote {
   margin: var(--space-xs) 0 0;
+}
+.ai-h3 {
   font-size: var(--text-sm);
-  letter-spacing: 0.06em;
   color: var(--color-ink-2);
 }
 .ai-clis {
@@ -937,12 +958,13 @@
   background: var(--color-paper-4);
   color: var(--color-ink-2);
 }
+/* 字用紙色：綠、黃在亮色主題是深的、暗色主題是亮的，紙色剛好反過來，兩邊都讀得到。 */
 .ai-chip[data-kind="ok"] {
-  color: var(--color-stock-ink);
+  color: var(--color-paper);
   background: var(--color-good);
 }
 .ai-chip[data-kind="warn"] {
-  color: var(--color-stock-ink);
+  color: var(--color-paper);
   background: var(--color-warn);
 }
 .ai-chip[data-kind="err"] {

@@ -91,7 +91,7 @@ html[lang="en"] .wordmark::before {
   rotate: -8deg;
 }
 /* Same masthead spacing as the Chinese edition: at 1366px and wider the English
- * masthead fits one row (see the 1760px block for the labels that shrink). */
+ * masthead fits one row (see the 1880px block for the labels that shrink). */
 html[lang="en"] .mast-primary { flex: 1 1 auto; }
 html[lang="en"] .mast-controls { flex-wrap: wrap; }
 html[lang="en"] .mast-tools { flex-wrap: wrap; }
@@ -101,8 +101,8 @@ html[lang="en"] :is(.panel-head h2, .book-title h2, .album-title h2, .wall-head 
 html[lang="en"] :is(.btn, .quiet-btn, .segmented button) { letter-spacing: 0; }
 html[lang="en"] :is(.panel-head, .plate-head, .trials-head, .wall-head) { flex-wrap: wrap; row-gap: 8px; }
 /* 疊印台 1280 寬：按鈕那排的英文長，說明那一格被壓到 0 寬，「No cards yet」一個字母一行（185px 高）。
- * 1408 以下跟手機一樣放到下一行。 */
-@media (min-width: 40.0625rem) and (max-width: 88rem) {
+ * 1664 以下跟手機一樣放到下一行（1440 寬時只剩 40px，說明折成六行、字斷在中間）。 */
+@media (min-width: 40.0625rem) and (max-width: 104rem) {
   html[lang="en"] .plate-head > .plate-sub { grid-row: 2; grid-column: 1 / -1; }
   html[lang="en"] .plate-head > .plate-acts { grid-row: 1; grid-column: 3; }
 }
@@ -124,6 +124,10 @@ html[lang="en"] .chip-fam { letter-spacing: 0; }
 html[lang="en"] :is(.pool-start-lead, .trials-title) { letter-spacing: -0.02em; }
 html[lang="en"] :is(.pb-go[data-wide="true"], .print-float[data-wide="true"] .pf-label, .pill-label, .deal-label) { letter-spacing: 0.02em; }
 /* 「付印 A」中間那個空格在 inline-block 尾巴會被吃掉；中文靠寬字距隔開，英文字距收窄後變成「GenerateA」。 */
+/* 矮視窗（1280×720）裡這一排正好跟右下角的廢字簍同高，英文的「Fill analysis」長，三分之一被蓋住：讓出簍子那一欄。 */
+@media (min-width: 64rem) and (max-height: 760px) {
+  html[lang="en"] .go-bar > .go-replay { margin-inline-end: 72px; }
+}
 html[lang="en"] .pb-go-letter { margin-inline-start: 0.3em; }
 html[lang="en"] .chip-fam:not(.chip-fold)::after { content: ":"; }
 html[lang="en"] .lib-search input { font-size: 0.8125rem; }
@@ -235,7 +239,8 @@ html[lang="en"] .tseg span { font-size: 12px; letter-spacing: -0.02em; }
   html[lang="en"] .plate-head > h2 { width: 100%; }
   html[lang="en"] .pool-legend { gap: 8px 14px; }
   html[lang="en"] .go-float { max-width: calc(100vw - 20px); gap: 6px; }
-  html[lang="en"] .go-float .btn { font-size: 12px; padding-inline: 10px; }
+  /* 三顆照字的長短分寬：平分的話「Draw & generate」的字頂到膠囊兩端。 */
+  html[lang="en"] .go-float .btn { flex: 1 1 auto; font-size: 12px; padding-inline: 10px; }
   html[lang="en"] .go-float-state { font-size: 11px; }
   html[lang="en"] .book-grid { grid-template-columns: repeat(auto-fill, minmax(94px, 1fr)); gap: 14px 10px; }
   html[lang="en"] .rule-row { align-items: flex-start; gap: 8px; }
@@ -259,11 +264,13 @@ html[lang="en"] .tseg span { font-size: 12px; letter-spacing: -0.02em; }
    * a row of its own on the Fuse Bed (one more tool), 16px taller. The rating row
    * always has room on its right, so the dot sits there on every page. */
   .mast-controls { position: relative; }
-  .mast-tools .ping { position: absolute; top: 14px; right: 4px; }
+  /* 燈號跟旁邊的分級同一條中線：高度照顯存小鈕（32px、離頂 2px），觸控加大的 padding 收掉，不然會低 5px。 */
+  .mast-tools .ping { position: absolute; top: 2px; right: 4px; min-height: 32px; margin-block: 0; padding-block: 0; }
   /* 顯存小鈕（vram-meter.js）也坐在分級那一排的右邊空位，燈號左邊 */
   .mast-tools .vram-chip { position: absolute; top: 2px; right: 32px; }
-  .mast-tools .vram-chip:not([hidden]) + .ping:not([data-ok="0"]) { top: 2px; }
   .mast-tools .vram-chip:not([hidden]) + .ping .ping-name { display: none; }
+  /* 英文的分級比較寬，齒輪排到右邊緣前：燈號只留那一點，「Comfy」不疊在齒輪上（名字還在滑鼠提示和讀屏裡）。 */
+  html[lang="en"] .mast-tools .ping:not([data-engine], [data-warm]) .ping-name { display: none; }
 }
 /* styles.css lets the tools scroll sideways below 24rem. On a 320px Fuse Bed
  * (one more tool) the whole page scrolled sideways instead. Wrap only when the
@@ -271,14 +278,18 @@ html[lang="en"] .tseg span { font-size: 12px; letter-spacing: -0.02em; }
 @media (max-width: 24rem) {
   .mast-controls { flex-wrap: wrap; overflow-x: visible; }
 }
-/* 窄螢幕下四段分級較寬：顯存小鈕改跟其他工具排在一起，避免蓋住情色／色情按鈕。 */
+/* 窄螢幕下四段分級較寬：顯存小鈕改跟其他工具排在一起，避免蓋住情色／色情按鈕。
+ * 工具那一排放得下整顆（50px），數字照樣留著：只剩一截色條看不出是什麼。 */
 @media (max-width: 24rem) {
-  .mast-tools .vram-chip { position: relative; top: auto; right: auto; width: 26px; }
-  .vram-chip-num { display: none; }
+  .mast-tools .vram-chip { position: relative; top: auto; right: auto; }
 }
 @media (max-width: 27rem) {
-  html[lang="en"] .mast-tools .vram-chip { position: relative; top: auto; right: auto; width: 26px; }
-  html[lang="en"] .vram-chip-num { display: none; }
+  html[lang="en"] .mast-tools .vram-chip { position: relative; top: auto; right: auto; }
+}
+/* 340 以下疊印台多一顆「規則」，整顆放不下會多擠出一排：收成色條。 */
+@media (max-width: 21.25rem) {
+  .mast-tools .vram-chip { width: 26px; }
+  .vram-chip-num { display: none; }
 }
 /* English LoRA, checkpoint and connection labels are long. Between 34rem and
  * 44rem the tools keep only their icons, as both languages already do below
@@ -292,16 +303,16 @@ html[lang="en"] .tseg span { font-size: 12px; letter-spacing: -0.02em; }
  * is 134px, 墨池 is 51px). The wordmark keeps its card icon and "Comfy connected" its
  * status light; both texts stay for screen readers. A second masthead row would
  * cost 48px on a 768px-tall laptop screen, so the English masthead fits one row
- * on laptop screens up to 1760px; wider screens show the full names. */
-@media (min-width: 70.0625rem) and (max-width: 1760px) {
+ * on laptop screens up to 1880px; wider screens show the full names. */
+@media (min-width: 70.0625rem) and (max-width: 1880px) {
   html[lang="en"] .wordmark { font-size: 0; gap: 0; }
   html[lang="en"] .wordmark::before { margin-right: 0; font-size: 1rem; }
 }
-@media (max-width: 1760px) {
+@media (max-width: 1880px) {
   html[lang="en"] .mast-tools .ghost .gen-pick-label { max-width: 6.5em; }
   html[lang="en"] .ping span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-/* 放在 1760px 那段後面（同樣強度，後寫的贏）。1366 寬（最常見的筆電）英文頂欄差幾 px 就擠成兩排：分頁左右內距 11 → 8px，跟中文一樣一排。 */
+/* 放在 1880px 那段後面（同樣強度，後寫的贏）。1366 寬（最常見的筆電）英文頂欄差幾 px 就擠成兩排：分頁左右內距 11 → 8px，跟中文一樣一排。 */
 @media (max-width: 1500px) {
   html[lang="en"] .page-switch a { padding-inline: 8px; }
   /* 疊印台多一顆工具：分級三顆的內距、底模名稱再收一點（全名在滑鼠提示）。 */

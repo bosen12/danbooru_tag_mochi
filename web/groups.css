@@ -382,13 +382,16 @@
   line-height: 1.6;
 }
 .bs-lanes {
-  /* 四段並排（窄的時候自己往下排）：書架不要比一排牌還高。 */
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  /* 每一段照自己有幾組那麼寬，放不下的整段往下排：以前五段等寬，組多的被切掉、旁邊空一大半（2027-01-01）。 */
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px var(--space-md);
 }
 .bs-lane {
+  flex: 0 1 auto;
+  max-width: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 0;
   min-width: 0;
@@ -411,9 +414,24 @@
   gap: var(--space-xs);
   min-width: 0;
   padding: 10px 2px 6px;
+}
+/* 一段就比整排還寬（或手機收起的那排小籤）：自己橫捲，還捲得過去的那一頭淡出（book-groups.js 寫 data-more）。
+   放得下的不裁切：新增、刪除時別段的組才滑得過來。 */
+:is(.bs-lane-row, .bs-compact)[data-scroll="true"] {
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
+  --fade-l: 0px;
+  --fade-r: 0px;
+  -webkit-mask-image: linear-gradient(to right, transparent, black var(--fade-l), black calc(100% - var(--fade-r)), transparent);
+  mask-image: linear-gradient(to right, transparent, black var(--fade-l), black calc(100% - var(--fade-r)), transparent);
+}
+:is(.bs-lane-row, .bs-compact)[data-more~="left"] {
+  --fade-l: 2.5rem;
+}
+:is(.bs-lane-row, .bs-compact)[data-more~="right"] {
+  --fade-r: 2.5rem;
 }
 .bs-tile,
 .bs-new {
@@ -649,7 +667,8 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
 .bs-detail-label {
   color: var(--color-muted);
   font-size: var(--text-sm);
-  margin-right: 2px;
+  /* 跟上下兩段資料欄的標籤同寬（book.css 的 --fact-w），膠囊和值從同一條線開始。6px 是這一列自己的間隔。 */
+  min-width: calc(var(--fact-w, 0em) + var(--space-sm) - 6px);
 }
 .bs-chip {
   min-height: 30px;
@@ -690,13 +709,15 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
     border-radius: var(--radius-md);
   }
   .bs-lanes {
-    grid-template-columns: 1fr;
+    flex-direction: column;
   }
   .bsh-name {
     font-size: 16px;
   }
+  /* 英文四顆差幾 px 放不下，✕ 會自己掉到下一排；下面就是小分類籤，留一點空。 */
   .bsh-acts {
-    margin-left: 0;
+    gap: 4px;
+    margin: 0 0 var(--space-2xs);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -726,12 +747,22 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
 .bs-compact {
   display: flex;
   gap: 6px;
-  overflow-x: auto;
+  min-width: 0;
   padding: 2px 0 4px;
-  scrollbar-width: thin;
 }
 .bs-compact .bs-chip {
   flex: none;
+}
+/* 收著時沒有段名：組名前一點花色，看得出是哪一段。 */
+.bs-compact .bs-chip::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--gp-suit);
+  vertical-align: 1px;
 }
 .bsh-close {
   min-width: 32px;

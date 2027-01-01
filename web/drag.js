@@ -173,6 +173,7 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
     // 區域的標記只在換區域時寫（以前每動一下就把每個區域的 data-* 重寫一次，每一格都要重算樣式）。
     if ((over && over.id) !== (state.over && state.over.id) || !state.marked) {
       state.over = over;
+      state.overFloats = !!over && floats(over.el);
       state.marked = true;
       // pocket（偏好卡牌的群組膠囊）：不是丟掉，影子縮小露出底下亮起來的膠囊，不褪色。
       state.ghost.dataset.over = over ? (over.sink === "pocket" ? "pocket" : over.sink ? "sink" : "valid") : "";
@@ -215,6 +216,11 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
     }
     return null;
   }
+  /** 浮在畫面上的落點（托盤、廢字簍、群組膠囊…）：停在它上面就是要放，整頁不跟著捲（底邊的落點全在捲動區裡）。 */
+  function floats(el) {
+    for (let n = el; n && n !== document.body; n = n.parentElement) if (getComputedStyle(n).position === "fixed") return true;
+    return false;
+  }
   function edgeSpeed(depth) {
     const k = Math.max(0, Math.min(1, depth / EDGE));
     return k ? Math.max(1, Math.round(k * k * EDGE_MAX)) : 0;
@@ -237,6 +243,7 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
         return true;
       }
     }
+    if (state.overFloats) return false;
     const doc = document.scrollingElement || document.documentElement;
     const up = y < EDGE && doc.scrollTop > 0 ? -edgeSpeed(EDGE - y) : 0;
     const down = y > innerHeight - EDGE && doc.scrollTop + innerHeight < doc.scrollHeight - 1 ? edgeSpeed(y - (innerHeight - EDGE)) : 0;

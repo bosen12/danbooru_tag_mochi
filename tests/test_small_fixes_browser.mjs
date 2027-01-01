@@ -250,6 +250,38 @@ try {
     });
   }
 
+  // 特效（magic-fx.js）只能是裝飾：漸層模糊條以前佔了高度，字盒第一排牌被往下推、疊到下一排。
+  for (const [path, grid] of [["/", "#lib-grid .card"], ["/fuse.html", "#case-scroll .card"]])
+    await test(`特效不佔位 ${path}`, { path }, async (page) => {
+      await page.locator(grid).first().waitFor();
+      await page.locator(".mfx-pblur").first().waitFor({ state: "attached" });
+      const r = await page.evaluate((grid) => {
+        const tops = () => [...document.querySelectorAll(grid)].slice(0, 9).map((n) => Math.round(n.getBoundingClientRect().top * 10) / 10);
+        const on = tops();
+        const strips = [...document.querySelectorAll(".mfx-pblur")];
+        for (const s of strips) s.style.setProperty("display", "none", "important");
+        const off = tops();
+        for (const s of strips) s.style.removeProperty("display");
+        return { on, off };
+      }, grid);
+      ok(`特效不佔位 ${path}：有沒有模糊條，牌的位置都一樣`, r.on.length > 0 && JSON.stringify(r.on) === JSON.stringify(r.off), JSON.stringify(r));
+    });
+  // 手機的「回到頂端」：往下看牌時不蓋在牌上，往回捲才出來。
+  await test("手機回到頂端", { path: "/book.html", width: 390, height: 844, touch: true }, async (page) => {
+    await page.locator(".card").first().waitFor();
+    const shown = () => page.evaluate(() => getComputedStyle(document.getElementById("mfx-top-btn")).visibility === "visible");
+    const scroll = async (dy) => {
+      for (let i = 0; i < 6; i++) {
+        await page.evaluate((d) => scrollBy({ top: d, behavior: "instant" }), dy);
+        await sleep(60);
+      }
+      await sleep(500);
+    };
+    await scroll(300);
+    ok("手機回到頂端：往下捲時不出現", !(await shown()));
+    await scroll(-60);
+    ok("手機回到頂端：往上捲就出現", await shown());
+  });
   // 瀏覽器對同一台主機最多 6 條連線：三個分頁各印兩張，第四頁要照樣打得開。
   printing = true;
   await test("三個分頁一起印", {}, async (page, c) => {

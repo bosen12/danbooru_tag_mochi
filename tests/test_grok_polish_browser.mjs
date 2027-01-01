@@ -337,6 +337,7 @@ try {
       await touch.page.waitForFunction(() => document.body.innerText.includes("換一張輪廓清楚的圖"));
       const text = await touch.page.locator("body").innerText();
       ok("零個標籤補一句換圖", text.includes("換一張輪廓清楚的圖"));
+      ok("零個標籤時不擺帶牌的按鈕和空的選牌列", !(await touch.page.locator("#parse-bar").isVisible()) && !(await touch.page.locator("#parse-tools").isVisible()));
       ok("零個標籤不是失敗重試", !text.includes("再試一次") && !text.includes("一張牌都對不上"));
       ok("解析池沒有頁面錯誤", !touch.errors.length, touch.errors.join("\n"));
     } finally {

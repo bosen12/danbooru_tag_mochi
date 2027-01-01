@@ -338,9 +338,9 @@ export async function openDataImport() {
 export function dataImportSection(beforeOpen) {
   return el(
     "section",
-    { class: "settings-section di-section" },
+    { class: "settings-section" },
     el("h3", {}, "從舊版搬資料"),
-    el("p", { class: "saver-lead" }, "換了新版：把舊版的卡面、偏好、群組、牌組、自製牌、作品冊搬過來。"),
+    el("p", { class: "saver-help" }, "換了新版：把舊版的卡面、偏好、群組、牌組、自製牌、作品冊搬過來。"),
     el("button", { class: "btn", type: "button", onclick: () => { beforeOpen?.(); openDataImport(); } }, "選擇舊版資料夾…")
   );
 }

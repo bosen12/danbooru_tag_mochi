@@ -23,7 +23,7 @@ import { mountKeysHelp } from "./keys-help.js";
 import { mountTour } from "./tour.js";
 import { mountScreensaver } from "./screensaver.js";
 import { mountGenStatus } from "./gen-status.js";
-import { initMotion, settleMotion, confirmButton, seat, refuse, flight, restingWaves, lightMotion, reducedMotion, CURVE, DUR, css } from "./motion.js";
+import { initMotion, settleMotion, enter, confirmButton, seat, refuse, flight, restingWaves, lightMotion, reducedMotion, CURVE, DUR, css } from "./motion.js";
 import { pingLoop } from "./ping.js";
 import { getSfx } from "./sfx.js";
 import { attachTilt } from "./card-tilt.js";
@@ -564,7 +564,7 @@ function paintStatus() {
       "span",
       { class: "parse-done" },
       el("span", {}, `認出 ${shot.tags.length} 個字`),
-      shot.tags.length ? el("b", {}, `${parsed.cards.length} 張是牌`) : el("span", {}, "換一張輪廓清楚的圖"),
+      shot.tags.length ? el("b", {}, `${parsed.cards.length} 張是牌`) : null,
       shot.secs ? el("span", {}, `${shot.secs.toFixed(1)} 秒`) : null
     ),
     el("span", { class: "parse-model", title: "解析用的模型（解析設定裡換）" }, model)
@@ -632,9 +632,18 @@ function render({ deal = false } = {}) {
   stopResults();
   const groups = $("parse-groups");
   const has = !!parsed;
-  $("parse-empty").hidden = has;
+  // 一個字都沒認出來：空牌位留著，換成「接下來能怎麼做」那句；沒有牌可帶，底下那條也不用出來。
+  const none = has && !shot.tags.length;
+  const empty = $("parse-empty");
+  empty.hidden = has && !none;
+  const [idle, lost] = empty.children;
+  if (lost.hidden === none) {
+    idle.hidden = none;
+    lost.hidden = !none;
+    if (!empty.hidden) enter(none ? lost : idle);
+  }
   $("parse-tools").hidden = !has || !parsed.cards.length;
-  $("parse-bar").hidden = !has;
+  $("parse-bar").hidden = !has || !parsed.cards.length;
   if (!has) {
     groups.replaceChildren();
     $("parse-extra").replaceChildren();
@@ -655,7 +664,7 @@ function render({ deal = false } = {}) {
     );
   }).filter(Boolean);
   groups.replaceChildren(...sections);
-  // 一個字都沒有：上面狀態列已經說換一張。這裡的「詞庫沒有」是有字、但對不上牌的時候才講。
+  // 一個字都沒有：上面的空牌位已經說了。這裡的「詞庫沒有」是有字、但對不上牌的時候才講。
   if (!parsed.cards.length && shot.tags.length) groups.append(el("p", { class: "parse-none" }, "一張牌都對不上：詞庫沒有這些字。下面列出認出來的字，可以複製去別處用。"));
   for (const g of groups.querySelectorAll(".parse-grid")) sizeCards(g);
   attachTilt(groups);

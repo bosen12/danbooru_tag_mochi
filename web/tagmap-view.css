@@ -20,6 +20,7 @@
   --color-pool-soft: oklch(62% 0.09 225 / 0.14);
   --color-good: oklch(74% 0.13 150);
   --color-focus: oklch(80% 0.12 220);
+  --suit-ink: var(--color-stock-ink);
   --suit-cast: oklch(72% 0.07 250);
   --suit-chara: oklch(74% 0.09 205);
   --suit-look: oklch(68% 0.11 8);
@@ -132,9 +133,6 @@
 }
 .tmv-center-card .card { --card-w: 152px; box-shadow: 0 14px 34px oklch(4% 0.01 250 / 0.7); }
 .tmv-center-card strong { font-size: 18px; margin-top: 6px; line-height: 1.25; }
-.tmv-blocks {
-  font-size: 11px; color: var(--rel-kin); border: 1px solid oklch(80% 0.11 80 / 0.4); padding: 1px 8px; border-radius: 99px;
-}
 
 /* ---------- 四周的牌 ---------- */
 .tmv-node {
@@ -291,6 +289,9 @@
 .tmv-tray-list { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; min-width: 0; padding: 4px 2px; }
 .tmv-tray-card { flex: none; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 4px; }
 .tmv-tray-card .card { --card-w: 34px; pointer-events: none; }
+/* 英文版的牌名在牌底下，34px 寬只排得下一兩個字母：只留圖，名字在滑鼠提示。 */
+html[lang="en"] .tmv-tray-card .card { grid-template-rows: minmax(0, 1fr); }
+html[lang="en"] .tmv-tray-card .card-spine { display: none; }
 .tmv-tray-card:hover .card { translate: 0 -3px; }
 .tmv-tray-empty { font-size: 12px; color: var(--color-muted); }
 .tmv-ghost { position: fixed; z-index: 10; margin: 0; pointer-events: none; transform-origin: center; }
@@ -321,7 +322,9 @@
 }
 .tmv[data-narrow] .tmv-panel:not(:has(.tmv-detail:not([hidden]))) { display: none; }
 .tmv[data-narrow] .tmv-info, .tmv[data-narrow] .tmv-legend { display: none; }
+/* 「Esc 回到詳情」收起來，靠右的那段空白改由 × 接手，不然 × 貼在標題旁邊。 */
 .tmv[data-narrow] .tmv-esc { display: none; }
+.tmv[data-narrow] .tmv-close { margin-left: auto; }
 .tmv[data-narrow] .tmv-title p { display: none; }
 .tmv[data-narrow] .tmv-foot { grid-template-columns: 1fr; gap: 6px; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); }
 .tmv[data-narrow] .tmv-trail { display: none; }

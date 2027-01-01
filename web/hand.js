@@ -118,7 +118,9 @@ export function createHand({
     store.set([...tags, ...store.list().filter((t) => !tags.includes(t) && !known(t))]);
   };
   // 第一次來、手牌是空的：托盤不出來，等按了「偏好卡牌」或加了第一張（keepTab：收成標籤）。
-  const savedOpen = () => read(openKey, startOpen ?? tags.length > 0) === true;
+  // 手機第一次來也先收著：打開佔三分之一畫面，正好蓋住空池的起手組。自己開關過就照存的。
+  const roomy = () => innerWidth > 640;
+  const savedOpen = () => read(openKey, startOpen ?? (tags.length > 0 && roomy())) === true;
   // 矮畫面先收著；在那裡開開關關不存檔，轉回直的照原本存的（見 SHORT）。
   let open = !SHORT.matches && savedOpen();
   const saveOpen = () => {
@@ -197,6 +199,10 @@ export function createHand({
   globalThis.addEventListener?.("storage", (e) => {
     if (e.key === SUIT_KEY) setSegmented(read(SUIT_KEY, true) !== false, { remember: false });
   });
+  // 包成一組：手機標頭放不下時整組一起換行，不會一顆留在上面、一顆掉下來（電腦版是 display: contents，排法不變）。
+  const toolBox = document.createElement("span");
+  toolBox.className = "fav-tools";
+  if (tools.length) head.append(toolBox);
   for (const t of tools) {
     const b = document.createElement("button");
     b.type = "button";
@@ -204,7 +210,7 @@ export function createHand({
     b.textContent = t.label;
     if (t.title) b.title = t.title;
     b.addEventListener("click", () => t.onClick());
-    head.append(b);
+    toolBox.append(b);
   }
   if (!openPicks) head.append(pick);
   const body = document.createElement("div");
@@ -1576,7 +1582,7 @@ export function createHand({
       for (const t of [...slots.keys()]) if (!tags.includes(t)) slots.delete(t);
       // 新裝置第一次開：開頁時這台還沒有牌（托盤照「沒牌就收著」），伺服器那份晚一點才到。
       // 沒自己開關過的話，跟下次開頁一樣（有牌就開著）—— 以前第一次一直收成小標籤，第二次才打開。
-      if (wasEmpty && tags.length && !open && startOpen == null && read(openKey, null) === null) return setOpen(true);
+      if (wasEmpty && tags.length && !open && startOpen == null && roomy() && read(openKey, null) === null) return setOpen(true);
       layout(false);
       onChange();
     },

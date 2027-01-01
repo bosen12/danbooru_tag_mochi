@@ -463,7 +463,7 @@ export function mountAssistant({ ctx }) {
     );
     const log = el("div", { class: "ai-log", role: "log", "aria-label": "對話", tabindex: "0" });
     const refs = el("div", { class: "ai-refs", hidden: true });
-    const input = el("textarea", { class: "ai-input", rows: "1", placeholder: "交代墨池助手…（Enter 送出，Shift+Enter 換行）", "aria-label": "給助手的訊息" });
+    const input = el("textarea", { class: "ai-input", rows: "1", placeholder: "交代墨池助手…", title: "Enter 送出，Shift+Enter 換行", "aria-label": "給助手的訊息" });
     // 「送出」在英文字典裡是完成式（Sent，別處用）：這顆用自己的字。
     const SEND = "送出訊息";
     const sendBtn = el("button", { class: "ai-send", type: "button", title: SEND, "aria-label": SEND, html: ICON.send + ICON.stop });

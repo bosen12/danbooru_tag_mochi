@@ -526,6 +526,7 @@ Enter 開啟首張，↓ 移到牌面|Enter opens first · ↓ moves to cards
 找作品|Search gallery
 搜尋字盒|Search card library
 搜尋：紅髮、red hair…（按 / 跳到這裡）|Search red hair, smile… (press /)
+搜尋：紅髮、red hair…|Search red hair, smile…
 搜尋：紅髮、kimono…（按 / 跳到這裡）|Search red hair, kimono… (press /)
 找牌：紅髮、kimono…（按 /）|Search red hair, kimono… (press /)
 找牌：紅髮、kimono…|Red hair, kimono…
@@ -897,6 +898,8 @@ POS 複製好了|Prompt copied
 戰績|Performance
 張圖用過它|images used this card
 還沒進過任何一張圖|Not used in any image yet
+讀取使用次數…|Loading usage…
+伺服器還沒回，讀到就會自己出現。|The server hasn't answered yet. This fills in on its own.
 讀不到出圖日誌|Generation history unavailable
 這一區還排不出來|Not enough history to rank cards
 出圖日誌還是空的|No generation history yet
@@ -918,7 +921,7 @@ POS 複製好了|Prompt copied
 讀不到作品冊。|Gallery unavailable.
 代表作在這一級分級看不到|Hidden at this rating
 還沒有印好的|No generated images yet
-平均畫|Average generation
+平均畫|Avg. time
 常配的牌|Frequently used cards
 分輯|Group by
 這一級分級看不到任何作品|No saved images visible at this rating
@@ -926,7 +929,7 @@ POS 複製好了|Prompt copied
 這件作品不在作品冊裡了|This image was removed from the gallery.
 收藏於|Saved on
 從作品冊拿掉|Remove from gallery
-再按一次：連存的圖一起刪|Press again to delete the saved image too
+再按一次：圖也刪掉|Press again: deletes image
 日誌裡還沒有用它印好的圖|No generated images with this card in history yet.
 還沒有用到它的成品。從現在起印的每一張都會記下來，這裡就看得到。|No images with this card yet. New generations will appear here.
 用它做過的圖|Images using this card
@@ -1277,6 +1280,9 @@ Discord Developer Portal → 你的 application → Bot → Reset Token。存在
 LoRA 資料夾路徑|LoRA folder path
 底模資料夾路徑|Checkpoint folder path
 選資料夾…|Choose folder…
+指定資料夾|Choose a folder
+這裡還沒有 LoRA。|No LoRA here yet.
+ComfyUI 沒開，也還沒指定 LoRA 放在哪個資料夾。|ComfyUI isn’t running, and no LoRA folder is set.
 套用中…|Applying…
 改回 ComfyUI 的全部|Showing everything ComfyUI knows
 電腦上跳出了資料夾視窗，選好再按確定…|A folder window opened on this computer. Pick a folder and confirm…
@@ -1545,7 +1551,7 @@ ComfyUI 沒有回報 checkpoint|ComfyUI returned no checkpoints.
 關掉最上面那一層（彈窗、選單）|Close the topmost dialog or menu
 打開這份說明|Open keyboard shortcuts
 滾輪|Scroll
-滑鼠停在牌上一下再滾：調份量（一格一檔）|Hover a card and scroll to adjust its weight
+滑鼠指著牌右下角的份量再滾：調份量（一格一檔）|Point at a card’s weight (bottom corner) and scroll to adjust it
 焦點在牌上：加重、減輕|Focused card: increase or decrease weight
 焦點在牌上：份量回到 1.0|Focused card: reset weight to 1.0
 抽牌|Draw
@@ -1633,7 +1639,7 @@ ComfyUI 沒有回報 checkpoint|ComfyUI returned no checkpoints.
 每張牌是一個元素：髮色、服裝、姿勢、場景…。上面可以打字找（中文、英文都可以），或按花色篩選。|Each card is an element: hair, outfit, pose or scene. Search in English or Chinese, or filter by category.
 手機上字盒收在這顆「挑牌」裡：所有的牌（髮色、服裝、姿勢、場景…）都在裡面。|Browse cards opens your library of hair, outfits, poses and scenes.
 點一張牌，它就收進下面的合成池。上面可以打字找，或按花色篩選。|Click a card to pin it. Search or filter by category to find more.
-放進來的牌，每一張圖都一定會有。點牌看詳情；滑鼠停在牌上滾輪（或按 ＋／−）調份量，數字在牌的右下角。不要了再點一次字盒裡那張。|Pinned cards appear in every image. Click for details; scroll or use + / − to adjust weight. Click the library card again to remove it.
+放進來的牌，每一張圖都一定會有。點牌看詳情；在牌右下角的份量上滾滾輪（或按 ＋／−）調份量。不要了再點一次字盒裡那張。|Pinned cards appear in every image. Click for details; scroll on the corner weight or use + / − to adjust it. Click the library card again to remove it.
 時代、人物、尺寸、姿勢參考；「更多規則」裡是每段抽幾張、姿勢的尺度格、角色。一開始每段都是 0，只抽合成池的牌；想讓引擎補長相、服裝、姿勢、場景，就把那一段調上去。灰掉的尺度格要先在頂欄把分級換成敏感或色情。|Set era, cast, size and pose reference; More rules has card counts, the pose content levels and characters. Every section count starts at 0, so only your pool cards are drawn; raise a section's count to let the engine fill it. Greyed-out content levels need Sensitive or Explicit in the top bar first.
 頂欄右邊可以換底模（畫風的基礎）、加 LoRA。不確定就先用預設的。|Choose your checkpoint and LoRA in the header. Start with the defaults if you're unsure.
 群組：指定從哪幾組抽|Groups: choose which sets to draw from
@@ -2479,7 +2485,8 @@ CLI 預設模型|CLI default model
 墨池助手|Ink Pool assistant
 實驗|Beta
 對話|Conversation
-交代墨池助手…（Enter 送出，Shift+Enter 換行）|Ask the assistant… (Enter to send, Shift+Enter for a new line)
+交代墨池助手…|Ask the assistant…
+Enter 送出，Shift+Enter 換行|Enter to send, Shift+Enter for a new line
 給助手的訊息|Message to the assistant
 問意見只回答；說「幫我加入」「改成」「建立」「抽」才會動工作台。|Questions only get answers. Say “add”, “change to”, “create” or “draw” to change your workspace.
 還沒選連線|No connection chosen
@@ -2816,13 +2823,11 @@ Danbooru 常一起標|Often tagged together on Danbooru
 Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no rule)
 隔代|Ancestor
 區塊|Group
-保留格|Reserved slots
 資料集對不上|Not in the dataset
 一起放（引擎實測）|Pinned together (engine test)
 兩邊同標不到 2%，或資料集對不上。|Tagged together under 2% either way, or not in the dataset.
 同時標兩張的圖 ÷ √(兩張各自的圖數相乘)|Images with both ÷ √(images of one × images of the other)
 那張的圖裡，也標了這張的比例|Share of that card's images also tagged with this card
-互斥格|Slot
 送去墨池|Sending to Ink Pool
 不擠掉池裡的牌|Squeezes out nothing
 已經在合成池裡|Already pinned
@@ -2849,6 +2854,7 @@ Danbooru 常一起標（規則沒寫）|Often tagged together on Danbooru (no ru
 字盒還在準備，等一下再放圖|The card box is still loading. Try the image again in a moment.
 認出來的字詞庫都沒有。換一張輪廓清楚的圖，或到解析池調低門檻。|None of the recognized tags are in the lexicon. Try a clearer image, or lower the threshold in the Parse Pool.
 這張圖認不出字。換一張輪廓清楚的圖試試。|No tags were recognized. Try a clearer image.
+沒認出字。換一張輪廓清楚的圖，或到「解析設定」調低門檻再試。|No tags recognized. Try a clearer image, or lower the threshold in Parse settings.
 從圖認出的牌|Cards from an image
 墨池、疊印台解析完|After parsing in Ink Pool and Fuse Bed
 在墨池、疊印台直接放圖（拖進來、貼上、按「從圖」）解析完怎麼放。直接放的一秒多後自己放進去，碰一下面板就停。|What happens after you parse an image right in the Ink Pool or Fuse Bed (drag in, paste, or From image). Direct modes add the cards after a second or so; touch the panel to stop.
@@ -3024,7 +3030,7 @@ ComfyUI 中斷了這張|ComfyUI interrupted this image
 尚未下載（~937 MB，支援續傳）|Not downloaded (~937 MB, resumable)
 正在安裝獨立 GPU 環境…|Installing isolated GPU runtime…
 驗圖鏡|Inspect lens
-按住 Alt 或點此開啟，滑過成品直接局部放大檢視細節（滾輪調倍率）|Hold Alt or click to magnify print details on hover (scroll to adjust zoom)
+按住 Alt 或點此開啟，滑過成品直接局部放大檢視細節（Alt＋滾輪調倍率）|Hold Alt or click to magnify print details on hover (Alt + scroll to adjust zoom)
 正在下載 PixAI 模型…|Downloading PixAI model…
 正在安裝獨立加速環境…|Installing isolated acceleration runtime…
 下載安裝工具…|Downloading installer…
@@ -4418,6 +4424,7 @@ Enter 會加入「{0}」|Enter adds “{0}”
 點開看詳情；+／− 或在右下角的份量上滾滾輪：調份量|Click for details. Use + / − or scroll on the weight in the corner to change it.
 {0}（+／− 或在右下角的份量上滾滾輪：調份量）|{0} (use + / − or scroll on the weight in the corner to change it)
 讀取作品配方…|Loading recipe…
+選一組牌，再付印。≠ 與選中的不同|Pick a set, then generate. ≠ differs from the selected one
 選一組牌，再付印。≠ 表示與已選試印不同。|Pick a set, then generate. ≠ marks what differs from the selected proof.
 選一組牌，再付印|Pick a set, then generate
 ≠ 表示與已選試印不同。|≠ marks what differs from the selected proof.
@@ -4636,6 +4643,9 @@ LoRA 觸發詞|LoRA trigger
 印好了 {0} 張|{0} images ready
 {0} 張印壞了|{0} images failed to generate
 {0}印好了 {1} 張|{0} generated {1} images
+繪製 {0}/{1}・Hires 快速 {2}|Step {0}/{1} · Hires Fast {2}
+繪製 {0}/{1}・Hires 深度 {2}|Step {0}/{1} · Hires Detailed {2}
+繪製 {0}/{1}・修臉|Step {0}/{1} · Face fix
 繪製 {0}/{1}|Generating {0}/{1}
 Comfy 靜默超過 {0} 秒，這張放棄|ComfyUI did not respond for {0} seconds. Generation stopped.
 （還有 {0} 張）|({0} remaining)
@@ -4981,6 +4991,7 @@ ComfyUI 不收：{0}|ComfyUI rejected it: {0!}
 {0}群組：沒有勾|{0} groups: none checked
 {0}群組：空的，本輪不使用|{0} groups: empty, not used this round
 等 {0} 張|and {0} in all
+等 {0} 位|and {0} in all
 {0} 張已不在詞庫中，存檔時會移除|{0} cards are no longer in the lexicon and will be removed on save
 {0}群組：{1!}|{0} groups: {1!}
 新增{0}群組|New {0} group
@@ -5152,7 +5163,6 @@ AI 助手用：{0}|AI assistant uses {0!}
 {0} 張牌的次數，兩邊都有的取大的|Counts for {0} cards; the larger count wins
 找不到這個資料夾：{0!}|Folder not found: {0!}
 新版的 {0!} 壞了、也沒有能用的備份，這一項不搬：{1!}|This install's {0!} is damaged and has no usable backup, so this item was skipped: {1!}
-保留格 {0}|Reserved slots {0!}
 +{0} 張|+{0!} more
 {0}（全部）|{0} (all)
 擠掉 {0} 等 {1} 張|Squeezes out {1!}, incl. {0}

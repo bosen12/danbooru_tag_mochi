@@ -76,6 +76,48 @@ const visible = (n) => {
   return s.visibility !== "hidden" && s.display !== "none";
 };
 
+/**
+ * 這一塊真的看得到的範圍：捲動框裡捲走的、被黏在頂端的頂欄蓋住的都不算。
+ * 以前直接拿 getBoundingClientRect：字盒的牌往上捲進頂欄底下，亮框跟著圈到頂欄左半邊。
+ * pinned：頂欄裡的、或黏在畫面上的（手機抽屜、浮動鈕）：捲動頁面也不會動，不必為它捲。
+ */
+function seenRect(node) {
+  const r = node.getBoundingClientRect();
+  let { top, bottom } = r;
+  const mast = document.querySelector(".mast");
+  let pinned = !!mast?.contains(node);
+  for (let p = node; p && p !== document.body; p = p.parentElement) {
+    const s = getComputedStyle(p);
+    if (s.position === "fixed") pinned = true;
+    if (p === node || s.overflowY === "visible") continue;
+    const b = p.getBoundingClientRect();
+    top = Math.max(top, b.top);
+    bottom = Math.min(bottom, b.bottom);
+  }
+  const floor = pinned ? 0 : Math.max(0, mast?.getBoundingClientRect().bottom || 0);
+  return { left: r.left, right: r.right, width: r.width, top: Math.max(top, floor), bottom, full: r.height, floor, pinned };
+}
+
+/** 要看的那一塊沒露出來才捲，捲到頂欄和底下托盤之間。 */
+function reveal(node) {
+  const r = seenRect(node);
+  if (r.pinned) {
+    // 黏在畫面上的不必捲；只有手機往下捲、頂欄收起來的時候要捲回來。
+    if (r.bottom < 8) node.scrollIntoView({ block: "center", behavior: "instant" });
+    return;
+  }
+  let low = innerHeight - 40;
+  // 很高的（字盒、整本卡冊）看得到六成就夠；不夠就捲到它的開頭，不是捲到一萬張牌的正中間。
+  const tall = r.full > (low - r.floor) * 0.6;
+  const tray = document.querySelector(".fav-hand")?.getBoundingClientRect();
+  // 攤開的偏好卡牌托盤蓋著頁面下緣：規則、成品那幾步以前亮框圈到的是托盤上的牌。
+  if (!tall && tray && tray.height > 80 && tray.left < r.right && tray.right > r.left) low = Math.min(low, tray.top - PAD);
+  const need = (tall ? (low - r.floor) * 0.6 : r.full) - 4;
+  if (Math.min(r.bottom, low) - r.top >= need) return;
+  const top = node.getBoundingClientRect().top;
+  scrollBy({ top: tall ? top - r.floor - PAD * 2 : top + r.full / 2 - (r.floor + low) / 2, behavior: "instant" });
+}
+
 let active = null;
 
 /** 開始這一頁的導覽。from：第幾步開始。 */
@@ -130,11 +172,11 @@ export function startTour(room, from = 0) {
     const show = target && visible(target);
     const vw = innerWidth;
     const vh = innerHeight;
-    if (show && step.spot !== false) {
-      const r = target.getBoundingClientRect();
+    const r = show && step.spot !== false ? seenRect(target) : null;
+    if (r) {
       const x = Math.max(4, r.left - PAD);
-      const y = Math.max(4, r.top - PAD);
-      ring.style.cssText = `left:${x}px;top:${y}px;width:${Math.min(vw - x - 4, r.width + PAD * 2)}px;height:${Math.min(vh - y - 4, r.height + PAD * 2)}px`;
+      const y = Math.max(4, r.floor, r.top - PAD);
+      ring.style.cssText = `left:${x}px;top:${y}px;width:${Math.min(vw - x - 4, r.width + PAD * 2)}px;height:${Math.max(0, Math.min(vh - 4, r.bottom + PAD) - y)}px`;
       showLayer(ring, true);
       showLayer(dim, false);
     } else {
@@ -147,26 +189,26 @@ export function startTour(room, from = 0) {
     const ch = card.offsetHeight;
     let left;
     let top;
-    if (!show || step.spot === false) {
+    if (!r) {
       left = (vw - cw) / 2;
       top = phone ? vh - ch - 12 : (vh - ch) / 2;
     } else {
-      const r = target.getBoundingClientRect();
+      const mid = (r.top + Math.min(vh, r.bottom)) / 2;
       if (phone) {
         left = (vw - cw) / 2;
-        top = r.top + r.height / 2 > vh / 2 ? 12 : vh - ch - 12;
+        top = mid > vh / 2 ? 12 : vh - ch - 12;
       } else if (r.bottom + PAD + 12 + ch < vh) {
         left = r.left + r.width / 2 - cw / 2;
         top = r.bottom + PAD + 12;
-      } else if (r.top - PAD - 12 - ch > 0) {
+      } else if (r.top - PAD - 12 - ch > r.floor) {
         left = r.left + r.width / 2 - cw / 2;
         top = r.top - PAD - 12 - ch;
       } else if (r.right + PAD + 16 + cw < vw) {
         left = r.right + PAD + 16;
-        top = r.top + r.height / 2 - ch / 2;
+        top = mid - ch / 2;
       } else {
         left = r.left - PAD - 16 - cw;
-        top = r.top + r.height / 2 - ch / 2;
+        top = mid - ch / 2;
       }
     }
     card.style.left = `${Math.round(Math.max(8, Math.min(vw - cw - 8, left)))}px`;
@@ -198,10 +240,7 @@ export function startTour(room, from = 0) {
     next.hidden = !!step.wait;
     next.textContent = i === steps.length - 1 ? "完成" : "下一步";
     const t = step.target ? step.target({ phone }) : null;
-    if (t && visible(t)) {
-      const r = t.getBoundingClientRect();
-      if (r.top < 60 || r.bottom > innerHeight - 40) t.scrollIntoView({ block: "center", behavior: "instant" });
-    }
+    if (t && visible(t)) reveal(t);
     const was = card.isConnected && card.style.left ? card.getBoundingClientRect() : null;
     place();
     // 換一步：小視窗從原本的位置滑到新位置，字淡進來（只動 translate／opacity）。

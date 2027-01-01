@@ -431,6 +431,16 @@
   }
 }
 
+/* 名次那段、群組、花色那段：標籤欄同寬，三段的值對在同一條線上（最長的標籤：中文四個字，英文見下）。 */
+.book-detail {
+  --fact-w: 4em;
+}
+html[lang="en"] .book-detail {
+  --fact-w: 7.4em;
+}
+.book-detail dl {
+  grid-template-columns: minmax(var(--fact-w), auto) minmax(0, 1fr);
+}
 .book-stats {
   margin-bottom: var(--space-md);
 }
@@ -798,8 +808,15 @@ body[data-hand-edit="true"] #book-grid .card[data-in-hand="true"] {
   cursor: pointer;
 }
 
+/* 名次章 30px、歪 8 度，實際佔到 40px（手機 26px → 36px）：「手」排在它下面，不疊在一起。 */
 .book-cell .card:has(.book-rank)[data-in-hand="true"]::before {
-  top: 30px;
+  top: 42px;
+}
+
+@media (max-width: 40rem) {
+  .book-cell .card:has(.book-rank)[data-in-hand="true"]::before {
+    top: 38px;
+  }
 }
 
 /* ---------- web7 的卡盒（右下角；web6 已改成偏好卡牌＋送去墨池，見上面） ---------- */
@@ -1161,6 +1178,18 @@ body[data-hand-edit="true"] #book-grid .card[data-in-hand="true"] {
   #book-used {
     margin-left: auto;
   }
+  /* 花色第二排的空位只塞得下「只看用過的」，「含禁用」會自己掉到第三排：兩顆一起放第三排（高度一樣）。英文本來就在同一排。 */
+  @media (max-width: 28.5rem) {
+    html:not([lang="en"]) .book-bar:has(#book-suits:not(:empty))::before {
+      content: "";
+      order: 1;
+      flex-basis: 100%;
+    }
+    /* 換行用的那一行高 0，但會多出一個行距。 */
+    html:not([lang="en"]) .book-bar:has(#book-suits:not(:empty)) :is(#book-used, #book-banned) {
+      margin-top: calc(-1 * var(--space-2xs));
+    }
+  }
   #book-sort {
     order: 2;
     display: flex;
@@ -1288,12 +1317,9 @@ body[data-hand-edit="true"] #book-grid .card[data-in-hand="true"] {
   height: 1.6em;
   border-radius: 50%;
   background: var(--suit);
-  color: var(--color-stock-ink);
+  color: var(--suit-ink);
   font-family: var(--font-display);
   font-size: var(--text-xs);
-}
-:root[data-theme="light"] .ach-suit-glyph {
-  color: #fff;
 }
 .ach-suit-n {
   color: var(--color-muted);

@@ -2,7 +2,7 @@
  * 作品大圖縮放與平移（墨池成品詳情、作品冊詳情共用）。
  *
  * 統一用 transform（translate + scale，以圖中心為原點），只動合成屬性：
- * - 桌機：游標處滾輪縮放、左鍵點圖切換放大／還原、放大後拖曳平移、按 0 還原
+ * - 桌機：游標處滾輪縮放（沒放大時先讓彈窗捲動）、左鍵點圖切換放大／還原、放大後拖曳平移、按 0 還原
  * - 手機：雙指捏合（以兩指中點為錨）、雙擊放大／還原、放大後單指拖曳
  * - 超出邊界給 35% 橡皮筋阻力，放開後以阻尼彈簧回彈；放大中標記 stage.dataset.zoomed="true"
  *   讓外部左右滑切張手勢自動讓路。
@@ -123,8 +123,29 @@ export function attachPanZoom(stage, img, { onChange } = {}) {
     reset(true);
   }, { signal: sig });
 
+  /** 圖外面捲得動的那一層（彈窗）還能不能往這個方向捲。 */
+  function canScroll(dy) {
+    for (let n = stage.parentElement; n && n !== document.body; n = n.parentElement) {
+      const room = n.scrollHeight - n.clientHeight;
+      if (room < 2 || !/auto|scroll/.test(getComputedStyle(n).overflowY)) continue;
+      return dy > 0 ? n.scrollTop < room - 1 : n.scrollTop > 1;
+    }
+    return false;
+  }
+  let letAt = 0;
+  let zoomAtTime = 0;
+
   stage.addEventListener("wheel", (e) => {
     if (img.hidden || !img.naturalWidth) return;
+    // 還沒放大：滾輪先歸彈窗捲動，滑鼠停在圖上也捲得下去。捲到頂再往上滾（或按著 Ctrl）才放大。
+    // 同一把滾輪的尾巴不換用途：一路捲到頂不會突然放大，縮回原大也不會接著把彈窗捲走，停一下再滾才算。
+    const now = e.timeStamp;
+    const scrolls = e.deltaY >= 0 || canScroll(e.deltaY) || now - letAt < 300;
+    if (!zoomed() && !e.ctrlKey && scrolls && now - zoomAtTime >= 300) {
+      letAt = now;
+      return;
+    }
+    zoomAtTime = now;
     e.preventDefault();
     img.getAnimations().forEach((a) => a.cancel());
     const s = Math.max(1, Math.min(MAX, z.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0018))));

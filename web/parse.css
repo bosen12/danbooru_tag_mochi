@@ -406,6 +406,11 @@
   display: grid;
   gap: var(--space-lg);
 }
+/* 還沒有牌的時候這兩塊是空的，可是外層的 gap 照算：空牌位比左邊的放圖框低 48px。 */
+.parse-groups:empty,
+.parse-extra:empty {
+  display: none;
+}
 
 .parse-suit {
   display: grid;
@@ -447,6 +452,9 @@
   background: var(--suit);
   color: var(--color-paper);
   font-size: var(--text-xs);
+}
+html[data-theme="light"] .parse-suit-glyph {
+  color: var(--suit-ink);
 }
 
 .parse-suit-n {
@@ -791,7 +799,8 @@
 
 .parse-set input[type="range"] {
   width: 100%;
-  accent-color: var(--color-accent);
+  /* 用亮一點的朱（跟右邊的數字同色）：瀏覽器照這個顏色的深淺決定軌道，深朱在深色版會配成一條刺眼的白。 */
+  accent-color: var(--color-accent-text);
 }
 
 .parse-pixai-bar {
@@ -1079,6 +1088,19 @@
 }
 
 @media (max-width: 40rem) {
+  /* 「解析設定」跟頁名同一排靠右，說明換到下一行：放在說明後面會自己掉成一整排。 */
+  .parse-head {
+    align-items: center;
+    row-gap: 2px;
+  }
+  .parse-title {
+    display: contents;
+  }
+  .parse-sum {
+    order: 1;
+    flex: 1 0 100%;
+  }
+
   .parse-cell > .card {
     --card-w: 80px;
   }

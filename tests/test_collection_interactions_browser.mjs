@@ -742,10 +742,32 @@ try {
       await page.waitForFunction(() => document.querySelector('.vram-chip-num')?.textContent === '10.2 GB' && document.querySelector('#gen-badge') && document.querySelector('#ckpt-pick-btn'));
       for (const width of [1280, 1320, 1360, 1366, 1400, 1401, 1420, 1440, 1500, 1536, 1600, 1760, 1920]) {
         await page.setViewportSize({ width, height: 900 }); await page.waitForTimeout(80);
-        const height = await page.evaluate(() => { const b = document.querySelector('#gen-badge'); b.hidden = false; b.querySelector('.gen-badge-text').textContent = '99%'; return document.querySelector('.mast').offsetHeight; });
+        // 沒有徽章（平常）也要一排：以前只量有徽章的，1440～1480 平常反而是兩排。
+        const bare = await page.evaluate(() => document.querySelector('.mast').offsetHeight);
+        assert.ok(bare < 70, `${path} at ${width} without a badge: masthead ${bare}px`);
+        const height = await page.evaluate(async () => { const b = document.querySelector('#gen-badge'); b.hidden = false; b.querySelector('.gen-badge-text').textContent = '99%'; await null; return document.querySelector('.mast').offsetHeight; });
         assert.ok(height < 70, `${path} at ${width}: masthead ${height}px`);
+        await page.evaluate(() => { document.querySelector('#gen-badge').hidden = true; });
       }
+      // 徽章走了，底模名要放回來（收起的淡出演完才量得到）。
+      await page.setViewportSize({ width: 1536, height: 900 }); await page.waitForTimeout(900);
+      const tight = () => page.evaluate(() => document.querySelector('.mast').dataset.tight || '');
+      const before = await tight();
+      await page.evaluate(() => { document.querySelector('#gen-badge').hidden = false; }); await page.waitForTimeout(400);
+      await page.evaluate(() => { document.querySelector('#gen-badge').hidden = true; });
+      await page.waitForFunction(t => (document.querySelector('.mast').dataset.tight || '') === t, before, { timeout: 3000 });
     }
+  });
+  await test('fuse library search folds the chips to one row and clearing it returns to the same place', async page => {
+    await page.setViewportSize({ width: 1440, height: 900 }); await page.goto(origin + '/fuse.html');
+    await page.locator('#case-tabs [data-tab="wear"]').click(); await page.locator('#case-grid .card').first().waitFor();
+    const at = () => page.evaluate(() => [Math.round(document.querySelector('#case-scroll').scrollTop), document.querySelector('#case-groups').offsetHeight]);
+    for (let i = 0; i < 4; i++) { await page.evaluate(() => { document.querySelector('#case-scroll').scrollTop += 500; }); await page.waitForTimeout(150); }
+    const before = await at(); assert.ok(before[0] > 1000, 'scrolled down first: ' + before);
+    await page.locator('#case-q').fill('red'); await page.waitForFunction(() => document.querySelector('#case-groups').dataset.slim !== undefined);
+    const during = await at(); assert.equal(during[0], 0); assert.ok(during[1] < 44, 'chips stay on one row: ' + during[1]);
+    await page.locator('#case-q').press('Escape'); await page.waitForFunction(() => document.querySelector('#case-groups').dataset.slim === undefined);
+    assert.deepEqual(await at(), before);
   });
   await test('failed queued write rejects its caller and leaves the next write usable', async page => {
     await page.goto(origin + '/fixture.html'); failNextWrite = true;

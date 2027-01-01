@@ -1199,12 +1199,13 @@ function openWork(w) {
   // 有網址的圖（含後來讀取失敗）不攤牌。沒有任何詞庫牌時 recipeFan 回 null，畫框維持原本那行小字。
   const fan = full ? null : recipeFan(w, "detail");
   const big = el(full ? "a" : "div", { class: fan ? "album-big is-recipe" : "album-big", href: full || undefined, target: full ? "_blank" : undefined, rel: full ? "noopener" : undefined, style: w.width && w.height ? `aspect-ratio: ${w.width} / ${w.height}` : "" }, image, fan, imageBlank);
-  const del = el("button", { class: "btn btn-small album-del", type: "button" }, "從作品冊拿掉");
+  const armText = "再按一次：圖也刪掉";
+  const del = el("button", { class: "btn btn-small album-del", type: "button", dataset: { arm: t(armText) } }, "從作品冊拿掉");
   let armed = 0;
   del.addEventListener("click", async () => {
     // 拿掉會連另存的那份圖一起刪：按兩次才算，第一次先說清楚。
     if (!armed) {
-      del.textContent = "再按一次：連存的圖一起刪";
+      del.textContent = armText;
       del.dataset.armed = "true";
       armed = setTimeout(() => {
         armed = 0;
@@ -1255,7 +1256,7 @@ function openWork(w) {
   });
   const body = el(
     "div",
-    { class: "album-detail" },
+    { class: "album-detail", style: w.width && w.height ? `--ratio: ${w.width / w.height}` : "" },
     big,
     el(
       "div",
@@ -1338,8 +1339,7 @@ function openWork(w) {
   }, { once: true });
   // 圖從作品冊那一格長大到彈窗、關掉時縮回去（zoom.js）；那一格不在畫面上（從網址 #編號 直接打開）就照舊淡進來。
   const tile = () => $("album-grid").querySelector(`.album-tile[data-id="${CSS.escape(w.id)}"] .album-frame img`);
-  const t = tile();
-  const tr = t && t.getBoundingClientRect();
+  const tr = tile()?.getBoundingClientRect();
   if (full && tr && tr.width && tr.bottom > 0 && tr.top < innerHeight) zoomFromThumb({ from: tile, sheet: s.sheet, to: image, aspect: w.width && w.height ? w.width / w.height : 0 });
   else if (!reducedMotion()) image?.animate([{ opacity: 0, transform: "scale(0.97)" }, { opacity: 1, transform: "none" }], { duration: DUR.long, easing: css(CURVE.out) });
   if (!reducedMotion()) {

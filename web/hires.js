@@ -111,12 +111,12 @@ function savePrefs(p) {
 /** 原圖的尺寸（Hires 過的，width/height 仍是原圖的：同種子重印、回到這一版都要用原本的尺寸）。 */
 const baseSize = (t) => [t.width || 1024, t.height || 1024];
 
-/** 狀態一句話：「Hires 快速 1.5×・繪製 8/20」。 */
+/** 狀態一句話：「繪製 8/20・Hires 快速 1.5×」。會變的在前面：窄的那幾張寫不下，切掉的是後面的模式、不是步數。 */
 export function hiresLabel(t) {
   const hi = t.hi;
   if (!hi) return "";
   const head = hi.mode === "face" ? "修臉" : `Hires ${HIRES_MODES[hi.mode].zh} ${fmt(hi.scale)}`;
-  return hi.status === "queued" ? `${head}・排隊中` : hi.status === "running" ? `${head}・${hi.note || "重畫中"}` : hi.status === "failed" ? `${head}沒做成：${hi.note}` : head;
+  return hi.status === "queued" ? `排隊中・${head}` : hi.status === "running" ? `${hi.note || "重畫中"}・${head}` : hi.status === "failed" ? `${head}沒做成：${hi.note}` : head;
 }
 
 export const hiresBusy = (t) => !!t.hi && (t.hi.status === "queued" || t.hi.status === "running");

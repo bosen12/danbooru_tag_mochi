@@ -575,6 +575,24 @@
   padding: 10px;
   text-align: center;
 }
+/* 清單讀不到的時候：原因底下的「指定資料夾」「再試一次」。 */
+.lora-empty-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+/* 面板在亮色版面（web2）裡照樣是深底，.ghost 卻用頁面的深字，看不見：用面板自己的字色。墨池的畫廊版有整套按鈕。 */
+/* web7 沒有 .ghost，底色是瀏覽器預設的淺灰：底和框也自己給。 */
+:not(.lg-grid) > .lora-empty > .lora-empty-acts > .ghost {
+  padding: 8px 14px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
 .lora-pager {
   display: flex;
   align-items: center;

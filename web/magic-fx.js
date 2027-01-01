@@ -1,14 +1,13 @@
 /**
  * 墨池微互動與景深光影層（magic-fx.js）
- * 零相依、純原生 ES Module，統一掛載 8 項克制高質感互動：
+ * 零相依、純原生 ES Module，統一掛載幾項克制高質感互動：
  *   1. Progressive Blur   字盒／捲動區墨霧漸層（隨捲動位置智慧顯隱）
- *   2. Lens               成品牆／作品冊隨手放大鏡（按住 Alt 或點「驗圖鏡」開關，滾輪調倍率）
+ *   2. Lens               成品牆／作品冊隨手放大鏡（按住 Alt 或點「驗圖鏡」開關，Alt＋滾輪調倍率）
  *   3. Border Beam        監聽 .aif-pop[data-loading] 連動 #pool-well 水光邊框
- *   4. Dock               偏好卡牌托盤 .fav-fan 磁吸微放大
  *   5. Animated Beam      滑過合成池 .pool-slot.is-ai-fill 時，以 SVG 水光弧線連向自選錨點牌
  *   6. Magic Card         清單／面板卡片 1px 邊框游標聚光
  *   7. Shimmer Once       合成池由空 → 有牌時，主按鈕單次暖金掃光
- *   8. Blur Fade / Ink    作品冊新圖柔焦浮現 ＋ 原理／教學頁朱砂筆觸劃記
+ *   8. Ink Mark           原理／教學頁朱砂筆觸劃記（作品冊的進場由 album.js 演）
  */
 
 import { t } from "./i18n.js";
@@ -76,7 +75,7 @@ function initProgressiveBlur() {
  * 2. Lens（成品牆與作品冊隨手放大鏡）
  * ========================================================================== */
 const LENS_IMG_SEL =
-  ".wall .shot-frame img:not(.shot-under):not(.is-waiting), .album-frame img, .album-big img, .pv-sheet img:not(.pv-under):not(.is-waiting), .trial-face img, .line-list img";
+  ".wall .shot-frame img:not(.shot-under):not(.is-waiting), .album-frame img, .album-big img, .pv-sheet img:not(.pv-under):not(.is-waiting)";
 
 function initLens() {
   if (!FINE.matches) return;
@@ -90,9 +89,11 @@ function initLens() {
   if (!hasWall) return;
 
   const LENS_KEY = "mochi.mfx.lens.v1";
+  // 「常開」只在有開關鈕的房間算數：疊印台沒有鈕，帶過去就關不掉。那裡照樣可以按住 Alt。
+  const toggleHost = () => document.getElementById("wall-tools") || document.querySelector(".album-tools");
   let pinned = false;
   try {
-    pinned = localStorage.getItem(LENS_KEY) === "1";
+    pinned = Boolean(toggleHost()) && localStorage.getItem(LENS_KEY) === "1";
   } catch {}
   let altHeld = false;
   let zoom = 2.4;
@@ -118,14 +119,14 @@ function initLens() {
 
   // 在成品工具列（#wall-tools 或作品冊 .album-tools）注入克制的「驗圖鏡」開關鈕
   const mountToggle = () => {
-    const host = document.getElementById("wall-tools") || document.querySelector(".album-tools");
+    const host = toggleHost();
     if (!host || host.querySelector("#mfx-lens-toggle")) return;
     const btn = document.createElement("button");
     btn.id = "mfx-lens-toggle";
     btn.type = "button";
     btn.className = "btn btn-small btn-ghost mfx-lens-btn";
     btn.setAttribute("aria-pressed", pinned ? "true" : "false");
-    btn.title = t("按住 Alt 或點此開啟，滑過成品直接局部放大檢視細節（滾輪調倍率）");
+    btn.title = t("按住 Alt 或點此開啟，滑過成品直接局部放大檢視細節（Alt＋滾輪調倍率）");
     btn.innerHTML =
       '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">' +
       '<circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg>';
@@ -146,7 +147,7 @@ function initLens() {
   };
   mountToggle();
   // #wall-tools 可能由 app.js 動態重畫，補一次觀察確保開關常在
-  const wt = document.getElementById("wall-tools") || document.querySelector(".album-tools");
+  const wt = toggleHost();
   if (wt) new MutationObserver(() => mountToggle()).observe(wt, { childList: true });
 
   const fullSrcOf = (img) => {
@@ -294,7 +295,8 @@ function initLens() {
     "wheel",
     (e) => {
       if (!activeImg || lens.dataset.open !== "true") return;
-      if (!e.altKey && !pinned) return;
+      // 只有按住 Alt 才攔滾輪：常開時也攔，滑鼠停在圖上整面牆就捲不動。
+      if (!e.altKey) return;
       e.preventDefault();
       zoom = Math.min(4.5, Math.max(1.8, zoom + (e.deltaY < 0 ? 0.3 : -0.3)));
       schedule();
@@ -339,110 +341,6 @@ function initAiBeamSync() {
     attributeFilter: ["data-loading"],
   });
   sync();
-}
-
-/* ==========================================================================
- * 4. Dock — 偏好卡牌托盤 .fav-fan 磁吸微放大
- * ========================================================================== */
-function initFavDock() {
-  if (!FINE.matches) return;
-
-  const bindFan = (fan) => {
-    if (!fan || fan.dataset.mfxDockBound === "on") return;
-    fan.dataset.mfxDockBound = "on";
-    fan.dataset.mfxDock = "on";
-    let px = 0;
-    let inside = false;
-    let raf = 0;
-    const RADIUS = 190;
-    const MAX_SCALE = 0.18; // 最大 1.18x，克制優雅不遮頂欄
-    const MAX_LIFT = 10;    // 最高上浮 10px
-
-    const reset = () => {
-      for (const slot of fan.querySelectorAll(".fav-slot")) {
-        const card = slot.querySelector(".fav-card");
-        if (card) {
-          card.style.removeProperty("--mfx-dock-s");
-          card.style.removeProperty("--mfx-dock-y");
-        }
-        delete slot.dataset.mfxDockHi;
-      }
-    };
-
-    const paint = () => {
-      raf = 0;
-      if (!inside || isLightOrReduced() || document.body.dataset.dragging === "true") {
-        reset();
-        return;
-      }
-      const slots = fan.querySelectorAll(".fav-slot");
-      if (slots.length < 2) return;
-      // 先批次讀取所有幾何座標，再批次寫入樣式，避免讀寫交錯造成 N 次強制重排
-      const measured = [];
-      let bestSlot = null;
-      let bestDist = Infinity;
-      for (const slot of slots) {
-        const card = slot.querySelector(".fav-card");
-        if (!card) continue;
-        const r = slot.getBoundingClientRect();
-        const d = Math.abs(px - (r.left + r.width / 2));
-        if (d < bestDist) {
-          bestDist = d;
-          bestSlot = slot;
-        }
-        measured.push({ slot, card, d });
-      }
-      for (const { slot, card, d } of measured) {
-        if (d < RADIUS) {
-          const w = 0.5 * (1 + Math.cos((Math.PI * d) / RADIUS)); // 平滑餘弦鐘形曲線
-          card.style.setProperty("--mfx-dock-s", (1 + MAX_SCALE * w).toFixed(3));
-          card.style.setProperty("--mfx-dock-y", `${(-MAX_LIFT * w).toFixed(1)}px`);
-        } else {
-          card.style.removeProperty("--mfx-dock-s");
-          card.style.removeProperty("--mfx-dock-y");
-        }
-        if (slot === bestSlot && bestDist < 70) slot.dataset.mfxDockHi = "true";
-        else delete slot.dataset.mfxDockHi;
-      }
-    };
-
-    fan.addEventListener(
-      "pointermove",
-      (e) => {
-        if (e.pointerType !== "mouse" || isLightOrReduced()) return;
-        inside = true;
-        px = e.clientX;
-        if (!raf) raf = requestAnimationFrame(paint);
-      },
-      { passive: true }
-    );
-    fan.addEventListener("pointerleave", () => {
-      inside = false;
-      reset();
-    });
-    window.addEventListener("mochi:motionchange", () => {
-      if (isLightOrReduced()) reset();
-    });
-  };
-
-  let scanRaf = 0;
-  const scan = () => {
-    scanRaf = 0;
-    for (const f of document.querySelectorAll(".fav-fan")) bindFan(f);
-  };
-  const scheduleScan = () => {
-    if (!scanRaf) scanRaf = requestAnimationFrame(scan);
-  };
-  scan();
-  new MutationObserver((records) => {
-    for (const r of records) {
-      for (const n of r.addedNodes) {
-        if (n instanceof Element && (n.classList.contains("fav-fan") || n.querySelector(".fav-fan"))) {
-          return scheduleScan();
-        }
-      }
-    }
-  }).observe(document.body, { childList: true, subtree: true });
 }
 
 /* ==========================================================================
@@ -653,10 +551,10 @@ function initPrimaryShimmerOnce() {
 }
 
 /* ==========================================================================
- * 8. Blur Fade（作品冊新卡進場） ＋ Text Highlighter（朱砂筆觸劃記）
+ * 8. Text Highlighter（朱砂筆觸劃記）
  * ========================================================================== */
-function initInkMarksAndBlurFade() {
-  // (a) 原理頁／教學頁／關於頁重點文字加上朱砂筆觸劃記
+function initInkMarks() {
+  // 原理頁／教學頁／關於頁重點文字加上朱砂筆觸劃記
   const markTargets = document.querySelectorAll(
     ".arch-page h1 em, .arch-page .ch-head h2, .about-page h1 em, .tutorial-page h1 em"
   );
@@ -678,27 +576,6 @@ function initInkMarksAndBlurFade() {
     } else {
       for (const el of markTargets) el.dataset.mfxDrawn = "true";
     }
-  }
-
-  // (b) 作品冊動態載入縮圖時柔焦顯影
-  const albumGrid = document.getElementById("album-grid");
-  if (albumGrid && !isReduced()) {
-    new MutationObserver((recs) => {
-      let i = 0;
-      for (const r of recs) {
-        for (const n of r.addedNodes) {
-          if (n instanceof HTMLElement && n.classList.contains("album-tile") && i < 12) {
-            n.style.animationDelay = `${Math.min(i * 28, 260)}ms`;
-            n.classList.add("mfx-blur-in");
-            n.addEventListener("animationend", () => {
-              n.classList.remove("mfx-blur-in");
-              n.style.removeProperty("animation-delay");
-            }, { once: true });
-            i++;
-          }
-        }
-      }
-    }).observe(albumGrid, { childList: true });
   }
 }
 
@@ -763,7 +640,8 @@ function initPaperGrain() {
 /* ==========================================================================
  * 11. Magnetic Pull — 核心圓鈕與浮動主鈕克制磁吸微偏移（3～4.5px）
  * ========================================================================== */
-const MAGNETIC_SEL = "#trash, .print-float, #mfx-top-btn, .go-float .btn-primary";
+// 主按鈕不吸：它自己的 transition 沒有 translate，滑進滑出會一格跳 3px。
+const MAGNETIC_SEL = "#trash, .print-float, #mfx-top-btn";
 
 function initMagneticButtons() {
   if (!FINE.matches) return;
@@ -866,13 +744,30 @@ function initScrollTopRing() {
   let maxScroll = 0;
   let lastShow = "false";
   let lastDash = "";
+  // 手機的右下角常常就是牌的「＋」：往下看的時候收著，往上捲（想回去了）才出來。
+  const PHONE = matchMedia("(max-width: 640px)");
+  let lastY = window.scrollY || 0;
+  let goingUp = false;
+  const bar = document.getElementById("parse-bar");
+  const clearBar = () => {
+    if (!bar) return;
+    const r = bar.getBoundingClientRect();
+    const covers = r.height > 0 && r.top < window.innerHeight && r.bottom > window.innerHeight - 120;
+    btn.style.setProperty("--mfx-lift", covers ? `${Math.round(window.innerHeight - r.top + 12)}px` : "0px");
+  };
   const measure = () => {
     maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   };
   const sync = () => {
     raf = 0;
     const y = window.scrollY || document.documentElement.scrollTop || 0;
-    const show = maxScroll > window.innerHeight * 0.8 && y > Math.max(420, window.innerHeight * 0.9);
+    if (Math.abs(y - lastY) > 6) {
+      goingUp = y < lastY;
+      lastY = y;
+    }
+    const show =
+      maxScroll > window.innerHeight * 0.8 && y > Math.max(420, window.innerHeight * 0.9) && (!PHONE.matches || goingUp);
+    if (show) clearBar();
     const nextShow = show ? "true" : "false";
     if (nextShow !== lastShow) {
       lastShow = nextShow;
@@ -909,11 +804,10 @@ function boot() {
   initProgressiveBlur();
   initLens();
   initAiBeamSync();
-  initFavDock();
   initPoolBeams();
   initMagicCards();
   initPrimaryShimmerOnce();
-  initInkMarksAndBlurFade();
+  initInkMarks();
   initCopyMorph();
   initPaperGrain();
   initMagneticButtons();

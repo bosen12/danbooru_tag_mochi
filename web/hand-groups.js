@@ -238,7 +238,7 @@ export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => 
     const add = chips.get("+");
     if (add) add.hidden = true;
     row.insertBefore(input, add || null);
-    if (!reduced()) input.animate([{ opacity: 0, width: "2.5em" }, { opacity: 1, width: "9em" }], { duration: DUR.short, easing: css(CURVE.out) });
+    if (!reduced()) input.animate([{ opacity: 0, width: "2.5em" }, { opacity: 1, width: input.offsetWidth + "px" }], { duration: DUR.short, easing: css(CURVE.out) });
     input.focus();
     input.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     let done = false;
