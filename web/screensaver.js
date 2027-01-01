@@ -134,6 +134,7 @@ async function recentPrints(conf, limit = 24) {
 let active = null;
 let lastInput = performance.now();
 let broken = false;
+let setBlocking = null;
 
 /** 現在就出來（「現在看看」、閒置到了）。 */
 export async function startScreensaver() {
@@ -156,6 +157,7 @@ export async function startScreensaver() {
   );
   const state = { layer, gl: null, timer: 0, poll: 0, jobsPoll: 0, seen: new Set(), at: performance.now(), done: null, comfy: true, jobs: [] };
   active = state;
+  setBlocking?.(true);
   document.body.append(layer);
   const tick = () => {
     const d = new Date();
@@ -343,6 +345,7 @@ export function stopScreensaver(now = false) {
   const state = active;
   if (!state) return;
   active = null;
+  setBlocking?.(false);
   lastInput = performance.now();
   clearInterval(state.timer);
   clearInterval(state.poll);
@@ -478,41 +481,69 @@ export function mountScreensaver() {
     sound.hidden = true;
   }
   // 滑鼠動到、按了別的鍵：左下「點一下或按 Enter 回來」亮一下，告訴人怎麼回去（游標看得到之後，點一下也會回來）。
-  let eatClickUntil = 0;
+  let eatNextClick = false;
+  let eatNextKeyup = "";
+  let blocking = false;
   const nudge = () => {
     const hint = active?.layer.querySelector(".saver-hint");
     if (!hint || hint.getAnimations().length) return;
     hint.animate([{ opacity: 1, color: "#f1ead9" }, { opacity: 1, color: "#f1ead9", offset: 0.6 }, {}], { duration: DUR.develop, easing: css(CURVE.out) });
   };
-  const wake = (e) => {
-    if (active) {
-      // 螢幕保護開著時，什麼都不傳給底下的頁面（按鍵、點擊、滾輪都吃掉）。
-      if (e.cancelable && e.type !== "pointermove") e.preventDefault();
-      e.stopPropagation();
-      // 剛出來的那一下（最後一個鍵還沒放開、手還在滑鼠上）不算。
-      if (performance.now() - active.at < 600) return;
-      const back =
-        (e.type === "keydown" && (e.key === "Enter" || e.key === " " || e.key === "Escape")) ||
-        e.type === "pointerdown" ||
-        e.type === "touchstart";
-      if (back) {
-        // 點一下回來：放開那一下的 click 會落在底下的頁面上，一起吃掉。
-        if (e.type !== "keydown") eatClickUntil = performance.now() + 700;
-        return stopScreensaver();
-      }
-      if (e.type === "pointermove" || e.type === "wheel" || e.type === "keydown") nudge();
-      return;
+  const swallowClick = (e) => {
+    if (!eatNextClick) return;
+    eatNextClick = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  const swallowKeyup = (e) => {
+    if (!eatNextKeyup || e.code !== eatNextKeyup) return;
+    eatNextKeyup = "";
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  const clearEaters = () => {
+    eatNextClick = false;
+    eatNextKeyup = "";
+  };
+  const wakeActive = (e) => {
+    if (!active) return;
+    // 螢幕保護開著時，什麼都不傳給底下的頁面（按鍵、點擊、滾輪都吃掉）。
+    if (e.cancelable && e.type !== "pointermove") e.preventDefault();
+    e.stopImmediatePropagation();
+    // 剛出來的那一下（最後一個鍵還沒放開、手還在滑鼠上）不算。
+    if (performance.now() - active.at < 600) return;
+    const back =
+      (e.type === "keydown" && (e.key === "Enter" || e.key === " " || e.key === "Escape")) ||
+      e.type === "pointerdown" ||
+      e.type === "touchstart";
+    if (back) {
+      // 放開那一下的 click / keyup 會落在底下的頁面上，一起吃掉（不會誤觸按鈕或空白鍵點擊）。
+      if (e.type === "keydown") eatNextKeyup = e.code || "";
+      else eatNextClick = true;
+      return stopScreensaver();
     }
-    if (e.type === "click" && performance.now() < eatClickUntil) {
-      e.preventDefault();
-      e.stopPropagation();
-      eatClickUntil = 0;
-      return;
+    if (e.type === "pointermove" || e.type === "wheel" || e.type === "keydown") nudge();
+  };
+  const ACTIVE_EVS = ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "click"];
+  setBlocking = (on) => {
+    if (blocking === on) return;
+    blocking = on;
+    for (const type of ACTIVE_EVS) {
+      if (on) addEventListener(type, wakeActive, { capture: true, passive: type === "pointermove" });
+      else removeEventListener(type, wakeActive, { capture: true });
     }
+  };
+  if (active) setBlocking(true);
+  const bumpIdle = () => {
     lastInput = performance.now();
   };
-  for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "click"]) addEventListener(type, wake, { capture: true, passive: false });
-  addEventListener("scroll", () => (lastInput = performance.now()), { capture: true, passive: true });
+  for (const type of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart", "scroll"]) {
+    addEventListener(type, bumpIdle, { capture: true, passive: true });
+  }
+  addEventListener("click", swallowClick, true);
+  addEventListener("keyup", swallowKeyup, true);
+  addEventListener("pointercancel", clearEaters, { capture: true, passive: true });
+  addEventListener("blur", clearEaters);
   document.addEventListener("visibilitychange", () => {
     if (active?.gl) active.gl.pause(document.hidden);
     if (!document.hidden) lastInput = performance.now();

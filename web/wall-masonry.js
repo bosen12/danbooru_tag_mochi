@@ -51,10 +51,12 @@ export function mountMasonry(wall, { cols = () => "auto", minCol = 240, fixedMin
         if (r.width && r.bottom > 0 && r.top < innerHeight) before.set(node, r);
       }
     }
-    if (animate || reducedMotion()) {
-      for (const a of moving.values()) a.cancel();
-      moving.clear();
+    if (queued) {
+      cancelAnimationFrame(queued);
+      queued = 0;
     }
+    for (const a of moving.values()) a.cancel();
+    moving.clear();
     wall.dataset.masonry = String(n);
     wall.style.setProperty("--masonry-w", `${colW}px`);
     // 先寫寬度、再一起量高度：整面牆只排一次版。
@@ -112,19 +114,24 @@ export function mountMasonry(wall, { cols = () => "auto", minCol = 240, fixedMin
   // 牆變寬變窄：重排（欄數可能變了）。某一張變高變矮（只抽牌送去印、狀態字換行）：滑過去。
   const sizes = new WeakMap();
   const ro = new ResizeObserver((entries) => {
+    let widthChanged = false;
+    for (const e of entries) {
+      if (e.target === wall && wall.clientWidth !== lastWidth) {
+        widthChanged = true;
+        break;
+      }
+    }
     let moved = false;
     for (const e of entries) {
-      if (e.target === wall) {
-        if (wall.clientWidth !== lastWidth) soon(false);
-        continue;
-      }
+      if (e.target === wall) continue;
       const h = e.borderBoxSize?.[0]?.blockSize ?? e.contentRect.height;
       if (sizes.get(e.target) !== h) {
-        if (sizes.has(e.target)) moved = true;
+        if (sizes.has(e.target) && !widthChanged) moved = true;
         sizes.set(e.target, h);
       }
     }
-    if (moved) soon(true);
+    if (widthChanged) soon(false);
+    else if (moved) soon(true);
   });
   ro.observe(wall);
   const watch = (node) => node.nodeType === 1 && ro.observe(node);

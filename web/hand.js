@@ -631,7 +631,7 @@ export function createHand({
     const pickingNow = editing;
     const noteText = placed ? `${placed} 張在卡池裡` : "";
     G.paint({ picking: pickingNow, note: noteText });
-    if (open) measureHead(JSON.stringify([pickingNow, noteText, tags.length, groups.selected(), groups.list().map((g) => [g.id, g.name, g.tags.length])]));
+    if (open) measureHead(JSON.stringify([vw < 640, pickingNow, noteText, tags.length, groups.selected(), groups.list().map((g) => [g.id, g.name, g.tags.length])]));
     hint.hidden = !pickingNow;
     el.dataset.groups = pickingNow ? "false" : "true";
     // 說明字換了就淡進來（放牌、拿牌、挑牌時會換），不是一格換掉（2026-11-21）。
@@ -1487,17 +1487,25 @@ export function createHand({
   function mark(root) {
     if (!root) return;
     const set = new Set(tags);
+    const stamped = [];
+    const animate = !reduced();
     for (const n of root.querySelectorAll(".card[data-tag]")) {
       if (set.has(n.dataset.tag)) {
         // 剛加進手牌的那張：「手」像橡皮章壓下來（跟「在池」同一個手感）；本來就有的不重蓋。
-        if (n.dataset.inHand !== "true" && !reduced()) {
+        if (n.dataset.inHand !== "true" && animate) {
           n.classList.remove("is-hand-stamp");
-          void n.offsetWidth;
-          n.classList.add("is-hand-stamp");
-          setTimeout(() => n.classList.remove("is-hand-stamp"), DUR.long + 40);
+          stamped.push(n);
         }
         n.dataset.inHand = "true";
       } else delete n.dataset.inHand;
+    }
+    if (stamped.length) {
+      void root.offsetWidth;
+      for (const n of stamped) {
+        n.classList.add("is-hand-stamp");
+        clearTimeout(n._handStampTimer);
+        n._handStampTimer = setTimeout(() => n.classList.remove("is-hand-stamp"), DUR.long + 40);
+      }
     }
   }
 

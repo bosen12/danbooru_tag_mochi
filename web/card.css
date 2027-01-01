@@ -639,12 +639,16 @@ html[data-scrolling] .fav-hand {
   background: color-mix(in oklch, var(--color-paper) 97%, transparent);
 }
 
-/* 收起來的那 300ms：外框在縮，裡面的東西還要看得到（被外框切掉、牌一張張沉下去）。 */
-.fav-hand.is-collapsing[data-open] :is(.fav-body, .fav-hint, .fav-pick, .fav-tool, .fav-groups, .fav-gnote) {
+/* 收起來的那 300ms：外框在縮，裡面的東西還要看得到（被外框切掉、牌一張張沉下去）；保留 [hidden] 與 flex 排法。 */
+.fav-hand.is-collapsing[data-open] :is(.fav-body, .fav-hint, .fav-pick, .fav-tool, .fav-gnote):not([hidden]) {
   display: revert;
 }
 
-.fav-hand.is-collapsing[data-open] .fav-body {
+.fav-hand.is-collapsing[data-open] .fav-groups:not([hidden]) {
+  display: flex;
+}
+
+.fav-hand.is-collapsing[data-open] .fav-body:not([hidden]) {
   display: block;
 }
 

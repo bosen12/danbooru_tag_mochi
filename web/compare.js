@@ -17,7 +17,7 @@
  *   - 動的時候才掛 will-change，停下來就拿掉 —— 掛著的話瀏覽器會沿用小倍率的點陣去放大，放大後就糊了。
  *   - 滑鼠移到示意圖上就先把兩張大圖解碼好，點下去幾乎不用等。
  */
-import { el, ICONS } from "./ui.js";
+import { el, ICONS, holdOverlay, isTopOverlay } from "./ui.js";
 import { viewSrc } from "./gen.js";
 import { lockScroll, unlockScroll } from "./scroll-lock.js";
 import { reducedMotion, seat, DUR, CURVE, css } from "./motion.js";
@@ -441,8 +441,9 @@ export function openCompare(t, from = null) {
   zoomBtn.addEventListener("click", () => toggleNative());
 
   // ---------- 鍵盤（掛在 window 的捕獲階段：比底下詳情彈窗的 Esc／Tab 早，只關這一層）----------
+  const releaseOverlay = holdOverlay(box);
   const onKey = (e) => {
-    if (!box.isConnected) return;
+    if (!box.isConnected || !isTopOverlay(box)) return;
     const k = e.key;
     if (k === "Escape") {
       e.preventDefault();
@@ -488,6 +489,7 @@ export function openCompare(t, from = null) {
   function shut() {
     if (box.dataset.state === "out") return;
     box.dataset.state = "out";
+    releaseOverlay();
     window.removeEventListener("keydown", onKey, true);
     window.removeEventListener("resize", onResize);
     cancelAnimationFrame(raf);

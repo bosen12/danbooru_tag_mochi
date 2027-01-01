@@ -117,8 +117,10 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
   }
 
   function begin(state, x, y) {
+    if (!state.node.isConnected) return end(state, true);
     state.node.classList.remove("is-pressing");
     const r = state.node.getBoundingClientRect();
+    if (!r.width || !r.height) return end(state, true);
     const card = cloneCard(state.node);
     card.removeAttribute("id");
     card.classList.remove("is-pressing", "is-stamped", "is-carried", "is-clashing", "is-landed", "dropped");
@@ -410,6 +412,7 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
   }
 
   function end(state, cancelled) {
+    if (active === state) active = null;
     clearTimeout(state.hold);
     clearTimeout(state.settle);
     cancelAnimationFrame(state.edgeRaf);
@@ -420,6 +423,8 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
     window.removeEventListener("pointerup", state.onUp);
     window.removeEventListener("pointercancel", state.onCancel);
     window.removeEventListener("keydown", state.onKey, true);
+    window.removeEventListener("blur", state.onAbort);
+    document.removeEventListener("visibilitychange", state.onVis);
     if (state.dragging) {
       // 放開／Esc 可能早於下一格：落地與回彈從最後收到的位置開始。
       paintMove(state);
@@ -455,7 +460,6 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
         goHome(state);
       }
     }
-    active = null;
   }
 
   function attach(node, payload) {
@@ -490,15 +494,22 @@ export function createDrag({ zones, onDrop, onOver, onMove, onHold }) {
           end(state, true);
         }
       };
+      state.onAbort = () => end(state, true);
+      state.onVis = () => {
+        if (document.hidden) end(state, true);
+      };
       window.addEventListener("pointermove", state.onMove, { passive: false });
       window.addEventListener("pointerup", state.onUp);
       window.addEventListener("pointercancel", state.onCancel);
       window.addEventListener("keydown", state.onKey, true);
+      window.addEventListener("blur", state.onAbort);
+      document.addEventListener("visibilitychange", state.onVis);
       if (touch) {
         // 長按的這 280ms 牌慢慢往下壓（CSS 的過渡），看得出再按一下就拿起來了。
         if (!reduced()) node.classList.add("is-pressing");
         state.hold = setTimeout(() => {
           if (active !== state) return;
+          if (!state.node.isConnected) return end(state, true);
           buzz(12);
           begin(state, state.x0, state.y0);
         }, TOUCH_HOLD);

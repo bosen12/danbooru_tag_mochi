@@ -435,7 +435,14 @@ function wireSearch() {
     }
   });
   addEventListener("keydown", (e) => {
-    if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && !document.querySelector(".overlay")) {
+    if (
+      e.key === "/" &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !e.target?.closest?.("input, textarea, select, [contenteditable]") &&
+      !document.querySelector(".overlay, .tmv")
+    ) {
       e.preventDefault();
       q.focus();
     }

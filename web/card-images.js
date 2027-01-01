@@ -209,6 +209,13 @@ export function artFallback(img) {
  */
 export function cloneCard(node, artSource = node) {
   const clone = node.cloneNode(true);
+  // 清除 3D 傾斜與反光狀態，避免拖曳／飛牌影子帶著傾斜角或 soft-light 反光層一起飛。
+  delete clone.dataset.tilt;
+  for (const k of ["--rx", "--ry", "--gx", "--gy"]) clone.style.removeProperty(k);
+  for (const tilted of clone.querySelectorAll("[data-tilt]")) {
+    delete tilted.dataset.tilt;
+    for (const k of ["--rx", "--ry", "--gx", "--gy"]) tilted.style.removeProperty(k);
+  }
   const own = [...node.querySelectorAll("img")];
   const from = [...artSource.querySelectorAll("img")];
   for (const [i, img] of [...clone.querySelectorAll("img")].entries()) {
@@ -221,14 +228,19 @@ export function cloneCard(node, artSource = node) {
     img.removeAttribute("srcset");
     img.removeAttribute("sizes");
     img.removeAttribute("data-art-pick"); // resize／DPR 重量尺寸只照顧真正的牌。
+    const src = source.currentSrc || source.src || source._heldSrc || "";
+    if (!src) {
+      img.remove();
+      continue;
+    }
+    const decoded = Boolean(source.complete && source.naturalWidth);
     img.loading = "eager";
-    img.decoding = "async";
+    img.decoding = decoded ? "sync" : "async";
     const ready = () => { if (img.naturalWidth) img.dataset.ready = "1"; };
     img.addEventListener("load", ready);
     img.addEventListener("error", () => { if (!artFallback(img)) img.remove(); });
-    // 來源的圖還收著（卡冊還沒輪到它抓，holdArt）：用收著的網址，不要寫空字串（會 error、退回去抓原圖）。
-    img.src = source.currentSrc || source.src || source._heldSrc || "";
-    if (source.complete && source.naturalWidth) img.dataset.ready = "1";
+    img.src = src;
+    if (decoded) img.dataset.ready = "1";
     else delete img.dataset.ready;
     if (img.complete) ready();
   }

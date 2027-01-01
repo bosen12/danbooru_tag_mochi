@@ -2812,7 +2812,8 @@ body.fuse {
 
 @media (prefers-reduced-motion: reduce) {
   .case-jump,
-  .case-jump-arrow {
+  .case-jump-arrow,
+  .pool-pill {
     animation: none;
   }
 }
@@ -2983,7 +2984,7 @@ body.fuse {
   .card.is-carried,
   .card.is-clashing,
   .trials.is-shuffling .trial,
-  .pv-sheet.is-developing img,
+  .pv-sheet.is-developing img:not(.pv-under),
   .pv-sheet img.is-pv-in,
   .card.is-returned,
   .starters.is-shuffled .starter,

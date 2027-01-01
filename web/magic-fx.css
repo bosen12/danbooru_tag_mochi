@@ -619,12 +619,17 @@ html[data-mfx-lens="on"] :is(
   height: 15px;
   border-radius: 50%;
   pointer-events: none;
+  /* 深色模式 --color-good 較亮，用深墨色勾確保 >= 8.9:1 對比；淺色模式用白勾 (>= 5.6:1) */
   background:
     var(--color-good)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.4l3 3L12.6 5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.4l3 3L12.6 5' fill='none' stroke='%230c1016' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
     center / 10px 10px no-repeat;
   box-shadow: 0 0 0 1.5px var(--color-paper), 0 2px 6px var(--color-shade);
   animation: mfx-check-in 260ms var(--ease-settle, cubic-bezier(0.2, 0.9, 0.3, 1.2)) both;
+}
+
+:root[data-theme="light"] .mfx-copied::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.4l3 3L12.6 5' fill='none' stroke='%23ffffff' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 /* ==========================================================================
@@ -651,15 +656,15 @@ body.film-page .mfx-grain {
 }
 
 /* ==========================================================================
- * 11. Magnetic Pull — 桌機核心圓鈕與浮動主鈕克制磁吸微偏移（使用 translate，不干擾 transform）
+ * 11. Magnetic Pull — 桌機核心圓鈕與浮動主鈕克制磁吸微偏移（不覆寫按鈕既有 transition）
  * ========================================================================== */
 @media (hover: hover) and (pointer: fine) {
   .mfx-magnetic {
     translate: var(--mfx-mag-x, 0px) var(--mfx-mag-y, 0px);
-    transition: translate 220ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+    --mfx-mag-dur: 220ms;
   }
   .mfx-magnetic[data-mfx-pull="true"] {
-    transition: translate 90ms linear;
+    --mfx-mag-dur: 90ms;
   }
 }
 
@@ -692,7 +697,7 @@ body.film-page .mfx-grain {
     transform var(--dur-short, 220ms) var(--ease-out, ease-out),
     border-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
     background-color var(--dur-micro, 120ms) var(--ease-out, ease-out),
-    translate 220ms var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+    translate var(--mfx-mag-dur, 220ms) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
 /* 有廢字簍（墨池）或浮動付印鈕（疊印台）的房間，自動疊在它上方，絕不互蓋 */

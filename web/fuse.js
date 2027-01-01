@@ -1855,6 +1855,10 @@ function renderPreview({ develop = false } = {}) {
   if (src) {
     if (!img) {
       img = el("img", { alt: "", decoding: "async", draggable: "false" });
+      img.addEventListener("error", () => {
+        img.classList.remove("is-waiting");
+        pv.sheet.querySelector(".pv-under")?.remove();
+      });
       pv.sheet.prepend(img);
       watchGone(img, goneAt);
     }
@@ -1877,14 +1881,21 @@ function renderPreview({ develop = false } = {}) {
         if (p) p._hiresUnder = null;
         // 載好、動畫開始之前先藏著（app.js paintShot 同一段）：不然成品先整張露出兩格，跳回預覽才開始顯影。
         img.classList.add("is-waiting");
-        img.addEventListener("error", () => img.classList.remove("is-waiting"), { once: true });
         if (!develop) {
           const fade = () => {
             if (img.getAttribute("src") !== src) return;
-            img.classList.remove("is-waiting");
-            img.classList.remove("is-pv-in");
-            void img.offsetWidth;
-            img.classList.add("is-pv-in");
+            img.classList.remove("is-waiting", "is-pv-in");
+            requestAnimationFrame(() => {
+              if (img.getAttribute("src") !== src) return;
+              img.classList.add("is-pv-in");
+              img.addEventListener(
+                "animationend",
+                () => {
+                  if (img.getAttribute("src") === src) pv.sheet.querySelector(".pv-under")?.remove();
+                },
+                { once: true }
+              );
+            });
           };
           img.addEventListener("load", fade, { once: true });
         }
@@ -1894,6 +1905,8 @@ function renderPreview({ develop = false } = {}) {
     img.alt = `試印 ${t.letter} 的成品`;
   } else if (img && img.dataset.fading !== "1") {
     // 份量或牌改了、這一張試印沒有對得上的成品：圖淡掉，不要用 leave() 的縮小（那是離場，預覽框還在）。
+    clearTimeout(pv.sheet._developTimer);
+    pv.sheet.classList.remove("is-developing");
     pv.sheet.querySelector(".pv-under")?.remove();
     if (reduced()) img.remove();
     else {
@@ -1912,14 +1925,17 @@ function renderPreview({ develop = false } = {}) {
     const sheet = pv.sheet;
     const go = () => {
       if (img.getAttribute("src") !== src) return;
+      clearTimeout(sheet._developTimer);
       sheet.classList.remove("is-developing");
       img.classList.remove("is-waiting", "is-pv-in"); // 不拿掉的話，顯影一收淡入就重播，成品整張變黑再浮出來（app.js 同一段）
-      void sheet.offsetWidth;
-      sheet.classList.add("is-developing");
-      setTimeout(() => {
-        sheet.classList.remove("is-developing");
-        if (img.getAttribute("src") === src) sheet.querySelector(".pv-under")?.remove();
-      }, 1300);
+      requestAnimationFrame(() => {
+        if (img.getAttribute("src") !== src) return;
+        sheet.classList.add("is-developing");
+        sheet._developTimer = setTimeout(() => {
+          sheet.classList.remove("is-developing");
+          if (img.getAttribute("src") === src) sheet.querySelector(".pv-under")?.remove();
+        }, 1300);
+      });
     };
     if (img.complete && img.naturalWidth) go();
     else img.addEventListener("load", go, { once: true });
@@ -3125,6 +3141,9 @@ function drawRelations(events = []) {
   // （卡池右邊特意空了一條），沿留白下到另一列，再從那一列的空隙回到另一張牌。一張牌都不壓。
   const gutter = box.clientWidth - 26;
   const R = 6;
+  const clashNodes = new Set();
+  let clashSound = false;
+  let pendingNotice = null;
   rels.forEach((r, k) => {
     const na = plateNode(r.a);
     const nb = plateNode(r.b);
@@ -3165,24 +3184,33 @@ function drawRelations(events = []) {
     svg.append(path);
     labels.push(el("span", { class: "rel-tag", dataset: { kind: r.kind, a: r.a, b: r.b }, style: `left:${mid.x}px;top:${mid.y}px` }, REL_ZH[r.kind]));
     if (isFresh && r.kind === "clash") {
-      for (const n of [na, nb]) {
-        n.classList.remove("is-clashing");
-        void n.offsetWidth;
-        n.classList.add("is-clashing");
-        // 抖完就收掉（跟墨池一樣）：版上的牌節點會重用，標記留著的話每次換一批都再抖一次。
-        setTimeout(() => n.classList.remove("is-clashing"), 460);
-      }
-      if (events.length) setTimeout(() => sfx.clash(), 120);
-      plateNotice = { kind: "clash", text: `相剋：「${zh(r.a)}」跟「${zh(r.b)}」同時成立不了，引擎會擠掉其中一個` };
-      renderPlateNotice();
+      clashNodes.add(na);
+      clashNodes.add(nb);
+      if (events.length) clashSound = true;
+      pendingNotice = { kind: "clash", text: `相剋：「${zh(r.a)}」跟「${zh(r.b)}」同時成立不了，引擎會擠掉其中一個` };
     }
     if (isFresh && r.kind === "echo" && events.length) {
-      plateNotice = { kind: "echo", text: `呼應：「${zh(r.a)}」配「${zh(r.b)}」，這個地方做這件事剛好` };
-      renderPlateNotice();
+      pendingNotice = { kind: "echo", text: `呼應：「${zh(r.a)}」配「${zh(r.b)}」，這個地方做這件事剛好` };
     }
   });
   layer.append(...labels);
   box.append(layer);
+  if (clashNodes.size) {
+    for (const n of clashNodes) n.classList.remove("is-clashing");
+    requestAnimationFrame(() => {
+      for (const n of clashNodes) {
+        if (!n.isConnected) continue;
+        n.classList.add("is-clashing");
+        clearTimeout(n._clashTimer);
+        n._clashTimer = setTimeout(() => n.classList.remove("is-clashing"), 460);
+      }
+    });
+  }
+  if (clashSound) setTimeout(() => sfx.clash(), 120);
+  if (pendingNotice) {
+    plateNotice = pendingNotice;
+    renderPlateNotice();
+  }
   // 新出現的線一筆畫出來；畫完把虛線樣式還給 CSS（附帶、相剋本來就是虛線）。
   const drawLines = () => {
     for (const path of drawIn) {
@@ -3234,8 +3262,11 @@ function setRelFocus(tag) {
 /* ---------- 牌的小選單 ---------- */
 
 let pop = null;
+let popOutsideTimer = 0;
 
 function closePop({ focus = false } = {}) {
+  clearTimeout(popOutsideTimer);
+  popOutsideTimer = 0;
   if (!pop) return;
   const back = pop._anchorTag;
   const from = pop._from;
@@ -3384,7 +3415,11 @@ function openPop(anchor, tag, from, skipped = []) {
   }
   anchor.classList.add("is-popped");
   pop._anchorNode = anchor;
-  setTimeout(() => document.addEventListener("pointerdown", onPopOutside, true), 0);
+  clearTimeout(popOutsideTimer);
+  popOutsideTimer = setTimeout(() => {
+    popOutsideTimer = 0;
+    if (pop) document.addEventListener("pointerdown", onPopOutside, true);
+  }, 0);
   pop.querySelector(skipped.length ? ".swap-ghost" : ".pop-acts button")?.focus({ preventScroll: true });
 }
 

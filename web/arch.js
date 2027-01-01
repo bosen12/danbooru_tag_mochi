@@ -226,6 +226,7 @@ function buildMap() {
       e.path.classList.add("is-run");
       info.replaceChildren(el("p", { class: "map-info-k" }, `${NODES[a].t} → ${NODES[b].t}`), el("h3", {}, label));
       await travel(svg, e.path, e.from !== a);
+      if (token !== playing) return;
       nodeEls.get(b).classList.add("is-lit");
     }
   };

@@ -178,12 +178,43 @@ function initLens() {
     }
     const size = 184;
     const half = size / 2;
-    const rx = (mx - r.left) / r.width;
-    const ry = (my - r.top) / r.height;
-    const bgW = r.width * zoom;
-    const bgH = r.height * zoom;
-    const bgX = -(rx * bgW - half);
-    const bgY = -(ry * bgH - half);
+    const nw = activeImg.naturalWidth || r.width;
+    const nh = activeImg.naturalHeight || r.height;
+    const cs = getComputedStyle(activeImg);
+    const fit = cs.objectFit || "fill";
+    let drawW = r.width;
+    let drawH = r.height;
+    if (fit === "cover" || fit === "contain") {
+      const s = fit === "cover" ? Math.max(r.width / nw, r.height / nh) : Math.min(r.width / nw, r.height / nh);
+      drawW = nw * s;
+      drawH = nh * s;
+    } else if (fit === "none") {
+      drawW = nw;
+      drawH = nh;
+    } else if (fit === "scale-down") {
+      const s = Math.min(1, Math.min(r.width / nw, r.height / nh));
+      drawW = nw * s;
+      drawH = nh * s;
+    }
+    const posParts = (cs.objectPosition || "50% 50%").split(/\s+/);
+    const parsePos = (tok, avail) => {
+      if (!tok) return avail * 0.5;
+      if (tok.endsWith("%")) return (parseFloat(tok) / 100) * avail;
+      if (tok.endsWith("px")) return parseFloat(tok);
+      return avail * 0.5;
+    };
+    const offX = parsePos(posParts[0], r.width - drawW);
+    const offY = parsePos(posParts[1] ?? posParts[0], r.height - drawH);
+    const relX = mx - r.left - offX;
+    const relY = my - r.top - offY;
+    if (relX < 0 || relX > drawW || relY < 0 || relY > drawH) {
+      hide();
+      return;
+    }
+    const bgW = drawW * zoom;
+    const bgH = drawH * zoom;
+    const bgX = -(relX * zoom - half);
+    const bgY = -(relY * zoom - half);
 
     const src = fullSrcOf(activeImg);
     if (lens.dataset.src !== src) {
@@ -346,18 +377,22 @@ function initFavDock() {
       }
       const slots = fan.querySelectorAll(".fav-slot");
       if (slots.length < 2) return;
+      // 先批次讀取所有幾何座標，再批次寫入樣式，避免讀寫交錯造成 N 次強制重排
+      const measured = [];
       let bestSlot = null;
       let bestDist = Infinity;
       for (const slot of slots) {
         const card = slot.querySelector(".fav-card");
         if (!card) continue;
         const r = slot.getBoundingClientRect();
-        const cx = r.left + r.width / 2;
-        const d = Math.abs(px - cx);
+        const d = Math.abs(px - (r.left + r.width / 2));
         if (d < bestDist) {
           bestDist = d;
           bestSlot = slot;
         }
+        measured.push({ slot, card, d });
+      }
+      for (const { slot, card, d } of measured) {
         if (d < RADIUS) {
           const w = 0.5 * (1 + Math.cos((Math.PI * d) / RADIUS)); // 平滑餘弦鐘形曲線
           card.style.setProperty("--mfx-dock-s", (1 + MAX_SCALE * w).toFixed(3));
@@ -366,9 +401,9 @@ function initFavDock() {
           card.style.removeProperty("--mfx-dock-s");
           card.style.removeProperty("--mfx-dock-y");
         }
-        delete slot.dataset.mfxDockHi;
+        if (slot === bestSlot && bestDist < 70) slot.dataset.mfxDockHi = "true";
+        else delete slot.dataset.mfxDockHi;
       }
-      if (bestSlot && bestDist < 70) bestSlot.dataset.mfxDockHi = "true";
     };
 
     fan.addEventListener(
@@ -384,6 +419,9 @@ function initFavDock() {
     fan.addEventListener("pointerleave", () => {
       inside = false;
       reset();
+    });
+    window.addEventListener("mochi:motionchange", () => {
+      if (isLightOrReduced()) reset();
     });
   };
 
@@ -782,6 +820,12 @@ function initMagneticButtons() {
     cur = null;
   });
   document.addEventListener("pointerdown", () => release(cur), { capture: true, passive: true });
+  window.addEventListener("mochi:motionchange", () => {
+    if (isLightOrReduced()) {
+      release(cur);
+      cur = null;
+    }
+  });
 }
 
 /* ==========================================================================
@@ -819,26 +863,43 @@ function initScrollTopRing() {
   document.body.append(btn);
 
   let raf = 0;
+  let maxScroll = 0;
+  let lastShow = "false";
+  let lastDash = "";
+  const measure = () => {
+    maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  };
   const sync = () => {
     raf = 0;
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
     const y = window.scrollY || document.documentElement.scrollTop || 0;
     const show = maxScroll > window.innerHeight * 0.8 && y > Math.max(420, window.innerHeight * 0.9);
-    btn.dataset.show = show ? "true" : "false";
+    const nextShow = show ? "true" : "false";
+    if (nextShow !== lastShow) {
+      lastShow = nextShow;
+      btn.dataset.show = nextShow;
+    }
     if (show && ring && maxScroll > 0) {
       const p = Math.min(1, Math.max(0, y / maxScroll));
-      ring.style.strokeDashoffset = (CIRC * (1 - p)).toFixed(2);
+      const dash = (CIRC * (1 - p)).toFixed(1);
+      if (dash !== lastDash) {
+        lastDash = dash;
+        ring.style.strokeDashoffset = dash;
+      }
     }
   };
   const schedule = () => {
     if (!raf) raf = requestAnimationFrame(sync);
   };
+  const onLayout = () => {
+    measure();
+    schedule();
+  };
   window.addEventListener("scroll", schedule, { passive: true });
-  window.addEventListener("resize", schedule, { passive: true });
+  window.addEventListener("resize", onLayout, { passive: true });
   if (typeof ResizeObserver === "function" && document.body) {
-    new ResizeObserver(schedule).observe(document.body);
+    new ResizeObserver(onLayout).observe(document.body);
   }
-  schedule();
+  onLayout();
 }
 
 /* ==========================================================================

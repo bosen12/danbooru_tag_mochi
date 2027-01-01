@@ -406,6 +406,10 @@ export function anyOverlay() {
   return openOverlays.length > 0;
 }
 
+export function isTopOverlay(node) {
+  return openOverlays.at(-1) === node;
+}
+
 /**
  * 不是 openSheet 開的全螢幕層（牌系 tagmap-view.js）疊在彈窗上面：登記成最上層，
  * 底下的彈窗就不接 Esc、Tab（onKey 只理最上層），anyOverlay() 也算它。回傳拿掉登記的函式。
@@ -420,6 +424,7 @@ export function holdOverlay(node) {
 /* ---------- 提示 ---------- */
 
 let toastTimer = null;
+let toastLaterTimer = 0;
 // 帶按鈕的提示還剩多久：滑鼠移過去、鍵盤走到按鈕上就先停住倒數（伸手去按的時候不會剛好消失）。
 let toastDeadline = 0;
 let toastLeft = 0;
@@ -429,6 +434,8 @@ let toastWired = false;
 function hideToast() {
   const t = document.getElementById("toast");
   clearTimeout(toastTimer);
+  clearTimeout(toastLaterTimer);
+  toastLaterTimer = 0;
   toastNow = null;
   if (!t) return;
   t.dataset.show = "false";
@@ -437,7 +444,7 @@ function hideToast() {
   // 等「復原」收掉才輪到的背景消息（見 toast 的 later）。
   const next = toastLater;
   toastLater = null;
-  if (next) setTimeout(() => toast(next.text, { ms: next.ms, action: next.action }), 180);
+  if (next) toastLaterTimer = setTimeout(() => toast(next.text, { ms: next.ms, action: next.action }), 180);
 }
 
 /** 背景來的消息（Hires 好了、網路回來了…）碰上還掛著「復原」的那則：先排著，等它收掉再出；只留最新一則。 */
@@ -487,6 +494,8 @@ export function toast(text, { action = null, ms = action ? 5200 : 2600, later = 
   const t = document.getElementById("toast");
   if (!t) return;
   wireToast(t);
+  clearTimeout(toastLaterTimer);
+  toastLaterTimer = 0;
   // later：不是使用者剛按的、是背景自己發生的事。現在掛著一則帶「復原」的，就別把它擠掉 ——
   // 以前無限抽、Hires 跑著時撤下一張，「復原」幾秒內就被「Hires 好了」蓋掉，按 Z 也沒用了。
   if (later && toastNow && t.dataset.show === "true") {
@@ -546,6 +555,7 @@ export function toast(text, { action = null, ms = action ? 5200 : 2600, later = 
 
 /** 紙墨風格確認對話框：危險操作預設聚焦「取消」防誤按 Enter，支援 Esc／Tab 焦點循環與彈簧進退場。 */
 let activeConfirmClose = null;
+let confirmSeq = 0;
 export function confirmDialog({
   title = "確認操作",
   message = "",
@@ -557,7 +567,7 @@ export function confirmDialog({
   const returnFocus = document.activeElement;
   return new Promise((resolve) => {
     let closed = false;
-    const idBase = `mochi-dlg-${Date.now().toString(36)}`;
+    const idBase = `mochi-dlg-${Date.now().toString(36)}-${++confirmSeq}`;
     const btnCancel = el("button", { type: "button", class: "btn btn-small pressable" }, cancelLabel);
     const btnOk = el("button", { type: "button", class: `btn btn-small pressable ${danger ? "btn-danger" : "btn-primary"}` }, confirmLabel);
     const bg = el("div", { class: "mochi-dlg-bg" });
@@ -568,9 +578,10 @@ export function confirmDialog({
       el("p", { class: "mochi-dlg-body", id: `${idBase}-b` }, message),
       el("div", { class: "mochi-dlg-acts" }, btnCancel, btnOk)
     );
-    const root = el("div", { class: "mochi-dlg" }, bg, panel);
+    const root = el("div", { class: "mochi-dlg", id: idBase }, bg, panel);
     document.body.append(root);
     const release = holdOverlay(root);
+    lockScroll(idBase);
 
     const finish = (result) => {
       if (closed) return;
@@ -578,6 +589,7 @@ export function confirmDialog({
       if (activeConfirmClose === finish) activeConfirmClose = null;
       document.removeEventListener("keydown", onKey, true);
       release();
+      unlockScroll(idBase);
       root.inert = true;
       const done = () => {
         root.remove();
@@ -593,6 +605,7 @@ export function confirmDialog({
     };
 
     const onKey = (e) => {
+      if (openOverlays.at(-1) !== root) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -656,12 +669,13 @@ export function dropToastAction(action) {
 // 還救得回來的那幾步，新的在後。上一則「復原」還掛著時又刪一個：先前那個接在後面，復原完這個再輪到它
 // （2026-12-28：以前連刪兩個，第一個的「復原」被蓋掉就救不回來）。提示收掉就整疊算了。
 let undoStack = [];
+let undoPending = 0;
 /**
  * 帶「復原」的提示。run 丟錯就說原因、「復原」留著可以再按（以前失敗一次就沒有按鈕了）。
  * key：這一頁有接快捷鍵才給（墨池、卡冊的 Z）。
  */
 export function undoToast(text, run, { key } = {}) {
-  if (!toastNow?.undo) undoStack = [];
+  if (!toastNow?.undo && !undoPending) undoStack = [];
   const item = { text, run, key };
   undoStack.push(item);
   showUndo(item, text);
@@ -675,11 +689,14 @@ function showUndo(item, text, ms) {
       undo: true,
       run: async () => {
         undoStack = undoStack.filter((x) => x !== item);
+        undoPending++;
         try {
           await item.run();
         } catch (err) {
           undoStack.push(item);
           return showUndo(item, `復原不了：${friendlyError(err)}`, 9000);
+        } finally {
+          undoPending--;
         }
         // 途中又刪了別的：那則正掛著，不蓋掉。
         const left = undoStack.at(-1);

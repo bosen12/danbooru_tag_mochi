@@ -158,16 +158,18 @@
 @media (min-width: 75rem) {
   html[data-ai-panel="open"] .layout {
     margin-right: calc(var(--ai-w) + var(--space-sm));
-    transition: margin-right var(--dur-medium) var(--ease-out);
   }
-  html[data-ai-panel="open"] .trash {
+  html[data-ai-panel="open"] .trash,
+  html[data-ai-panel="open"] .trash-panel {
     right: calc(var(--ai-w) + var(--space-md) * 1.5);
   }
   /* 底部浮動列：置中在聊天室左邊剩下的那一塊。不能也設 right —— left、right 都有，這條會被拉成整排長、
    * 按鈕擠在左邊（2026-11-19 專案主截圖）。 */
-  /* 偏好卡牌（托盤）就疊在浮動列上面：一起置中在同一塊，兩顆對齊。 */
+  /* 偏好卡牌（托盤）、提示與印好膠囊也一起置中在同一塊，避免與右側面板重疊。 */
   html[data-ai-panel="open"] .go-float,
-  html[data-ai-panel="open"] .fav-hand {
+  html[data-ai-panel="open"] .fav-hand,
+  html[data-ai-panel="open"] .toast,
+  html[data-ai-panel="open"] .done-pill {
     left: calc((100% - var(--ai-w) - var(--space-sm)) / 2);
   }
   /* 托盤展開時的寬度上限也換成那一塊的寬（原本是整個畫面減 20px：置中在左邊那塊之後會超出左緣）。 */
@@ -176,8 +178,19 @@
     width: min(calc(100vw - var(--ai-w) - var(--space-sm) - 20px), max(var(--fav-want, 360px), 360px));
   }
 }
-/* 開關聊天室時兩顆跟著版面滑過去，不是一格跳（只在助手開著時加；原本的過渡照列，只多一個 left）。 */
+/* 開關聊天室時版面、浮動列、廢字簍跟著滑過去，開關都平順不突跳。 */
 @media (min-width: 75rem) and (prefers-reduced-motion: no-preference) {
+  html[data-ai] .layout {
+    transition: margin-right var(--dur-medium) var(--ease-out);
+  }
+  html[data-ai] .trash {
+    transition:
+      right var(--dur-medium) var(--ease-out),
+      border-color var(--dur-micro) var(--ease-out),
+      color var(--dur-micro) var(--ease-out),
+      background-color var(--dur-micro) var(--ease-out),
+      transform var(--dur-short) var(--ease-out);
+  }
   html[data-ai] .go-float {
     transition:
       left var(--dur-medium) var(--ease-out),

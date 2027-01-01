@@ -393,6 +393,8 @@ export function openPalette() {
   input.focus({ preventScroll: true });
   const panel = root.querySelector(".pal-panel");
   const bg = root.querySelector(".pal-bg");
+  panel.getAnimations().forEach((a) => a.cancel());
+  bg.getAnimations().forEach((a) => a.cancel());
   if (!reducedMotion()) {
     spring(panel, [{ opacity: 0, transform: "translateY(-10px) scale(0.97)" }, { opacity: 1, transform: "none" }], "snappy");
     trackMotion(bg.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.short, easing: css(CURVE.out) }));
@@ -407,6 +409,8 @@ export function closePalette({ restoreFocus = true } = {}) {
   root.inert = true;
   const panel = root.querySelector(".pal-panel");
   const bg = root.querySelector(".pal-bg");
+  panel.getAnimations().forEach((a) => a.cancel());
+  bg.getAnimations().forEach((a) => a.cancel());
   const finish = () => {
     if (isOpen) return;
     root.hidden = true;

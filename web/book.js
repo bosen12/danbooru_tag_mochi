@@ -1731,12 +1731,12 @@ function sizeCells(grid) {
       grid.style.removeProperty("--book-cell-h");
       rowH = 0;
     } else if (measureRow()) {
-      if (spot) {
-        // 放大時先撐出新的總高度，避免瀏覽器把捲動位置截在舊頁尾。
+      if (spot || anchor >= 0) {
+        // 放大或縮窄重排時先撐出新的總高度，避免瀏覽器把捲動位置截在舊頁尾。
         setPad(padTop, Math.floor(winStart / cols));
         setPad(padBottom, Math.ceil(list.length / cols) - Math.ceil(winEnd / cols));
-        scrollTo({ top: gridTopY() + Math.floor(spot.index / cols) * rowH - spot.y, behavior: "instant" });
       }
+      if (spot) scrollTo({ top: gridTopY() + Math.floor(spot.index / cols) * rowH - spot.y, behavior: "instant" });
       else if (anchor >= 0) scrollTo({ top: gridTopY() + Math.floor(anchor / cols) * rowH, behavior: "instant" });
       layoutWindow(true);
     }
@@ -3152,10 +3152,20 @@ const workSrc = (x) => thumbSrc(x.albumThumb || viewSrc(x.image));
  * 這張作品的原圖還在不在。ComfyUI 那邊把原圖刪了（又沒收藏）就不顯示、張數也不算它（2026-10-26 專案主：自己清掉）。
  * 只認 404（伺服器說原圖不在了）；ComfyUI 沒開是 502，那時候圖都還在，不能整排清掉。
  */
-async function workGone(src) {
-  const r = await fetch(src, { cache: "no-store" }).catch(() => null);
-  r?.body?.cancel().catch(() => {});
-  return r?.status === 404;
+const goneChecks = new Map();
+function workGone(src) {
+  let p = goneChecks.get(src);
+  if (!p) {
+    p = fetch(src, { cache: "no-store" })
+      .then((r) => {
+        r?.body?.cancel().catch(() => {});
+        return r?.status === 404;
+      })
+      .catch(() => false)
+      .finally(() => goneChecks.delete(src));
+    goneChecks.set(src, p);
+  }
+  return p;
 }
 
 // 前幾張在背景確認原圖還在不在。格子先佔好長寬比，不等這幾張（以前等探完，一張慢圖拖住整排）。
@@ -3316,13 +3326,7 @@ function worksOf(card) {
     more.hidden = fromLog >= total;
     grow.done();
     growSheet.done();
-    head.forEach((x, i) => {
-      workAlive(x).then((ok) => {
-        if (turn !== painting || ok || gone.has(x.image)) return;
-        const tile = tiles[i];
-        if (tile?.isConnected) onGone(x, tile);
-      });
-    });
+    // 畫面上的 workTile <img> 自己就會載入並在 onerror 呼叫 workGone → onGone，不必再另外建 new Image() 重複請求。
   };
 
   const load = async (offset) => {

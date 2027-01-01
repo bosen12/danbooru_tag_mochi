@@ -284,7 +284,7 @@ html[lang="en"] .ab-hero h1 em {
   /* 牌的插畫在右邊、書脊在左邊：左邊的牌疊在上面，蓋住的是右鄰的書脊，每張的插畫都看得到。 */
   z-index: calc(var(--n) - var(--i));
   transform-origin: 50% 140%;
-  transform: rotate(calc(var(--spread) * 13deg)) translateY(calc(abs(var(--spread)) * 10px));
+  transform: rotate(calc(var(--spread) * 13deg)) translateY(calc(max(var(--spread), var(--spread) * -1) * 10px));
   box-shadow:
     0 1px 0 var(--color-shine) inset,
     0 22px 40px -16px var(--color-shade),
@@ -296,7 +296,7 @@ html[lang="en"] .ab-hero h1 em {
 /* 滑過一張：抬起來、轉正一點。 */
 @media (hover: hover) and (pointer: fine) {
   .ab-fan-card:hover {
-    transform: rotate(calc(var(--spread) * 13deg)) translateY(calc(abs(var(--spread)) * 10px - 28px)) scale(1.06);
+    transform: rotate(calc(var(--spread) * 13deg)) translateY(calc(max(var(--spread), var(--spread) * -1) * 10px - 28px)) scale(1.06);
     z-index: 20;
   }
 }

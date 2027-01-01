@@ -117,8 +117,13 @@
 
   apply();
   mq?.addEventListener?.("change", () => pref() === "auto" && apply());
-  // 別的分頁換了：跟著換。
-  addEventListener("storage", (e) => e.key === KEY && apply());
+  // 別的分頁換了或清掉儲存：跟著換並同步通知本頁監聽者。
+  addEventListener("storage", (e) => {
+    if (!e.key || e.key === KEY) {
+      apply();
+      dispatchEvent(new CustomEvent("mochi:themechange", { detail: { pref: pref(), theme: resolve() } }));
+    }
+  });
   globalThis.MochiTheme = { pref, resolve, set, toggle };
 
   const ICON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor" stroke="none"/></svg>';

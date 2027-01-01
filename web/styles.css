@@ -34,11 +34,14 @@ body *:hover {
   scrollbar-color: var(--color-rule) transparent;
 }
 
+html {
+  background: var(--color-paper);
+}
+
 html,
 body {
   margin: 0;
   overflow-x: clip;
-  background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-body);
   line-height: 1.55;
@@ -51,9 +54,7 @@ body {
 body {
   min-height: 100dvh;
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
-  background:
-    radial-gradient(ellipse 50% 40% at 62% 18%, var(--color-pool-soft), transparent 70%),
-    var(--color-paper);
+  background: radial-gradient(ellipse 50% 40% at 62% 18%, var(--color-pool-soft), transparent 70%);
 }
 
 button,
@@ -978,7 +979,7 @@ body #wf-pick-btn.has {
 .engine-list {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-2xs) var(--space-s);
+  gap: var(--space-2xs) var(--space-sm);
   margin: 0;
 }
 .engine-row {
@@ -998,7 +999,7 @@ body #wf-pick-btn.has {
   font-size: var(--text-sm);
 }
 .engine-note {
-  margin: var(--space-s) 0 0;
+  margin: var(--space-sm) 0 0;
   font-size: var(--text-xs);
   color: var(--color-muted);
   line-height: 1.6;
@@ -2043,7 +2044,7 @@ body #wf-pick-btn.has {
   }
   .rule-sum-act {
     flex: none;
-    color: var(--color-accent);
+    color: var(--color-accent-text);
     font-weight: 600;
   }
   .rule-sum-act::after {
@@ -5640,8 +5641,8 @@ body[data-dragging="true"] .library[data-over="true"] {
 
 .aif-skip-btn[aria-pressed="true"] {
   border-color: var(--color-accent-text);
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-accent-2);
+  color: var(--color-accent-ink);
 }
 
 .aif-skip-n {
@@ -5764,8 +5765,8 @@ body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .card[data-ai-skip="t
   z-index: 6;
   padding: 1px 6px;
   border-radius: 999px;
-  background: var(--color-accent);
-  color: #fff;
+  background: var(--color-accent-2);
+  color: var(--color-accent-ink);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -6042,7 +6043,6 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
-  backdrop-filter: blur(4px);
   transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
 
@@ -6457,7 +6457,7 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   font-family: var(--font-mono);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 .sd-none {
   color: var(--color-muted);
@@ -6566,6 +6566,11 @@ html[lang^="en"] body[data-aif-skip-edit="true"] :is(#lib-grid, #case-grid) .car
   cursor: pointer;
   backdrop-filter: blur(4px);
   transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), opacity var(--dur-short) var(--ease-out);
+}
+
+html[data-scrolling] .sd-nav {
+  backdrop-filter: none;
+  background: color-mix(in oklch, var(--color-paper-2) 96%, transparent);
 }
 
 .sd-nav[data-dir="prev"] {
@@ -6963,8 +6968,7 @@ html[data-scrolling] .done-pill {
   transition:
     opacity var(--dur-short) var(--ease-exit),
     translate var(--dur-short) var(--ease-exit),
-    background-color var(--dur-short) var(--ease-out),
-    backdrop-filter var(--dur-short) var(--ease-out);
+    background-color var(--dur-short) var(--ease-out);
 }
 /* 電腦上托盤開著：放進托盤的標題列裡（那一排中間是說明字）。再往上就壓到抽牌列的開關。 */
 @media (min-width: 64rem) {
@@ -7042,6 +7046,9 @@ html[data-scrolling] .done-pill {
 .done-pill-text small {
   font-size: var(--text-xs);
   color: var(--color-pool);
+}
+:root[data-theme="light"] .done-pill-text small {
+  color: var(--color-pool-2);
 }
 /* 抽牌的主秀（app.js 的 dealInto）：飛過去的牌從原尺寸開始、帶著自己的圖；最後一張沉進去時，
  * 成品格由內往外暈開一圈墨光、輕輕一沉（像牌被收進那一格）。 */
@@ -7676,7 +7683,7 @@ html[data-vt="back"] .vt-sweep {
   color: var(--color-muted);
 }
 .hp-model[data-on="true"] .hp-model-why {
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .hp-was {
@@ -10775,7 +10782,7 @@ html:not([lang="en"]) :is(.wordmark, .panel-head h2, #wall-title, #pool-title, #
 .saver {
   position: fixed;
   inset: 0;
-  z-index: 900;
+  z-index: 980;
   overflow: hidden;
   background: radial-gradient(ellipse 60% 50% at 50% 50%, #17130d 0%, #08090c 55%, #040507 100%);
   cursor: default;

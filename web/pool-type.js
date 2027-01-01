@@ -77,6 +77,7 @@ export function mountPoolType(host, opts) {
   let ghostTimer = 0;
   let ghostSeq = 0;
   let ghostSig = "";
+  let ghostAbort = null;
   let fixPop = null;
   let renderedTags = new Set();
   let renderedFree = new Set();
@@ -480,9 +481,10 @@ export function mountPoolType(host, opts) {
     if (val.trim()) {
       const top = menuItems[activeMenuIdx] || menuItems[0];
       if (top) {
-        const lowVal = val.toLowerCase().replace(/_/g, " ");
+        const trimmedVal = val.trimStart();
+        const lowVal = trimmedVal.toLowerCase().replace(/_/g, " ");
         if (top.low.startsWith(lowVal)) {
-          mirrorGhost.textContent = top.tag.slice(val.length);
+          mirrorGhost.textContent = top.tag.slice(trimmedVal.length);
         } else {
           mirrorGhost.textContent = `  → ${top.tag}`;
         }
@@ -645,6 +647,14 @@ export function mountPoolType(host, opts) {
     });
   }
 
+  function cancelGhostFetch() {
+    clearTimeout(ghostTimer);
+    ghostTimer = 0;
+    ghostSeq++;
+    ghostAbort?.abort();
+    ghostAbort = null;
+  }
+
   function scheduleGhostFetch(force = false) {
     if (!active) return;
     const st = getState();
@@ -653,20 +663,25 @@ export function mountPoolType(host, opts) {
       paintGhostAndMirror();
       return;
     }
-    clearTimeout(ghostTimer);
+    cancelGhostFetch();
+    const mySeq = ghostSeq;
     ghostTimer = setTimeout(async () => {
-      if (!active) return;
-      const mySeq = ++ghostSeq;
+      ghostTimer = 0;
+      if (!active || mySeq !== ghostSeq) return;
+      const reqSig = getState().pool.join("|");
+      const ac = (ghostAbort = new AbortController());
       try {
-        const res = await queryGhost();
-        if (mySeq !== ghostSeq || !active) return;
-        ghostSig = getState().pool.join("|");
+        const res = await queryGhost({ signal: ac.signal });
+        if (mySeq !== ghostSeq || !active || reqSig !== getState().pool.join("|")) return;
+        ghostSig = reqSig;
         ghostItems = Array.isArray(res?.items) ? res.items : [];
         ghostIdx = 0;
         ghostDismissed = false;
         paintGhostAndMirror();
       } catch {
         // 靜默退回，不干擾打字
+      } finally {
+        if (ghostAbort === ac) ghostAbort = null;
       }
     }, force ? 20 : 120);
   }
@@ -1185,7 +1200,7 @@ export function mountPoolType(host, opts) {
         showMenu(false);
         menuVisible = false;
         closeFixPop();
-        clearTimeout(ghostTimer);
+        cancelGhostFetch();
       } else {
         // 初次切入打字模式時先把既有牌記為已呈現，避免整堆既有膠囊亂跳
         if (!wasActive) {
@@ -1202,6 +1217,7 @@ export function mountPoolType(host, opts) {
     },
     invalidateGhost() {
       ghostSig = "";
+      cancelGhostFetch();
       if (active) scheduleGhostFetch(true);
     },
   };

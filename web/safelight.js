@@ -62,5 +62,8 @@ export function updateSafelight(src, active = true) {
   img.onload = () => {
     if (lastSrc === src && !lightMotion()) sample(img);
   };
+  img.onerror = () => {
+    if (lastSrc === src) lastSrc = "";
+  };
   img.src = src;
 }

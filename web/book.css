@@ -720,7 +720,7 @@ body:not([data-fav-hand]) .book {
 .box-add[aria-pressed="true"] {
   border-color: var(--color-pool-2);
   background: var(--color-pool-2);
-  color: var(--color-paper);
+  color: var(--color-accent-ink);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1291,6 +1291,9 @@ body[data-hand-edit="true"] #book-grid .card[data-in-hand="true"] {
   color: var(--color-stock-ink);
   font-family: var(--font-display);
   font-size: var(--text-xs);
+}
+:root[data-theme="light"] .ach-suit-glyph {
+  color: #fff;
 }
 .ach-suit-n {
   color: var(--color-muted);

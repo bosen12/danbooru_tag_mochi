@@ -267,7 +267,7 @@ function setCollapsed(v, remember = true) {
   box._size?.cancel();
   box.style.overflow = "hidden";
   box._size = box.animate([{ width: `${was.width}px`, height: `${was.height}px` }, { width: `${now.width}px`, height: `${now.height}px` }], { duration: DUR.short, easing: css(CURVE.out) });
-  box._size.onfinish = () => (box.style.overflow = "");
+  box._size.onfinish = box._size.oncancel = () => (box.style.overflow = "");
   if (!v) for (const n of [list, help, note]) n.animate([{ opacity: 0, transform: "translateY(-4px)" }, { opacity: 1, transform: "none" }], { duration: DUR.short, delay: 60, easing: css(CURVE.out), fill: "backwards" });
 }
 
@@ -357,15 +357,17 @@ async function send(id, answer) {
     store(DISMISSED_KEY, "");
     store(BROKEN_KEY, "");
   }
+  let shouldSchedule = true;
   try {
     const r = await fetch("/api/setup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, answer }) });
     const data = await r.json();
     if (!data.ok && data.error) note.textContent = data.error;
     render(data);
+    shouldSchedule = Boolean(data?.active || box);
   } catch (e) {
     note.textContent = String(e.message || e);
   }
-  schedule();
+  if (shouldSchedule) schedule();
 }
 
 function restart() {
@@ -384,12 +386,28 @@ onWarmStage(() => last && (render(last), schedule(100)));
 
 // 連續幾次問不到伺服器（重開、一下子斷線）。
 let misses = 0;
+let waitingVisible = false;
+const onSetupVisible = () => {
+  if (document.hidden) return;
+  waitingVisible = false;
+  document.removeEventListener("visibilitychange", onSetupVisible);
+  schedule(0);
+};
 
 async function poll() {
   timer = 0;
+  if (document.hidden) {
+    if (!waitingVisible) {
+      waitingVisible = true;
+      document.addEventListener("visibilitychange", onSetupVisible);
+    }
+    return;
+  }
   let snap = null;
   try {
-    snap = await fetch("/api/setup", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null));
+    const r = await fetch("/api/setup", { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    snap = await r.json();
   } catch {
     // 伺服器一下子沒回應：面板留著（不要讓進度突然消失），越等越久再問（2.5、5、10…最多 30 秒）。
     // 以前這裡寫「下一輪再問」，可是下面只有拿到資料才排下一輪：斷一次就再也不問，準備到一半的進度整塊不見。

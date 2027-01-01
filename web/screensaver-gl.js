@@ -682,6 +682,7 @@ export async function createSaverGL(canvas, cards, prints, { english = false, ca
         }`,
       ...premult,
     });
+  const MAX_PRINT_TEX = 24;
   const printTex = [];
   const makePrintTex = (p) => {
     const t = new THREE.CanvasTexture(p.canvas);
@@ -689,6 +690,20 @@ export async function createSaverGL(canvas, cards, prints, { english = false, ca
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     printTex.push(t);
     return { tex: t, aspect: p.aspect };
+  };
+  const evictOldPrints = () => {
+    while (ready.length > MAX_PRINT_TEX) {
+      const drop = ready.pop();
+      if (!drop) break;
+      const inUse = hang.some((m) => m.material.uniforms.tex.value === drop.tex) || hero?.material.uniforms.tex.value === drop.tex;
+      if (inUse) {
+        ready.splice(ready.length - 1, 0, drop);
+        break;
+      }
+      drop.tex.dispose();
+      const idx = printTex.indexOf(drop.tex);
+      if (idx >= 0) printTex.splice(idx, 1);
+    }
   };
   const ready = [];
   for (const p of prints) {
@@ -901,13 +916,23 @@ export async function createSaverGL(canvas, cards, prints, { english = false, ca
   let hero = null;
   let disposed = false;
   let clock = 0;
+  const onContextLost = (e) => {
+    e.preventDefault();
+    cancelAnimationFrame(raf);
+  };
+  canvas.addEventListener("webglcontextlost", onContextLost, false);
   async function addFresh(p) {
     const img = await loadImage(p.src, 15000);
     if (!img || disposed) return;
     const pt = makePrintTex(printCanvas(img, p.blur));
     ready.unshift(pt);
     turn = 0;
-    if (hero) hero.userData.leave = Math.min(hero.userData.leave, clock);
+    if (hero) {
+      scene.remove(hero);
+      hero.material.dispose();
+      hero = null;
+    }
+    evictOldPrints();
     const m = new THREE.Mesh(printGeo, printMat(pt.tex));
     m.material.uniforms.uDev.value = 0;
     m.material.uniforms.uAlpha.value = 0;
@@ -1172,10 +1197,16 @@ export async function createSaverGL(canvas, cards, prints, { english = false, ca
       disposed = true;
       cancelAnimationFrame(raf);
       removeEventListener("resize", onResize);
+      canvas.removeEventListener("webglcontextlost", onContextLost, false);
       for (const x of [sgeo, smat, raysTex, flareTex, rays.material, flare.material]) x.dispose();
       for (const x of [geo, printGeo, dgeo, quadGeo, cardMat, dmat, brightMat, blurMat, finalMat, atlasTex, glowTex, core.material, rtScene, rtQ1, rtQ2]) x.dispose();
+      deck.dispose?.();
       for (const m of hang) m.material.dispose();
-      if (hero) hero.material.dispose();
+      if (hero) {
+        scene.remove(hero);
+        hero.material.dispose();
+        hero = null;
+      }
       for (const t of printTex) t.dispose();
       renderer.dispose();
       renderer.forceContextLoss?.();

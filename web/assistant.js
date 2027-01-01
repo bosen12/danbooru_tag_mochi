@@ -491,6 +491,8 @@ export function mountAssistant({ ctx }) {
       halo.clear();
       closeFound();
       streaming.clear();
+      cancelAnimationFrame(streamRaf);
+      streamRaf = 0;
       chat = { messages: [], log: [] };
       saveChat();
       dropRefs();
@@ -537,13 +539,15 @@ export function mountAssistant({ ctx }) {
       const dy = Math.max(0, e.clientY - drag.y);
       root.style.transform = `translateY(${dy}px)`;
     });
-    grip.addEventListener("pointerup", (e) => {
+    const endDrag = (e, cancelled = false) => {
       if (!drag) return;
       const dy = e.clientY - drag.y;
       drag = null;
       root.style.transform = "";
-      if (dy > 90) api_.close();
-    });
+      if (!cancelled && dy > 90) api_.close();
+    };
+    grip.addEventListener("pointerup", (e) => endDrag(e, false));
+    grip.addEventListener("pointercancel", (e) => endDrag(e, true));
 
     // 電腦上面板從頂欄底下開始（不蓋住頂欄的按鈕，包括開關聊天室的那顆）；捲下去頂欄走了就貼齊上緣。
     function placeTop() {
@@ -1074,15 +1078,38 @@ export function mountAssistant({ ctx }) {
     // 以前只看「現在離底部近不近」：回覆一長（步驟明細展開）就超過門檻，之後的內容都在畫面下面，看起來像沒反應。
     let stick = true;
     let readingTop = 0;
+    let autoScrolling = false;
+    let autoScrollTimer = 0;
+    const stopAutoScroll = () => {
+      autoScrolling = false;
+      clearTimeout(autoScrollTimer);
+      autoScrollTimer = 0;
+    };
     latest.addEventListener("click", () => {
       stick = true;
       latest.hidden = true;
       log.focus({ preventScroll: true });
-      if (api_.isOpen()) log.scrollTo({ top: log.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
+      if (api_.isOpen()) {
+        if (!reducedMotion()) {
+          autoScrolling = true;
+          clearTimeout(autoScrollTimer);
+          autoScrollTimer = setTimeout(stopAutoScroll, 650);
+        }
+        log.scrollTo({ top: log.scrollHeight, behavior: reducedMotion() ? "auto" : "smooth" });
+      }
     });
+    log.addEventListener("scrollend", stopAutoScroll, { passive: true });
+    for (const ev of ["wheel", "touchstart", "pointerdown"]) {
+      log.addEventListener(ev, stopAutoScroll, { passive: true });
+    }
     log.addEventListener("scroll", () => {
       if (!api_.isOpen() || log.inert) return;
-      stick = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+      const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
+      if (autoScrolling) {
+        if (nearBottom) stopAutoScroll();
+        return;
+      }
+      stick = nearBottom;
       readingTop = log.scrollTop;
       latest.hidden = stick;
     }, { passive: true });

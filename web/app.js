@@ -4439,10 +4439,10 @@ function watchGoBar() {
   addEventListener(
     "scroll",
     () => {
-      liftTrash();
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
+        liftTrash();
         const was = goBarVisible;
         measure();
         if (was !== goBarVisible) renderGoFloat();
@@ -8078,7 +8078,7 @@ poolType = mountPoolType($("pool-type"), {
     typeAfter = typeKey();
     return true;
   },
-  queryGhost: async () => {
+  queryGhost: async ({ signal } = {}) => {
     if (!data || !lib || !lex) return { items: [], available: false };
     const r = ratingOf(settings);
     const aiRating = settings.ratingFree ? "free" : r;
@@ -8102,6 +8102,7 @@ poolType = mountPoolType($("pool-type"), {
     const skipSet = new Set(readAiSkip());
     const resp = await fetch("/api/complete", {
       method: "POST",
+      signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         tags: ctxTags.length ? [...new Set([...queryTags, ...ctxTags])] : queryTags,

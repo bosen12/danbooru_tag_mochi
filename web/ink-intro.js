@@ -188,6 +188,7 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
 
     let gl, prog, canvas, U = {};
     let last = 0; const gaps = [];
+    let buf = null, tex = null;
     let start = 0, from = 0, hold = Infinity, end = 6, ebb = Infinity, ebbed = false, light = 0, done = false, raf = 0, slow = 0, frames = 0, scaled = false;
     const post = scope.postMessage ? (m) => scope.postMessage(m) : scope.onMessage;
     const now = () => performance.now() / 1000;
@@ -200,26 +201,38 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
         const s = gl.createShader(type);
         gl.shaderSource(s, src);
         gl.compileShader(s);
-        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || "shader");
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          const log = gl.getShaderInfoLog(s) || "shader";
+          gl.deleteShader(s);
+          throw new Error(log);
+        }
         return s;
       };
+      let vs = null, fs = null;
       try {
         prog = gl.createProgram();
-        gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
-        gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+        vs = sh(gl.VERTEX_SHADER, VERT);
+        fs = sh(gl.FRAGMENT_SHADER, FRAG);
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
         gl.linkProgram(prog);
         if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || "link");
       } catch (e) {
+        if (vs) gl.deleteShader(vs);
+        if (fs) gl.deleteShader(fs);
+        if (prog) { gl.deleteProgram(prog); prog = null; }
         return post({ type: "fail", why: String(e.message || e) });
       }
+      gl.deleteShader(vs);
+      gl.deleteShader(fs);
       gl.useProgram(prog);
-      const buf = gl.createBuffer();
+      buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(prog, "p");
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      const tex = gl.createTexture();
+      tex = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tex);
       if (text) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, text);
@@ -293,6 +306,13 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
     function stop() {
       done = true;
       if (raf) scope.cancelAnimationFrame?.(raf);
+      if (gl) {
+        if (tex) { gl.deleteTexture(tex); tex = null; }
+        if (buf) { gl.deleteBuffer(buf); buf = null; }
+        if (prog) { gl.deleteProgram(prog); prog = null; }
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+        gl = null;
+      }
     }
     return { init, setText, release, stop };
   }
@@ -415,12 +435,22 @@ in vec2 p; out vec2 vUv; void main(){ vUv = p*0.5+0.5; gl_Position = vec4(p,0,1)
       };
       tick();
     });
+    const onContextLost = (e) => {
+      e.preventDefault();
+      fail();
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost, false);
     const sendText = () =>
       fontReady.then(async () => {
         if (finished) return;
         const text = textBitmap(canvas.width, canvas.height);
-        if (worker) worker.postMessage({ type: "text", text: await createImageBitmap(text) });
-        else local?.setText(text);
+        if (worker) {
+          const bmp = await createImageBitmap(text);
+          if (finished) { bmp.close(); return; }
+          worker.postMessage({ type: "text", text: bmp }, [bmp]);
+        } else {
+          local?.setText(text);
+        }
       });
     (async () => {
       const canWorker = typeof canvas.transferControlToOffscreen === "function" && typeof Worker === "function" && typeof createImageBitmap === "function";

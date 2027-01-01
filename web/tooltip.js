@@ -112,6 +112,8 @@ export function initTooltips() {
     if (e.pointerType && e.pointerType !== "mouse") return;
     const info = readTip(e.target);
     if (!info) {
+      clearTimeout(showTimer);
+      showTimer = 0;
       if (target) hide();
       return;
     }
@@ -123,8 +125,13 @@ export function initTooltips() {
   }, true);
 
   document.addEventListener("pointerout", (e) => {
+    const leaving = target || (e.target instanceof Element ? e.target.closest(HOST_SEL) : null);
+    if (leaving && e.relatedTarget instanceof Node && leaving.contains(e.relatedTarget)) return;
+    if (showTimer) {
+      clearTimeout(showTimer);
+      showTimer = 0;
+    }
     if (!target) return;
-    if (e.relatedTarget instanceof Node && target.contains(e.relatedTarget)) return;
     hide();
   }, true);
 

@@ -24,9 +24,18 @@ const LAST = "mochi.vram.v1";
 let chip = null;
 let pop = null;
 let timer = 0;
+let pollCtrl = null;
+let hiddenWait = false;
 let freeing = null; // 卸載中：{ before, until }
 let last = null; // 最近一次讀數
 let opts = {};
+
+const onVramVisible = () => {
+  if (document.hidden) return;
+  hiddenWait = false;
+  document.removeEventListener("visibilitychange", onVramVisible);
+  if (chip?.isConnected) schedule(0);
+};
 
 /** 頂欄的小鈕，放在 Comfy 燈左邊。已經在就只換 busy。busy()：正在畫圖（卸載會等這張畫完）。 */
 export function mountVram({ busy } = {}) {
@@ -59,6 +68,12 @@ export function reserveVram() {
 export function unmountVram() {
   clearTimeout(timer);
   timer = 0;
+  pollCtrl?.abort();
+  pollCtrl = null;
+  if (hiddenWait) {
+    hiddenWait = false;
+    document.removeEventListener("visibilitychange", onVramVisible);
+  }
   closePop(false);
   chip?.remove();
   pop?.remove();
@@ -167,16 +182,26 @@ async function poll() {
   if (!chip?.isConnected) return unmountVram();
   if (document.hidden) {
     // 背景分頁不問：回到前面時馬上補一次
-    document.addEventListener("visibilitychange", () => chip && schedule(0), { once: true });
+    if (!hiddenWait) {
+      hiddenWait = true;
+      document.addEventListener("visibilitychange", onVramVisible);
+    }
     return;
   }
+  pollCtrl?.abort();
+  const ac = (pollCtrl = new AbortController());
+  const timeout = setTimeout(() => ac.abort(), 5000);
   let j = null;
   try {
-    const r = await fetch("/api/vram", { cache: "no-store", signal: AbortSignal.timeout(5000) });
+    const r = await fetch("/api/vram", { cache: "no-store", signal: ac.signal });
     j = await r.json();
   } catch {
-    /* 一下子問不到：下一輪 */
+    /* 一下子問不到或已中止：下一輪 */
+  } finally {
+    clearTimeout(timeout);
   }
+  if (pollCtrl !== ac) return;
+  pollCtrl = null;
   // 問的這段時間被拿掉了（斷線）：整個收掉；不然小鈕還在、卻再也沒人排下一輪
   if (!chip?.isConnected) return unmountVram();
   if (j?.ok && j.gpu && j.total > 0) paint(j);
@@ -261,6 +286,7 @@ async function unload() {
     toast(String(err.message || err));
     return;
   }
+  if (!chip?.isConnected) return;
   if (opts.busy?.()) toast("正在畫的這張畫完就卸載");
   // 正在畫的話要等那張畫完：最多看 90 秒，掉下來就停
   freeing = { before, last: null, until: performance.now() + (opts.busy?.() ? 90000 : 8000) };

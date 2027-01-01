@@ -712,9 +712,15 @@ export function openPoolComplete(
     clearTimeout(dimTimer);
     dim?.cancel();
     dim = null;
+    box.toggleAttribute("data-stale", on);
+    list.setAttribute("aria-busy", String(on));
     for (const b of [go, appendBtn]) {
       if (on) b.setAttribute("aria-disabled", "true");
       else b.removeAttribute("aria-disabled");
+    }
+    for (const chip of list.querySelectorAll(".aif-chip")) {
+      if (on) chip.setAttribute("aria-disabled", "true");
+      else chip.removeAttribute("aria-disabled");
     }
     if (!on) return;
     dimTimer = setTimeout(() => {
@@ -737,17 +743,13 @@ export function openPoolComplete(
     let timer = null;
     try {
       const reqLimit = state.chain ? Math.max(12, Math.min(SHOW_LIMIT, state.max)) : Math.max(24, Math.min(SHOW_LIMIT, state.max));
-      const late = new Promise((_, no) => {
-        timer = setTimeout(() => {
-          fault = "timeout";
-          no(new Error("timeout"));
-          ask.abort();
-        }, REPLY_MS);
-      });
+      timer = setTimeout(() => {
+        fault = "timeout";
+        ask.abort();
+      }, REPLY_MS);
       // handHistory：只有連鎖推理＋避開重複開著才給（null＝不送，跟 V7.2 一樣）；sceneHistory 清空了照樣給。
       const handHistory = state.chain && avoidRepeats() ? readHandHistory() : null;
-      const reply = query({ signal: ask.signal, section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, freeRatingFull: state.freeRatingFull, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], handHistory, limit: reqLimit });
-      res = await Promise.race([reply, late]);
+      res = await query({ signal: ask.signal, section: state.section, mode: state.mode, style: state.style, quality: state.quality, chain: state.chain, freeRatingFull: state.freeRatingFull, seed, avoid: seed > 0 ? recentAvoid : [], sceneHistory: state.chain ? sceneHistory : [], handHistory, limit: reqLimit });
     } catch (err) {
       res = null;
       fault ||= isNetError(err) ? "offline" : "server";

@@ -347,32 +347,48 @@ function segKey(seg) {
 }
 
 function syncThumbs(root = document) {
+  const reads = [];
   for (const seg of root.querySelectorAll(".segmented")) {
     const on = seg.querySelector(':scope > [aria-checked="true"], :scope > [aria-pressed="true"]');
-    let thumb = seg.querySelector(":scope > .seg-thumb");
+    const thumb = seg.querySelector(":scope > .seg-thumb");
     if (!on || !seg.offsetWidth) {
-      thumb?.remove();
+      if (thumb) reads.push({ remove: thumb });
       continue;
     }
     const key = segKey(seg);
     const to = { x: on.offsetLeft, w: on.offsetWidth, h: on.offsetHeight, y: on.offsetTop };
-    const fresh = !thumb;
+    reads.push({ seg, on, thumb, key, to, fresh: !thumb, from: thumbAt.get(key) });
+  }
+  const needSlide = [];
+  const reduced = reducedMotion();
+  for (const item of reads) {
+    if (item.remove) {
+      item.remove.remove();
+      continue;
+    }
+    let { seg, on, thumb, key, to, fresh, from } = item;
     if (fresh) {
       thumb = document.createElement("span");
       thumb.className = "seg-thumb";
       thumb.setAttribute("aria-hidden", "true");
       seg.prepend(thumb);
       seg.classList.add("has-thumb");
-      const from = thumbAt.get(key);
-      if (from && !reducedMotion()) {
+      if (from && !reduced) {
         place(thumb, from, false);
-        void thumb.offsetWidth;
-      } else place(thumb, to, false);
+        needSlide.push({ thumb, to });
+      } else {
+        place(thumb, to, false);
+      }
     }
     thumb.dataset.v = on.dataset.v || "";
-    const at = thumbAt.get(key);
-    if (fresh || !at || at.x !== to.x || at.y !== to.y || at.w !== to.w) place(thumb, to, !reducedMotion());
+    if (!fresh && (!from || from.x !== to.x || from.y !== to.y || from.w !== to.w)) {
+      place(thumb, to, !reduced);
+    }
     thumbAt.set(key, to);
+  }
+  if (needSlide.length) {
+    void needSlide[0].thumb.offsetWidth;
+    for (const { thumb, to } of needSlide) place(thumb, to, true);
   }
 }
 
@@ -960,10 +976,15 @@ export function initMotion() {
     attributes: true,
     attributeFilter: ["aria-checked", "aria-pressed"],
   });
+  let resizeRaf = 0;
   window.addEventListener("resize", () => {
-    thumbAt.clear();
-    for (const t of document.querySelectorAll(".seg-thumb")) t.remove();
-    schedule();
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      thumbAt.clear();
+      for (const t of document.querySelectorAll(".seg-thumb")) t.remove();
+      schedule();
+    });
   });
   schedule();
 }
@@ -1686,12 +1707,17 @@ export function detailFlight(src, { back = null } = {}) {
   // 落地才消失（2026-11-28 專案主：從合成池點開，右下角的份量跟著放大然後不見）。
   for (const n of f.querySelectorAll(".card-w, .card-flag")) n.remove();
   return (sheetEl) => {
+    sheetEl?._detailCancel?.();
     const dst = sheetEl?.querySelector(".detail-art, .detail > .card");
     if (!dst) return;
-    const anims = sheetEl.getAnimations();
-    for (const a of anims) a.currentTime = a.effect.getComputedTiming().endTime;
+    const savedAnims = sheetEl.getAnimations().map((a) => [a, a.currentTime, a.effect?.getComputedTiming?.().endTime]);
+    for (const [a, , end] of savedAnims) {
+      if (Number.isFinite(end)) a.currentTime = end;
+    }
     const to = dst.getBoundingClientRect();
-    for (const a of anims) a.currentTime = 0;
+    for (const [a, saved, end] of savedAnims) {
+      if (Number.isFinite(end) && saved !== null) a.currentTime = saved;
+    }
     if (!to.width) return;
     // 複製品直接放在落點、用落點的大小，從起點「縮放＋位移」過去（FLIP）：transform 交給合成器，
     // 主執行緒忙也不掉格；用大的尺寸往小的縮，圖不會在放大途中糊掉。
@@ -1700,21 +1726,30 @@ export function detailFlight(src, { back = null } = {}) {
     dst.style.visibility = "hidden";
     // 等比縮放＋裁切框打開（cropFlipStart）：長寬各縮各的會把多人的圖擠扁再彈開。
     const anim = trackMotion(f.animate([cropFlipStart(from, to, img), cropFlipEnd], { duration: DUR.long, easing: css(CURVE.out), fill: "forwards" }));
+    let landed = false;
     const land = () => {
+      if (landed) return;
+      landed = true;
+      clearTimeout(fallback);
       dropAnimated(f);
       dst.style.visibility = "";
+      if (sheetEl._detailCancel === land) sheetEl._detailCancel = null;
     };
     anim.onfinish = land;
     const fallback = setTimeout(land, 700);
+    sheetEl._detailCancel = land;
     armDetailBack(sheetEl);
     sheetEl._detailBack = (acted) => {
       clearTimeout(fallback);
       if (acted || reducedMotion() || !sheetEl.contains(dst)) return land();
       // 還在飛進來就關：原路倒回去（倒帶的時間跟已經飛了多久一樣）。
       if (f.isConnected && anim.playState === "running" && src.isConnected && shownRect(src)) {
-        anim.onfinish = () => dropAnimated(f);
+        const revTimer = setTimeout(() => dropAnimated(f), DUR.long + 300);
+        anim.onfinish = () => {
+          clearTimeout(revTimer);
+          dropAnimated(f);
+        };
         anim.reverse();
-        setTimeout(() => dropAnimated(f), DUR.long + 300);
         return;
       }
       if (f.isConnected) land();

@@ -4513,7 +4513,7 @@ LoRA 觸發詞|LoRA trigger
 字盒共 {0} 張，這裡顯示 {1} 張|Showing {1} of {0} library cards
 {0} 張被分級收起來|{0} cards hidden by rating
 {0} 張不屬於這個時代|{0} cards from other eras
-{0} 張是{1}專用（{2}沒開）|{0} cards require {1} (disabled)
+{0} 張是{1}專用（{2}沒開）|{0} cards require {1} ({2} is off)
 找不到「{0}」|No results for “{0!}”
 最近 {0} 張裡找不到「{1}」，更早的還沒翻到|Nothing matches “{1!}” in the latest {0}; older images aren't loaded yet
 最近 {0} 張裡沒有符合的，更早的還沒翻到|No matches in the latest {0}; older images aren't loaded yet

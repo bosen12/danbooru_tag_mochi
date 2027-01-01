@@ -78,11 +78,15 @@ export function createLibWindow({ grid, scroller, make, refresh, first = 24, ove
 
   const height = (rows) => (rows > 0 ? `${rows * rowH - gap}px` : "0px");
 
+  let needLayout = false;
+
   function update(force = false) {
     frame = 0;
     if (!active) return;
-    if (!rowH || force) {
+    const full = force || needLayout;
+    if (!rowH || full) {
       if (!measure()) return;
+      needLayout = false;
     }
     const rows = Math.ceil(list.length / cols);
     // 牌格頂端在捲動層裡的位置（上面還有細分類籤，一起捲）。
@@ -92,7 +96,7 @@ export function createLibWindow({ grid, scroller, make, refresh, first = 24, ove
     const v0 = Math.max(0, Math.floor((scroller.scrollTop - gridTop) / rowH));
     const v1 = Math.min(rows, Math.ceil((scroller.scrollTop - gridTop + view) / rowH));
     // 畫好的那一段離看得到的地方還有半個 overscan 以上：不動。只有快捲到邊了才往前後補、把遠的拿掉。
-    if (!force && shown[0] >= 0) {
+    if (!full && shown[0] >= 0) {
       const s0 = shown[0] / cols;
       const s1 = Math.ceil(shown[1] / cols);
       const margin = Math.ceil(pad / 2);
@@ -102,8 +106,8 @@ export function createLibWindow({ grid, scroller, make, refresh, first = 24, ove
     const r1 = Math.min(rows, v1 + pad);
     const start = r0 * cols;
     const end = Math.min(list.length, Math.max(r1, r0 + 1) * cols);
-    if (!force && start === shown[0] && end === shown[1]) return;
-    place(start, end, force);
+    if (!full && start === shown[0] && end === shown[1]) return;
+    place(start, end, full);
     shown = [start, end];
     top.style.height = height(r0);
     top.hidden = r0 === 0;
@@ -139,18 +143,24 @@ export function createLibWindow({ grid, scroller, make, refresh, first = 24, ove
       if (!active || grid.clientWidth === lastW) return;
       lastW = grid.clientWidth;
       rowH = 0;
+      needLayout = true;
       schedule();
     }).observe(grid);
   }
 
   return {
-    /** 換了一批牌（花色、搜尋…）：先畫前 first 張，下一格畫面量好一排多高再照捲到的地方畫。 */
+    /** 換了一批牌（花色、搜尋…）：已量過列高就同步重算，避免抽掉上下留白造成捲動跳動；尚未量過才先畫前 first 張。 */
     set(next) {
       active = true;
       list = next;
       shown = [-1, -1];
-      placeKids(grid, list.slice(0, first).map(nodeOf));
       if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      if (rowH > 0) {
+        update(true);
+        return;
+      }
+      placeKids(grid, list.slice(0, first).map(nodeOf));
       frame = requestAnimationFrame(() => update(true));
     },
     /** 抽屜打開、版面變了：重量重畫。 */

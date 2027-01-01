@@ -374,10 +374,11 @@ function clearResults() {
   };
   if (reducedMotion() || !out.length) return done();
   let left = out.length;
+  const step = () => {
+    if (--left === 0) done();
+  };
   for (const n of out) {
-    n.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(6px)" }], { duration: DUR.short, easing: css(CURVE.exit) }).onfinish = () => {
-      if (--left === 0) done();
-    };
+    n.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(6px)" }], { duration: DUR.short, easing: css(CURVE.exit) }).finished.then(step, step);
   }
 }
 
@@ -1246,8 +1247,10 @@ async function openSettings() {
     moved.add("model");
     syncModelNote();
   });
+  let closed = false;
   fillModels();
   fetchOptions().then(() => {
+    if (closed) return;
     // 剛開頁還不知道 PixAI 裝好沒，先填的是 WD14：回來了就換成該用的那一套，不然一存檔就固定在 WD14。
     cur = tagger();
     fillModels();
@@ -1290,6 +1293,7 @@ async function openSettings() {
   const { close } = openSheet("解析設定", body, {
     foot: [reset, save],
     onClose: () => {
+      closed = true;
       clearInterval(pollTimer);
       clearTimeout(closeMeterTimer);
     },

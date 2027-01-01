@@ -239,12 +239,13 @@ a.btn {
 
 /* 七張牌扇形攤開：每一輪重發一次（arch.js 換牌）。 */
 .hero-card {
+  --spread: calc(var(--i) - (var(--n) - 1) / 2);
   position: absolute;
   bottom: 0;
   left: 50%;
   margin-left: -48px;
   transform-origin: 50% 120%;
-  transform: rotate(calc((var(--i) - (var(--n) - 1) / 2) * 9deg)) translateY(calc(abs(var(--i) - (var(--n) - 1) / 2) * 6px));
+  transform: rotate(calc(var(--spread) * 9deg)) translateY(calc(max(var(--spread), var(--spread) * -1) * 6px));
   animation: hero-deal var(--dur-story) var(--ease-settle) backwards;
   animation-delay: calc(var(--i) * 70ms);
   box-shadow: 0 10px 24px -12px var(--color-shade);
