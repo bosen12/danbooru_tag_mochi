@@ -19,6 +19,8 @@ import time
 import urllib.parse
 from pathlib import Path
 
+import file_lock
+
 ROOT = Path(__file__).resolve().parent
 LOG_PATH = Path(os.environ.get("GEN_LOG_PATH") or ROOT / "data" / "gen_log.jsonl")
 
@@ -112,7 +114,7 @@ def entry_of(job_id: str, payload: dict, ok: bool, data: dict, *, origin: str, k
 def _append(row: dict) -> None:
     path = _path()
     line = json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n"
-    with _LOCK:
+    with _LOCK, file_lock.locked(path):
         path.parent.mkdir(parents=True, exist_ok=True)
         # 上次寫到一半斷電、當機，檔尾會是沒換行的半行：新的一筆接在它後面會變成同一行壞資料，
         # 兩筆一起丟。先補一個換行，殘行自己當一行壞行（讀的時候跳過）。
@@ -128,10 +130,14 @@ def _append(row: dict) -> None:
         if _lines["path"] != str(path) or _lines["n"] < 0:
             _lines["path"] = str(path)
             _lines["n"] = _count_lines(path)
+            _lines["next_trim"] = MAX_ENTRIES + max(50, MAX_ENTRIES // 10)
         else:
             _lines["n"] += 1
-        if _lines["n"] > MAX_ENTRIES + max(50, MAX_ENTRIES // 10):
-            _lines["n"] = _trim(path)
+        slack = max(50, MAX_ENTRIES // 10)
+        if _lines["n"] > _lines.get("next_trim", MAX_ENTRIES + slack):
+            trimmed = _trim(path)
+            _lines["n"] = trimmed
+            _lines["next_trim"] = max(MAX_ENTRIES + slack, trimmed + slack)
 
 
 def _count_lines(path: Path) -> int:

@@ -87,7 +87,25 @@ let banned = new Set();
 
 const glyphOf = (g) => (english ? GLYPHS[g] || g : g);
 const zh = (tag) => lex.byTag.get(tag)?.zh || tag;
-const bare = (tag) => parseWeighted(String(tag ?? "")).tag.toLowerCase().replace(/_/g, " ").trim();
+function bare(tag) {
+  let s = String(tag ?? "").trim();
+  // 反覆剝掉外層權重／多層括號（例如 ((tag:1.2))、[tag]、{tag}），避免包裝後的禁詞繞過比對。
+  for (let i = 0; i < 8; i++) {
+    const prev = s;
+    const w = parseWeighted(s);
+    if (w.tag !== s) s = w.tag.trim();
+    if (
+      s.length >= 2 &&
+      ((s.startsWith("(") && s.endsWith(")")) ||
+        (s.startsWith("[") && s.endsWith("]")) ||
+        (s.startsWith("{") && s.endsWith("}")))
+    ) {
+      s = s.slice(1, -1).trim();
+    }
+    if (s === prev) break;
+  }
+  return s.replace(/\\([()[\]{}])/g, "$1").toLowerCase().replace(/_/g, " ").trim();
+}
 
 /** 抽牌的設定：跟網頁一樣，沒存過就是全年齡。 */
 function settingsOf(state) {

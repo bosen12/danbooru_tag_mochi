@@ -152,10 +152,11 @@ fn spawn_server(root: &Path, port: u16) -> Result<Child, String> {
     let out = File::create(&log).map_err(|e| format!("寫不了 {}：{e}", log.display()))?;
     let err = out.try_clone().map_err(|e| e.to_string())?;
     let mut cmd = Command::new(&exe);
+    let web_dir = if root.join("web6").join("index.html").is_file() { "web6" } else { "web" };
     cmd.args(&pre)
         .arg("server.py")
         .current_dir(root)
-        .env("WEB_DIR", "web6")
+        .env("WEB_DIR", web_dir)
         .env("PORT", port.to_string())
         .env("PYTHONUTF8", "1")
         .env("PYTHONUNBUFFERED", "1")
@@ -276,9 +277,12 @@ fn boot(win: WebviewWindow) {
     }
 }
 
-fn open_external(url: &str) {
-    // 交給預設瀏覽器（跟網頁上點外部連結一樣開在瀏覽器）
-    let _ = Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).creation_flags(CREATE_NO_WINDOW).spawn();
+fn open_external(url: &Url) {
+    // 只允許安全外部協議（擋掉 file://、ms-msdt: 等本機協議），交給預設瀏覽器
+    if !matches!(url.scheme(), "http" | "https" | "mailto") {
+        return;
+    }
+    let _ = Command::new("rundll32").args(["url.dll,FileProtocolHandler", url.as_str()]).creation_flags(CREATE_NO_WINDOW).spawn();
 }
 
 fn same_site(url: &Url, port: u16) -> bool {
@@ -291,7 +295,7 @@ fn same_site(url: &Url, port: u16) -> bool {
 fn on_new_window(app: &AppHandle, url: Url, features: NewWindowFeatures) -> NewWindowResponse<Wry> {
     let port = port();
     if !(same_site(&url, port) || matches!(url.scheme(), "about" | "blob" | "data")) {
-        open_external(url.as_str());
+        open_external(&url);
         return NewWindowResponse::Deny;
     }
     let n = POPUPS.fetch_add(1, Ordering::Relaxed);

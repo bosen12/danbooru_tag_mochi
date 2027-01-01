@@ -942,7 +942,7 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
 }
 
 /* 姿勢群組膠囊：尺度格的小分類或張數調過 → 右上角一個小點（從中心長出來） */
-.gp-pill[data-suit="pose"]::after {
+.gp-pill::after {
   content: "";
   position: absolute;
   top: 3px;
@@ -960,7 +960,7 @@ html[data-book-group="edit"] .book-cell[data-ingroup="true"][data-stamp="fresh"]
 .gp-pill[data-tuned="true"]::after { transform: scale(1); opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .gp-pill[data-suit="pose"]::after { transition: none; }
+  .gp-pill::after { transition: none; }
 }
 
 /* 角色群組：規則角色那排「從群組抽」＋膠囊；面板第一列「偏好角色」前面一顆愛心 */

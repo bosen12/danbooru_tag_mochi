@@ -158,16 +158,19 @@ export const handOffFuse = (tags, weights = {}, from = "", context = []) => {
 export function takeFuse() {
   const [key, note] = ownNote(KEY.fuseHandoff);
   pruneNotes(KEY.fuseHandoff);
+  if (!note || !forThisTab(note)) return null;
   // 背後預先開的頁（prerender.js）只讀不拿：沒點進去的話便條要留給真的打開的那一次。點進去才拿走。
   if (globalThis.document?.prerendering) {
     whenActive(() => {
-      try { localStorage.removeItem(key); } catch { /* 下次再試 */ }
+      try {
+        if (read(key, null)?.at === note.at) localStorage.removeItem(key);
+      } catch { /* 下次再試 */ }
     });
   } else {
     try { localStorage.removeItem(key); } catch { return null; }
   }
   const age = Date.now() - Number(note?.at);
-  if (!note || !Array.isArray(note.tags) || !(age >= 0 && age < HANDOFF_MS)) return null;
+  if (!Array.isArray(note.tags) || !(age >= 0 && age < HANDOFF_MS)) return null;
   const ctx = cleanContextList(note.context);
   return {
     tags: note.tags.filter(t => typeof t === "string"),

@@ -100,10 +100,11 @@ def _shape_ok(data) -> bool:
 def _recover_shape():
     """JSON 讀得懂、樣子卻不對（例如 [] 或 {"groups": {}}）：跟讀不懂的檔一樣處理 ——
     壞的那份改名留著，試 .bak；備份也不行就丟 StoreCorrupt（這一次存不了，下一次從空的開始）。"""
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    aside = GROUPS_PATH.with_name(f"{GROUPS_PATH.name}.corrupt-{stamp}")
+    aside = file_lock._unique_corrupt_path(GROUPS_PATH)
+    copied = False
     try:
         shutil.copyfile(GROUPS_PATH, aside)
+        copied = True
     except OSError:
         pass
     bak = file_lock.backup_path(GROUPS_PATH)
@@ -112,13 +113,17 @@ def _recover_shape():
     except (OSError, ValueError, UnicodeDecodeError):
         data = None
     if _shape_ok(data):
-        shutil.copyfile(bak, GROUPS_PATH)
+        try:
+            file_lock._atomic_restore(bak, GROUPS_PATH)
+        except OSError:
+            pass
         print(f"[存檔] {GROUPS_PATH.name} 樣子不對，已用 {bak.name} 換回（壞的留在 {aside.name}）", flush=True)
         return data
-    try:
-        GROUPS_PATH.unlink()
-    except OSError:
-        pass
+    if copied:
+        try:
+            GROUPS_PATH.unlink()
+        except OSError:
+            pass
     raise file_lock.StoreCorrupt(
         f"伺服器上的卡片群組存檔（{GROUPS_PATH.name}）樣子不對，也沒有能用的備份。"
         f"那份改名成 {aside.name} 留著；之後存的會從空的開始。"
@@ -133,7 +138,12 @@ def _read() -> list[dict]:
     except OSError as exc:
         raise file_lock.StoreCorrupt(f"伺服器讀不到卡片群組的存檔（{GROUPS_PATH.name}）：{exc}") from None
     if data is None:
-        return []
+        try:
+            GROUPS_PATH.stat()
+        except FileNotFoundError:
+            return []
+        except OSError as exc:
+            raise file_lock.StoreCorrupt(f"伺服器讀不到卡片群組的存檔（{GROUPS_PATH.name}）：{exc}") from None
     if not _shape_ok(data):
         data = _recover_shape()
     out = []

@@ -473,7 +473,8 @@ async function openLocal(thenChat, deps) {
       showProblem(bad.message, bad.field);
       return;
     }
-    saveBtn.disabled = true;
+    busy = true;
+    saveBtn.disabled = testBtn.disabled = true;
     try {
       await save();
       toast(t(`AI 助手用：${labelOf(deps.getStatus()?.connection || pick)}`));
@@ -482,7 +483,8 @@ async function openLocal(thenChat, deps) {
     } catch (err) {
       showError(err);
     } finally {
-      saveBtn.disabled = false;
+      busy = false;
+      saveBtn.disabled = testBtn.disabled = false;
     }
   });
   testBtn.addEventListener("click", async () => {

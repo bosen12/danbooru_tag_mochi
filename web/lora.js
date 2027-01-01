@@ -230,6 +230,10 @@ function _previewStart(el, done) {
     }
   };
   const attemptLoad = (attempt) => {
+    if (!el.isConnected) {
+      settleOnce();
+      return;
+    }
     const onSettled = () => {
       el.removeEventListener("load", onSettled);
       el.removeEventListener("loadeddata", onSettled);
@@ -241,15 +245,17 @@ function _previewStart(el, done) {
       el.removeEventListener("loadeddata", onSettled);
       el.removeEventListener("error", onError);
       settleOnce();
-      if (attempt < _PREVIEW_RETRY_DELAYS_MS.length) {
-        setTimeout(() => attemptLoad(attempt + 1), _PREVIEW_RETRY_DELAYS_MS[attempt]);
+      if (el.isConnected && attempt < _PREVIEW_RETRY_DELAYS_MS.length) {
+        setTimeout(() => {
+          if (el.isConnected) attemptLoad(attempt + 1);
+        }, _PREVIEW_RETRY_DELAYS_MS[attempt]);
       }
     };
     el.addEventListener("load", onSettled);
     el.addEventListener("loadeddata", onSettled);
     el.addEventListener("error", onError);
     el.src = attempt === 0 ? src : src + (src.includes("?") ? "&" : "?") + "_retry=" + attempt;
-    if (el.tagName === "VIDEO") el.play().catch(() => {});
+    if (el.tagName === "VIDEO" && el.isConnected) el.play().catch(() => {});
   };
   attemptLoad(0);
 }
@@ -1306,15 +1312,17 @@ function twPicksFromTrigger(lora, trigger) {
   const tw = lora?.trainedWords || [];
   if (!tw.length) return new Set();
   if (tw.length <= 1) return new Set([0]);
-  const parts = new Set(
-    String(trigger || "")
+  const norm = (s) =>
+    String(s || "")
       .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean),
-  );
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .join(", ");
+  const hay = `, ${norm(trigger)}, `;
   const picks = new Set();
   tw.forEach((word, i) => {
-    if (parts.has(word)) picks.add(i);
+    const needle = norm(word);
+    if (needle && hay.includes(`, ${needle}, `)) picks.add(i);
   });
   return picks.size ? picks : new Set([0]);
 }
@@ -1758,8 +1766,23 @@ function closeLoraTarot() {
   fadeCloseOverlay($("lora-tarot"));
 }
 
-let LORA_PUSH_EPOCH = localStorage.getItem("yz-lora-push-epoch") || "";
-let LORA_PUSH_VER = +(localStorage.getItem("yz-lora-push-ver") || 0);
+function _lsGet(k, fallback = "") {
+  try {
+    return localStorage.getItem(k) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function _lsSet(k, v) {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* 儲存受限或滿了：忽略，不誤觸網路退避 */
+  }
+}
+
+let LORA_PUSH_EPOCH = _lsGet("yz-lora-push-epoch", "");
+let LORA_PUSH_VER = +(_lsGet("yz-lora-push-ver", "0") || 0);
 let LORA_POLL_MS = 2500;
 let LORA_POLL_TIMER = 0;
 // 連不上（伺服器關了、網路斷了）：每失敗一次等久一點，最多 30 秒；連上就回到原本的節奏。
@@ -1795,11 +1818,11 @@ async function pollLoraPush() {
       // 別人送過的推送當成新的套上來 —— 開頁就自己跳出 LoRA 選單、選進一個舊的 LoRA。
       LORA_PUSH_EPOCH = st.epoch;
       LORA_PUSH_VER = Number(st.ver) || 0;
-      localStorage.setItem("yz-lora-push-epoch", LORA_PUSH_EPOCH);
-      localStorage.setItem("yz-lora-push-ver", String(LORA_PUSH_VER));
+      _lsSet("yz-lora-push-epoch", LORA_PUSH_EPOCH);
+      _lsSet("yz-lora-push-ver", String(LORA_PUSH_VER));
     } else if (st.ver > LORA_PUSH_VER) {
       LORA_PUSH_VER = st.ver;
-      localStorage.setItem("yz-lora-push-ver", String(LORA_PUSH_VER));
+      _lsSet("yz-lora-push-ver", String(LORA_PUSH_VER));
       if (st.data) await applyLoraPush(st.data);
     }
   } catch {

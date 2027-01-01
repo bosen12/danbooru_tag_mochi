@@ -66,18 +66,26 @@ def rel_under(child, root):
     if not r:
         return None
     raw = str(child or "").strip().replace("\\", "/").rstrip("/")
-    try:
-        real_root = str(Path(str(root)).resolve()).replace("\\", "/").rstrip("/")
-    except (OSError, RuntimeError, ValueError):
-        real_root = str(root).replace("\\", "/").rstrip("/")
-    for text, base in ((raw, str(root).strip().replace("\\", "/").rstrip("/")), (_real_parts(raw) if raw else "", real_root)):
-        c, b = norm_path(text), norm_path(base)
-        if not c or not b:
-            continue
+    lit_base = str(root).strip().replace("\\", "/").rstrip("/")
+    c, b = norm_path(raw), norm_path(lit_base)
+    if c and b:
         if c == b:
             return []
         if c.startswith(b + "/"):
-            return text[len(base) + 1:].split("/")
+            return raw[len(lit_base) + 1:].split("/")
+    if not raw:
+        return None
+    try:
+        real_root = str(Path(str(root)).resolve()).replace("\\", "/").rstrip("/")
+    except (OSError, RuntimeError, ValueError):
+        real_root = lit_base
+    real_child = _real_parts(raw)
+    rc, rb = norm_path(real_child), norm_path(real_root)
+    if rc and rb:
+        if rc == rb:
+            return []
+        if rc.startswith(rb + "/"):
+            return real_child[len(real_root) + 1:].split("/")
     return None
 
 
@@ -431,11 +439,7 @@ def build_lora_list() -> dict:
                 if isinstance(exc, OSError) and not hasattr(exc, "code")
                 else f"沒設定偏好路徑，改問 ComfyUI 也失敗了：{exc}",
             }
-        with _lock:
-            _cache["data"] = data
-            _cache["at"] = time.time()
-            _cache["refreshing"] = False
-        return data
+        return _store_cache(data)
     categories = discover_categories(scan_dir, folders)
     configured = bool(folders)
     for category in categories:
@@ -513,9 +517,24 @@ def build_lora_list() -> dict:
         data["error"] = "；".join(errs)
     elif not items:
         data["error"] = f"{scan_dir} 底下找不到任何 .safetensors"
+    return _store_cache(data)
+
+
+_build_lock = threading.Lock()
+
+
+def _store_cache(data: dict) -> dict:
+    now = time.time()
+    is_err_only = bool(data.get("error")) and not data.get("items")
     with _lock:
+        prev = _cache["data"]
+        if is_err_only and prev and prev.get("items"):
+            # 背景重掃遇上暫時性錯誤：保留既有清單，5 秒後再重試，不把可用清單清空 5 分鐘。
+            _cache["at"] = now - TTL + 5.0
+            _cache["refreshing"] = False
+            return prev
         _cache["data"] = data
-        _cache["at"] = time.time()
+        _cache["at"] = (now - TTL + 5.0) if is_err_only else now
         _cache["refreshing"] = False
     return data
 
@@ -528,7 +547,11 @@ def list_loras() -> dict:
         if need_bg:
             _cache["refreshing"] = True
     if data is None:
-        return build_lora_list()
+        with _build_lock:
+            with _lock:
+                if _cache["data"] is not None:
+                    return _cache["data"]
+            return build_lora_list()
     if need_bg:
         def work():
             try:

@@ -195,32 +195,62 @@ def _run(key: str, args: list[str], show: bool = True) -> int:
                 return 1
             proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", bufsize=1)
-            _procs[key] = proc
+            if key != "check":
+                _procs[key] = proc
     except OSError as err:
         _log(f"{key}: cannot start {args[0]}: {err}")
         return 1
-    for line in proc.stdout:
-        line = line.strip()
-        if not line:
-            continue
-        _log(f"{key}> {line}")
-        if key == "check":
-            _last_check[0] = line
-        text = progress_text(line) if show else ""
-        if text and key in _state:
+    if key == "check":
+        _tls.check_line = ""
+    code = 1
+    try:
+        for line in proc.stdout:
+            line = line.strip()
+            if not line:
+                continue
+            _log(f"{key}> {line}")
+            if key == "check":
+                _tls.check_line = line
+                _last_check[0] = line
+            text = progress_text(line) if show else ""
+            if text and key in _state:
+                with _lock:
+                    if _state[key]["state"] == "run":
+                        _state[key]["text"] = text
+                    # 卡面縮圖包好了（原圖包還在抓）：面板給「重新整理看新圖」，不必等大圖。
+                    if key == "cards" and line.startswith("Card thumbnails ready"):
+                        _state[key]["reload"] = True
+        code = proc.wait()
+    finally:
+        poll_fn = getattr(proc, "poll", None)
+        if poll_fn is not None and poll_fn() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=3)
+            except Exception:  # noqa: BLE001
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+        close_fn = getattr(proc.stdout, "close", None)
+        if close_fn is not None:
+            try:
+                close_fn()
+            except OSError:
+                pass
+        if key != "check":
             with _lock:
-                _state[key]["text"] = text
-                # 卡面縮圖包好了（原圖包還在抓）：面板給「重新整理看新圖」，不必等大圖。
-                if key == "cards" and line.startswith("Card thumbnails ready"):
-                    _state[key]["reload"] = True
-    code = proc.wait()
-    with _lock:
-        if _procs.get(key) is proc:
-            _procs.pop(key)
+                if _procs.get(key) is proc:
+                    _procs.pop(key)
     return code
 
 
 _last_check = [""]
+_tls = threading.local()
+
+
+def _check_line() -> str:
+    return getattr(_tls, "check_line", None) or _last_check[0]
 # 正在跑的子程序（烘焙、姿勢參考下載可以按「停止」）。
 _procs: dict = {}
 _stopped: set = set()
@@ -246,16 +276,21 @@ def stop(key: str) -> tuple[bool, str]:
                 proc.terminate()
     except OSError:
         pass
-    if key.startswith("bake"):
+    if key.startswith("bake") and proc is not None:
         # 直接結束的烘焙來不及刪鎖檔：留著的話下次啟動會以為「另一個視窗正在烘」。
         try:
             proc.wait(timeout=5)
-        except Exception:  # noqa: BLE001 —— 等不到也照樣清
-            pass
-        try:
-            (ROOT / "web" / "cards" / ".baking").unlink()
-        except OSError:
-            pass
+        except Exception:  # noqa: BLE001
+            try:
+                proc.kill()
+                proc.wait(timeout=2)
+            except Exception:  # noqa: BLE001
+                pass
+        if proc.poll() is not None:
+            try:
+                (ROOT / "web" / "cards" / ".baking").unlink()
+            except OSError:
+                pass
     _log(f"{key}: stopped from the page")
     return True, ""
 # 烘一張卡面大約幾秒（RTX 級顯卡實測 6.4 秒；估時用，寧可說多一點）。
@@ -441,7 +476,7 @@ def _cards() -> None:
             _set("cards", "done", "")
             return
         # 先說缺什麼、缺幾張，再說要下載：使用者才知道為什麼要抓這麼多。
-        why = cards_missing_text(_last_check[0])
+        why = cards_missing_text(_check_line())
         _set("cards", "run", (why + "：" if why else "") + "從 GitHub 下載全年齡卡面：先抓縮圖（約 109 MB），再抓大圖（約 354 MB）")
         code = _run("cards", ["fetch_card_art.py"])
         if code == 0:
@@ -961,7 +996,7 @@ def _face() -> None:
             return
         _set("face", "done", "")
         return
-    if "nodes ok, model ok, sam missing" in _last_check[0]:
+    if "nodes ok, model ok, sam missing" in _check_line():
         # 修臉早就能用，只缺 SAM：不再講一次「多一顆修臉」，也不用重開 ComfyUI。
         _set("face", "ask", "選用：修臉加上 SAM，只重畫臉的形狀，瀏海、髮飾、耳環不會跟著變（約 375 MB）",
              answers=["yes", "no", "never"])
@@ -999,7 +1034,7 @@ def _tagger() -> None:
             return
         _set("tagger", "done", "")
         return
-    if "node ok, model missing" in _last_check[0]:
+    if "node ok, model missing" in _check_line():
         # 節點早就裝了（自己用 ComfyUI-Manager 裝的），只缺模型：不用重開 ComfyUI。
         _set("tagger", "ask", "選用：解析池要的 WD14 模型 wd-vit-tagger-v3（約 380 MB）。不先下載的話，第一次解析時 ComfyUI 會自己抓，要等好幾分鐘",
              answers=["yes", "no", "never"])
@@ -1089,9 +1124,10 @@ def _bake() -> None:
             _set("bake_adult", "skip", "")
             _set("bake_chars", "skip", "")
             return
-        if code == 10 and _missing(_last_check[0]) > BAKE_GENERAL_ASK_OVER:
+        line = _check_line()
+        if code == 10 and _missing(line) > BAKE_GENERAL_ASK_OVER:
             # 缺很多（詞庫比公開包新很多、或圖被刪了）：要烘很久，先問；後面的敏感、角色照常問。
-            _set("bake", "ask", "公開包裡沒有；" + bake_ask_text(_last_check[0]).split("；", 1)[-1], answers=["yes", "no"])
+            _set("bake", "ask", "公開包裡沒有；" + bake_ask_text(line).split("；", 1)[-1], answers=["yes", "no"])
         elif code == 10:
             if not _bake_general():
                 _set("bake_adult", "skip", "")
@@ -1102,7 +1138,7 @@ def _bake() -> None:
     # 這一題只管敏感、色情（--adult）：全年齡沒下載好或還在問時，不能把那些也算進來、一起烘。
     code = _check("bake_card_art.py", "--adult")
     if code == 10:
-        _set("bake_adult", "ask", bake_ask_text(_last_check[0]), answers=["yes", "no"])
+        _set("bake_adult", "ask", bake_ask_text(_check_line()), answers=["yes", "no"])
     elif code == 0:
         _set("bake_adult", "done", "")
     else:
@@ -1124,10 +1160,11 @@ def _chars() -> None:
     if code != 10:
         _set("bake_chars", "skip", _not_now(code))
         return
-    if _missing(_last_check[0]) <= CHARS_AUTO:
+    line = _check_line()
+    if _missing(line) <= CHARS_AUTO:
         _bake_chars()
         return
-    _set("bake_chars", "ask", chars_ask_text(_last_check[0]), answers=["yes", "no", "never"])
+    _set("bake_chars", "ask", chars_ask_text(line), answers=["yes", "no", "never"])
 
 
 def _bake_chars() -> None:

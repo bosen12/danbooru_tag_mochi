@@ -521,19 +521,29 @@ export function openPoseEditor({ size, draft = null, initial = null, underlay = 
     },
     "用這個姿勢"
   );
-  sheet = openSheet(`自己擺姿勢・${W}×${H}`, body, { wide: true, foot: [done] });
+  let ro = null;
   const onKey = (e) => {
     if (!body.isConnected) return removeEventListener("keydown", onKey);
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+    const ov = sheet?.sheet?.parentElement;
+    if (ov && !ov.contains(document.activeElement) && document.activeElement !== document.body) return;
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "z") {
       e.preventDefault();
       undoBtn.click();
-    } else if ((e.key === "Delete" || e.key === "h") && sel) {
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "Delete" || e.key === "h") && sel) {
       e.preventDefault();
       hideBtn.click();
     }
   };
+  sheet = openSheet(`自己擺姿勢・${W}×${H}`, body, {
+    wide: true,
+    foot: [done],
+    onClose: () => {
+      removeEventListener("keydown", onKey);
+      ro?.disconnect();
+    },
+  });
   addEventListener("keydown", onKey);
-  const ro = new ResizeObserver(() => {
+  ro = new ResizeObserver(() => {
     if (!body.isConnected) return ro.disconnect();
     fit();
   });

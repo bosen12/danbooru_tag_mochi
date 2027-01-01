@@ -52,8 +52,9 @@ function hookWarm() {
     if (!p) return;
     dress(p);
     let pct = p.querySelector(".ping-pct");
-    // 還在找 ComfyUI（1.5 秒左右）：燈號照舊，不要先寫「內建」
+    // 還在找 ComfyUI（1.5 秒左右）：燈號照舊，不要先寫「內建」；結束預熱時重置 prevKey 讓下一輪 ping 正確重畫。
     if (!w || w.stage === "find" || w.stage === "found") {
+      if (p.dataset.warm) prevKey = null;
       delete p.dataset.warm;
       p.style.removeProperty("--warm");
       pct?.remove();

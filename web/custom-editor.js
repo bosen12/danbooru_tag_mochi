@@ -777,10 +777,15 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
     paintFoot();
     try {
       const r = await startPreview({ positive: st.face.positive, rating: st.rating, seed, draft });
+      if (closed) {
+        if (!saved && r?.draft) dropPreview(r.draft);
+        return;
+      }
       draft = r.draft;
       seedIn.value = String(r.seed);
       poll();
     } catch (err) {
+      if (closed) return;
       bake = { state: "failed" };
       facePic.classList.remove("is-baking");
       bakeBtn.disabled = false;
@@ -793,15 +798,19 @@ export function openCustomEditor({ card = null, start = null, lib, lex, assets, 
   function poll(wait = 700) {
     clearTimeout(pollTimer);
     pollTimer = setTimeout(async () => {
+      if (closed) return;
       let r;
       try {
         r = await previewState(draft);
+        if (closed) return;
         pollMisses = 0;
       } catch {
+        if (closed) return;
         if (++pollMisses < 8) return poll(Math.min(wait * 2, 5000));
         pollMisses = 0;
         r = { state: "failed", error: tr("連不到伺服器：可以先存檔（用拼貼卡面），或等一下再按「重烤」") };
       }
+      if (closed) return;
       if (r.state === "baking") return poll();
       bake = r;
       facePic.classList.remove("is-baking");

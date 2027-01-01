@@ -46,8 +46,13 @@ export function onGroupsChange(fn) {
   return () => listeners.delete(fn);
 }
 
-export async function loadGroups({ strict = false } = {}) {
-  if (!loading) loading = readGroups().finally(() => { loading = null; });
+export async function loadGroups({ strict = false, force = false } = {}) {
+  if (force || !loading) {
+    const p = readGroups().finally(() => {
+      if (loading === p) loading = null;
+    });
+    loading = p;
+  }
   try { return await loading; }
   catch (err) { if (strict) throw err; return cache; }
 }
@@ -116,7 +121,7 @@ async function requestWrite(url, method, body) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) {
     const err = Object.assign(new Error(j.error || `伺服器回 ${r.status}`), { bad: j.bad || [], code: j.code, status: r.status });
-    if (r.status === 404 || r.status === 409) await loadGroups();
+    if (r.status === 404 || r.status === 409) await loadGroups({ force: true });
     throw err;
   }
   revision++;

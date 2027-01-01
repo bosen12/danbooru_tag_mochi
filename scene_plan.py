@@ -309,7 +309,25 @@ def stable_seed(pool) -> int:
     return zlib.crc32("\n".join(sorted(pool)).encode("utf-8")) or 1
 
 
-_UNIT: dict[int, np.ndarray] = {}
+import threading
+
+_UNIT_LOCK = threading.Lock()
+_UNIT: dict[int, tuple[object, np.ndarray]] = {}
+
+
+def _unit_emb(emb: np.ndarray) -> np.ndarray:
+    key = id(emb)
+    with _UNIT_LOCK:
+        hit = _UNIT.get(key)
+        if hit is not None and hit[0] is emb:
+            return hit[1]
+    u = emb - emb.mean(0)
+    unit = u / (np.linalg.norm(u, axis=1, keepdims=True) + 1e-9)
+    with _UNIT_LOCK:
+        if len(_UNIT) >= 4:
+            _UNIT.clear()
+        _UNIT[key] = (emb, unit)
+    return unit
 
 
 def look_back(cfg: Config, history, tags_list, emb, p_starters, p_empty, pins: list[int]):
@@ -326,9 +344,7 @@ def look_back(cfg: Config, history, tags_list, emb, p_starters, p_empty, pins: l
     ease = np.where(p_starters >= cfg.fair_p, np.clip(seen / np.maximum(p_starters, 1e-3), cfg.fair, 1.0), 1.0).astype(np.float32)
     if cfg.stale <= 0.0:
         return ease, None
-    if id(emb) not in _UNIT:
-        u = emb - emb.mean(0); _UNIT.clear(); _UNIT[id(emb)] = u / (np.linalg.norm(u, axis=1, keepdims=True) + 1e-9)
-    unit = _UNIT[id(emb)]
+    unit = _unit_emb(emb)
     rare = -np.log(np.asarray(p_empty) + 0.002)  # 到處都有的牌不代表一手牌的感覺
     base = unit[pins].sum(0) if pins else np.zeros(unit.shape[1], dtype=unit.dtype)
     base = base / (np.linalg.norm(base) + 1e-9)

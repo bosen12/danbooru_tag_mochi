@@ -16,7 +16,7 @@
  */
 import { mutexSiblings, applyPin, drawOne, defaultSettings, sanitizeSettings, mulberry32, HEATS } from "./engine.js";
 import { cardNode, setCardFlag } from "./cards.js";
-import { el, holdOverlay } from "./ui.js";
+import { el, holdOverlay, isTopOverlay } from "./ui.js";
 import { lockScroll, unlockScroll } from "./scroll-lock.js";
 import { reducedMotion, dropAnimated } from "./motion.js";
 import { t, english } from "./i18n.js";
@@ -479,7 +479,7 @@ class TagMapView {
       if (this.narrow && !e.target.closest(".tmv-node, .tmv-center")) this.hideDetail();
     });
     this.onKey = (e) => {
-      if (this.closed) return;
+      if (this.closed || !isTopOverlay(this.root)) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopImmediatePropagation();

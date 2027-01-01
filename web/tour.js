@@ -246,7 +246,15 @@ export function startTour(room, from = 0) {
       layer.style.pointerEvents = "none";
       card.style.pointerEvents = "none";
       card.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(6px) scale(0.98)" }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards" });
-      layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards" }).finished.then(() => layer.remove(), () => layer.remove());
+      let removed = false;
+      const cleanup = () => {
+        if (removed) return;
+        removed = true;
+        clearTimeout(dropTimer);
+        layer.remove();
+      };
+      const dropTimer = setTimeout(cleanup, DUR.short + 250);
+      layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: DUR.short, easing: css(CURVE.exit), fill: "forwards" }).finished.then(cleanup, cleanup);
     }
     if (done) markSeen(room);
   }
@@ -282,8 +290,8 @@ export function startTour(room, from = 0) {
   document.addEventListener("visibilitychange", onShow);
   active = { end };
   go(from);
-  // 開場：暗幕淡進來，小視窗往上浮出來。
-  if (!still) {
+  // 開場：暗幕淡進來，小視窗往上浮出來（若 go(from) 已立即結束導覽則不再淡入）。
+  if (!still && active?.end === end) {
     layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DUR.short, easing: css(CURVE.out) });
     card.animate([{ opacity: 0, transform: "translateY(10px) scale(0.98)" }, { opacity: 1, transform: "none" }], { duration: DUR.medium, easing: css(CURVE.out) });
   }

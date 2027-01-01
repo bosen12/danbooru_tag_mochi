@@ -157,8 +157,17 @@ export function prerenderNeighbors() {
 
   let rules = null;
   let again = 0;
-  const arm = () => {
+  let idleId = 0;
+  const cancelInitial = () => {
+    if (idleId) {
+      if (typeof cancelIdleCallback === "function") cancelIdleCallback(idleId);
+      idleId = 0;
+    }
     clearTimeout(again);
+    again = 0;
+  };
+  const arm = () => {
+    cancelInitial();
     rules?.remove();
     rules = document.createElement("script");
     rules.type = "speculationrules";
@@ -168,7 +177,7 @@ export function prerenderNeighbors() {
   const stale = () => {
     rules?.remove();
     rules = null;
-    clearTimeout(again);
+    cancelInitial();
     again = setTimeout(arm, 1500);
   };
 
@@ -202,7 +211,7 @@ export function prerenderNeighbors() {
   });
 
   // 開頁的工作做完、閒下來再開，不跟這一頁搶。
-  if (typeof requestIdleCallback === "function") requestIdleCallback(arm, { timeout: 2500 });
-  else setTimeout(arm, 1200);
+  if (typeof requestIdleCallback === "function") idleId = requestIdleCallback(arm, { timeout: 2500 });
+  else again = setTimeout(arm, 1200);
 }
 

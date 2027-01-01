@@ -461,6 +461,7 @@ export function createGenerator(hooks) {
         // 斷網幾秒就刷出幾十張「連不到主機」，把印好的成品擠出牆外。
         queue.unshift(shot);
         const waited = await waitOnline(() => !halted && queue[0] === shot, netWaiting);
+        if (halted || queue[0] !== shot) continue;
         if (waited) quickNet = 0;
         else if (++quickNet >= NET_RETRY_MAX) {
           // 主機看起來是通的，送出去卻一直失敗：不要空轉，停下來說清楚。

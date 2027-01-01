@@ -84,6 +84,30 @@ def write_text(path: Path, text: str) -> None:
                 tmp.unlink()
 
 
+def _unique_corrupt_path(path: Path) -> Path:
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    aside = path.with_name(f"{path.name}.corrupt-{stamp}")
+    n = 1
+    while aside.exists():
+        aside = path.with_name(f"{path.name}.corrupt-{stamp}-{n}")
+        n += 1
+    return aside
+
+
+def _atomic_restore(src: Path, dst: Path) -> None:
+    tmp = dst.with_name(f"{dst.name}.{os.getpid()}.restore")
+    try:
+        data = src.read_bytes()
+        with tmp.open("wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, dst)
+    finally:
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+
+
 def read_json(path: Path, *, label: str = ""):
     """讀 JSON 存檔。沒有檔：回 None。讀不懂：試 .bak，讀得懂就換回去用；也不行就把壞檔改名留著、丟 StoreCorrupt。
 
@@ -95,21 +119,25 @@ def read_json(path: Path, *, label: str = ""):
         return json.loads(path.read_text(encoding="utf-8"))
     except (ValueError, UnicodeDecodeError):
         pass
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    aside = path.with_name(f"{path.name}.corrupt-{stamp}")
-    with contextlib.suppress(OSError):
+    aside = _unique_corrupt_path(path)
+    copied = False
+    try:
         shutil.copyfile(path, aside)
+        copied = True
+    except OSError:
+        pass
     bak = backup_path(path)
     try:
         data = json.loads(bak.read_text(encoding="utf-8"))
     except (OSError, ValueError, UnicodeDecodeError):
-        with contextlib.suppress(OSError):
-            path.unlink()
+        if copied:
+            with contextlib.suppress(OSError):
+                path.unlink()
         name = label or path.name
         raise StoreCorrupt(
             f"伺服器上的{name}存檔（{path.name}）壞了，也沒有能用的備份。"
             f"壞掉的那份改名成 {aside.name} 留著；之後存的會從空的開始。"
         ) from None
-    shutil.copyfile(bak, path)
+    _atomic_restore(bak, path)
     print(f"[存檔] {path.name} 壞了，已用 {bak.name} 換回（壞的留在 {aside.name}）", flush=True)
     return data

@@ -117,7 +117,7 @@ def _unique_id(name: str) -> str:
 
 def _safe_id(raw: str) -> str:
     text = str(raw or "").strip()
-    if not text or text in {".", ".."} or "/" in text or "\\" in text:
+    if not text or text in {".", ".."} or "/" in text or "\\" in text or ":" in text or "\x00" in text:
         raise RecipeError("配方 ID 不合法。", "invalid_id")
     if any(part in {".", ".."} for part in text.split("-") if part == ".."):
         raise RecipeError("配方 ID 不合法。", "invalid_id")
@@ -127,12 +127,16 @@ def _safe_id(raw: str) -> str:
 
 
 def _recipe_path(rid: str) -> Path:
-    return DATA_DIR / f"{_safe_id(rid)}.json"
+    base = DATA_DIR.resolve()
+    cand = (DATA_DIR / f"{_safe_id(rid)}.json").resolve()
+    if not cand.is_relative_to(base):
+        raise RecipeError("配方 ID 不合法。", "invalid_id")
+    return cand
 
 
 def _safe_file_name(name: str) -> str | None:
     text = str(name or "").strip()
-    if not text or "/" in text or "\\" in text or text in {".", ".."} or ".." in text:
+    if not text or "/" in text or "\\" in text or ":" in text or "\x00" in text or text in {".", ".."} or ".." in text:
         return None
     if text.startswith("."):
         return None
@@ -273,11 +277,14 @@ def _claim_media(rec: dict) -> None:
         if suffix not in _IMAGE_SUFFIXES and suffix != ".thumb.webp":
             suffix = ".png"
         new_name = f"{rec['id']}{suffix}"
-        dest = files_dir() / new_name
-        if dest.is_file() and dest.resolve() != src.resolve():
+        fdir = files_dir()
+        dest = (fdir / new_name).resolve()
+        if not dest.is_relative_to(fdir):
+            raise RecipeError("配方檔名不合法。", "invalid_id")
+        if dest.is_file() and dest != src.resolve():
             new_name = f"{rec['id']}-{uuid.uuid4().hex[:8]}{suffix}"
-            dest = files_dir() / new_name
-        if dest.resolve() != src.resolve():
+            dest = (fdir / new_name).resolve()
+        if dest != src.resolve():
             _write_bytes(dest, src.read_bytes())
         copied = dict(ref)
         copied["file"] = new_name

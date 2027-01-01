@@ -387,9 +387,15 @@ export function openFavChars({ cards, assets, tab: firstTab, onClose } = {}) {
     empty,
     pager
   );
+  let closed = false;
+  let resizeRaf = 0;
   const sheet = openSheet("偏好角色", body, {
     wide: true,
     onClose: () => {
+      closed = true;
+      clearTimeout(typing);
+      cancelAnimationFrame(resizeRaf);
+      token++;
       offChange();
       removeEventListener("resize", onResize);
       onClose && onClose();
@@ -501,6 +507,7 @@ export function openFavChars({ cards, assets, tab: firstTab, onClose } = {}) {
     const rowH = (cardW * 702) / 480 + (labelH || 22) + GAP;
     // 彈窗最多能多高：電腦是 max-height；手機是整片遮罩扣掉上緣（max-height: 100%）。
     const ov = s.parentElement;
+    if (!ov) return { cols: 2, rows: 1 };
     const ocs = getComputedStyle(ov);
     const room = ov.clientHeight - parseFloat(ocs.paddingTop) - parseFloat(ocs.paddingBottom);
     const mh = getComputedStyle(s).maxHeight;
@@ -649,8 +656,8 @@ export function openFavChars({ cards, assets, tab: firstTab, onClose } = {}) {
       })
     );
     Promise.all(outs.map((a) => a.finished.catch(() => {}))).then(() => {
-      if (my !== token) {
-        // 被下一次換頁接手了：自己的淡出收掉（格子會沿用，留著 fill 會一直透明）。
+      if (closed || !sheet.sheet.isConnected || my !== token) {
+        // 被下一次換頁接手了或已關窗：自己的淡出收掉（格子會沿用，留著 fill 會一直透明）。
         for (const a of outs) a.cancel();
         return;
       }
@@ -711,7 +718,9 @@ export function openFavChars({ cards, assets, tab: firstTab, onClose } = {}) {
   search.addEventListener("input", (e) => {
     clearTimeout(typing);
     if (e.isComposing) return;
-    typing = setTimeout(applySearch, 140);
+    typing = setTimeout(() => {
+      if (!closed && sheet.sheet.isConnected) applySearch();
+    }, 140);
   });
   search.addEventListener("compositionend", applySearch);
   // 鍵盤：左右鍵換頁（打字的時候不搶）。

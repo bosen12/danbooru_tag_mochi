@@ -105,11 +105,16 @@ export function watchEngineWarm() {
   timer = setTimeout(poll, 0);
 }
 
+let pollMisses = 0;
+
 /** 結束：停 hold 毫秒讓畫面演完，再變回 null。這段時間 timer 占著，伺服器記著 2 秒的舊 ping 不會讓它重來一輪。 */
-function end(hold) {
+function end(hold, notifyOnline = true) {
   clearTimeout(ticker);
-  dispatchEvent(new Event("online"));
-  setTimeout(() => dispatchEvent(new Event("online")), 2500);
+  pollMisses = 0;
+  if (notifyOnline) {
+    dispatchEvent(new Event("online"));
+    setTimeout(() => dispatchEvent(new Event("online")), 2500);
+  }
   tell();
   timer = setTimeout(() => {
     timer = 0;
@@ -120,6 +125,10 @@ function end(hold) {
 }
 
 async function poll() {
+  if (document.hidden) {
+    timer = setTimeout(poll, 3000);
+    return;
+  }
   let j = null;
   try {
     j = await (await fetch("/api/engine", { cache: "no-store", signal: AbortSignal.timeout(5000) })).json();
@@ -127,9 +136,15 @@ async function poll() {
     /* 一下子問不到：下一輪再問 */
   }
   if (!j) {
-    timer = setTimeout(poll, EVERY * 2);
+    pollMisses++;
+    if (pollMisses >= 15) {
+      now = null;
+      return end(2600, false);
+    }
+    timer = setTimeout(poll, Math.min(15000, EVERY * 2 * Math.min(pollMisses, 8)));
     return;
   }
+  pollMisses = 0;
   if (j.ok && j.state === "knocking") {
     if (!now) {
       now = { pct: 0, stage: "find", label: "" };
@@ -145,18 +160,19 @@ async function poll() {
     return;
   }
   // 開好了：走滿、寫「開好了」，燈號馬上重探。伺服器的 ping 會記 2 秒，2.5 秒後再探一次。
-  if (now && now.stage !== "find" && j.state === "ready") {
+  if (now && j.ok && j.state === "ready") {
     go(1, DUR.long);
     now = { pct: 1, stage: "ready", label: "" };
     return end(3200);
   }
   // 敲到一半 ComfyUI 開好了
-  if (now?.stage === "find" && j.state !== "failed" && j.state !== "ready") {
+  if (now?.stage === "find" && j.ok && j.state !== "failed" && j.state !== "ready") {
     go(1, DUR.long);
     now = { pct: 0, stage: "found", label: "" };
     return end(2600);
   }
   // 沒開起來（或開關被關掉）：直接收掉，燈號照 ping 講原因。
+  const had = Boolean(now);
   now = null;
-  end(2600);
+  end(2600, had);
 }

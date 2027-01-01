@@ -137,16 +137,18 @@ export async function createGL(canvas, cards, { onProgress } = {}) {
     new Promise((res) => {
       const img = new Image();
       let fin = false;
+      let timer = 0;
       const end = () => {
         if (fin) return;
         fin = true;
+        clearTimeout(timer);
         drawCard(g, i, card, img.naturalWidth ? img : null);
         onProgress?.(++done, N);
         res();
       };
       img.onload = end;
       img.onerror = end;
-      setTimeout(end, 10000);
+      timer = setTimeout(end, 10000);
       if (card.src) img.src = card.src;
       else end();
     });
@@ -383,10 +385,29 @@ export async function createGL(canvas, cards, { onProgress } = {}) {
   }
 
   let shown = null;
+  let lost = false;
+  const onContextLost = (e) => {
+    e.preventDefault();
+    lost = true;
+    canvas.style.visibility = "hidden";
+    shown = false;
+  };
+  canvas.addEventListener("webglcontextlost", onContextLost, false);
+  const dispose = () => {
+    if (lost) return;
+    lost = true;
+    canvas.removeEventListener("webglcontextlost", onContextLost, false);
+    for (const x of [tex, geo, mat, dgeo, dmat]) x?.dispose?.();
+    renderer.dispose();
+    renderer.forceContextLoss?.();
+  };
+  addEventListener("pagehide", dispose, { once: true });
   return {
     count: N,
+    dispose,
     /** 畫出第 t 秒；pulse（0–1）＝大鼓那一下讓牌亮一點。不在 GL 段落就藏起畫布。 */
     render(t, pulse = 0) {
+      if (lost) return false;
       const on = GL_WINDOWS.some(([a, b]) => t >= a && t <= b);
       if (on !== shown) {
         canvas.style.visibility = on ? "visible" : "hidden";

@@ -1235,6 +1235,9 @@
     border-bottom: 1px solid var(--line);
     max-height: 55vh;
   }
+  .lm-cats {
+    padding-right: 48px;
+  }
   /* 清單自己捲，不能整個長出去把「目前選擇」推到彈窗外面
      （.lora-modal-inner 是 overflow:hidden，推出去就永遠點不到了）。
      兩段的上限加起來要留在 100dvh 以內。 */

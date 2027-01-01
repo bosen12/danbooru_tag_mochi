@@ -658,28 +658,33 @@ async function* sse(res) {
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return;
-    buf += dec.decode(value, { stream: true });
-    let cut;
-    while ((cut = buf.indexOf("\n\n")) >= 0) {
-      const block = buf.slice(0, cut);
-      buf = buf.slice(cut + 2);
-      let event = "message";
-      let dataText = "";
-      for (const line of block.split(/\r?\n/)) {
-        if (line.startsWith("event:")) event = line.slice(6).trim();
-        else if (line.startsWith("data:")) dataText += line.slice(5).trim();
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      buf += dec.decode(value, { stream: true });
+      let cut;
+      while ((cut = buf.indexOf("\n\n")) >= 0) {
+        const block = buf.slice(0, cut);
+        buf = buf.slice(cut + 2);
+        let event = "message";
+        let dataText = "";
+        for (const line of block.split(/\r?\n/)) {
+          if (line.startsWith("event:")) event = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataText += line.slice(5).trim();
+        }
+        let parsed = null;
+        try {
+          parsed = dataText ? JSON.parse(dataText) : null;
+        } catch {
+          parsed = null;
+        }
+        yield { event, data: parsed };
       }
-      let parsed = null;
-      try {
-        parsed = dataText ? JSON.parse(dataText) : null;
-      } catch {
-        parsed = null;
-      }
-      yield { event, data: parsed };
     }
+  } finally {
+    reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
 
@@ -1341,7 +1346,7 @@ async function handle(msg) {
     case "tools/call":
       return reply(await callTool(params?.name, params?.arguments));
     default:
-      if (method?.startsWith("notifications/")) return;
+      if (typeof method === "string" && method.startsWith("notifications/")) return;
       return fail(-32601, `不支援 ${method}`);
   }
 }
@@ -1362,9 +1367,13 @@ process.stdin.on("data", (chunk) => {
       send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "不是 JSON" } });
       continue;
     }
+    if (!msg || typeof msg !== "object" || Array.isArray(msg)) {
+      send({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "請求必須是 JSON 物件" } });
+      continue;
+    }
     handle(msg).catch((err) => {
       log("mochi-mcp:", err?.stack || err);
-      if (msg.id !== undefined) send({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: String(err?.message || err) } });
+      if (msg?.id !== undefined) send({ jsonrpc: "2.0", id: msg.id, error: { code: -32603, message: String(err?.message || err) } });
     });
   }
 });

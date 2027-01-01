@@ -614,7 +614,14 @@ def clear_comfy_api() -> None:
 
 
 def _profile_dir(pid: str) -> Path:
-    return DATA_DIR / pid
+    text = str(pid or "").strip()
+    if not text or text in (".", "..") or ".." in text or "/" in text or "\\" in text or ":" in text or "\x00" in text:
+        raise WorkflowError("workflow profile ID 不合法。", "invalid_profile")
+    base = DATA_DIR.resolve()
+    cand = (DATA_DIR / text).resolve()
+    if not cand.is_relative_to(base) or cand == base:
+        raise WorkflowError("workflow profile ID 不合法。", "invalid_profile")
+    return cand
 
 
 def list_profiles() -> list[dict]:
@@ -645,9 +652,12 @@ def list_profiles() -> list[dict]:
 
 def get_profile(pid: str | None):
     with _STORE_LOCK:
-        if not pid or pid in (".", "..") or "/" in pid or "\\" in pid:
+        if not pid:
             return None
-        folder = _profile_dir(str(pid))
+        try:
+            folder = _profile_dir(str(pid))
+        except WorkflowError:
+            return None
         wf_path = folder / "workflow.json"
         if not wf_path.is_file():
             return None

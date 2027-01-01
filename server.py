@@ -8601,6 +8601,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"ok": False, "error": "Content-Length 不對。", "code": "invalid"})
             return
         if length > workflows.MAX_WORKFLOW_BYTES:
+            self.close_connection = True
             self._json(413, {"ok": False, "error": "JSON 太大（上限 5MB）", "code": "too_large"})
             return
         raw = self.rfile.read(length) if length else b"{}"

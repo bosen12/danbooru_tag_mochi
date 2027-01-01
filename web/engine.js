@@ -4318,8 +4318,11 @@ const VARIANT_WORD = new Set([
 ]);
 
 function isColorVariant(item) {
-  const parts = String(item.tag || "").split(" ");
-  return parts.length >= 2 && (COLOR_WORD.has(parts[0]) || VARIANT_WORD.has(parts[0]));
+  const tag = String(item.tag || "");
+  const sp = tag.indexOf(" ");
+  if (sp <= 0) return false;
+  const first = tag.slice(0, sp);
+  return COLOR_WORD.has(first) || VARIANT_WORD.has(first);
 }
 
 // 長相的自由格（固定格之外、補到「每段抽幾個」的那幾張）抽什麼。
@@ -7976,8 +7979,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
       return { item, weight: FEATURE_LOUD.has(item.tag) ? w * FEATURE_LOUD_FACTOR : w };
     });
     let n = 0;
+    let totalWeight = candidates.reduce((sum, c) => sum + c.weight, 0);
     while (n < need && candidates.length) {
-      let cursor = featureRand() * candidates.reduce((sum, c) => sum + c.weight, 0);
+      let cursor = featureRand() * totalWeight;
       let index = candidates.length - 1;
       for (let i = 0; i < candidates.length; i += 1) {
         cursor -= candidates[i].weight;
@@ -7986,8 +7990,9 @@ function drawOneImpl(lex, settings, pinned, userBanned, rand, seed, opts) {
           break;
         }
       }
-      const [{ item }] = candidates.splice(index, 1);
-      if (allow(item) && commit(item.tag)) n += 1;
+      const [picked] = candidates.splice(index, 1);
+      totalWeight = Math.max(0, totalWeight - picked.weight);
+      if (allow(picked.item) && commit(picked.item.tag)) n += 1;
     }
   };
 

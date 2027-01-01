@@ -42,6 +42,7 @@ addEventListener("appinstalled", () => {
 function mount() {
   if (link?.isConnected) return;
   const place = () => {
+    if (link?.isConnected) return true;
     const row = document.querySelector(".mast-links") || document.querySelector(".ab-nav");
     if (!row) return false;
     link = el("button", { class: "install-app-btn", id: "install-app-btn", type: "button", title: "裝成一個應用程式：有自己的視窗、桌面圖示，不用每次開瀏覽器" });

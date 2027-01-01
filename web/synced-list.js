@@ -125,8 +125,9 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
       // 兩台各自讀到同一份、各自併上自己的再整份送，後到的把先到的那台的牌蓋掉（2026-11-20 第六輪檢查）。
       const whole = dirty || !synced();
       if (!whole && !pending(sent)) return;
+      const wholeAdd = [...new Set([...tags, ...sent.add])];
       const body = whole
-        ? { add: tags, remove: sent.remove, ...(ordered ? { order: tags } : {}) }
+        ? { add: wholeAdd, remove: sent.remove, ...(ordered ? { order: tags } : {}) }
         : { add: sent.add, remove: sent.remove, ...(ordered && sent.order ? { order: tags } : {}) };
       inflight = true;
       fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -144,8 +145,9 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
           markSynced();
           // 送出去的這批清掉；送的途中又改的留著，下一次再送。
           const now = readOps();
+          const clearedAdd = new Set(body.add);
           writeOps({
-            add: now.add.filter((t) => !sent.add.includes(t)),
+            add: now.add.filter((t) => !clearedAdd.has(t)),
             remove: now.remove.filter((t) => !sent.remove.includes(t)),
             // 送的途中又改過：這台的順序（tags）比伺服器回來的新，照這台的、下一次再送。
             order: now.order > sent.order ? now.order : 0,
@@ -219,10 +221,19 @@ export function createSyncedList({ key, syncedKey, opsKey, url, order: ordered =
   }
   // 在瀏覽器裡才連伺服器（引擎測試在 Node 裡載這些檔，那邊只用名單本身）。
   if (typeof document !== "undefined" && typeof addEventListener === "function") {
-    // 另一個分頁改了名單：這一頁跟著換。
+    // 另一個分頁改了名單：這一頁跟著換，但保留本頁尚未送出的增刪改動避免被洗掉。
     addEventListener("storage", (e) => {
       if (e.key === key) {
-        tags = read();
+        const remote = read();
+        const ops = readOps();
+        if (!pending(ops)) {
+          tags = remote;
+        } else {
+          const removed = new Set(ops.remove);
+          const base = ordered && ops.order ? [...tags, ...remote.filter((t) => !tags.includes(t))] : remote;
+          const added = ops.add.filter((t) => !base.includes(t));
+          tags = (prepend ? [...added, ...base] : [...base, ...added]).filter((t) => !removed.has(t));
+        }
         emit();
       }
     });

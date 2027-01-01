@@ -460,7 +460,12 @@ def _apply_fav_group_op(groups: list[dict], op) -> list[dict]:
 def _read_fav_groups(path: Path) -> list[dict]:
     data = file_lock.read_json(path, label="偏好卡牌群組")
     if data is None:
-        return []
+        try:
+            path.stat()
+        except FileNotFoundError:
+            return []
+        except OSError as exc:
+            raise file_lock.StoreCorrupt(f"伺服器讀不到偏好卡牌群組的存檔（{path.name}）：{exc}") from None
     if not (isinstance(data, dict) and isinstance(data.get("groups"), list)):
         raise file_lock.StoreCorrupt("伺服器上的偏好卡牌群組存檔格式不對。")
     return _clean_fav_groups(data["groups"])

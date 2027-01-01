@@ -128,6 +128,7 @@ export function poseButton({ recent = () => [], wf = () => "", rating = () => "g
 
 export function openPosePicker({ recent = () => [], rating = () => "general", size = () => ({ w: 1024, h: 1024 }) } = {}) {
   let busy = false;
+  const retriedPreview = new Set();
   const now = el("div", { class: "pose-now" });
   const levels = el("div", { class: "segmented", role: "radiogroup", "aria-label": "照著擺的強度" });
   const status = el("p", { class: "pose-status", role: "status", "aria-live": "polite" });
@@ -148,9 +149,15 @@ export function openPosePicker({ recent = () => [], rating = () => "general", si
                 ? el("img", {
                     src: state.skeleton,
                     alt: "抓到的骨架",
-                    // 骨架預覽是 ComfyUI 的暫存圖：ComfyUI 重開就沒了，重抓一次。
+                    // 骨架預覽是 ComfyUI 的暫存圖：ComfyUI 重開就沒了，最多自動重抓一次避免壞圖無限打 GPU。
                     onerror: () => {
                       if (!state || state.kind === "skeleton") return;
+                      if (retriedPreview.has(state.name)) {
+                        state = { ...state, skeleton: null, skeletonFailed: true };
+                        paintNow();
+                        return;
+                      }
+                      retriedPreview.add(state.name);
                       state = { ...state, skeleton: null };
                       paintNow();
                       skeleton();
@@ -251,6 +258,7 @@ export function openPosePicker({ recent = () => [], rating = () => "general", si
   const fromRef = el("button", { class: "btn btn-small pressable", type: "button", title: "把這張參考圖抓到的骨架放進編輯器，自己再調" }, "拿這張的骨架來改");
   fromRef.addEventListener("click", async () => {
     if (busy || !state || state.kind === "skeleton") return refuse(fromRef);
+    const mine = ++epoch;
     busy = true;
     const { w, h } = size();
     const file = state.name.split("/").pop();
@@ -258,9 +266,11 @@ export function openPosePicker({ recent = () => [], rating = () => "general", si
     status.textContent = "抓骨架中…（第一次會久一點）";
     try {
       const j = await post("/api/pose/keypoints", { name: state.name, w, h });
+      if (mine !== epoch || !body.isConnected) return;
       status.textContent = j.people?.length ? `抓到 ${j.people.length} 個人，拖點來改。` : "沒抓到人：從站姿開始，對著底圖擺。";
       openPoseEditor({ size: { w, h }, initial: j.people, underlay, onDone: saveDrawn });
     } catch (err) {
+      if (mine !== epoch || !body.isConnected) return;
       refuse(fromRef);
       status.textContent = `抓不到骨架：${err.message}`;
     } finally {

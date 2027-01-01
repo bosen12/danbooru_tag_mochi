@@ -455,9 +455,11 @@ export function draw(candidates, chosen, pool) {
   return new Promise((resolve) => {
     const [anims, timers, boxes] = [[], [], []];
     let plane = null;
+    let ended = false;
     const run = {
       end() {
         if (drawing !== run) return;
+        ended = true;
         drawing = null;
         timers.forEach(clearTimeout);
         for (const a of anims) a?.cancel();
@@ -569,10 +571,11 @@ export function draw(candidates, chosen, pool) {
         land: () => {
           plane = null;
           drawing = drawing === run ? null : drawing;
-          ripples(pool, seat);
           for (const a of anims) a?.cancel(); // 抽中的那張回到原位：影子已經替它飛走
           drop(box);
           timers.forEach(clearTimeout);
+          if (ended) return resolve();
+          ripples(pool, seat);
           takeAway(chosen);
           // 影子留兩格等真的那張接手；重排時看到它就直接換上去、壓一下。
           const mine = (seated = { tag: chosen.dataset.tag, done: (n) => ((seated = null), landed(n)) });

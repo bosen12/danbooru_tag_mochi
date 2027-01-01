@@ -55,7 +55,11 @@ function build() {
     if (!ctx) {
       const C = window.AudioContext || window.webkitAudioContext;
       if (!C) return null;
-      ctx = new C();
+      try {
+        ctx = new C();
+      } catch {
+        return null;
+      }
       const comp = ctx.createDynamicsCompressor();
       comp.threshold.value = -14;
       comp.knee.value = 10;
@@ -93,7 +97,7 @@ function build() {
     "pointerdown",
     () =>
       setTimeout(() => {
-        if (on) ac();
+        if (on) prepareAudio();
       }, 0),
     { once: true, capture: true, passive: true }
   );
@@ -127,18 +131,24 @@ function build() {
   }
 
   function tone(a, { freq, to, type = "sine", gain = 0.1, at = 0, attack = 0.004, decay = 0.12, pan = 0, detune = 0 }) {
+    if (!a || a.state !== "running") return;
     const t0 = a.currentTime + at;
     const o = a.createOscillator();
     o.type = type;
     o.frequency.setValueAtTime(freq, t0);
     if (detune) o.detune.value = detune;
     if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + attack + decay);
-    o.connect(env(a, gain, t0, attack, decay, pan));
+    const g = env(a, gain, t0, attack, decay, pan);
+    o.connect(g);
+    o.onended = () => {
+      try { o.disconnect(); g.disconnect(); } catch {}
+    };
     o.start(t0);
     o.stop(t0 + attack + decay + 0.02);
   }
 
   function hiss(a, { f = 1200, q = 0.8, type = "bandpass", gain = 0.05, at = 0, attack = 0.01, decay = 0.14, sweep, pan = 0 }) {
+    if (!a || a.state !== "running") return;
     const t0 = a.currentTime + at;
     const dur = attack + decay + 0.05;
     const src = noise(a, dur);
@@ -147,7 +157,11 @@ function build() {
     filt.frequency.setValueAtTime(f, t0);
     if (sweep) filt.frequency.exponentialRampToValueAtTime(sweep, t0 + attack + decay);
     filt.Q.value = q;
-    src.connect(filt).connect(env(a, gain, t0, attack, decay, pan));
+    const g = env(a, gain, t0, attack, decay, pan);
+    src.connect(filt).connect(g);
+    src.onended = () => {
+      try { src.disconnect(); filt.disconnect(); g.disconnect(); } catch {}
+    };
     src.start(t0, src._offset, dur);
   }
 

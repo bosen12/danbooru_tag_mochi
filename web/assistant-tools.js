@@ -174,7 +174,7 @@ export const TEXT = {
   groupsReadFailed: "讀取群組清單失敗，請再試一次",
   groupMissing: "這個類別沒有這組",
   nameTaken: "已有同名群組「{0}」",
-  groupMissing: "這個類別沒有叫「{0}」的群組",
+  groupNamedMissing: "這個類別沒有叫「{0}」的群組",
   swappedIn: "「{0}」詞庫沒有，換成「{1}」",
   skippedMissing: "「{0}」詞庫沒有，也找不到相近的牌，跳過",
   groupAdded: "「{0}」加了 {1} 張（共 {2} 張）",
@@ -2099,7 +2099,7 @@ export function createToolRunner(ctx) {
     if (error) return error;
     const group = groups.find((g) => g.section === section && collapseName(g.name) === name);
     if (!group) {
-      return fail(target, "group_not_found", fill(TEXT.groupMissing, name), {
+      return fail(target, "group_not_found", fill(TEXT.groupNamedMissing, name), {
         model: { names: groups.filter((g) => g.section === section).map((g) => g.name) },
       });
     }

@@ -164,7 +164,7 @@ function adopt(server) {
  */
 export function flushUsage() {
   if (flushing) return flushing;
-  flushing = (async () => {
+  const run = async () => {
     const u = loadUsage();
     // 夾著 null、數字的（壞掉的存檔）：丟掉，不然下面讀 e.tags 整個卡冊開不起來。
     let pending = read(PENDING_KEY, []).filter((e) => e && typeof e === "object" && Array.isArray(e.tags));
@@ -184,12 +184,18 @@ export function flushUsage() {
         }
       }
       body.merge = base;
-      // 這一份累計的編號記在本機：回應掉了重送、或另一個分頁也在送，伺服器只加一次。
-      if (!u.mergeId) {
-        u.mergeId = newId();
-        save(u);
+      // 這一份累計的編號記在本機：先重讀一次避免多分頁同時生成不同 mergeId 重複累加。
+      const latest = loadUsage();
+      if (latest.synced) {
+        delete body.merge;
+      } else {
+        if (!latest.mergeId) {
+          latest.mergeId = newId();
+          save(latest);
+        }
+        u.mergeId = latest.mergeId;
+        body.mergeId = latest.mergeId;
       }
-      body.mergeId = u.mergeId;
     }
     if (!body.entries.length && !body.merge) return fetchUsage();
     try {
@@ -205,6 +211,13 @@ export function flushUsage() {
     } catch {
       return unreachable(u);
     }
+  };
+  flushing = (async () => {
+    const locks = globalThis.navigator?.locks;
+    if (locks && !loadUsage().synced) {
+      return await locks.request("mochi-usage-merge", run);
+    }
+    return await run();
   })().finally(() => (flushing = null));
   return flushing;
 }

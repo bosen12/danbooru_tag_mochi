@@ -648,8 +648,14 @@ def _run_cards(srcs, dsts, stamp) -> str:
             new_m[tag] = entry
             lock.write_text(str(os.getpid()), encoding="utf-8")  # 心跳
         tmp = cards / f"manifest.json.import-{os.getpid()}.tmp"
-        tmp.write_bytes(json.dumps(new_m, ensure_ascii=False, indent=0).encode("utf-8"))
-        os.replace(tmp, cards / "manifest.json")
+        try:
+            tmp.write_bytes(json.dumps(new_m, ensure_ascii=False, indent=0).encode("utf-8"))
+            os.replace(tmp, cards / "manifest.json")
+        finally:
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
         return "done"
     finally:
         try:
@@ -722,9 +728,16 @@ def _run_one(it: dict, root: Path, stamp: str) -> str:
             _backup(dst, stamp)
             dst.parent.mkdir(parents=True, exist_ok=True)
             tmp = dst.with_name(f"{dst.name}.import-{os.getpid()}.tmp")
-            tmp.write_bytes(("\n".join(merged) + ("\n" if merged else "")).encode("utf-8"))
-            os.replace(tmp, dst)
+            try:
+                tmp.write_bytes(("\n".join(merged) + ("\n" if merged else "")).encode("utf-8"))
+                os.replace(tmp, dst)
+            finally:
+                try:
+                    tmp.unlink(missing_ok=True)
+                except OSError:
+                    pass
             gen_log._cache["key"] = None
+            gen_log._lines["n"] = -1
     elif kind == "usage":
         old = _read_source(srcs[0], kind)
         _commit_json(dsts[0], lambda new: merge_usage(new, old), stamp)

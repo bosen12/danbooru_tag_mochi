@@ -384,7 +384,7 @@
 
 @media (max-width: 640px) {
   .tg-modal {
-    padding: var(--space-md);
+    padding: max(var(--space-md), env(safe-area-inset-top)) var(--space-md) max(var(--space-md), env(safe-area-inset-bottom));
   }
   .tg-inner {
     width: 100%;

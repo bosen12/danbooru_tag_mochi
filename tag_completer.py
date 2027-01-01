@@ -507,8 +507,8 @@ def _keep_place_side(tag: str, dep: str, cur_pool: set[str]) -> bool:
 def _yields_to_pinned_kin(meta: dict[str, Any], root: str, dep: str, pins: set[str]) -> bool:
     by_tag = meta["by_tag"]
     chain = _imply_chain(meta, root)
-    for sib in _mutex_siblings(meta, dep):
-        if sib == root or sib in chain or sib not in pins:
+    for sib in _mutex_siblings(meta, dep) & pins:
+        if sib == root or sib in chain:
             continue
         if _pin_compatible(by_tag, root, sib):
             return True
@@ -549,8 +549,12 @@ def _sim_apply_pin(
     # 這張牌不限時代（絕大多數）時跟誰都相容，_era_compatible 一律 True，不用逐張比（V8 S1-D：補一手牌會比幾十萬次）。
     tag_info = by_tag.get(tag)
     if not era_mix and tag_info and tag_info["era_specific"] is not None:
+        ea = tag_info["era_specific"]
         for other in list(next_pin):
-            if other != tag and not _era_compatible(by_tag, tag, other):
+            if other == tag:
+                continue
+            oi = by_tag.get(other)
+            if oi is not None and oi["era_specific"] is not None and oi["era_specific"] != ea:
                 next_pin.discard(other)
 
     next_pin.add(tag)
@@ -638,6 +642,7 @@ def _load_model(path: Path) -> dict[str, Any] | None:
         if cached is not None and cached["mtime"] == mtime:
             return cached["model"]
 
+    z = None
     try:
         z = np.load(path, allow_pickle=False)
         version = int(z["version"]) if "version" in z else 1
@@ -805,6 +810,9 @@ def _load_model(path: Path) -> dict[str, Any] | None:
         model["bounded_log_prior"] = np.maximum(model["log_prior"], math.log(0.0015)).astype(np.float32)
     except Exception:
         return None
+    finally:
+        if z is not None:
+            z.close()
 
     with _LOCK:
         _MODELS[key] = {"mtime": mtime, "model": model}
@@ -1345,6 +1353,8 @@ def _forward_v4_batch(
     import numpy as np
 
     B = len(seq_idxs_list)
+    if B == 0:
+        return np.empty((0, len(m["out_bias"])), dtype=np.float32)
     queries = _v4_queries(m, req_heat, req_rating, req_era, req_qual)
     rows = []
     n_tok = 0
@@ -2848,6 +2858,7 @@ def complete(
             and m.get("version", 1) >= 4
             and len(picked_records) >= 5
             and len(cur_idxs) <= _MAX_MODEL_TOKENS
+            and len(picked_records) > max(2, len(forced))
         ):
             def _is_redundant_generic(pos_i: int) -> bool:
                 cw = picked_records[pos_i][1]["words"]
@@ -2877,6 +2888,7 @@ def complete(
                 z_batch = z_batch.copy()
                 for bi, sq in enumerate(loo_seqs):
                     z_batch[bi] = _v9_cont_cal_row(z_batch[bi], m, sq, n_anchors_init, oov_idxs)
+            z_batch = _calibrate_asl(z_batch)
             if suppressed_mask is not None:
                 z_batch[:, suppressed_mask] = -1e9
             if z_anchor is not None:

@@ -278,13 +278,20 @@ export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => 
       const x0 = e.clientX;
       let moving = false;
       let order = null;
-      // 用 offsetLeft（不含讓位的 translate）：用畫面上的位置量，讓開的膠囊又被算成另一個位置，來回抖。
-      const rects = () => [...row.querySelectorAll('.fav-gchip[data-kind="group"]')].map((n) => ({ gid: n.dataset.gid, r: { left: n.offsetLeft, width: n.offsetWidth } }));
+      // 用 offsetLeft（不含讓位的 translate）：起拖時量一次即可，避免每格 pointermove 強制重排。
+      let cachedList = null;
+      let startLeft = 0;
+      let midWidth = 0;
       const move = (ev) => {
         const dx = ev.clientX - x0;
         if (!moving && Math.abs(dx) < 5) return;
         if (!moving) {
           moving = true;
+          cachedList = [...row.querySelectorAll('.fav-gchip[data-kind="group"]')]
+            .map((n) => ({ gid: n.dataset.gid, r: { left: n.offsetLeft, width: n.offsetWidth } }))
+            .filter((x) => x.gid !== gid);
+          startLeft = c.offsetLeft;
+          midWidth = c.offsetWidth;
           c.classList.add("is-lifted");
           try {
             c.setPointerCapture(e.pointerId);
@@ -294,9 +301,8 @@ export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => 
         }
         c.style.translate = `${dx}px 0`;
         // 經過哪一顆的中線就換到它那裡（其他膠囊滑開讓位）。
-        const list = rects().filter((x) => x.gid !== gid);
-        const mid = { width: c.offsetWidth };
-        const cx = c.offsetLeft + c.offsetWidth / 2 + dx;
+        const list = cachedList || [];
+        const cx = startLeft + midWidth / 2 + dx;
         let at = list.findIndex((x) => cx < x.r.left + x.r.width / 2);
         if (at < 0) at = list.length;
         const ids = list.map((x) => x.gid);
@@ -304,32 +310,43 @@ export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => 
         if (order && order.join() === ids.join()) return;
         order = ids;
         // 讓位：其他膠囊往要空出來的那邊挪一顆的寬度。
-        const w = mid.width + 6;
+        const w = midWidth + 6;
         const cur = store.list().map((g) => g.id);
         for (const x of list) {
           const n = chips.get(x.gid);
+          if (!n) continue;
           // 新位置比原本多幾格（被拖的那顆讓出／佔掉一格）。
           const shift = (ids.indexOf(x.gid) - cur.indexOf(x.gid)) * w;
           n.style.transition = `translate ${DUR.short}ms ${css(CURVE.out)}`;
           n.style.translate = shift ? `${shift}px 0` : "";
         }
       };
-      const up = () => {
+      const up = (cancelled = false) => {
         removeEventListener("pointermove", move);
-        removeEventListener("pointerup", up);
+        removeEventListener("pointerup", onUp);
+        removeEventListener("pointercancel", onCancel);
+        removeEventListener("blur", onCancel);
         if (!moving) return;
-        // 拖完緊接著的 click 不算點一下。
-        c.addEventListener("click", (ev) => (ev.stopImmediatePropagation(), ev.preventDefault()), { capture: true, once: true });
+        // 拖完緊接著的 click 不算點一下；若未觸發 click 也在下個 macrotask 自動釋放避免吃掉下次點擊。
+        if (!cancelled) {
+          const eat = (ev) => (ev.stopImmediatePropagation(), ev.preventDefault());
+          c.addEventListener("click", eat, { capture: true, once: true });
+          setTimeout(() => c.removeEventListener("click", eat, { capture: true }), 0);
+        }
         for (const n of row.querySelectorAll(".fav-gchip")) {
           n.style.transition = "";
           n.style.translate = "";
         }
         c.classList.remove("is-lifted");
-        if (order) store.order(order);
+        if (!cancelled && order) store.order(order);
         onSelect();
       };
+      const onUp = () => up(false);
+      const onCancel = () => up(true);
       addEventListener("pointermove", move);
-      addEventListener("pointerup", up);
+      addEventListener("pointerup", onUp);
+      addEventListener("pointercancel", onCancel);
+      addEventListener("blur", onCancel);
     });
   }
 
@@ -382,12 +399,15 @@ export function mountHandGroups({ store = favGroups(), favTags, nameOf = (t) => 
       }
     };
     const onResize = () => closeMenu();
-    setTimeout(() => document.addEventListener("pointerdown", outside, true), 0);
+    const outsideTimer = setTimeout(() => {
+      if (menu?.el === el) document.addEventListener("pointerdown", outside, true);
+    }, 0);
     addEventListener("keydown", onKey, true);
     addEventListener("resize", onResize);
     menu = {
       el,
       cleanup: () => {
+        clearTimeout(outsideTimer);
         document.removeEventListener("pointerdown", outside, true);
         removeEventListener("keydown", onKey, true);
         removeEventListener("resize", onResize);
